@@ -149,6 +149,8 @@ var ProviderSet = wire.NewSet(
 	NewChannelCache,
 	NewContentModerationHashCache,
 
+	NewUserPersonalAPIKeyRepository,
+
 	// Encryptors
 	NewAESEncryptor,
 
@@ -167,7 +169,7 @@ var ProviderSet = wire.NewSet(
 	ProvideGitHubReleaseClient,
 	NewProxyExitInfoProber,
 	NewClaudeUsageFetcher,
-	NewClaudeOAuthClient,
+	ProvideClaudeOAuthClient,
 	NewHTTPUpstream,
 	NewOpenAIOAuthClient,
 	NewOpenAIReferralClient,
@@ -239,4 +241,14 @@ func ProvideSQLDB(client *ent.Client) (*sql.DB, error) {
 // 提供：*redis.Client
 func ProvideRedis(cfg *config.Config) *redis.Client {
 	return InitRedis(cfg)
+}
+
+// ProvideClaudeOAuthClient injects HTTPUpstream so Claude OAuth token exchange/refresh
+// uses the shared TLS fingerprint-capable upstream client.
+func ProvideClaudeOAuthClient(httpUpstream service.HTTPUpstream) service.ClaudeOAuthClient {
+	c := NewClaudeOAuthClient()
+	if setter, ok := c.(interface{ SetHTTPUpstream(service.HTTPUpstream) }); ok {
+		setter.SetHTTPUpstream(httpUpstream)
+	}
+	return c
 }

@@ -63,7 +63,8 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		provideServiceBuildInfo,
 		providePluginHostInfo,
 
-		// Lifecycle and cleanup function providers
+		// Lifecycle, cross-service runtime wiring, and cleanup function providers
+		provideRuntimeWiring,
 		provideAppLifecycle,
 		provideCleanupFromLifecycle,
 
@@ -91,7 +92,111 @@ func providePluginHostInfo(buildInfo handler.BuildInfo) service.PluginHostInfo {
 	}
 }
 
-func provideCleanupFromLifecycle(lifecycle *AppLifecycle) func() {
+type runtimeWiring struct{}
+
+// provideRuntimeWiring wires cross-service optional dependencies and starts
+// lightweight auxiliary background loops inside the Wire graph so running
+// `wire` never drops post-construction bindings.
+func provideRuntimeWiring(
+	rdb *redis.Client,
+	cfg *config.Config,
+	secretEncryptor service.SecretEncryptor,
+	billingCacheService *service.BillingCacheService,
+	usageService *service.UsageService,
+	emailService *service.EmailService,
+	notificationEmailService *service.NotificationEmailService,
+	balanceNotifyService *service.BalanceNotifyService,
+	authService *service.AuthService,
+	apiKeyService *service.APIKeyService,
+	gatewayService *service.GatewayService,
+	openAIGatewayService *service.OpenAIGatewayService,
+	announcementService *service.AnnouncementService,
+	redeemService *service.RedeemService,
+	paymentService *service.PaymentService,
+	adminService service.AdminService,
+	modelPlazaService *service.ModelPlazaService,
+	subsiteService *service.SubsiteService,
+	subsiteSelfOperatedService *service.SubsiteSelfOperatedService,
+	ticketService *service.TicketService,
+	teamService *service.TeamService,
+	personalAPIKeyService *service.UserPersonalAPIKeyService,
+) *runtimeWiring {
+	if billingCacheService != nil && subsiteSelfOperatedService != nil {
+		billingCacheService.SetSubsiteBonusBalanceLoader(subsiteSelfOperatedService)
+	}
+	if subsiteService != nil {
+		if secretEncryptor != nil {
+			subsiteService.SetSecretEncryptor(secretEncryptor)
+		}
+		if usageService != nil {
+			subsiteService.SetMembershipCacheInvalidator(usageService.InvalidateAllUserMemberships)
+		}
+		if emailService != nil {
+			emailService.SetSubsiteSMTPResolver(subsiteService.ResolveSubsiteSMTPConfig)
+		}
+		if notificationEmailService != nil {
+			notificationEmailService.SetSubsiteUserTenantResolver(subsiteService.ResolveActiveTenantByUserID)
+		}
+		if balanceNotifyService != nil {
+			balanceNotifyService.SetSubsiteUserTenantResolver(subsiteService.ResolveActiveTenantByUserID)
+		}
+		if authService != nil {
+			authService.SetSubsiteService(subsiteService)
+		}
+		if apiKeyService != nil {
+			apiKeyService.SetSubsiteService(subsiteService)
+			apiKeyService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)
+		}
+		if gatewayService != nil {
+			gatewayService.SetSubsiteService(subsiteService)
+			gatewayService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)
+		}
+		if openAIGatewayService != nil {
+			openAIGatewayService.SetSubsiteService(subsiteService)
+			openAIGatewayService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)
+		}
+		if announcementService != nil {
+			announcementService.SetSubsiteService(subsiteService)
+		}
+		if redeemService != nil {
+			redeemService.SetSubsiteService(subsiteService)
+			redeemService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)
+		}
+		if paymentService != nil {
+			paymentService.SetSubsiteService(subsiteService)
+		}
+		if hookable, ok := adminService.(interface {
+			SetSubsiteGroupUpdateHook(service.SubsiteMainGroupUpdateHook)
+		}); ok {
+			hookable.SetSubsiteGroupUpdateHook(subsiteService)
+		}
+		subsiteService.StartCommissionThawLoop()
+	}
+	if ticketService != nil {
+		ticketService.StartOrphanAttachmentCleanupLoop()
+	}
+	if teamService != nil && usageService != nil {
+		teamService.SetMembershipCacheInvalidator(usageService.InvalidateUserMembership)
+	}
+	if catalogHookable, ok := adminService.(interface {
+		SetModelCatalogCacheInvalidator(func(groupID *int64, platform string))
+	}); ok {
+		catalogHookable.SetModelCatalogCacheInvalidator(func(groupID *int64, platform string) {
+			if gatewayService != nil {
+				gatewayService.InvalidateAvailableModelsCache(groupID, platform)
+			}
+			if modelPlazaService != nil {
+				modelPlazaService.InvalidateCache()
+			}
+		})
+	}
+	if personalAPIKeyService != nil {
+		middleware.SetPersonalAPIKeyAuthDeps(personalAPIKeyService, rdb, cfg)
+	}
+	return &runtimeWiring{}
+}
+
+func provideCleanupFromLifecycle(lifecycle *AppLifecycle, _ *runtimeWiring) func() {
 	if lifecycle == nil || lifecycle.Cleanup == nil {
 		return func() {}
 	}

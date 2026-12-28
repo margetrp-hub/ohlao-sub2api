@@ -218,6 +218,7 @@ func ProvideHandlers(
 	subsiteSelfOperatedHandler *SubsiteSelfOperatedHandler,
 	ticketHandler *TicketHandler,
 	teamHandler *TeamHandler,
+	personalAPIKeyHandler *UserPersonalAPIKeyHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
@@ -255,7 +256,21 @@ func ProvideHandlers(
 		SubsiteSelfOperated: subsiteSelfOperatedHandler,
 		Ticket:              ticketHandler,
 		Team:                teamHandler,
+		PersonalAPIKey:      personalAPIKeyHandler,
 	}
+}
+
+// ProvideSubsiteAdminHandler wires email and payment services for subsite admin
+// SMTP tests and order/refund management.
+func ProvideSubsiteAdminHandler(
+	subsiteService *service.SubsiteService,
+	emailService *service.EmailService,
+	paymentService *service.PaymentService,
+) *SubsiteAdminHandler {
+	h := NewSubsiteAdminHandler(subsiteService)
+	h.SetEmailService(emailService)
+	h.SetPaymentService(paymentService)
+	return h
 }
 
 // ProviderSet is the Wire provider set for all handlers
@@ -283,10 +298,11 @@ var ProviderSet = wire.NewSet(
 	NewAsyncImageHandler,
 	ProvideBatchImageHandler,
 	NewSubsiteHandler,
-	NewSubsiteAdminHandler,
+	ProvideSubsiteAdminHandler,
 	NewSubsiteSelfOperatedHandler,
 	NewTicketHandler,
 	NewTeamHandler,
+	NewUserPersonalAPIKeyHandler,
 
 	// Admin handlers
 	admin.NewDashboardHandler,

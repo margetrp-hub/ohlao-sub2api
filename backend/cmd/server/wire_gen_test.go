@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -118,4 +119,83 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		cleanup()
 		cleanup() // idempotent across drain + final cleanup
 	})
+}
+
+func TestProvideRuntimeWiring_MinimalDependenciesNoPanic(t *testing.T) {
+	cfg := &config.Config{}
+	subsiteSvc := service.NewSubsiteService(nil, nil, cfg, nil)
+	selfOpSvc := service.NewSubsiteSelfOperatedService(nil, subsiteSvc, nil, nil)
+
+	require.NotPanics(t, func() {
+		w := provideRuntimeWiring(
+			nil,
+			cfg,
+			nil,
+			service.NewBillingCacheService(nil, nil, nil, nil, nil, nil, cfg, nil),
+			service.NewUsageService(nil, nil, nil, nil),
+			&service.EmailService{},
+			&service.NotificationEmailService{},
+			service.ProvideBalanceNotifyService(nil, nil, nil, nil),
+			&service.AuthService{},
+			&service.APIKeyService{},
+			&service.GatewayService{},
+			&service.OpenAIGatewayService{},
+			&service.AnnouncementService{},
+			&service.RedeemService{},
+			&service.PaymentService{},
+			nil,
+			nil,
+			subsiteSvc,
+			selfOpSvc,
+			&service.TicketService{},
+			&service.TeamService{},
+			nil,
+		)
+		require.NotNil(t, w)
+	})
+}
+
+// TestWireGen_PreservesOHLAORuntimeWiringInvariants prevents future upstream
+// merges or `wire` regenerations from silently dropping post-construction
+// subsite, personal API key, cache-invalidation, and TLS-fingerprint bindings.
+func TestWireGen_PreservesOHLAORuntimeWiringInvariants(t *testing.T) {
+	raw, err := os.ReadFile("wire_gen.go")
+	require.NoError(t, err)
+	src := string(raw)
+
+	required := []string{
+		"repository.ProvideClaudeOAuthClient(",
+		"service.ProvideOAuthService(",
+		"handler.ProvideSubsiteAdminHandler(",
+		"repository.NewUserPersonalAPIKeyRepository(",
+		"service.ProvideUserPersonalAPIKeyService(",
+		"handler.NewUserPersonalAPIKeyHandler(",
+		"provideRuntimeWiring(",
+		"authService.SetSubsiteService(subsiteService)",
+		"paymentService.SetSubsiteService(subsiteService)",
+		"apiKeyService.SetSubsiteService(subsiteService)",
+		"apiKeyService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)",
+		"gatewayService.SetSubsiteService(subsiteService)",
+		"gatewayService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)",
+		"openAIGatewayService.SetSubsiteService(subsiteService)",
+		"openAIGatewayService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)",
+		"announcementService.SetSubsiteService(subsiteService)",
+		"redeemService.SetSubsiteService(subsiteService)",
+		"redeemService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)",
+		"billingCacheService.SetSubsiteBonusBalanceLoader(subsiteSelfOperatedService)",
+		"emailService.SetSubsiteSMTPResolver(subsiteService.ResolveSubsiteSMTPConfig)",
+		"notificationEmailService.SetSubsiteUserTenantResolver(subsiteService.ResolveActiveTenantByUserID)",
+		"balanceNotifyService.SetSubsiteUserTenantResolver(subsiteService.ResolveActiveTenantByUserID)",
+		"subsiteService.SetSecretEncryptor(secretEncryptor)",
+		"subsiteService.SetMembershipCacheInvalidator(usageService.InvalidateAllUserMemberships)",
+		"subsiteService.StartCommissionThawLoop()",
+		"ticketService.StartOrphanAttachmentCleanupLoop()",
+		"teamService.SetMembershipCacheInvalidator(usageService.InvalidateUserMembership)",
+		"SetSubsiteGroupUpdateHook(subsiteService)",
+		"SetModelCatalogCacheInvalidator(",
+		"middleware.SetPersonalAPIKeyAuthDeps(",
+	}
+	for _, needle := range required {
+		require.Contains(t, src, needle, "wire_gen.go is missing required OHLAO runtime wiring: %s", needle)
+	}
 }

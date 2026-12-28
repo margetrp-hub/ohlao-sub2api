@@ -2,6 +2,13 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.21] - 2026-12-28
+
+### 根治 Wire 重新生成覆盖分站与运行期后置注入的 P0 回归
+- **将全部 25 处运行期后置注入正式纳入 Wire Provider 依赖图**：新增 `provideRuntimeWiring`（`backend/cmd/server/wire.go`）、`ProvideClaudeOAuthClient`、`ProvideOAuthService`、`ProvideSubsiteAdminHandler`、`ProvideUserPersonalAPIKeyService` 并在 `ProvideHandlers` 接入 `PersonalAPIKey`，通过 Google Wire 原生生成 `wire_gen.go`，杜绝未来合入上游或运行 `wire` 时再次覆盖丢注入。
+- **全面恢复分站多租户注册、支付、计费、自营、佣金与通知链路**：恢复 `authService` / `paymentService` / `apiKeyService` / `gatewayService` / `openAIGatewayService` / `redeemService` / `announcementService` 的分站与自营服务注入、`subsiteService` 加密器/会员缓存失效/佣金自动解冻循环、独立 SMTP 与分站通知解析、`subsiteAdminHandler` 邮件与支付服务、个人 API 密钥（`uak_*`）路由与鉴权依赖、Claude OAuth TLS 指纹与 `HTTPUpstream`、主站调价与模型目录缓存联动钩子及工单孤儿附件清理循环。
+- **新增 Wire 回归护栏单测**：在 `backend/cmd/server/wire_gen_test.go` 新增 `TestProvideRuntimeWiring_MinimalDependenciesNoPanic` 与 `TestWireGen_PreservesOHLAORuntimeWiringInvariants`，在 CI 中硬性守护全部关键运行期绑定。
+
 ## [v0.2.32-OL.1.20] - 2026-12-26
 
 ### OHLao Craft UI `v1.44.1` 全量升级、液态玻璃调节修复与订单徽章/同心圆角统一

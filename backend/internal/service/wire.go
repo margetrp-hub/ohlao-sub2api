@@ -908,6 +908,7 @@ var ProviderSet = wire.NewSet(
 	ProvideAuthService,
 	NewPasskeyService,
 	NewUserService,
+	ProvideUserPersonalAPIKeyService,
 	NewMCPOAuthService,
 	ProvideAPIKeyService,
 	ProvideAPIKeyAuthCacheInvalidator,
@@ -935,7 +936,7 @@ var ProviderSet = wire.NewSet(
 	ProvideBatchImageCleanupService,
 	ProvideBatchImageWorkerRuntime,
 	wire.Bind(new(AccountRuntimeBlocker), new(*OpenAIGatewayService)),
-	NewOAuthService,
+	ProvideOAuthService,
 	ProvideClaudeResetCreditService,
 	ProvideOpenAIOAuthService,
 	ProvideGrokOAuthService,
@@ -1193,4 +1194,24 @@ func ProvideSubsiteService(
 	svc.SetBillingCacheService(billingCache)
 	svc.StartCacheInvalidationSubscriber(context.Background())
 	return svc
+}
+
+// ProvideOAuthService wires TLSFingerprintProfileService into OAuthService so
+// OAuth exchanges share the same TLS fingerprint policy as inference traffic.
+func ProvideOAuthService(
+	proxyRepo ProxyRepository,
+	oauthClient ClaudeOAuthClient,
+	tlsFPProfileService *TLSFingerprintProfileService,
+) *OAuthService {
+	svc := NewOAuthService(proxyRepo, oauthClient)
+	svc.SetTLSFingerprintProfileService(tlsFPProfileService)
+	return svc
+}
+
+// ProvideUserPersonalAPIKeyService binds UserService as PersonalAPIKeyUserLoader.
+func ProvideUserPersonalAPIKeyService(
+	repo UserPersonalAPIKeyRepository,
+	userService *UserService,
+) *UserPersonalAPIKeyService {
+	return NewUserPersonalAPIKeyService(repo, userService)
 }
