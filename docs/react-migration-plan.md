@@ -28,7 +28,7 @@
 
 | 项 | 现状 |
 |---|---|
-| 仓库与线上基线 | `margetrp-hub/ohlao-sub2api` `v0.2.33-OL.1.0`（已同步上游 `Wei-Shaw/sub2api v0.2.33`，`sjc01` 线上已稳跑） |
+| 仓库与线上基线 | `margetrp-hub/ohlao-sub2api` `v0.2.33-OL.1.0`（已同步上游 `Wei-Shaw/sub2api v0.2.33`，生产环境线上已稳跑） |
 | 后端 | Go 1.27.5、Gin、Ent、Google Wire（25 处 OHLao 运行期注入已收归原生 Provider 并受单测守护）；前端产物通过 `//go:embed all:dist` 嵌入单二进制（`backend/internal/web/embed_on.go`，build tag `embed`） |
 | 现有 Vue 前端 | `frontend/`：Vue `3.5.43` + vue-router `4.6.4` + Pinia `2.1.7` + vue-i18n `11.4.25` + Vite `5.4.21` + Tailwind `3.4.19` + axios `1.23.0` + `reka-ui 2.11.0`，pnpm 10 / Node 24 |
 | 代码规模 | `frontend/src` 共 **439 `.vue`（169,767 LOC）+ 845 `.ts`（146,175 LOC）= 315,942 LOC**；其中非 Admin Vue 文件 **325 个**（含 `ui/pearl/` **121 个文件**） |
@@ -242,7 +242,7 @@ api/transport.ts        ← 唯一 HTTP 出口：baseURL、Bearer、locale/timez
 ## 6. CI / 发布流程（统一通道）
 
 - **PR CI（扩展 `backend-ci.yml`）**：新增 `frontend-react` job（pnpm 10 / Node 24 → `--frozen-lockfile` → `check:i18n` → `check:boundaries` → `lint` → `typecheck` → `vitest` 含契约测试 → `build`），并新增轻量一致性校验（两端 `@ai-design-system/{tokens,styles,effects,stream}` 版本号一致、i18n diff 为空、敏感扫描通过）。
-- **Release（扩展 `release.yml` 与 `Dockerfile`）**：`build-frontend` 顺序执行 Vue → studio/haolema → `frontend-react`（落入 `dist/react/`）→ 统一打入 `frontend-dist` artifact 与 Go embed 二进制；`sjc01` 仍按现有蓝绿双槽流程发布与回滚。
+- **Release（扩展 `release.yml` 与 `Dockerfile`）**：`build-frontend` 顺序执行 Vue → studio/haolema → `frontend-react`（落入 `dist/react/`）→ 统一打入 `frontend-dist` artifact 与 Go embed 二进制；生产环境仍按现有蓝绿双槽流程发布与回滚。
 - **上游同步纪律**：每次同步上游 `Wei-Shaw/sub2api` 时，Vue 侧照常合入 Admin 改动，同时必跑 `frontend-react` 契约测试以捕捉后端 DTO 变动。
 
 ---
@@ -295,5 +295,5 @@ api/transport.ts        ← 唯一 HTTP 出口：baseURL、Bearer、locale/timez
 ## 10. 待用户确认（收敛为 3 项）
 
 1. **终态边界确认**：是否正式锁定「**Phase A 迁 C 端全量到 React 19，Admin 长期保留 Vue 3 共存**」（不强行重写 Admin 以保上游低成本同步）？
-2. **立即启动项确认**：是否按 §3.4 的 **P0-1 ~ P0-5**（共 5 项，预计 1–2 个聚焦迭代）先在 `g:\wiki\lab\repos\design-assets` 补齐 `@ai-design-system/react` 并出包？还是同时把 **P1-1 ~ P1-3**（`UiTabs`、4 个布局/动效原语、`UiAppearancePicker`）一并补完？
+2. **立即启动项确认**：是否按 §3.4 的 **P0-1 ~ P0-5**（共 5 项，预计 1–2 个聚焦迭代）先在 `design-assets` 仓库补齐 `@ai-design-system/react` 并出包？还是同时把 **P1-1 ~ P1-3**（`UiTabs`、4 个布局/动效原语、`UiAppearancePicker`）一并补完？
 3. **切换表载体偏好**：灰度开关 `FRONTEND_REACT_ROUTES` 先用环境变量/YAML（零后端 DB 改动、最简单），还是同步在 Admin 设置加可视化开关（热切换无需重启容器）？
