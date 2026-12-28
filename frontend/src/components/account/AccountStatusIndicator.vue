@@ -6,11 +6,10 @@
           v-if="hasError"
           variant="dot"
           tone="danger"
-          class="badge-danger"
           data-testid="account-status-error-badge"
         >{{ t('admin.accounts.status.error') }}</UiBadge>
-        <UiBadge v-if="isRateLimited" variant="dot" tone="warning" class="badge-warning">{{ t('admin.accounts.status.rateLimited') }}</UiBadge>
-        <UiBadge v-if="isOverloaded" variant="dot" tone="danger" class="badge-danger">{{ t('admin.accounts.status.overloaded') }}</UiBadge>
+        <UiBadge v-if="isRateLimited" variant="dot" tone="warning">{{ t('admin.accounts.status.rateLimited') }}</UiBadge>
+        <UiBadge v-if="isOverloaded" variant="dot" tone="danger">{{ t('admin.accounts.status.overloaded') }}</UiBadge>
         <button
           v-if="isTempUnschedulable"
           type="button"
@@ -29,9 +28,9 @@
         :title="t('admin.accounts.status.viewTempUnschedDetails')"
         @click="handleTempUnschedClick"
       >
-        <UiBadge variant="dot" :tone="statusTone" :class="statusClass">{{ statusText }}</UiBadge>
+        <UiBadge variant="dot" :tone="statusTone">{{ statusText }}</UiBadge>
       </button>
-      <UiBadge v-else variant="dot" :tone="statusTone" :class="statusClass">{{ statusText }}</UiBadge>
+      <UiBadge v-else variant="dot" :tone="statusTone">{{ statusText }}</UiBadge>
     <!-- Error Info Indicator -->
     <HelpTooltip v-if="hasError && account.error_message" class="!ml-0" width-class="w-72">
       <template #trigger>
@@ -308,26 +307,6 @@ const statusTone = computed<'neutral' | 'success' | 'warning' | 'danger'>(() => 
   if (isQuotaExceeded.value) return 'warning'
   if (!props.account.schedulable) return 'neutral'
   return 'success'
-})
-
-// Computed: status badge class (kept for semantic selector hooks)
-const statusClass = computed(() => {
-  if (hasError.value) {
-    return 'badge-danger'
-  }
-  if (isTempUnschedulable.value) {
-    return 'badge-warning'
-  }
-  if (props.account.status !== 'active') {
-    return props.account.status === 'error' ? 'badge-danger' : 'badge-gray'
-  }
-  if (isQuotaExceeded.value) {
-    return 'badge-warning'
-  }
-  if (!props.account.schedulable) {
-    return 'badge-gray'
-  }
-  return 'badge-success'
 })
 
 // Computed: status text

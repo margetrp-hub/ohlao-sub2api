@@ -418,8 +418,8 @@ onMounted(async () => {
   border: var(--sh-border-width) solid var(--sh-border);
   border-radius: var(--sh-radius-panel);
   background: color-mix(in srgb, var(--sh-surface) 88%, transparent);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   box-shadow: 0 8px 28px -18px color-mix(in srgb, var(--sh-text) 18%, transparent);
 }
 

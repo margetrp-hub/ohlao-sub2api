@@ -1282,7 +1282,7 @@ a.unified-track-item:hover{text-decoration:underline}
 .timeline-bar.health-unknown{background:#6592c4;opacity:.55}
 
 /* 真身验钞机弹窗 */
-.verify-modal-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:18px;background:rgba(2,6,23,.65);backdrop-filter:blur(8px)}
+.verify-modal-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:18px;background:rgba(2,6,23,.65);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .verify-modal-card{width:min(100%,520px);border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);box-shadow:0 24px 60px -22px rgba(0,0,0,.55);overflow:hidden}
 .verify-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--border)}
 .verify-modal-eyebrow{margin:0;font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--accent)}

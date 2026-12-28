@@ -688,8 +688,8 @@ function onPaletteKeydown(event: KeyboardEvent) {
   inset: 0;
   z-index: 220;
   background: color-mix(in oklab, var(--overlay, rgba(9, 13, 24, 0.72)) 88%, transparent);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   animation: pearl-soft-enter 160ms ease-out;
 }
 .pearl-cmd-dialog {

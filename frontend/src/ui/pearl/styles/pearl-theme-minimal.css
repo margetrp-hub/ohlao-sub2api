@@ -103,7 +103,7 @@
   :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-header {
     border-top: 2px solid var(--accent);
     background: var(--surface);
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none;backdrop-filter: none;
   }
   :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-breadcrumb {
     font-family: var(--font-mono);
@@ -271,7 +271,7 @@
   }
   :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-header {
     background: var(--canvas);
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none;backdrop-filter: none;
     box-shadow: none;
   }
   /* Keep unified 1680px full workspace width across Swiss Minimal so wide screens never have empty side gutters. */

@@ -66,6 +66,9 @@ function handleResetAppearance() {
     modePref: pearlModePreference.value,
     palette: pearlPalette.value,
     design: pearlDesign.value,
+    pack: pearlPack.value,
+    glassVariant: pearlGlassVariant.value,
+    transparency: pearlTransparency.value,
     fontSize: pearlFontSize.value,
     density: pearlDensity.value,
     decoration: pearlDecoration.value,
@@ -81,6 +84,8 @@ function handleResetAppearance() {
         setPearlModePreference(prev.modePref)
         setPearlPalette(prev.palette)
         setPearlDesign(prev.design)
+        setPearlGlassVariant(prev.glassVariant)
+        setPearlTransparency(prev.transparency)
         setPearlFontSize(prev.fontSize)
         setPearlDensity(prev.density)
         setPearlDecoration(prev.decoration)

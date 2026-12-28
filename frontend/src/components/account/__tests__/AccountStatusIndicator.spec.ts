@@ -134,7 +134,7 @@ describe('AccountStatusIndicator', () => {
       }
     })
 
-    expect(wrapper.find('.badge-warning').text()).toBe('admin.accounts.status.rateLimited')
+    expect(wrapper.find('.ui-badge[data-tone="warning"]').text()).toBe('admin.accounts.status.rateLimited')
     expect(wrapper.text()).toContain('admin.accounts.status.rateLimitedAutoResume')
     expect(wrapper.find('[data-testid="account-status-temp-unsched-badge"]').exists()).toBe(true)
   })
@@ -158,7 +158,7 @@ describe('AccountStatusIndicator', () => {
       }
     })
 
-    expect(wrapper.find('.badge-warning').text()).toBe('admin.accounts.status.rateLimited')
+    expect(wrapper.find('.ui-badge[data-tone="warning"]').text()).toBe('admin.accounts.status.rateLimited')
     expect(wrapper.find('[data-testid="account-status-error-badge"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="account-status-error-badge"]').text()).toBe('admin.accounts.status.error')
   })
@@ -285,7 +285,7 @@ describe('AccountStatusIndicator', () => {
       global: { stubs: { Icon: true } }
     })
     const summary = wrapper.get('.account-status-summary')
-    expect(summary.get('.badge-warning').text()).toBe('admin.accounts.status.rateLimited')
+    expect(summary.get('.ui-badge[data-tone="warning"]').text()).toBe('admin.accounts.status.rateLimited')
     expect(summary.text()).toContain('429')
     expect(summary.text()).not.toContain('admin.accounts.status.rateLimitedAutoResume')
     expect(wrapper.get('.account-status-recovery').text()).toBe('admin.accounts.status.rateLimitedAutoResume')

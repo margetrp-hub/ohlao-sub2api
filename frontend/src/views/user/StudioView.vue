@@ -358,7 +358,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);backdrop-filter: blur(8px);
   color: var(--text);
   cursor: pointer;
   text-decoration: none;

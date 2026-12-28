@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   border: 1px solid rgba(0, 255, 65, 0.52);
   background: rgba(2, 14, 6, 0.92);
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);backdrop-filter: blur(10px);
   box-shadow: 0 0 24px rgba(0, 255, 65, 0.24);
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: 11.5px;
@@ -390,8 +390,8 @@ html.matrix-geek-mode .channel-status-cards-page .pearl-telemetry-panel,
 html.matrix-geek-mode .channel-status-cards-page .monitor-history-legend {
   background: rgba(2, 13, 6, 0.84) !important;
   border-color: rgba(0, 255, 65, 0.3) !important;
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   box-shadow: 0 0 24px -12px rgba(0, 255, 65, 0.22), inset 0 1px 0 rgba(0, 255, 65, 0.1) !important;
 }
 

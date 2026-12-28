@@ -138,7 +138,7 @@
 }
 :root[data-ui-theme='pearl'] .pearl-checkout-tabs[data-pearl-segment] { --segment-inset: 4px; }
 :root[data-ui-theme='pearl'] .pearl-profile-quicknav[data-pearl-segment] { --segment-inset: 4px; }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) :is(.pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .chart-modes, .period-switch, .usage-detail-tabs, .distribution-source, .pearl-header-tabs)[data-pearl-segment] { --segment-radius: 999px; }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) :is(.pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .chart-modes, .period-switch, .usage-detail-tabs, .distribution-source, .pearl-header-tabs)[data-pearl-segment] { --segment-radius: var(--radius-control-inner, 8px); }
 :root[data-ui-theme='pearl'] .distribution-source[data-pearl-segment] {
   --segment-inset: 0px;
   --segment-fill: var(--accent-soft);
@@ -151,22 +151,22 @@
   --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-usage-surface .usage-detail-tabs button {
-  border-radius: 999px;
+  border-radius: var(--radius-control-inner, 8px);
 }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) {
-  --segment-fill: var(--lg-cta-bg);
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) {
+  --segment-fill: var(--accent);
   --segment-stroke: transparent;
 }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
-  --segment-fill: var(--lg-pill-active-bg);
-  --segment-stroke: var(--lg-pill-active-border);
-  --segment-radius: var(--radius-control-inner, 999px);
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
+  --segment-fill: var(--ios-glass-strong, var(--surface));
+  --segment-stroke: var(--ios-border, var(--border));
+  --segment-radius: var(--radius-control-inner, 8px);
 }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .usage-detail-tabs[data-pearl-segment] { --segment-inset: 3px; }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .period-switch[data-pearl-segment] {
-  --segment-fill: var(--wallet-button-bg);
-  --segment-radius: 999px;
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .usage-detail-tabs[data-pearl-segment] { --segment-inset: 3px; }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .period-switch[data-pearl-segment] {
+  --segment-fill: var(--wallet-button-bg, var(--ios-glass-strong));
+  --segment-radius: var(--radius-control-inner, 8px);
 }
 
 /* Align design-assets UiAppearancePicker cleanly inside PearlPopover */

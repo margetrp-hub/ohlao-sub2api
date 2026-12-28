@@ -297,6 +297,7 @@ export function resolvePearlGlassVariant(value?: string | null): PearlGlassVaria
 }
 
 export function resolvePearlTransparency(value?: unknown): number {
+  if (value === null || value === undefined || value === '') return 86
   const n = Number(value)
   if (!Number.isFinite(n)) return 86
   return Math.max(0, Math.min(100, Math.round(n)))
@@ -633,7 +634,7 @@ export function resetPearlAppearance() {
   pearlDark.value = defaultDark
   pearlDensity.value = 'comfortable'
   pearlGlassVariant.value = 'clear'
-  pearlTransparency.value = 56
+  pearlTransparency.value = 86
   pearlDecoration.value = defaultDecoration
   pearlFont.value = 'geist'
   save('ohlao:pearl:palette', defaultPalette)

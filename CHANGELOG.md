@@ -2,6 +2,13 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.22] - 2026-12-28
+
+### OHLao Craft UI `v1.44.2` 同步、暗色黑曜石棱边 L1 流光、全链路液态玻璃与微缩侧栏版本号
+- **恢复暗色黑曜石棱边冷蓝 L1 常驻流光 & 同心圆角对齐**：升级 5 个 `@ai-design-system/*@1.44.2` 依赖包（移除模糊外溢 `:after` 雾晕并修复 `UiCraftCard` 悬停内抠蒙版），同步将 `API 接入地址` `.workspace-quickbar-glow` 与 `.workspace-quickbar` 统一到 `var(--radius-panel)` 并保留冷蓝常驻流光束。
+- **全链路液态玻璃 `0%–100%` 与硬编码清零**：消除 `--ios-glass-card` / `--ios-glass-strong` 双重不透明下限与 `rgba(255,255,255,0.36)` 乳白高光罩，接通全站 19 处 `UiCraftCard`、`<PearlDataTable>` 与弹窗/下拉浮层透明玻璃，修复全仓 `backdrop-filter` 前缀顺序、重置透明度 `56 → 86` 跳变、撤销未恢复玻璃参数及 `frost-gold` 侧栏渐变接缝。
+- **侧栏版本号微缩与旧样式徽章/分段圆角收口**：收紧 `.pearl-brand-version` 为极细 `9.5px / 16px` 微型标并与品牌文字左齐平；修复液态玻璃分段条 `999px` 与圆角框冲突、无效 `--lg-*` 变量、`.badge` 圆角硬编码、`AccountStatusIndicator` 冲突旧类以及排行/模型广场无条件裁切。
+
 ## [v0.2.32-OL.1.21] - 2026-12-28
 
 ### 根治 Wire 重新生成覆盖分站与运行期后置注入的 P0 回归

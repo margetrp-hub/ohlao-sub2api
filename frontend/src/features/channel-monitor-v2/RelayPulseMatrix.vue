@@ -553,7 +553,7 @@ function formatBucketRange(value: string) {
 }
 .matrix-header {
   background: color-mix(in srgb, var(--surface-soft) 94%, transparent) !important;
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
   padding-inline: 6px;
 }
@@ -657,7 +657,7 @@ function formatBucketRange(value: string) {
   border-radius: 12px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);backdrop-filter: blur(14px);
   color: var(--text);
   padding: 8px 11px;
   box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.24);
