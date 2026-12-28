@@ -47,7 +47,7 @@
    - **六档累计消费会员折扣**（在请求受理与异步结算阶段完整保留折扣快照，侧栏直接展示专属等级徽章）、**分组级 UltraFast 倍率策略**、**模型广场实时比价**、**渠道健康监控 V2**，以及收编进「活动中心」的每日签到、积分兑换与外部账号绑定。
 
 6. **内置纯 Go `AI 创作台` 与 `OH! 薅乐马`（分站感知 & 主题联动）**
-   - 单文件二进制内嵌 **[`image-agent-studio`](https://github.com/margetrp-hub/image-agent-studio)**（纯 Go `/studio-api` 进程内网关传输，可选锁定个人供应商）与 **[`sub2api-horse-arena`](https://github.com/margetrp-hub/sub2api-horse-arena)**（消费返积分、预算守门幸运转盘、分站级平台授权与站长开关）。
+   - 单文件二进制内嵌 **[`image-agent-studio`](https://github.com/margetrp-hub/image-agent-studio)**（纯 Go `/studio-api` 进程内网关传输，可选锁定个人供应商）与 **[`oh-haolema`](https://github.com/margetrp-hub/oh-haolema)**（消费返积分、预算守门幸运转盘、分站级平台授权与站长开关）。
    - 嵌入态均已去除重复品牌头、主题/语言开关与退出按钮，首帧即实时同步宿主 4 套结构主题的计算 CSS 变量；「AI 创作台」支持同源 `auth_token` 自动换取 `/studio-api/auth/embedded` 会话（刷新与全屏 `↗` 不回跳登录页），「薅乐马」积分入口直跳宿主「每日签到」Tab。
 
 7. **网关安全、缓存与快捷接入增强**
