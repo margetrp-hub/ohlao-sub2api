@@ -179,4 +179,71 @@ describe('PearlHeader workspace slot docking', () => {
     expect(wrapper.get('.resource-heading h1').text()).toBe('代理网络')
     expect(wrapper.find('.resource-actions [data-testid="inline-refresh"]').exists()).toBe(true)
   })
+
+  it('auto-undocks page actions below 1120px and collapses secondary header tools into more popover at <=640px (Plan A)', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = await createTestRouter('/keys')
+    const controller = createWorkspaceHeaderController()
+
+    const Host = defineComponent({
+      setup() {
+        provide(workspaceHeaderKey, controller)
+        return () => h('div', [
+          h(PearlHeader),
+          h('main', [
+            h('div', {
+              class: 'pearl-header-page-actions pearl-page-command-bar ui-page-command-bar',
+              ref: (el) => controller.setSubbarTarget(el as HTMLElement | null),
+            }),
+            h(PearlKeysLayout, { title: 'API 密钥', count: 4 }, {
+              actions: () => h('button', { class: 'btn btn-primary', 'data-testid': 'create-key' }, '创建密钥'),
+              filters: () => h('div'),
+              table: () => h('div'),
+            }),
+          ]),
+        ])
+      },
+    })
+
+    wrapper = mount(Host, {
+      global: {
+        plugins: [pinia, router, createI18n({ legacy: false, locale: 'zh-CN' })],
+      },
+    })
+    await flushPromises()
+
+    // Desktop (>1120px): docked inline inside PearlHeader
+    controller.setContentWidth(1360)
+    await flushPromises()
+    expect(wrapper.get('header.pearl-header').classes()).toContain('has-page-actions')
+    expect(wrapper.find('header.pearl-header .pearl-header-page-actions [data-testid="create-key"]').exists()).toBe(true)
+    expect(wrapper.find('main .pearl-page-command-bar [data-testid="create-key"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pearl-header-more-trigger"]').exists()).toBe(false)
+
+    // Medium split-screen (641-1120px): actions undock to non-sticky command bar while header stays 1-row
+    controller.setContentWidth(960)
+    await flushPromises()
+    expect(wrapper.get('header.pearl-header').classes()).not.toContain('has-page-actions')
+    expect(wrapper.find('header.pearl-header .pearl-header-page-actions [data-testid="create-key"]').exists()).toBe(false)
+    expect(wrapper.find('main .pearl-page-command-bar [data-testid="create-key"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pearl-header-more-trigger"]').exists()).toBe(false)
+
+    // Narrow / Mobile (<=640px): Plan A compact 1-row topbar with More trigger, actions in page command bar
+    controller.setContentWidth(480)
+    await flushPromises()
+    expect(wrapper.get('header.pearl-header').classes()).toContain('is-compact-header')
+    expect(wrapper.find('[data-testid="pearl-header-more-trigger"]').exists()).toBe(true)
+    expect(wrapper.find('header.pearl-header .stub-weather').exists()).toBe(false)
+    expect(wrapper.find('header.pearl-header .stub-appearance').exists()).toBe(false)
+    expect(wrapper.find('main .pearl-page-command-bar [data-testid="create-key"]').exists()).toBe(true)
+
+    // Restore to desktop (>1120px): seamlessly re-docks into 1-row desktop topbar
+    controller.setContentWidth(1280)
+    await flushPromises()
+    expect(wrapper.get('header.pearl-header').classes()).toContain('has-page-actions')
+    expect(wrapper.get('header.pearl-header').classes()).not.toContain('is-compact-header')
+    expect(wrapper.find('header.pearl-header .pearl-header-page-actions [data-testid="create-key"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pearl-header-more-trigger"]').exists()).toBe(false)
+  })
 })

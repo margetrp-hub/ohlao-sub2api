@@ -2,8 +2,10 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { PanelLeftOpen, PanelLeftClose, Search } from '@lucide/vue'
+import { MoreHorizontal, PanelLeftOpen, PanelLeftClose, Search } from '@lucide/vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
+import { useAnnouncementStore } from '@/stores/announcements'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { resolveRouteMetaKeys } from '@/router/title'
@@ -19,11 +21,14 @@ const emit = defineEmits<{ 'open-command': [] }>()
 const app = useAppStore()
 const auth = useAuthStore()
 const adminSettings = useAdminSettingsStore()
+const announcementStore = useAnnouncementStore()
 const route = useRoute()
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const isApplePlatform = typeof navigator !== 'undefined' && /(Mac|iPhone|iPad|iPod)/i.test(navigator.platform || navigator.userAgent || '')
 const cmdShortcutLabel = isApplePlatform ? '⌘K' : 'Ctrl+K'
+const moreOpen = ref(false)
+watch(() => route.fullPath, () => { moreOpen.value = false })
 
 const workspaceHeader = inject(workspaceHeaderKey, null)
 const actionsEl = ref<HTMLElement | null>(null)
@@ -36,7 +41,27 @@ onBeforeUnmount(() => {
 
 const pageMeta = computed(() => workspaceHeader?.pageMeta.value ?? null)
 const isPageDocked = computed(() => Boolean(pageMeta.value))
+const isUndockedActions = computed(() => Boolean(workspaceHeader?.isUndockedBar.value))
+const isCompactHeader = computed(() => Boolean(workspaceHeader?.isCompactHeader.value))
 const hasPageActions = computed(() => Boolean(pageMeta.value?.hasActions))
+const hasInlinePageActions = computed(() => hasPageActions.value && !isUndockedActions.value)
+const unreadAnnouncements = computed(() => announcementStore.unreadCount ?? 0)
+
+watch(isCompactHeader, (compact) => {
+  if (!compact) moreOpen.value = false
+})
+
+function onMoreInteractOutside(event: Event) {
+  const detail = (event as CustomEvent<{ originalEvent?: Event }>).detail
+  const target = (detail?.originalEvent?.target ?? event.target) as HTMLElement | null
+  if (
+    target?.closest(
+      '.pearl-popover, .pearl-weather-popover, .pearl-ann-popover, .pearl-appearance-popover, .ui-ap-panel, [data-reka-popper-content-wrapper]',
+    )
+  ) {
+    event.preventDefault()
+  }
+}
 
 const routeTitle = computed(() => {
   if (route.name === 'CustomPage' && typeof route.params.id === 'string') {
@@ -71,7 +96,10 @@ const breadcrumbCount = computed<string | null>(() => {
 </script>
 
 <template>
-  <header class="pearl-header" :class="{ 'has-page-actions': hasPageActions }">
+  <header
+    class="pearl-header"
+    :class="{ 'has-page-actions': hasInlinePageActions, 'is-compact-header': isCompactHeader }"
+  >
     <div class="pearl-header-context">
       <PearlTooltip :text="app.sidebarCollapsed ? (isZh ? '展开导航' : 'Expand sidebar') : (isZh ? '收起导航' : 'Collapse sidebar')" side="bottom">
         <button class="pearl-icon-button pearl-desktop-toggle" :aria-label="app.sidebarCollapsed ? (isZh ? '展开导航' : 'Expand sidebar') : (isZh ? '收起导航' : 'Collapse sidebar')" @click="app.toggleSidebar()">
@@ -86,7 +114,7 @@ const breadcrumbCount = computed<string | null>(() => {
         <component :is="isPageDocked ? 'h1' : 'span'" class="pearl-breadcrumb-title">{{ breadcrumbTitle }}</component>
         <span v-if="breadcrumbCount !== null" class="pearl-breadcrumb-count">{{ breadcrumbCount }}</span>
       </nav>
-      <PearlWeatherBadge :compact="hasPageActions" />
+      <PearlWeatherBadge v-if="!isCompactHeader" :compact="hasInlinePageActions" />
     </div>
     <div ref="actionsEl" class="pearl-header-page-actions" />
     <div class="pearl-header-tools">
@@ -101,9 +129,46 @@ const breadcrumbCount = computed<string | null>(() => {
         <span class="pearl-header-cmd-label">{{ isZh ? '快捷命令' : 'Commands' }}</span>
         <kbd>{{ cmdShortcutLabel }}</kbd>
       </button>
-      <PearlAnnouncementCenter v-if="auth.user" class="pearl-header-announcements" />
-      <PearlAppearance class="pearl-header-appearance" />
+      <template v-if="!isCompactHeader">
+        <PearlAnnouncementCenter v-if="auth.user" class="pearl-header-announcements" />
+        <PearlAppearance class="pearl-header-appearance" />
+      </template>
       <PearlAccountOverview v-if="auth.user" class="pearl-header-balance" />
+      <PopoverRoot v-if="isCompactHeader" v-model:open="moreOpen">
+        <PopoverTrigger
+          type="button"
+          class="pearl-icon-button pearl-header-more-trigger"
+          data-testid="pearl-header-more-trigger"
+          :aria-label="isZh ? '更多顶栏工具' : 'More header tools'"
+          :title="isZh ? '更多工具' : 'More tools'"
+        >
+          <MoreHorizontal :size="17" aria-hidden="true" />
+          <span v-if="unreadAnnouncements > 0" class="pearl-header-more-dot" aria-hidden="true" />
+        </PopoverTrigger>
+        <PopoverPortal>
+          <PopoverContent
+            class="pearl-ui pearl-popover pearl-header-more-popover"
+            align="end"
+            :side-offset="8"
+            :collision-padding="12"
+            :aria-label="isZh ? '系统状态与外观工具' : 'Status and appearance tools'"
+            @interact-outside="onMoreInteractOutside"
+          >
+            <div class="pearl-header-more-row">
+              <span class="pearl-header-more-label">{{ isZh ? '系统状态' : 'Status' }}</span>
+              <PearlWeatherBadge compact />
+            </div>
+            <div v-if="auth.user" class="pearl-header-more-row">
+              <span class="pearl-header-more-label">{{ isZh ? '公告通知' : 'Notices' }}</span>
+              <PearlAnnouncementCenter class="pearl-header-announcements" />
+            </div>
+            <div class="pearl-header-more-row">
+              <span class="pearl-header-more-label">{{ isZh ? '外观主题' : 'Appearance' }}</span>
+              <PearlAppearance compact />
+            </div>
+          </PopoverContent>
+        </PopoverPortal>
+      </PopoverRoot>
     </div>
   </header>
 </template>
@@ -146,36 +211,37 @@ const breadcrumbCount = computed<string | null>(() => {
   font-size: 10.5px;
   font-weight: 550;
 }
+.pearl-header-more-trigger {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+.pearl-header-more-trigger:hover,
+.pearl-header-more-trigger[data-state='open'] {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--surface);
+}
+.pearl-header-more-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
 @container pearl-content (max-width: 860px) {
-  .pearl-header-cmd-capsule { height: 32px; min-width: 32px; padding: 0 8px; justify-content: center; }
+  .pearl-header-cmd-capsule { height: 32px; min-width: 32px; width: 32px; padding: 0; justify-content: center; }
   .pearl-header-cmd-capsule kbd, .pearl-header-cmd-label { display: none; }
 }
-@container pearl-content (max-width: 640px) {
-  .pearl-header-cmd-capsule {
-    flex: 1 1 auto;
-    min-width: 0;
-    justify-content: flex-start;
-    padding: 0 11px;
-    gap: 7px;
-  }
-  .pearl-header-cmd-label { display: inline; overflow: hidden; text-overflow: ellipsis; }
-}
 @media (max-width: 900px) {
-  .pearl-header-cmd-label {
-    display: none;
-  }
-}
-@container pearl-content (max-width: 640px) {
-  .pearl-header-cmd-label {
-    display: inline;
-  }
-}
-@container pearl-content (max-width: 440px) {
-  .pearl-header-cmd-capsule {
-    justify-content: center;
-    padding: 0 10px;
-  }
-  .pearl-header-cmd-label {
+  .pearl-header-cmd-label,
+  .pearl-header-cmd-capsule kbd {
     display: none;
   }
 }

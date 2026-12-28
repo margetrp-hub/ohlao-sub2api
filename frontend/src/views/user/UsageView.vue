@@ -43,6 +43,7 @@
             :options="usageTabOptions"
             :label="t('usage.title')"
             size="sm"
+            block="responsive"
             @update:model-value="onUsageTabChange"
           />
           <div ref="usageIpGeoTargetRef" class="flex items-center empty:hidden" />

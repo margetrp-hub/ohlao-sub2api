@@ -263,6 +263,7 @@ export function DocsPage() {
               <div>
                 <UiSegmentedControl
                   size="sm"
+                  block="responsive"
                   label={isZh ? '客户端类型' : 'Client mode'}
                   options={clientModeOptions}
                   value={clientMode}

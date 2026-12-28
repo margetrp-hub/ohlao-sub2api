@@ -5,7 +5,7 @@
     <div ref="contentRef" class="pearl-content">
       <PearlHeader @open-command="openCommandPalette" />
       <PearlOfflineBanner />
-      <main ref="mainRef" id="main-content" class="pearl-main" :data-workspace-page="route.name" :data-page-family="pageFamily"><slot /></main>
+      <main ref="mainRef" id="main-content" class="pearl-main" :data-workspace-page="route.name" :data-page-family="pageFamily"><div ref="subbarActionsEl" class="pearl-header-page-actions pearl-page-command-bar ui-page-command-bar" /><slot /></main>
     </div>
     <PearlCommandPalette v-if="commandPaletteMounted" v-model:open="commandOpen" />
     <PearlShortcutsModal v-if="shortcutsMounted" v-model:open="shortcutsOpen" />
@@ -33,7 +33,7 @@
 </template>
 <script setup lang="ts">
 import '@/styles/onboarding.css'
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
@@ -59,7 +59,9 @@ const router = useRouter()
 const shellRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
 const mainRef = ref<HTMLElement | null>(null)
+const subbarActionsEl = ref<HTMLElement | null>(null)
 const scrollPauseCleanups: Array<() => void> = []
+let contentResizeObserver: ResizeObserver | null = null
 const commandPaletteMounted = ref(false)
 const commandOpen = ref(false)
 const shortcutsMounted = ref(false)
@@ -154,8 +156,12 @@ useUiTheme()
 usePearlCraftEffects(shellRef)
 const pageFamily = computed(() => pageFamilyFor(String(route.name || '')))
 const { replayTour } = useOnboardingTour({ storageKey: authStore.isAdmin ? 'admin_guide' : 'user_guide', autoStart: true })
+const workspaceHeaderController = createWorkspaceHeaderController()
 provide(workspaceShellKey, { replayTour })
-provide(workspaceHeaderKey, createWorkspaceHeaderController())
+provide(workspaceHeaderKey, workspaceHeaderController)
+watch(subbarActionsEl, (el) => {
+  workspaceHeaderController.setSubbarTarget(el)
+}, { immediate: true })
 const onboardingStore = useOnboardingStore()
 function openCommandPalette() {
   commandPaletteMounted.value = true
@@ -186,6 +192,25 @@ const { pendingChord } = useGlobalShortcuts({
 })
 onMounted(() => {
   onboardingStore.setReplayCallback(replayTour)
+  if (contentRef.value) {
+    const syncContentWidth = () => {
+      const rectWidth = contentRef.value?.getBoundingClientRect().width ?? 0
+      const fallbackWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+      workspaceHeaderController.setContentWidth(rectWidth > 0 ? rectWidth : fallbackWidth)
+    }
+    syncContentWidth()
+    if (typeof ResizeObserver === 'function') {
+      contentResizeObserver = new ResizeObserver((entries) => {
+        const entryWidth = entries[0]?.contentRect?.width ?? 0
+        if (entryWidth > 0) {
+          workspaceHeaderController.setContentWidth(entryWidth)
+        } else {
+          syncContentWidth()
+        }
+      })
+      contentResizeObserver.observe(contentRef.value)
+    }
+  }
   const scrollTargets = [
     contentRef.value,
     mainRef.value,
@@ -198,6 +223,9 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => {
+  contentResizeObserver?.disconnect()
+  contentResizeObserver = null
+  workspaceHeaderController.setSubbarTarget(null)
   for (const stop of scrollPauseCleanups.splice(0)) {
     stop()
   }

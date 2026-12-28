@@ -157,6 +157,9 @@
   --segment-fill: var(--accent);
   --segment-stroke: transparent;
 }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment][data-indicator-ready='true']:not([data-multiline]):is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) > :is(button, .tab):is([aria-pressed='true'], [aria-selected='true'], [data-active='true'], .tab-active) {
+  color: var(--on-accent, #ffffff);
+}
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
   --segment-fill: var(--ios-glass-strong, var(--surface));
   --segment-stroke: var(--ios-border, var(--border));

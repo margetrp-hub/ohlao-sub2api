@@ -365,5 +365,9 @@ describe('Pearl interactive appearance transitions', () => {
     ]) {
       expect(readView(file)).toContain('rounded-[var(--radius-control,')
     }
+
+    // 5. Liquid Glass solid-accent segment thumb must pair with --on-accent ink (prevents blue-on-blue invisible active text)
+    const densityCss = readPearl('styles/pearl-density-effects.css')
+    expect(densityCss).toContain('color: var(--on-accent, #ffffff);')
   })
 })

@@ -123,6 +123,7 @@ export function ModelPlazaPage() {
           </div>
           <UiSegmentedControl
             size="sm"
+            block="responsive"
             label={t('modelPlaza.filters.all')}
             options={platformOptions}
             value={platform}

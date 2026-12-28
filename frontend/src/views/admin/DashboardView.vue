@@ -69,7 +69,7 @@
                   </button>
                 </div>
               </div>
-              <div class="pearl-user-trend-stage flex min-h-[260px] flex-1 flex-col justify-center">
+              <div class="pearl-user-trend-stage flex min-h-[260px] min-w-0 flex-1 flex-col justify-center">
                 <div v-if="userTrendLoading" class="flex h-full items-center justify-center">
                   <LoadingSpinner size="md" />
                 </div>

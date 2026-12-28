@@ -5,6 +5,7 @@
         :model-value="activeTab"
         :options="segmentedTabs"
         :label="t('nav.activityCenter')"
+        block="responsive"
         class="pearl-activity-segmented"
         @update:model-value="selectTab(String($event) as ActivityTab)"
       />
