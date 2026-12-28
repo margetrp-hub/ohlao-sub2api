@@ -369,5 +369,14 @@ describe('Pearl interactive appearance transitions', () => {
     // 5. Liquid Glass solid-accent segment thumb must pair with --on-accent ink (prevents blue-on-blue invisible active text)
     const densityCss = readPearl('styles/pearl-density-effects.css')
     expect(densityCss).toContain('color: var(--on-accent, #ffffff);')
+
+    // 6. Unified theme-adaptive secondary buttons across Accounts & Ops Monitor + circular BackToTop kinetic ring
+    expect(surfacesCss).toContain('.po-button:not(.po-primary)')
+    expect(surfacesCss).toContain('.po-icon-button')
+    const backToTop = readFileSync(resolve(__dirname, '../../../components/common/BackToTopButton.vue'), 'utf8')
+    expect(backToTop).toContain('data-ui-shape="circle"')
+    expect(backToTop).toContain('border-radius: 9999px !important')
+    expect(backToTop).toContain('is-relay')
+    expect(backToTop).toContain('is-launching')
   })
 })

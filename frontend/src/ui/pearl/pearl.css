@@ -197,7 +197,7 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-header-page-actions .po-actions { display: inline-flex; align-items: center; gap: 6px; }
 .pearl-header-page-actions .po-button,
 .pearl-header-page-actions .po-icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 500; white-space: nowrap; }
-.pearl-header-page-actions .po-icon-button { width: 30px; padding: 0; color: var(--muted); }
+.pearl-header-page-actions .po-icon-button { width: 30px; padding: 0; color: var(--text); }
 .pearl-header-page-actions .po-button:hover,
 .pearl-header-page-actions .po-icon-button:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); color: var(--accent); background: var(--surface-soft); }
 .pearl-header-page-actions .usage-command-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }

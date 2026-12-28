@@ -221,6 +221,12 @@
   backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
   box-shadow: var(--panel-shadow);
 }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-back-to-top {
+  background: var(--ios-glass-sheen), var(--ios-glass-strong);
+  -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  border-color: var(--ios-border);
+}
 @media (prefers-reduced-transparency: reduce) {
   :root[data-ui-theme='pearl']:not([data-ui-force-glass='true']):is([data-ui-design='ios'], [data-palette='liquid-glass']) {
     --ios-glass: var(--surface);
