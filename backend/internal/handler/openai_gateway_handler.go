@@ -767,7 +767,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// 该判断已排除 Codex 被动 image_gen namespace，避免 CC-only 账号被误过滤（#4476）。
 	needsResponses := nativeV2 || legacyCompact
 	requiredCapability := openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
-	c.Request = c.Request.WithContext(service.WithOpenAIResponsesToolRequirements(c.Request.Context(), body))
+	reqCtx := service.WithOpenAIResponsesToolRequirements(c.Request.Context(), body)
+	if nativeV2 {
+		reqCtx = service.WithOpenAINativeCompactionRequired(reqCtx)
+	}
+	c.Request = c.Request.WithContext(reqCtx)
 	requiredTransport := service.OpenAIUpstreamTransportAny
 	if videoRead {
 		requiredCapability = service.OpenAIEndpointCapabilityCodexVideoRead
@@ -847,6 +851,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				if legacyCompact && errors.Is(err, service.ErrNoAvailableCompactAccounts) {
 					markOpsRoutingCapacityLimitedIfNoAvailable(c, err)
 					h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "compact_not_supported", "No available accounts support /responses/compact", streamStarted)
+					return
+				}
+				if nativeV2 && errors.Is(err, service.ErrNoAvailableCompactAccounts) {
+					markOpsRoutingCapacityLimitedIfNoAvailable(c, err)
+					h.handleStreamingAwareError(c, http.StatusServiceUnavailable, "compact_not_supported", "No available accounts support remote compaction", streamStarted)
 					return
 				}
 				if videoRead {
@@ -3866,18 +3875,27 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		// Re-evaluated on every selection: a current-turn failover replay clears
 		// previousResponseID because the retry payload already carries the full
 		// input, so it must not be held to the original continuation chain.
+		attemptNativeV2 := service.HasCompactionTriggerInInput(wsAttemptMessage)
+		selectCtx := wsSelectionCtx
+		selectRequiredCapability := requiredCapability
+		if attemptNativeV2 {
+			selectCtx = service.WithOpenAINativeCompactionRequired(selectCtx)
+			if requestPlatform == service.PlatformOpenAI && selectRequiredCapability == service.OpenAIEndpointCapabilityChatCompletions {
+				selectRequiredCapability = service.OpenAIEndpointCapabilityResponses
+			}
+		}
 		strictPreviousResponseAffinity := previousResponseID != "" && requestPlatform == service.PlatformOpenAI
 		schedulePreviousResponseCanMove := previousResponseCanMove && !strictPreviousResponseAffinity
 		reqLog.Debug("openai.websocket_account_selecting", zap.Int("excluded_account_count", len(failedAccountIDs)))
 		selection, scheduleDecision, err := h.gatewayService.SelectAccountWithSchedulerForCapability(
-			wsSelectionCtx,
+			selectCtx,
 			apiKey.GroupID,
 			previousResponseID,
 			sessionHash,
 			wsForwardModel,
 			failedAccountIDs,
 			requiredTransport,
-			requiredCapability,
+			selectRequiredCapability,
 			false,
 			schedulePreviousResponseCanMove,
 			!imageIntent,
@@ -3890,6 +3908,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			)
 			if lastFailoverErr != nil {
 				closeOpenAIWSFailoverExhausted(c, wsConn, lastFailoverErr)
+			} else if len(failedAccountIDs) == 0 && attemptNativeV2 && errors.Is(err, service.ErrNoAvailableCompactAccounts) {
+				markOpsRoutingCapacityLimitedIfNoAvailable(c, err)
+				closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "no available accounts support remote compaction")
 			} else {
 				closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "no available account")
 			}
@@ -4120,6 +4141,14 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				}
 				if !gjson.ValidBytes(payload) {
 					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "invalid websocket request payload", errors.New("invalid json"))
+				}
+				if service.HasCompactionTriggerInInput(payload) && account.IsOpenAI() && !account.AllowsOpenAICompact() {
+					h.gatewayService.ClearStickySession(ctx, apiKey.GroupID, sessionHash)
+					reqLog.Info("openai.websocket_turn_compact_unsupported_reconnect",
+						zap.Int("turn", turn),
+						zap.Int64("account_id", account.ID),
+					)
+					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account does not support remote compaction, please reconnect", nil)
 				}
 				model := strings.TrimSpace(originalModel)
 				if model == "" {

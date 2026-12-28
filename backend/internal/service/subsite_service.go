@@ -49,61 +49,63 @@ type subsiteUserEmailResolver interface {
 }
 
 type Subsite struct {
-	ID                           int64      `json:"id"`
-	OwnerUserID                  int64      `json:"owner_user_id"`
-	OwnerEmail                   string     `json:"owner_email,omitempty"`
-	OwnerUsername                string     `json:"owner_username,omitempty"`
-	Status                       string     `json:"status"`
-	SiteName                     string     `json:"site_name"`
-	SiteSubtitle                 string     `json:"site_subtitle"`
-	LogoURL                      string     `json:"logo_url"`
-	ContactURL                   string     `json:"contact_url"`
-	FooterText                   string     `json:"footer_text"`
-	HomeTheme                    string     `json:"home_theme"`
-	HomeCustomURL                string     `json:"home_custom_url"`
-	DefaultThemePalette          string     `json:"default_theme_palette"`
-	DefaultThemeMode             string     `json:"default_theme_mode"`
-	TicketMinBalance             float64    `json:"ticket_min_balance"`
-	ModelPlazaDescription        string     `json:"model_plaza_description"`
-	ShowMainAnnouncements        bool       `json:"show_main_announcements"`
-	AutoApproveDomains           bool       `json:"auto_approve_domains"`
-	AutoFollowMainPriceIncrease  bool       `json:"auto_follow_main_price_increase"`
-	RebateMode                   string     `json:"rebate_mode"`
-	InviteRebateEnabled          *bool      `json:"invite_rebate_enabled,omitempty"`
-	InviteRebateRatePercent      *float64   `json:"invite_rebate_rate_percent,omitempty"`
-	MaxMarkupRatio               float64    `json:"max_markup_ratio"`
-	CommissionFreezeDays         int        `json:"commission_freeze_days"`
-	DailyTransferLimit           float64    `json:"daily_transfer_limit"`
-	DiscountRate                 float64    `json:"discount_rate"`
-	AllowStudio                  bool       `json:"allow_studio"`
-	StudioEnabled                bool       `json:"studio_enabled"`
-	AllowGame                    bool       `json:"allow_game"`
-	GameEnabled                  bool       `json:"game_enabled"`
-	SMTPEnabled                  bool       `json:"smtp_enabled"`
-	SMTPHost                     string     `json:"smtp_host"`
-	SMTPPort                     int        `json:"smtp_port"`
-	SMTPUsername                 string     `json:"smtp_username"`
-	SMTPPasswordEncrypted        string     `json:"-"`
-	SMTPPasswordConfigured       bool       `json:"smtp_password_configured"`
-	SMTPFromEmail                string     `json:"smtp_from_email"`
-	SMTPFromName                 string     `json:"smtp_from_name"`
-	SMTPUseTLS                   bool       `json:"smtp_use_tls"`
-	LoginMediaURL                string     `json:"login_media_url"`
-	LoginMediaType               string     `json:"login_media_type"`
-	PaymentMode                  string     `json:"payment_mode"`
-	ExternalPurchaseURL          string     `json:"external_purchase_url"`
-	SelfOperatedEnabled          bool       `json:"self_operated_enabled"`
-	SelfOperatedBalanceFeeRate   *float64   `json:"self_operated_balance_fee_rate,omitempty"`
-	SelfOperatedBonusBaseFeeRate *float64   `json:"self_operated_bonus_base_fee_rate,omitempty"`
-	SelfOperatedMaxAccounts      int        `json:"self_operated_max_accounts"`
-	SelfOperatedMaxGroups        int        `json:"self_operated_max_groups"`
-	AdminNote                    string     `json:"admin_note"`
-	ApprovedAt                   *time.Time `json:"approved_at,omitempty"`
-	ApprovedBy                   *int64     `json:"approved_by,omitempty"`
-	SuspendedAt                  *time.Time `json:"suspended_at,omitempty"`
-	ClosedAt                     *time.Time `json:"closed_at,omitempty"`
-	CreatedAt                    time.Time  `json:"created_at"`
-	UpdatedAt                    time.Time  `json:"updated_at"`
+	ID                           int64                    `json:"id"`
+	OwnerUserID                  int64                    `json:"owner_user_id"`
+	OwnerEmail                   string                   `json:"owner_email,omitempty"`
+	OwnerUsername                string                   `json:"owner_username,omitempty"`
+	Status                       string                   `json:"status"`
+	SiteName                     string                   `json:"site_name"`
+	SiteSubtitle                 string                   `json:"site_subtitle"`
+	LogoURL                      string                   `json:"logo_url"`
+	ContactURL                   string                   `json:"contact_url"`
+	FooterText                   string                   `json:"footer_text"`
+	HomeTheme                    string                   `json:"home_theme"`
+	HomeCustomURL                string                   `json:"home_custom_url"`
+	DefaultThemePalette          string                   `json:"default_theme_palette"`
+	DefaultThemeMode             string                   `json:"default_theme_mode"`
+	TicketMinBalance             float64                  `json:"ticket_min_balance"`
+	ModelPlazaDescription        string                   `json:"model_plaza_description"`
+	ShowMainAnnouncements        bool                     `json:"show_main_announcements"`
+	ShowRateChangeHints          *bool                    `json:"show_rate_change_hints,omitempty"`
+	AutoApproveDomains           bool                     `json:"auto_approve_domains"`
+	AutoFollowMainPriceIncrease  bool                     `json:"auto_follow_main_price_increase"`
+	GroupAutoSyncRule            SubsiteGroupAutoSyncRule `json:"group_auto_sync_rule"`
+	RebateMode                   string                   `json:"rebate_mode"`
+	InviteRebateEnabled          *bool                    `json:"invite_rebate_enabled,omitempty"`
+	InviteRebateRatePercent      *float64                 `json:"invite_rebate_rate_percent,omitempty"`
+	MaxMarkupRatio               float64                  `json:"max_markup_ratio"`
+	CommissionFreezeDays         int                      `json:"commission_freeze_days"`
+	DailyTransferLimit           float64                  `json:"daily_transfer_limit"`
+	DiscountRate                 float64                  `json:"discount_rate"`
+	AllowStudio                  bool                     `json:"allow_studio"`
+	StudioEnabled                bool                     `json:"studio_enabled"`
+	AllowGame                    bool                     `json:"allow_game"`
+	GameEnabled                  bool                     `json:"game_enabled"`
+	SMTPEnabled                  bool                     `json:"smtp_enabled"`
+	SMTPHost                     string                   `json:"smtp_host"`
+	SMTPPort                     int                      `json:"smtp_port"`
+	SMTPUsername                 string                   `json:"smtp_username"`
+	SMTPPasswordEncrypted        string                   `json:"-"`
+	SMTPPasswordConfigured       bool                     `json:"smtp_password_configured"`
+	SMTPFromEmail                string                   `json:"smtp_from_email"`
+	SMTPFromName                 string                   `json:"smtp_from_name"`
+	SMTPUseTLS                   bool                     `json:"smtp_use_tls"`
+	LoginMediaURL                string                   `json:"login_media_url"`
+	LoginMediaType               string                   `json:"login_media_type"`
+	PaymentMode                  string                   `json:"payment_mode"`
+	ExternalPurchaseURL          string                   `json:"external_purchase_url"`
+	SelfOperatedEnabled          bool                     `json:"self_operated_enabled"`
+	SelfOperatedBalanceFeeRate   *float64                 `json:"self_operated_balance_fee_rate,omitempty"`
+	SelfOperatedBonusBaseFeeRate *float64                 `json:"self_operated_bonus_base_fee_rate,omitempty"`
+	SelfOperatedMaxAccounts      int                      `json:"self_operated_max_accounts"`
+	SelfOperatedMaxGroups        int                      `json:"self_operated_max_groups"`
+	AdminNote                    string                   `json:"admin_note"`
+	ApprovedAt                   *time.Time               `json:"approved_at,omitempty"`
+	ApprovedBy                   *int64                   `json:"approved_by,omitempty"`
+	SuspendedAt                  *time.Time               `json:"suspended_at,omitempty"`
+	ClosedAt                     *time.Time               `json:"closed_at,omitempty"`
+	CreatedAt                    time.Time                `json:"created_at"`
+	UpdatedAt                    time.Time                `json:"updated_at"`
 
 	UserCount int64           `json:"user_count,omitempty"`
 	Domains   []SubsiteDomain `json:"domains,omitempty"`
@@ -120,11 +122,21 @@ func (s *Subsite) IsInviteRebateEnabled() bool {
 	return s.RebateMode == SubsiteRebateModeHybrid
 }
 
+// ShouldShowRateChangeHints reports whether the subsite displays recent 48h
+// group rate-change hints to end-users (defaults to true when unset).
+func (s *Subsite) ShouldShowRateChangeHints() bool {
+	if s == nil || s.ShowRateChangeHints == nil {
+		return true
+	}
+	return *s.ShowRateChangeHints
+}
+
 func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 	if s == nil {
 		return nil
 	}
 	showMain := s.ShowMainAnnouncements
+	showRateHints := s.ShouldShowRateChangeHints()
 	return &SubsiteTenant{
 		ID:                           s.ID,
 		OwnerUserID:                  s.OwnerUserID,
@@ -143,6 +155,7 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 		TicketMinBalance:             s.TicketMinBalance,
 		ModelPlazaDescription:        s.ModelPlazaDescription,
 		ShowMainAnnouncements:        &showMain,
+		ShowRateChangeHints:          &showRateHints,
 		RebateMode:                   s.RebateMode,
 		InviteRebateEnabled:          s.IsInviteRebateEnabled(),
 		InviteRebateRatePercent:      s.InviteRebateRatePercent,
@@ -358,6 +371,7 @@ type SubsiteBrandUpdateInput struct {
 	TicketMinBalance            *float64
 	ModelPlazaDescription       *string
 	ShowMainAnnouncements       *bool
+	ShowRateChangeHints         *bool
 	AutoFollowMainPriceIncrease *bool
 	StudioEnabled               *bool
 	GameEnabled                 *bool

@@ -53,6 +53,7 @@ type updateSubsiteBrandingRequest struct {
 	TicketMinBalance            *float64 `json:"ticket_min_balance"`
 	ModelPlazaDescription       *string  `json:"model_plaza_description"`
 	ShowMainAnnouncements       *bool    `json:"show_main_announcements"`
+	ShowRateChangeHints         *bool    `json:"show_rate_change_hints"`
 	AutoFollowMainPriceIncrease *bool    `json:"auto_follow_main_price_increase"`
 	StudioEnabled               *bool    `json:"studio_enabled"`
 	GameEnabled                 *bool    `json:"game_enabled"`
@@ -128,6 +129,7 @@ func (h *SubsiteAdminHandler) UpdateBranding(c *gin.Context) {
 		TicketMinBalance:            req.TicketMinBalance,
 		ModelPlazaDescription:       req.ModelPlazaDescription,
 		ShowMainAnnouncements:       req.ShowMainAnnouncements,
+		ShowRateChangeHints:         req.ShowRateChangeHints,
 		AutoFollowMainPriceIncrease: req.AutoFollowMainPriceIncrease,
 		StudioEnabled:               req.StudioEnabled,
 		GameEnabled:                 req.GameEnabled,
@@ -398,6 +400,26 @@ func (h *SubsiteAdminHandler) BatchUpsertGroups(c *gin.Context) {
 		return
 	}
 	response.Success(c, items)
+}
+
+// UpdateGroupAutoSyncRule updates the subsite owner's auto-join rule for newly opened/revised distributable groups.
+// PUT /api/v1/subsite-admin/groups/auto-sync-rule
+func (h *SubsiteAdminHandler) UpdateGroupAutoSyncRule(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	var req service.SubsiteGroupAutoSyncUpdateInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid auto-sync rule: "+err.Error())
+		return
+	}
+	res, err := h.subsiteService.UpdateOwnerGroupAutoSyncRule(c.Request.Context(), subsite, actorID, req, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, res)
 }
 
 // ListUsers lists downstream users registered under the owner's subsite.

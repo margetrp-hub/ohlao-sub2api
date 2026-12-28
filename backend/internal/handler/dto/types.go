@@ -182,8 +182,22 @@ type Group struct {
 	IsSelfOperated          bool   `json:"is_self_operated,omitempty"`
 	SelfOperatedFundingMode string `json:"self_operated_funding_mode,omitempty"`
 
+	// 48h 调价提示与 24h 新分组展示信号（仅用户侧分组接口填充，不影响计费与路由）
+	RecentRateChange *GroupRecentRateChange `json:"recent_rate_change,omitempty"`
+	IsNew            bool                   `json:"is_new,omitempty"`
+	LaunchedAt       *time.Time             `json:"launched_at,omitempty"`
+	LaunchRate       *float64               `json:"launch_rate,omitempty"`
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GroupRecentRateChange describes the latest 48h rate edit of a group.
+type GroupRecentRateChange struct {
+	Direction    string    `json:"direction"`
+	Delta        float64   `json:"delta"`
+	PreviousRate float64   `json:"previous_rate"`
+	ChangedAt    time.Time `json:"changed_at"`
 }
 
 // AdminGroup 是管理员接口使用的 group DTO（包含敏感/内部字段）。

@@ -5,6 +5,7 @@
 
 import { apiClient } from './client'
 import type { BillingMode } from '@/constants/channel'
+import type { GroupRecentRateChange } from '@/types'
 
 export interface UserAvailableGroup {
   id: number
@@ -26,6 +27,10 @@ export interface UserAvailableGroup {
   is_exclusive: boolean
   is_self_operated?: boolean
   self_operated_funding_mode?: 'balance_only' | 'bonus_only' | ''
+  recent_rate_change?: GroupRecentRateChange | null
+  is_new?: boolean
+  launched_at?: string | null
+  launch_rate?: number | null
 }
 
 export interface UserPricingInterval {

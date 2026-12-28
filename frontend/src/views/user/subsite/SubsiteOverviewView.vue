@@ -84,6 +84,74 @@
             </p>
           </div>
         </dl>
+
+        <!-- Cached Per-Upstream Balances -->
+        <div
+          v-if="selfOperatedOverview?.upstream_balance"
+          class="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-[var(--text)]">
+                {{ t('subsite.workspace.selfOperated.upstreamBalanceTitle') }}
+              </span>
+              <span
+                v-for="item in selfOperatedOverview.upstream_balance.currencies"
+                :key="item.currency"
+                class="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--text)]"
+              >
+                {{ formatUpstreamAmount(item.currency, item.total) }}
+              </span>
+              <span
+                v-if="selfOperatedOverview.upstream_balance.stale > 0"
+                class="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                style="background: var(--warning-soft); color: var(--warning);"
+              >
+                {{ t('subsite.workspace.selfOperated.upstreamBalanceStale', { count: selfOperatedOverview.upstream_balance.stale }) }}
+              </span>
+              <span
+                v-if="selfOperatedOverview.upstream_balance.probe_failed > 0"
+                class="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                style="background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);"
+              >
+                {{ t('subsite.workspace.selfOperated.upstreamBalanceFailed', { count: selfOperatedOverview.upstream_balance.probe_failed }) }}
+              </span>
+            </div>
+            <RouterLink
+              to="/subsite-admin/channels?tab=selfAccounts"
+              class="text-xs font-medium"
+              style="color: var(--accent);"
+            >
+              {{ t('subsite.workspace.selfOperated.upstreamBalanceManageLink') }}
+            </RouterLink>
+          </div>
+
+          <div
+            v-if="selfOperatedOverview.upstream_balance.upstreams?.length"
+            class="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            <div
+              v-for="u in selfOperatedOverview.upstream_balance.upstreams"
+              :key="`${u.upstream_host}-${u.currency}`"
+              class="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs"
+            >
+              <div class="min-w-0">
+                <div class="truncate font-mono text-[var(--text)]" :title="u.upstream_host || t('subsite.workspace.selfOperated.upstreamDefaultHost')">
+                  {{ u.upstream_host || t('subsite.workspace.selfOperated.upstreamDefaultHost') }}
+                </div>
+                <div class="text-[11px] text-[var(--muted)]">
+                  {{ t('subsite.workspace.selfOperated.upstreamBalanceAccounts', { count: u.accounts }) }}
+                </div>
+              </div>
+              <div class="shrink-0 font-mono font-semibold tabular-nums text-[var(--text)]">
+                {{ formatUpstreamAmount(u.currency, u.total) }}
+              </div>
+            </div>
+          </div>
+          <p v-else class="mt-2 text-xs text-[var(--muted)]">
+            {{ t('subsite.workspace.selfOperated.upstreamBalanceEmpty') }}
+          </p>
+        </div>
       </section>
 
       <!-- Quick Access Grid -->
@@ -167,6 +235,14 @@ const usageLoading = ref(false)
 function formatPercent(rate: number): string {
   const pct = (Number(rate || 0) * 100).toFixed(2).replace(/\.?0+$/, '')
   return `${pct}%`
+}
+
+function formatUpstreamAmount(currency: string, total: number): string {
+  const amount = Number(total || 0).toFixed(2)
+  const code = (currency || 'USD').trim().toUpperCase()
+  if (code === 'USD') return `$${amount}`
+  if (code === 'CNY' || code === 'RMB') return `¥${amount}`
+  return `${code} ${amount}`
 }
 
 const quickCards = computed(() => [

@@ -265,6 +265,34 @@ func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog)
 	return out, nil
 }
 
+func parseUserUsageDateBoundary(raw, userTZ string, isEnd bool) (time.Time, bool, error) {
+	trimmed := strings.TrimSpace(raw)
+	if strings.Contains(trimmed, "T") {
+		if t, err := timezone.ParseInUserLocation("2006-01-02T15:04:05", trimmed, userTZ); err == nil {
+			if isEnd {
+				return t.Add(time.Second), true, nil
+			}
+			return t, true, nil
+		}
+		t, err := timezone.ParseTimestampInUserLocation(trimmed, userTZ)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		if isEnd {
+			return t.Add(time.Second), true, nil
+		}
+		return t, true, nil
+	}
+	t, err := timezone.ParseInUserLocation("2006-01-02", trimmed, userTZ)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if isEnd {
+		return t.AddDate(0, 0, 1), false, nil
+	}
+	return t, false, nil
+}
+
 func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) (*userUsageFilters, bool) {
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -370,9 +398,9 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		startTime = t
 		startPtr = &startTime
 	} else if startDateStr != "" {
-		t, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
+		t, _, err := parseUserUsageDateBoundary(startDateStr, userTZ, false)
 		if err != nil {
-			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
+			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss")
 			return nil, false
 		}
 		startTime = t
@@ -388,16 +416,19 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		endPtr = &endTime
 		exactEndTime = true
 	} else if endDateStr != "" {
-		t, err := timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
+		t, isExact, err := parseUserUsageDateBoundary(endDateStr, userTZ, true)
 		if err != nil {
-			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
+			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss")
 			return nil, false
 		}
-		endTime = t.AddDate(0, 0, 1)
+		endTime = t
 		endPtr = &endTime
+		if isExact {
+			exactEndTime = true
+		}
 	}
 
-	if startPtr != nil && endPtr != nil && startPtr.After(*endPtr) {
+	if startPtr != nil && endPtr != nil && !startPtr.Before(*endPtr) && !(exactEndTime && startPtr.Equal(*endPtr)) {
 		response.BadRequest(c, "Invalid time range: start_time must be <= end_time")
 		return nil, false
 	}
@@ -523,10 +554,10 @@ func (h *UsageHandler) ListErrors(c *gin.Context) {
 			return
 		}
 		filter.StartTime = &t
-	} else if startDateStr := c.Query("start_date"); startDateStr != "" {
-		t, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
+	} else if startDateStr := strings.TrimSpace(c.Query("start_date")); startDateStr != "" {
+		t, _, err := parseUserUsageDateBoundary(startDateStr, userTZ, false)
 		if err != nil {
-			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
+			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss")
 			return
 		}
 		filter.StartTime = &t
@@ -538,13 +569,12 @@ func (h *UsageHandler) ListErrors(c *gin.Context) {
 			return
 		}
 		filter.EndTime = &t
-	} else if endDateStr := c.Query("end_date"); endDateStr != "" {
-		t, err := timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
+	} else if endDateStr := strings.TrimSpace(c.Query("end_date")); endDateStr != "" {
+		t, _, err := parseUserUsageDateBoundary(endDateStr, userTZ, true)
 		if err != nil {
-			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
+			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss")
 			return
 		}
-		t = t.AddDate(0, 0, 1)
 		filter.EndTime = &t
 	}
 	if filter.StartTime != nil && filter.EndTime != nil && filter.StartTime.After(*filter.EndTime) {

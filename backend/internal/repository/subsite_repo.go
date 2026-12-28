@@ -131,7 +131,7 @@ RETURNING id`
 const selectSubsiteBase = `
 SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.status, s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains, COALESCE(s.auto_follow_main_price_increase, TRUE),
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, COALESCE(s.show_rate_change_hints, TRUE), s.auto_approve_domains, COALESCE(s.auto_follow_main_price_increase, TRUE), COALESCE(s.group_auto_sync_rule, '{}'::jsonb),
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
@@ -146,6 +146,8 @@ LEFT JOIN users u ON u.id = s.owner_user_id`
 
 func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, error) {
 	var sub service.Subsite
+	var showRateHints bool
+	var groupAutoSyncRaw []byte
 	var inviteEnabled sql.NullBool
 	var inviteRate, soBalanceFeeRate, soBonusBaseFeeRate sql.NullFloat64
 	var approvedAt, suspendedAt, closedAt sql.NullTime
@@ -153,7 +155,7 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 	err := scanner.Scan(
 		&sub.ID, &sub.OwnerUserID, &sub.OwnerEmail, &sub.OwnerUsername,
 		&sub.Status, &sub.SiteName, &sub.SiteSubtitle, &sub.LogoURL, &sub.ContactURL,
-		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.DefaultThemePalette, &sub.DefaultThemeMode, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains, &sub.AutoFollowMainPriceIncrease,
+		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.DefaultThemePalette, &sub.DefaultThemeMode, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &showRateHints, &sub.AutoApproveDomains, &sub.AutoFollowMainPriceIncrease, &groupAutoSyncRaw,
 		&sub.RebateMode, &inviteEnabled, &inviteRate,
 		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit, &sub.DiscountRate,
 		&sub.AllowStudio, &sub.StudioEnabled, &sub.AllowGame, &sub.GameEnabled,
@@ -167,6 +169,12 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 	if err != nil {
 		return nil, err
 	}
+	sub.ShowRateChangeHints = &showRateHints
+	var parsedAutoSync service.SubsiteGroupAutoSyncRule
+	if len(groupAutoSyncRaw) > 0 {
+		_ = json.Unmarshal(groupAutoSyncRaw, &parsedAutoSync)
+	}
+	sub.GroupAutoSyncRule = service.NormalizeSubsiteGroupAutoSyncRule(parsedAutoSync)
 	sub.SMTPPasswordConfigured = strings.TrimSpace(sub.SMTPPasswordEncrypted) != ""
 	if sub.SMTPPort <= 0 {
 		sub.SMTPPort = 587
@@ -505,6 +513,10 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.ShowMainAnnouncements != nil {
 		showMain = *input.ShowMainAnnouncements
 	}
+	showRateHints := sub.ShouldShowRateChangeHints()
+	if input.ShowRateChangeHints != nil {
+		showRateHints = *input.ShowRateChangeHints
+	}
 	autoFollow := sub.AutoFollowMainPriceIncrease
 	if input.AutoFollowMainPriceIncrease != nil {
 		autoFollow = *input.AutoFollowMainPriceIncrease
@@ -539,8 +551,8 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.ExternalPurchaseURL != nil {
 		externalPurchaseURL = *input.ExternalPurchaseURL
 	}
-	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, auto_follow_main_price_increase = $14, studio_enabled = $15, game_enabled = $16, login_media_url = $17, login_media_type = $18, payment_mode = $19, external_purchase_url = $20, updated_at = $21 WHERE id = $1`
-	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, autoFollow, studioEnabled, gameEnabled, loginMediaURL, loginMediaType, paymentMode, externalPurchaseURL, time.Now().UTC()); err != nil {
+	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, show_rate_change_hints = $14, auto_follow_main_price_increase = $15, studio_enabled = $16, game_enabled = $17, login_media_url = $18, login_media_type = $19, payment_mode = $20, external_purchase_url = $21, updated_at = $22 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, showRateHints, autoFollow, studioEnabled, gameEnabled, loginMediaURL, loginMediaType, paymentMode, externalPurchaseURL, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -741,7 +753,7 @@ func (r *subsiteRepository) ResolveTenantByDomain(ctx context.Context, domain st
 	const q = `
 SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
        s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, COALESCE(s.show_rate_change_hints, TRUE),
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
@@ -754,12 +766,13 @@ WHERE d.domain = $1
 LIMIT 1`
 	var t service.SubsiteTenant
 	var showMain bool
+	var showRateHints bool
 	var inviteEnabled sql.NullBool
 	var inviteRate, soBalanceFeeRate, soBonusBaseFeeRate sql.NullFloat64
 	err := r.db.QueryRowContext(ctx, q, strings.ToLower(domain)).Scan(
 		&t.ID, &t.OwnerUserID, &t.Status, &t.Domain, &t.DomainStatus,
 		&t.SiteName, &t.SiteSubtitle, &t.LogoURL, &t.ContactURL,
-		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.DefaultThemePalette, &t.DefaultThemeMode, &t.TicketMinBalance, &t.ModelPlazaDescription, &showMain,
+		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.DefaultThemePalette, &t.DefaultThemeMode, &t.TicketMinBalance, &t.ModelPlazaDescription, &showMain, &showRateHints,
 		&t.RebateMode, &inviteEnabled, &inviteRate,
 		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit, &t.DiscountRate,
 		&t.AllowStudio, &t.StudioEnabled, &t.AllowGame, &t.GameEnabled,
@@ -782,6 +795,7 @@ LIMIT 1`
 		t.SelfOperatedBonusBaseFeeRate = &v
 	}
 	t.ShowMainAnnouncements = &showMain
+	t.ShowRateChangeHints = &showRateHints
 	t.LoginMediaType = service.NormalizeSubsiteLoginMediaType(t.LoginMediaType)
 	t.PaymentMode = service.NormalizeSubsitePaymentMode(t.PaymentMode)
 	if inviteEnabled.Valid {

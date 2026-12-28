@@ -6,13 +6,22 @@
       :title="description || undefined"
     >
       <!-- Row 1: platform badge (name bold) -->
-      <GroupBadge
-        :name="name"
-        :platform="platform"
-        :subscription-type="subscriptionType"
-        :show-rate="false"
-        class="groupOptionItemBadge"
-      />
+      <div class="flex max-w-full flex-wrap items-center gap-1.5">
+        <GroupBadge
+          :name="name"
+          :platform="platform"
+          :subscription-type="subscriptionType"
+          :show-rate="false"
+          class="groupOptionItemBadge"
+        />
+        <span
+          v-if="isNew"
+          class="group-signal-pill group-signal-pill--new"
+          :title="t('common.newGroupTooltip')"
+        >
+          {{ t('common.newGroupBadge') }}
+        </span>
+      </div>
       <!-- Row 2: description with top spacing -->
       <span
         v-if="description"
@@ -34,6 +43,14 @@
           <template v-else>
             {{ rateMultiplier }}x {{ t('admin.groups.rateLabel') }}
           </template>
+        </span>
+        <span
+          v-if="recentRateChange"
+          class="group-signal-pill tabular-nums"
+          :class="recentRateChange.direction === 'down' ? 'group-signal-pill--down' : 'group-signal-pill--up'"
+          :title="rateChangeTooltip"
+        >
+          {{ rateChangeText }}
         </span>
         <span
           v-if="hasPeakRate"
@@ -62,9 +79,10 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GroupBadge from './GroupBadge.vue'
-import type { SubscriptionType, GroupPlatform } from '@/types'
+import type { SubscriptionType, GroupPlatform, GroupRecentRateChange } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { formatGroupRateDelta, formatGroupRateValue } from '@/utils/group-rate-signals'
 
 const { t } = useI18n()
 
@@ -78,6 +96,8 @@ interface Props {
   peakStart?: string
   peakEnd?: string
   peakRateMultiplier?: number
+  recentRateChange?: GroupRecentRateChange | null
+  isNew?: boolean
   description?: string | null
   selected?: boolean
   showCheckmark?: boolean
@@ -88,7 +108,9 @@ const props = withDefaults(defineProps<Props>(), {
   selected: false,
   showCheckmark: true,
   userRateMultiplier: null,
-  peakRateEnabled: false
+  peakRateEnabled: false,
+  recentRateChange: null,
+  isNew: false
 })
 
 // Whether user has a custom rate different from default
@@ -123,6 +145,18 @@ const peakRateTitle = computed(() => {
   return t('common.peakRateTooltip', { window: peakRateText.value })
 })
 
+const rateChangeText = computed(() => {
+  if (!props.recentRateChange) return ''
+  return formatGroupRateDelta(props.recentRateChange)
+})
+
+const rateChangeTooltip = computed(() => {
+  if (!props.recentRateChange) return ''
+  return t('common.rateChangeTooltip', {
+    prev: formatGroupRateValue(props.recentRateChange.previous_rate)
+  })
+})
+
 // Rate pill color matches platform badge color
 const ratePillClass = computed(() => {
   switch (props.platform) {
@@ -142,5 +176,27 @@ const ratePillClass = computed(() => {
 /* Bold the group name inside GroupBadge when used in dropdown option */
 .groupOptionItemBadge :deep(span.truncate) {
   font-weight: 600;
+}
+.group-signal-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 1px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.group-signal-pill--new {
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, transparent));
+  color: var(--accent);
+}
+.group-signal-pill--up {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.group-signal-pill--down {
+  background: color-mix(in srgb, var(--success) 13%, transparent);
+  color: var(--success);
 }
 </style>

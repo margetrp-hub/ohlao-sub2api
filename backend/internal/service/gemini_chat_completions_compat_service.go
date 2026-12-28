@@ -567,6 +567,9 @@ func (s *GeminiMessagesCompatService) handleOpenAINonStreamingResponseFromGemini
 		}
 
 		chatResp := apicompat.ResponsesToChatCompletions(responsesResp, originalModel)
+		if chatResp != nil {
+			chatResp.ID = generateOpenAIChatCmplID()
+		}
 		c.JSON(http.StatusOK, chatResp)
 	}
 	return usage, nil
@@ -582,7 +585,15 @@ func geminiResponseToChatCompletions(
 	if err != nil {
 		return nil, nil, err
 	}
-	return apicompat.ResponsesToChatCompletions(responsesResp, originalModel), usage, nil
+	chatResp := apicompat.ResponsesToChatCompletions(responsesResp, originalModel)
+	if chatResp != nil {
+		chatResp.ID = generateOpenAIChatCmplID()
+	}
+	return chatResp, usage, nil
+}
+
+func generateOpenAIChatCmplID() string {
+	return "chatcmpl-" + randomHex(12)
 }
 
 func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFromGemini(
@@ -734,6 +745,9 @@ func (s *GeminiMessagesCompatService) handleOpenAIStreamingResponseFromGemini(
 	}
 
 	messageID := generateAnthropicMsgID()
+	if opts.protocol == geminiOpenAIProtocolChatCompletions {
+		messageID = generateOpenAIChatCmplID()
+	}
 	emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 		Type: "message_start",
 		Message: &apicompat.AnthropicResponse{
@@ -809,30 +823,31 @@ func (s *GeminiMessagesCompatService) handleOpenAIStreamingResponseFromGemini(
 						}
 
 						for _, part := range extractGeminiParts(geminiResp) {
-							if text, ok := part["text"].(string); ok && isGeminiThoughtPart(part) {
-								delta := seenThought.next(text)
-								if delta == "" {
-									continue
+							if thoughtText, isThought := geminiPartThoughtText(part); isThought {
+								if isGeminiThoughtPart(part) && thoughtText != "" {
+									delta := seenThought.next(thoughtText)
+									if delta != "" {
+										if openToolIndex >= 0 {
+											closeOpenTool()
+										}
+										if openBlockType != "thinking" {
+											closeOpenBlock()
+											idx := nextBlockIndex
+											nextBlockIndex++
+											openBlockIndex = idx
+											openBlockType = "thinking"
+											emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+												Type:         "content_block_start",
+												Index:        &idx,
+												ContentBlock: &apicompat.AnthropicContentBlock{Type: "thinking"},
+											})
+										}
+										emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+											Type:  "content_block_delta",
+											Delta: &apicompat.AnthropicDelta{Type: "thinking_delta", Thinking: delta},
+										})
+									}
 								}
-								if openToolIndex >= 0 {
-									closeOpenTool()
-								}
-								if openBlockType != "thinking" {
-									closeOpenBlock()
-									idx := nextBlockIndex
-									nextBlockIndex++
-									openBlockIndex = idx
-									openBlockType = "thinking"
-									emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
-										Type:         "content_block_start",
-										Index:        &idx,
-										ContentBlock: &apicompat.AnthropicContentBlock{Type: "thinking"},
-									})
-								}
-								emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
-									Type:  "content_block_delta",
-									Delta: &apicompat.AnthropicDelta{Type: "thinking_delta", Thinking: delta},
-								})
 								continue
 							}
 							if text, ok := part["text"].(string); ok && text != "" {

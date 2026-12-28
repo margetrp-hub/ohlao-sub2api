@@ -106,18 +106,32 @@
               {{ stat.label }} · {{ stat.enabled }}/{{ stat.total }}
             </button>
           </div>
-          <!-- Auto-Follow & Bulk Pricing Controls -->
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
-            <div class="flex items-start gap-2.5">
-              <Toggle
-                :model-value="overview.subsite.auto_follow_main_price_increase ?? true"
-                :disabled="autoFollowSaving || isReadOnly"
-                :class="{ 'pointer-events-none opacity-50': autoFollowSaving || isReadOnly }"
-                @update:model-value="toggleAutoFollowMainIncrease"
-              />
-              <div class="text-xs">
-                <div class="font-medium text-[var(--text)]">{{ t('subsite.workspace.groups.autoFollowLabel') }}</div>
-                <p class="text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.groups.autoFollowHint') }}</p>
+          <!-- Auto-Follow, 48h Rate Hints & Bulk Pricing Controls -->
+          <div class="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border)] pt-3">
+            <div class="flex flex-wrap items-start gap-5">
+              <div class="flex items-start gap-2.5">
+                <Toggle
+                  :model-value="overview.subsite.auto_follow_main_price_increase ?? true"
+                  :disabled="autoFollowSaving || isReadOnly"
+                  :class="{ 'pointer-events-none opacity-50': autoFollowSaving || isReadOnly }"
+                  @update:model-value="toggleAutoFollowMainIncrease"
+                />
+                <div class="text-xs">
+                  <div class="font-medium text-[var(--text)]">{{ t('subsite.workspace.groups.autoFollowLabel') }}</div>
+                  <p class="max-w-xs text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.groups.autoFollowHint') }}</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-2.5">
+                <Toggle
+                  :model-value="overview.subsite.show_rate_change_hints ?? true"
+                  :disabled="rateHintsSaving || isReadOnly"
+                  :class="{ 'pointer-events-none opacity-50': rateHintsSaving || isReadOnly }"
+                  @update:model-value="toggleShowRateChangeHints"
+                />
+                <div class="text-xs">
+                  <div class="font-medium text-[var(--text)]">{{ t('subsite.workspace.groups.rateHintsLabel') }}</div>
+                  <p class="max-w-xs text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.groups.rateHintsHint') }}</p>
+                </div>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -138,7 +152,7 @@
                 type="number"
                 min="0"
                 :step="bulkPricingMode === 'markup_percent' ? '1' : '0.05'"
-                class="input w-24 font-mono text-xs"
+                class="input w-24 font-mono text-xs tabular-nums"
                 :disabled="isReadOnly"
               />
               <button
@@ -149,6 +163,60 @@
                 @click="applyBulkPricingToFiltered"
               >
                 {{ t('subsite.workspace.groups.applyPricingToFiltered') }}
+              </button>
+            </div>
+          </div>
+          <!-- Auto-Join New / Revised Distributable Groups -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+            <div class="flex items-start gap-2.5">
+              <Toggle
+                v-model="autoSyncForm.enabled"
+                :disabled="autoSyncSaving || isReadOnly"
+                :class="{ 'pointer-events-none opacity-50': autoSyncSaving || isReadOnly }"
+              />
+              <div class="text-xs">
+                <div class="font-medium text-[var(--text)]">{{ t('subsite.workspace.groups.autoSyncLabel') }}</div>
+                <p class="max-w-lg text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.groups.autoSyncHint') }}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                v-model="autoSyncForm.pricing_mode"
+                class="input w-44 text-xs"
+                :disabled="autoSyncSaving || isReadOnly"
+                @change="onAutoSyncPricingModeChange"
+              >
+                <option value="markup_percent">{{ t('subsite.workspace.groups.modeMarkupPercent') }}</option>
+                <option value="markup_delta">{{ t('subsite.workspace.groups.modeMarkupDelta') }}</option>
+                <option value="fixed">{{ t('subsite.workspace.groups.modeFixed') }}</option>
+              </select>
+              <input
+                v-model.number="autoSyncForm.markup_value"
+                type="number"
+                min="0"
+                :step="autoSyncForm.pricing_mode === 'markup_percent' ? '1' : '0.05'"
+                class="input w-24 font-mono text-xs tabular-nums"
+                :disabled="autoSyncSaving || isReadOnly"
+              />
+              <label
+                v-if="autoSyncForm.enabled"
+                class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--muted)]"
+              >
+                <input
+                  v-model="autoSyncForm.apply_existing"
+                  type="checkbox"
+                  class="checkbox"
+                  :disabled="autoSyncSaving || isReadOnly"
+                />
+                <span>{{ t('subsite.workspace.groups.autoSyncApplyExisting') }}</span>
+              </label>
+              <button
+                type="button"
+                class="btn btn-secondary px-3 py-1.5 text-xs"
+                :disabled="autoSyncSaving || isReadOnly"
+                @click="saveAutoSyncRule"
+              >
+                {{ t('subsite.workspace.groups.autoSyncSaveBtn') }}
               </button>
             </div>
           </div>
@@ -396,7 +464,19 @@
                     }}
                   </span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs">{{ g.rate_multiplier }}x</td>
+                <td class="px-4 py-3 font-mono text-xs tabular-nums">
+                  <div>{{ g.rate_multiplier }}x</div>
+                  <div
+                    v-if="g.search_price_per_1k !== null && g.search_price_per_1k !== undefined"
+                    class="mt-0.5 text-[11px] text-[var(--muted)]"
+                  >
+                    {{
+                      g.search_price_per_1k === 0
+                        ? t('subsite.workspace.selfOperated.searchPriceBadgeFree')
+                        : t('subsite.workspace.selfOperated.searchPriceBadgeValue', { price: g.search_price_per_1k })
+                    }}
+                  </div>
+                </td>
                 <td class="px-4 py-3 font-mono text-xs">{{ g.active_account_count }} / {{ g.account_count }}</td>
                 <td class="px-4 py-3 text-xs">
                   {{ g.status === 'active' ? t('subsite.common.active') : t('subsite.common.disabled') }}
@@ -582,15 +662,27 @@
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label for="so-group-rate" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.groups.rateMultiplier') }}</label>
-            <input id="so-group-rate" v-model.number="groupForm.rate_multiplier" type="number" min="0.01" max="1000" step="0.05" class="input w-full" />
+            <input id="so-group-rate" v-model.number="groupForm.rate_multiplier" type="number" min="0.01" max="1000" step="0.05" class="input w-full tabular-nums" />
           </div>
-          <div v-if="editingGroupId">
-            <label for="so-group-status" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.statusCol') }}</label>
-            <select id="so-group-status" v-model="groupForm.status" class="input w-full">
-              <option value="active">{{ t('subsite.common.active') }}</option>
-              <option value="inactive">{{ t('subsite.common.disabled') }}</option>
-            </select>
+          <div>
+            <label for="so-group-search-price" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.searchPriceLabel') }}</label>
+            <input
+              id="so-group-search-price"
+              v-model="groupForm.search_price_per_1k"
+              type="text"
+              inputmode="decimal"
+              class="input w-full font-mono text-xs tabular-nums"
+              :placeholder="t('subsite.workspace.selfOperated.searchPricePlaceholder')"
+            />
+            <p v-if="searchPriceError" class="mt-1 text-[11px]" style="color: var(--danger);">{{ searchPriceError }}</p>
           </div>
+        </div>
+        <div v-if="editingGroupId">
+          <label for="so-group-status" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.statusCol') }}</label>
+          <select id="so-group-status" v-model="groupForm.status" class="input w-full">
+            <option value="active">{{ t('subsite.common.active') }}</option>
+            <option value="inactive">{{ t('subsite.common.disabled') }}</option>
+          </select>
         </div>
         <div>
           <label for="so-group-desc" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.groups.description') }}</label>
@@ -603,8 +695,8 @@
         <button
           type="button"
           class="btn btn-primary"
-          :disabled="saving || !groupForm.name.trim()"
-          :title="!groupForm.name.trim() ? t('subsite.workspace.channels.disabledNameRequired') : undefined"
+          :disabled="saving || !groupForm.name.trim() || Boolean(searchPriceError)"
+          :title="!groupForm.name.trim() ? t('subsite.workspace.channels.disabledNameRequired') : (searchPriceError || undefined)"
           @click="handleSubmitSelfGroupClick"
         >
           {{ t('subsite.common.save') }}
@@ -842,7 +934,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
@@ -904,8 +996,32 @@ const ownerGroupsSnapshot = ref<
 const ownerGroupPlatformFilter = ref<string>('all')
 const ownerGroupSearch = ref('')
 const autoFollowSaving = ref(false)
+const rateHintsSaving = ref(false)
+const autoSyncSaving = ref(false)
+const autoSyncForm = reactive<{
+  enabled: boolean
+  pricing_mode: SubsitePricingMode
+  markup_value: number
+  apply_existing: boolean
+}>({
+  enabled: false,
+  pricing_mode: 'markup_percent',
+  markup_value: 0,
+  apply_existing: false,
+})
 const bulkPricingMode = ref<SubsitePricingMode>('markup_percent')
 const bulkMarkupValue = ref<number>(15)
+
+watch(
+  () => overview.value?.subsite?.group_auto_sync_rule,
+  (rule) => {
+    if (!rule) return
+    autoSyncForm.enabled = Boolean(rule.enabled)
+    autoSyncForm.pricing_mode = normalizePricingMode(rule.pricing_mode)
+    autoSyncForm.markup_value = Number(rule.markup_value ?? 0)
+  },
+  { immediate: true },
+)
 
 // Self-Operated Groups & Accounts
 const selfOperatedGroups = ref<SubsiteSelfOperatedGroupItem[]>([])
@@ -964,8 +1080,19 @@ const groupForm = reactive({
   description: '',
   platform: 'anthropic',
   rate_multiplier: 1,
+  search_price_per_1k: '',
   self_operated_funding_mode: 'balance_only' as SelfOperatedFundingMode,
   status: 'active',
+})
+
+const searchPriceError = computed(() => {
+  const raw = groupForm.search_price_per_1k.trim()
+  if (!raw) return ''
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 999999) {
+    return t('subsite.workspace.selfOperated.searchPriceInvalid')
+  }
+  return ''
 })
 
 const showBindDialog = ref(false)
@@ -1149,6 +1276,83 @@ async function toggleAutoFollowMainIncrease(enabled: boolean): Promise<void> {
     appStore.showError(extractApiErrorMessage(err, 'Failed to update auto-follow setting'))
   } finally {
     autoFollowSaving.value = false
+  }
+}
+
+async function toggleShowRateChangeHints(enabled: boolean): Promise<void> {
+  if (isReadOnly.value || rateHintsSaving.value || !overview.value) return
+  const prev = overview.value.subsite.show_rate_change_hints ?? true
+  overview.value.subsite.show_rate_change_hints = enabled
+  rateHintsSaving.value = true
+  try {
+    await subsiteAdminAPI.updateBrand({ show_rate_change_hints: enabled })
+    if (typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: t('subsite.workspace.groups.rateHintsSaved'),
+        duration: 5000,
+        onUndo: async () => {
+          if (overview.value) overview.value.subsite.show_rate_change_hints = prev
+          try {
+            await subsiteAdminAPI.updateBrand({ show_rate_change_hints: prev })
+          } catch (err) {
+            if (overview.value) overview.value.subsite.show_rate_change_hints = enabled
+            appStore.showError(extractApiErrorMessage(err, 'Failed to revert rate-change hint setting'))
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('subsite.workspace.groups.rateHintsSaved'))
+    }
+  } catch (err) {
+    if (overview.value) overview.value.subsite.show_rate_change_hints = prev
+    appStore.showError(extractApiErrorMessage(err, 'Failed to update rate-change hint setting'))
+  } finally {
+    rateHintsSaving.value = false
+  }
+}
+
+function onAutoSyncPricingModeChange(): void {
+  if (!Number.isFinite(autoSyncForm.markup_value) || autoSyncForm.markup_value < 0) {
+    autoSyncForm.markup_value = 0
+  }
+}
+
+async function saveAutoSyncRule(): Promise<void> {
+  if (isReadOnly.value || autoSyncSaving.value || !overview.value) return
+  const rawVal = Number(autoSyncForm.markup_value)
+  if (!Number.isFinite(rawVal) || rawVal < 0) {
+    appStore.showError(t('subsite.workspace.groups.autoSyncValueInvalid'))
+    return
+  }
+  autoSyncSaving.value = true
+  try {
+    const res = await subsiteAdminAPI.updateGroupAutoSyncRule({
+      enabled: autoSyncForm.enabled,
+      pricing_mode: autoSyncForm.pricing_mode,
+      markup_value: rawVal,
+      apply_existing: autoSyncForm.enabled && autoSyncForm.apply_existing,
+    })
+    overview.value.subsite.group_auto_sync_rule = res.rule
+    autoSyncForm.enabled = res.rule.enabled
+    autoSyncForm.pricing_mode = normalizePricingMode(res.rule.pricing_mode)
+    autoSyncForm.markup_value = Number(res.rule.markup_value ?? 0)
+    if (autoSyncForm.apply_existing || res.added_count > 0) {
+      appStore.showSuccess(
+        t('subsite.workspace.groups.autoSyncSavedWithCounts', {
+          added: res.added_count,
+          skipped: res.skipped_count,
+        }),
+      )
+      await loadDistributionGroups()
+    } else {
+      appStore.showSuccess(t('subsite.workspace.groups.autoSyncSaved'))
+    }
+    autoSyncForm.apply_existing = false
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save auto-sync rule'))
+  } finally {
+    autoSyncSaving.value = false
   }
 }
 
@@ -1425,6 +1629,10 @@ function openSelfGroupDialog(group?: SubsiteSelfOperatedGroupItem): void {
     groupForm.description = group.description || ''
     groupForm.platform = group.platform
     groupForm.rate_multiplier = group.rate_multiplier
+    groupForm.search_price_per_1k =
+      group.search_price_per_1k !== null && group.search_price_per_1k !== undefined
+        ? String(group.search_price_per_1k)
+        : ''
     const mode: SelfOperatedFundingMode =
       group.self_operated_funding_mode === 'bonus_only' ? 'bonus_only' : 'balance_only'
     groupForm.self_operated_funding_mode = mode
@@ -1436,6 +1644,7 @@ function openSelfGroupDialog(group?: SubsiteSelfOperatedGroupItem): void {
     groupForm.description = ''
     groupForm.platform = 'anthropic'
     groupForm.rate_multiplier = 1
+    groupForm.search_price_per_1k = ''
     groupForm.self_operated_funding_mode = 'balance_only'
     originalGroupFundingMode.value = 'balance_only'
     groupForm.status = 'active'
@@ -1460,6 +1669,12 @@ function confirmFundingModeFlip(): void {
 }
 
 async function submitSelfGroup(): Promise<void> {
+  if (searchPriceError.value) {
+    appStore.showError(searchPriceError.value)
+    return
+  }
+  const trimmedSearchPrice = groupForm.search_price_per_1k.trim()
+  const searchPricePayload = trimmedSearchPrice === '' ? null : Number(trimmedSearchPrice)
   saving.value = true
   try {
     if (editingGroupId.value) {
@@ -1468,6 +1683,7 @@ async function submitSelfGroup(): Promise<void> {
         description: groupForm.description.trim(),
         status: groupForm.status,
         rate_multiplier: groupForm.rate_multiplier,
+        search_price_per_1k: searchPricePayload,
         self_operated_funding_mode: groupForm.self_operated_funding_mode,
       })
     } else {
@@ -1476,6 +1692,7 @@ async function submitSelfGroup(): Promise<void> {
         description: groupForm.description.trim(),
         platform: groupForm.platform,
         rate_multiplier: groupForm.rate_multiplier,
+        search_price_per_1k: searchPricePayload,
         self_operated_funding_mode: groupForm.self_operated_funding_mode,
       })
     }

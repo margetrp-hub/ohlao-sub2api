@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Check, ChevronRight, GitBranch, Layers, LoaderCircle, Sparkles } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { formatGroupRateDelta, formatGroupRateValue } from '@/utils/group-rate-signals'
 import PearlGroupBadge from './PearlGroupBadge.vue'
 import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, groupsForPlatform, type KeyGroupOption } from './groupOptions'
+
+const { t } = useI18n()
 
 const props = defineProps<{ open: boolean; groups: KeyGroupOption[]; currentId: number | null; busy?: boolean; error?: string; loading?: boolean; automatic?: boolean }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; select: [groupId: number, platform: string]; retry: []; automatic: [] }>()
@@ -60,6 +64,17 @@ function goBack() { selectedPlatform.value = null }
             <div class="group-list">
               <button v-for="option in options" :key="option.value" type="button" :disabled="busy" :aria-pressed="option.value === currentId" @click="emit('select', option.value, option.platform)">
                 <span class="group-option-heading"><PearlGroupBadge :group-id="option.value" :name="option.label" :platform="option.platform" :rate="option.rate" :user-rate="option.userRate" /><Check v-if="option.value === currentId" :size="14" /></span>
+                <span v-if="option.isNew || option.recentRateChange" class="group-option-signals">
+                  <span v-if="option.isNew" class="group-option-signal group-option-signal--new" :title="t('common.newGroupTooltip')">{{ t('common.newGroupBadge') }}</span>
+                  <span
+                    v-if="option.recentRateChange"
+                    class="group-option-signal"
+                    :class="option.recentRateChange.direction === 'down' ? 'group-option-signal--down' : 'group-option-signal--up'"
+                    :title="t('common.rateChangeTooltip', { prev: formatGroupRateValue(option.recentRateChange.previous_rate) })"
+                  >
+                    {{ formatGroupRateDelta(option.recentRateChange) }}
+                  </span>
+                </span>
                 <span v-if="option.description" class="group-option-description">{{ option.description }}</span>
                 <span v-if="option.peakRateEnabled && option.peakStart && option.peakEnd" class="group-option-peak">{{ peakLabel(option) }}</span>
                 <span v-if="(option.imageRateIndependent && (option.imageRateMultiplier ?? 0) > 0) || (option.videoRateIndependent && (option.videoRateMultiplier ?? 0) > 0)" class="group-option-media">
@@ -90,6 +105,6 @@ function goBack() { selectedPlatform.value = null }
 
 <style scoped>
 .group-auto-entry{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:29px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:12.5px;font-weight:500}header>.group-auto-entry{display:inline-flex;padding:5px 8px}.group-auto-entry[data-active='true']{color:var(--accent);background:var(--accent-soft)}
-.group-option-description{font-size:12.5px;line-height:1.6;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}.group-option-peak{width:fit-content;font-size:12px;line-height:1.5;color:var(--warning,#a77018);font-variant-numeric:tabular-nums}.group-option-media{width:fit-content;font-size:12px;line-height:1.5;color:var(--accent,#4b7b8c);font-variant-numeric:tabular-nums}
+.group-option-description{font-size:12.5px;line-height:1.6;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}.group-option-signals{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.group-option-signal{display:inline-flex;align-items:center;padding:1px 6px;border-radius:9999px;font-size:10.5px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums}.group-option-signal--new{background:var(--accent-soft);color:var(--accent)}.group-option-signal--up{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}.group-option-signal--down{background:color-mix(in srgb,var(--success) 13%,transparent);color:var(--success)}.group-option-peak{width:fit-content;font-size:12px;line-height:1.5;color:var(--warning,#a77018);font-variant-numeric:tabular-nums}.group-option-media{width:fit-content;font-size:12px;line-height:1.5;color:var(--accent,#4b7b8c);font-variant-numeric:tabular-nums}
 header{display:flex;align-items:center;gap:8px;padding:12px 13px;border-bottom:1px solid var(--border,#edf0f1);font-size:12px;font-weight:600}header>small{margin-left:auto;color:var(--muted,#849098);font-weight:400}header>button{display:grid;place-items:center;padding:3px;border-radius:5px}.platform-list{padding:6px}.platform-list>button{display:flex;align-items:center;gap:10px;width:100%;padding:9px;border-radius:7px;text-align:left;font-size:12px}.platform-list small{margin-left:auto;color:var(--muted,#88949a)}.platform-mark{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--border,#e5e9eb);border-radius:7px}.platform-list>button:hover,.group-list>button:hover,header>button:hover{background:var(--surface-soft,#f4f6f7)}.group-list{padding:6px;max-height:310px;overflow:auto}.group-list>button{display:grid;gap:6px;width:100%;padding:10px 8px;border-radius:7px;text-align:left}.group-option-heading{display:flex;align-items:center;justify-content:space-between;gap:9px}.group-option-heading :deep(.pearl-group-badge){max-width:calc(100% - 20px)}.group-list :deep(.flex-1){min-width:0}.group-list :deep(p){white-space:normal;overflow-wrap:anywhere}.menu-message{display:flex;align-items:center;justify-content:center;gap:8px;padding:20px 12px;font-size:12px;color:var(--muted,#839198)}footer{padding:10px 13px;border-top:1px solid var(--border,#edf0f1);font-size:12.5px;color:var(--danger,#a64444)}footer span{display:flex;align-items:center;gap:7px;color:var(--accent,#648881)}footer button{text-decoration:underline;margin-top:5px}button:focus-visible{outline:2px solid var(--accent,#8aaea8);outline-offset:-2px}button:disabled{cursor:wait;opacity:.6}
 </style>

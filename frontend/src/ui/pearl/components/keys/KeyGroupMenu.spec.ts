@@ -1,7 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import KeyGroupMenu from './KeyGroupMenu.vue'
+
+vi.mock('vue-i18n', async () => {
+  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+  return {
+    ...actual,
+    useI18n: () => ({ t: (key: string) => key }),
+  }
+})
 import { groupColorStyle } from '../../lib/platforms'
 import { canUseAsFallbackGroup, DOMESTIC_PLATFORM_KEY, resolvePlatformCategory, type KeyGroupOption } from './groupOptions'
 
@@ -120,6 +128,40 @@ describe('platform-first key group menu', () => {
   it('retains stable group colors when names or ordering change', () => {
     expect(groupColorStyle(11, '旧名称')).toEqual(groupColorStyle(11, '新名称'))
     expect(groupColorStyle(11, '共享名称')).not.toEqual(groupColorStyle(12, '共享名称'))
+  })
+
+  it('renders 48h rate-change and 24h NEW signals when present on group options', async () => {
+    const signalGroups: KeyGroupOption[] = [
+      {
+        value: 31,
+        label: '调价分组',
+        platform: 'openai',
+        description: null,
+        rate: 0.12,
+        userRate: null,
+        peakRateEnabled: false,
+        peakStart: '',
+        peakEnd: '',
+        peakRateMultiplier: 1,
+        subscriptionType: 'standard',
+        isNew: true,
+        recentRateChange: {
+          direction: 'up',
+          delta: 0.02,
+          previous_rate: 0.1,
+          changed_at: '2026-12-28T00:00:00Z',
+        },
+      },
+    ]
+    wrapper = mount(KeyGroupMenu, {
+      props: { open: true, groups: signalGroups, currentId: null },
+      slots: { default: '<button type="button">切换分组</button>' },
+      global: { plugins: [createPinia()], stubs: { PopoverPortal: { template: '<div><slot /></div>' }, GroupOptionItem: true } },
+    })
+    await flushPromises()
+    await wrapper.get('.platform-list>button').trigger('click')
+    expect(wrapper.find('.group-option-signal--new').exists()).toBe(true)
+    expect(wrapper.find('.group-option-signal--up').text()).toBe('↑ 0.02x')
   })
 
   it('keeps small group names readable across generated hues in both appearances', () => {

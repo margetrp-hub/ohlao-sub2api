@@ -274,6 +274,13 @@ func normalizeDeepSeekResponsesRequestBody(account *Account, body []byte) ([]byt
 	}
 
 	changed := false
+	if applyStateless && account.Platform == PlatformDeepseek {
+		if renamedInput, renamed := apicompat.RenameDuplicateResponsesCallIDs(input); renamed {
+			requestBody["input"] = renamedInput
+			input = renamedInput
+			changed = true
+		}
+	}
 	if liftedInput, lifted := apicompat.LiftResponsesToolOutputMedia(input); lifted {
 		requestBody["input"] = liftedInput
 		input = liftedInput

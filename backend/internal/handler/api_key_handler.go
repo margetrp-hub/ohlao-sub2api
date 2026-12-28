@@ -401,9 +401,12 @@ func (h *APIKeyHandler) GetAvailableGroups(c *gin.Context) {
 		return
 	}
 
+	signals := h.apiKeyService.GetGroupSignals(c.Request.Context(), subject.UserID, groups, time.Now())
 	out := make([]dto.Group, 0, len(groups))
 	for i := range groups {
-		out = append(out, *dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language")))
+		item := dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language"))
+		dto.ApplyGroupSignals(item, signals[groups[i].ID])
+		out = append(out, *item)
 	}
 	response.Success(c, out)
 }

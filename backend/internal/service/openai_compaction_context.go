@@ -30,3 +30,46 @@ func openAIForwardModelFromContext(ctx context.Context) (openAIForwardModel, boo
 	forwardModel, ok := ctx.Value(openAIForwardModelContextKey{}).(openAIForwardModel)
 	return forwardModel, ok
 }
+
+type openAINativeCompactionRequiredContextKey struct{}
+
+// WithOpenAINativeCompactionRequired marks a request as carrying native remote
+// compaction v2 (streaming /v1/responses + compaction_trigger) so schedulers
+// exclude accounts explicitly marked openai_compact_supported=false or
+// openai_compact_mode=force_off and prefer confirmed compact-capable accounts,
+// without turning on legacy /responses/compact compact_model_mapping semantics.
+func WithOpenAINativeCompactionRequired(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, openAINativeCompactionRequiredContextKey{}, true)
+}
+
+func openAINativeCompactionRequired(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, _ := ctx.Value(openAINativeCompactionRequiredContextKey{}).(bool)
+	return v
+}
+
+func requiresOpenAICompactCapability(ctx context.Context, platform string, requireCompact bool) bool {
+	if requireCompact {
+		return true
+	}
+	return NormalizeOpenAICompatiblePlatform(platform) == PlatformOpenAI && openAINativeCompactionRequired(ctx)
+}
+
+func accountRequiresOpenAICompactCapability(ctx context.Context, account *Account) bool {
+	return account != nil && account.IsOpenAI() && openAINativeCompactionRequired(ctx)
+}
+
+// ClearStickySession removes the session-hash sticky binding for the given group
+// when a multi-turn connection must reconnect to a different account (e.g. a
+// later turn introduces native remote compaction on a compact-unsupported account).
+func (s *OpenAIGatewayService) ClearStickySession(ctx context.Context, groupID *int64, sessionHash string) {
+	if s == nil || sessionHash == "" {
+		return
+	}
+	_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+}

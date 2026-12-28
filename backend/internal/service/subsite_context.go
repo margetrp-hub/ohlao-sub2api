@@ -184,6 +184,7 @@ type SubsiteTenant struct {
 	TicketMinBalance             float64  `json:"ticket_min_balance"`
 	ModelPlazaDescription        string   `json:"model_plaza_description"`
 	ShowMainAnnouncements        *bool    `json:"show_main_announcements,omitempty"`
+	ShowRateChangeHints          *bool    `json:"show_rate_change_hints,omitempty"`
 	RebateMode                   string   `json:"rebate_mode"`
 	InviteRebateEnabled          bool     `json:"invite_rebate_enabled"`
 	InviteRebateRatePercent      *float64 `json:"invite_rebate_rate_percent,omitempty"`
@@ -319,6 +320,15 @@ func (t *SubsiteTenant) ShouldShowMainAnnouncements() bool {
 		return false
 	}
 	return *t.ShowMainAnnouncements
+}
+
+// ShouldShowRateChangeHints reports whether this subsite displays 48h group
+// rate-change hints (↑/↓ delta) on user views (defaults to true when unset).
+func (t *SubsiteTenant) ShouldShowRateChangeHints() bool {
+	if t == nil || t.ShowRateChangeHints == nil {
+		return true
+	}
+	return *t.ShowRateChangeHints
 }
 
 func (t *SubsiteTenant) IsActive() bool {

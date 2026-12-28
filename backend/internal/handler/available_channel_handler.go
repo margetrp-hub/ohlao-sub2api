@@ -4,7 +4,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -54,22 +56,26 @@ func (h *AvailableChannelHandler) featureEnabled(c *gin.Context) bool {
 // 订阅视觉加深），并展示默认倍率与高峰倍率规则；用户专属倍率前端走
 // /groups/rates，和 API 密钥页面保持一致。
 type userAvailableGroup struct {
-	ID                      int64   `json:"id"`
-	Name                    string  `json:"name"`
-	Platform                string  `json:"platform"`
-	SubscriptionType        string  `json:"subscription_type"`
-	RateMultiplier          float64 `json:"rate_multiplier"`
-	ImageRateIndependent    bool    `json:"image_rate_independent,omitempty"`
-	ImageRateMultiplier     float64 `json:"image_rate_multiplier,omitempty"`
-	VideoRateIndependent    bool    `json:"video_rate_independent,omitempty"`
-	VideoRateMultiplier     float64 `json:"video_rate_multiplier,omitempty"`
-	PeakRateEnabled         bool    `json:"peak_rate_enabled"`
-	PeakStart               string  `json:"peak_start"`
-	PeakEnd                 string  `json:"peak_end"`
-	PeakRateMultiplier      float64 `json:"peak_rate_multiplier"`
-	IsExclusive             bool    `json:"is_exclusive"`
-	IsSelfOperated          bool    `json:"is_self_operated,omitempty"`
-	SelfOperatedFundingMode string  `json:"self_operated_funding_mode,omitempty"`
+	ID                      int64                      `json:"id"`
+	Name                    string                     `json:"name"`
+	Platform                string                     `json:"platform"`
+	SubscriptionType        string                     `json:"subscription_type"`
+	RateMultiplier          float64                    `json:"rate_multiplier"`
+	ImageRateIndependent    bool                       `json:"image_rate_independent,omitempty"`
+	ImageRateMultiplier     float64                    `json:"image_rate_multiplier,omitempty"`
+	VideoRateIndependent    bool                       `json:"video_rate_independent,omitempty"`
+	VideoRateMultiplier     float64                    `json:"video_rate_multiplier,omitempty"`
+	PeakRateEnabled         bool                       `json:"peak_rate_enabled"`
+	PeakStart               string                     `json:"peak_start"`
+	PeakEnd                 string                     `json:"peak_end"`
+	PeakRateMultiplier      float64                    `json:"peak_rate_multiplier"`
+	IsExclusive             bool                       `json:"is_exclusive"`
+	IsSelfOperated          bool                       `json:"is_self_operated,omitempty"`
+	SelfOperatedFundingMode string                     `json:"self_operated_funding_mode,omitempty"`
+	RecentRateChange        *dto.GroupRecentRateChange `json:"recent_rate_change,omitempty"`
+	IsNew                   bool                       `json:"is_new,omitempty"`
+	LaunchedAt              *time.Time                 `json:"launched_at,omitempty"`
+	LaunchRate              *float64                   `json:"launch_rate,omitempty"`
 
 	// 不对外输出；List 按请求语言把 Name 换成译文后丢弃。
 	i18n service.GroupI18n
@@ -156,6 +162,7 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
+	signals := h.apiKeyService.GetGroupSignals(c.Request.Context(), subject.UserID, userGroups, time.Now())
 	allowedGroupIDs := make(map[int64]struct{}, len(userGroups))
 	userGroupMap := make(map[int64]service.Group, len(userGroups))
 	for i := range userGroups {
@@ -181,6 +188,7 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 			continue
 		}
 		applyUserAvailableGroupPresentation(visibleGroups, userGroupMap)
+		applyUserAvailableGroupSignals(visibleGroups, signals)
 		localizeUserAvailableGroups(visibleGroups, acceptLanguage)
 		sections := buildPlatformSections(ch, visibleGroups)
 		if len(sections) == 0 {
@@ -203,14 +211,14 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 			Platforms:   sections,
 		})
 	}
-	if selfOpCh, ok := buildSelfOperatedAvailableChannel(userGroups, acceptLanguage); ok {
+	if selfOpCh, ok := buildSelfOperatedAvailableChannel(userGroups, acceptLanguage, signals); ok {
 		out = append(out, selfOpCh)
 	}
 
 	response.Success(c, out)
 }
 
-func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguage string) (userAvailableChannel, bool) {
+func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguage string, signals map[int64]service.GroupSignals) (userAvailableChannel, bool) {
 	byPlatform := make(map[string][]userAvailableGroup, 4)
 	for i := range userGroups {
 		g := userGroups[i]
@@ -239,6 +247,7 @@ func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguag
 			IsSelfOperated:          true,
 			SelfOperatedFundingMode: g.NormalizedSelfOperatedFundingMode(),
 		}
+		applyUserAvailableGroupSignal(&item, signals[g.ID])
 		byPlatform[platform] = append(byPlatform[platform], item)
 	}
 	if len(byPlatform) == 0 {
@@ -301,6 +310,39 @@ func applyUserAvailableGroupPresentation(groups []userAvailableGroup, userGroupM
 		groups[i].ImageRateMultiplier = ug.ImageRateMultiplier
 		groups[i].VideoRateIndependent = ug.VideoRateIndependent
 		groups[i].VideoRateMultiplier = ug.VideoRateMultiplier
+	}
+}
+
+// applyUserAvailableGroupSignals attaches 48h rate-change and 24h new-group signals.
+func applyUserAvailableGroupSignals(groups []userAvailableGroup, signals map[int64]service.GroupSignals) {
+	if len(signals) == 0 {
+		return
+	}
+	for i := range groups {
+		applyUserAvailableGroupSignal(&groups[i], signals[groups[i].ID])
+	}
+}
+
+func applyUserAvailableGroupSignal(out *userAvailableGroup, sig service.GroupSignals) {
+	if out == nil || sig.IsZero() {
+		return
+	}
+	if change := sig.RecentRateChange; change != nil {
+		out.RecentRateChange = &dto.GroupRecentRateChange{
+			Direction:    string(change.Direction),
+			Delta:        change.Delta,
+			PreviousRate: change.PreviousRate,
+			ChangedAt:    change.ChangedAt.UTC(),
+		}
+	}
+	if sig.IsNew {
+		out.IsNew = true
+		launchedAt := sig.LaunchedAt.UTC()
+		out.LaunchedAt = &launchedAt
+		if sig.LaunchRate != nil {
+			r := *sig.LaunchRate
+			out.LaunchRate = &r
+		}
 	}
 }
 

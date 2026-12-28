@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -149,6 +151,37 @@ func (h *SubsiteSelfOperatedHandler) CreateOwnerGroup(c *gin.Context) {
 	response.Created(c, item)
 }
 
+type optionalNullableFloat64 struct {
+	Set   bool
+	Value *float64
+}
+
+func (o *optionalNullableFloat64) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		o.Value = nil
+		return nil
+	}
+	var v float64
+	if err := json.Unmarshal(trimmed, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
+}
+
+type updateSelfOperatedGroupRequest struct {
+	Name                    *string                 `json:"name"`
+	Description             *string                 `json:"description"`
+	Status                  *string                 `json:"status"`
+	RateMultiplier          *float64                `json:"rate_multiplier"`
+	SearchPricePer1k        optionalNullableFloat64 `json:"search_price_per_1k"`
+	SelfOperatedFundingMode *string                 `json:"self_operated_funding_mode"`
+	SortOrder               *int                    `json:"sort_order"`
+	AccountIDs              *[]int64                `json:"account_ids"`
+}
+
 func (h *SubsiteSelfOperatedHandler) UpdateOwnerGroup(c *gin.Context) {
 	subsite, actorID, ok := requireOwnedSubsiteContext(c)
 	if !ok {
@@ -158,12 +191,22 @@ func (h *SubsiteSelfOperatedHandler) UpdateOwnerGroup(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var req service.SubsiteSelfOperatedGroupUpdateInput
+	var req updateSelfOperatedGroupRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
-	item, err := h.service.UpdateOwnerGroup(c.Request.Context(), subsite, actorID, groupID, req, ip.GetClientIP(c))
+	item, err := h.service.UpdateOwnerGroup(c.Request.Context(), subsite, actorID, groupID, service.SubsiteSelfOperatedGroupUpdateInput{
+		Name:                    req.Name,
+		Description:             req.Description,
+		Status:                  req.Status,
+		RateMultiplier:          req.RateMultiplier,
+		SearchPricePer1k:        req.SearchPricePer1k.Value,
+		SearchPricePer1kSet:     req.SearchPricePer1k.Set,
+		SelfOperatedFundingMode: req.SelfOperatedFundingMode,
+		SortOrder:               req.SortOrder,
+		AccountIDs:              req.AccountIDs,
+	}, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

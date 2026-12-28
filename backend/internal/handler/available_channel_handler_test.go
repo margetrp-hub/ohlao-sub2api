@@ -294,7 +294,7 @@ func TestBuildSelfOperatedAvailableChannel(t *testing.T) {
 		},
 	}
 
-	ch, ok := buildSelfOperatedAvailableChannel(groups, "zh-CN")
+	ch, ok := buildSelfOperatedAvailableChannel(groups, "zh-CN", nil)
 	require.True(t, ok)
 	require.Equal(t, "专属高速通道", ch.Name)
 	require.Len(t, ch.Platforms, 2)
@@ -306,7 +306,10 @@ func TestBuildSelfOperatedAvailableChannel(t *testing.T) {
 	require.Equal(t, service.PlatformOpenAI, ch.Platforms[1].Platform)
 	require.Equal(t, service.SubsiteFundingModeBalanceOnly, ch.Platforms[1].Groups[0].SelfOperatedFundingMode)
 
-	chEn, ok := buildSelfOperatedAvailableChannel(groups, "en-US")
+	chEn, ok := buildSelfOperatedAvailableChannel(groups, "en-US", map[int64]service.GroupSignals{
+		20: {IsNew: true},
+	})
 	require.True(t, ok)
 	require.Equal(t, "Dedicated High-Speed Channels", chEn.Name)
+	require.True(t, chEn.Platforms[0].Groups[0].IsNew)
 }

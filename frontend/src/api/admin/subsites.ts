@@ -27,6 +27,12 @@ export interface SubsiteDomain {
   updated_at: string
 }
 
+export interface SubsiteGroupAutoSyncRule {
+  enabled: boolean
+  pricing_mode: 'markup_percent' | 'markup_delta' | 'fixed'
+  markup_value: number
+}
+
 export interface SubsiteItem {
   id: number
   owner_user_id: number
@@ -46,6 +52,8 @@ export interface SubsiteItem {
   model_plaza_description: string
   show_main_announcements: boolean
   auto_follow_main_price_increase?: boolean
+  show_rate_change_hints?: boolean
+  group_auto_sync_rule?: SubsiteGroupAutoSyncRule
   allow_studio?: boolean
   studio_enabled?: boolean
   allow_game?: boolean

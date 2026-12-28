@@ -67,13 +67,17 @@ const selectedOption = computed(() => props.options.find(option => optionValue(o
 const hasValue = computed(() => props.modelValue !== undefined && props.modelValue !== null && props.modelValue !== '')
 const selectedLabel = computed(() => selectedOption.value ? optionLabel(selectedOption.value)
   : props.creatable && hasValue.value ? String(props.modelValue) : props.placeholder ?? t('common.selectOption'))
-const isSearchable = computed(() => props.remote || (props.searchable === 'auto' ? props.options.length > 5 : props.searchable))
+const isSearchable = computed(() => props.remote || (props.searchable === 'auto' ? props.creatable || props.options.length > 5 : props.searchable))
 const searchLabel = computed(() => props.searchPlaceholder ?? t('common.searchPlaceholder'))
 const filteredOptions = computed(() => {
   if (props.remote || !isSearchable.value || !searchQuery.value) return props.options
   const query = searchQuery.value.toLowerCase()
-  const matches = props.options.filter(option => optionLabel(option).toLowerCase().includes(query)
-    || String(option.description ?? '').toLowerCase().includes(query))
+  const matches = props.options.filter(option => {
+    if (optionLabel(option).toLowerCase().includes(query)) return true
+    const rawValue = optionValue(option)
+    if (typeof rawValue === 'string' && rawValue.toLowerCase().includes(query)) return true
+    return String(option.description ?? '').toLowerCase().includes(query)
+  })
   const trimmed = searchQuery.value.trim()
   if (!props.creatable || !trimmed) return matches
   return [{ [props.valueKey]: trimmed, [props.labelKey]: `${props.creatablePrefix || t('common.search')} "${trimmed}"`, _creatable: true }, ...matches]

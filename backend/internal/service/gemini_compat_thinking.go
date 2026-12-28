@@ -214,8 +214,28 @@ func setGeminiThinkingField(body []byte, field string, value any) []byte {
 
 // isGeminiThoughtPart 判断响应 part 是否为思考摘要。
 func isGeminiThoughtPart(part map[string]any) bool {
+	if part == nil {
+		return false
+	}
 	thought, _ := part["thought"].(bool)
 	return thought
+}
+
+// geminiPartThoughtText extracts thought text from either Google's native
+// {"text":"...", "thought":true} format or legacy {"thought":"..."} relays.
+// The bool reports whether the part is a thought part (even with empty text)
+// so callers never leak thought parts into regular content text.
+func geminiPartThoughtText(part map[string]any) (string, bool) {
+	if isGeminiThoughtPart(part) {
+		text, _ := part["text"].(string)
+		return text, true
+	}
+	if part != nil {
+		if thoughtText, ok := part["thought"].(string); ok && thoughtText != "" {
+			return thoughtText, true
+		}
+	}
+	return "", false
 }
 
 // dropClaudeHistoryThinkingBlocks 删除 Anthropic 请求历史消息里的 thinking/redacted_thinking 块，

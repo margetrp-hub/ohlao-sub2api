@@ -683,8 +683,19 @@ export interface Group {
   subsite_id?: number | null
   is_self_operated?: boolean
   self_operated_funding_mode?: 'balance_only' | 'bonus_only' | ''
+  recent_rate_change?: GroupRecentRateChange | null
+  is_new?: boolean
+  launched_at?: string | null
+  launch_rate?: number | null
   created_at: string
   updated_at: string
+}
+
+export interface GroupRecentRateChange {
+  direction: 'up' | 'down' | string
+  delta: number
+  previous_rate: number
+  changed_at: string
 }
 
 export interface GroupOpenAIUltrafastConfig {

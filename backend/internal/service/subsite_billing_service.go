@@ -327,6 +327,9 @@ func (s *SubsiteService) AdminUpdateGroupDistribution(
 	if hadOldFloor && updated != nil && updated.EffectiveBaseRate > oldFloor+1e-9 {
 		s.syncSubsitePricesOnDistributionFloorIncrease(ctx, groupID, oldFloor, updated.EffectiveBaseRate)
 	}
+	if distributable {
+		s.AutoSyncDistributableGroupToSubsites(ctx, groupID)
+	}
 	s.invalidateClusterCaches(ctx)
 	_ = adminID
 	_ = ip
@@ -369,6 +372,9 @@ func (s *SubsiteService) AdminBatchUpdateGroupDistribution(
 		}
 		if hadOldFloor && updated != nil && updated.EffectiveBaseRate > oldFloor+1e-9 {
 			s.syncSubsitePricesOnDistributionFloorIncrease(ctx, items[i].GroupID, oldFloor, updated.EffectiveBaseRate)
+		}
+		if items[i].SubsiteDistributable {
+			s.AutoSyncDistributableGroupToSubsites(ctx, items[i].GroupID)
 		}
 	}
 	s.invalidateClusterCaches(ctx)
@@ -1170,6 +1176,9 @@ func (s *SubsiteService) OnMainGroupUpdated(ctx context.Context, groupID int64, 
 		if err := cleanupRepo.ClearGroupDistributionIfNonStandard(ctx, groupID); err != nil {
 			logger.LegacyPrintf("service.subsite", "ClearGroupDistributionIfNonStandard failed: group=%d err=%v", groupID, err)
 		}
+	}
+	if newStatus == StatusActive {
+		s.AutoSyncDistributableGroupToSubsites(ctx, groupID)
 	}
 	// Always broadcast cluster cache invalidation when a main group is updated so changes to
 	// media rates, peak settings, distribution flags, or names take effect immediately.

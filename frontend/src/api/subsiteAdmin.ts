@@ -10,9 +10,12 @@ import type {
   SubsiteAuditLogItem,
   SubsiteCommissionLedgerItem,
   SubsiteDomain,
+  SubsiteGroupAutoSyncRule,
   SubsiteItem,
   SubsiteWallet,
 } from './admin/subsites'
+
+export type { SubsiteGroupAutoSyncRule }
 
 export interface SubsiteOwnerOverview {
   subsite: SubsiteItem
@@ -37,6 +40,7 @@ export interface SubsiteBrandUpdatePayload {
   model_plaza_description?: string
   show_main_announcements?: boolean
   auto_follow_main_price_increase?: boolean
+  show_rate_change_hints?: boolean
   studio_enabled?: boolean
   game_enabled?: boolean
   login_media_url?: string
@@ -407,6 +411,29 @@ export async function batchUpsertGroups(
   return data
 }
 
+export interface SubsiteGroupAutoSyncUpdatePayload {
+  enabled: boolean
+  pricing_mode: SubsitePricingMode
+  markup_value: number
+  apply_existing?: boolean
+}
+
+export interface SubsiteGroupAutoSyncResult {
+  rule: SubsiteGroupAutoSyncRule
+  added_count: number
+  skipped_count: number
+}
+
+export async function updateGroupAutoSyncRule(
+  payload: SubsiteGroupAutoSyncUpdatePayload,
+): Promise<SubsiteGroupAutoSyncResult> {
+  const { data } = await apiClient.put<SubsiteGroupAutoSyncResult>(
+    '/subsite-admin/groups/auto-sync-rule',
+    payload,
+  )
+  return data
+}
+
 export async function listUsers(params: {
   page?: number
   page_size?: number
@@ -706,6 +733,28 @@ export interface SubsiteSelfOperatedOwnerOverview {
   available_commission: number
   owner_balance: number
   total_available_for_fee: number
+  upstream_balance?: SubsiteUpstreamBalanceOverview | null
+}
+
+export interface SubsiteUpstreamCurrencyBalance {
+  currency: string
+  total: number
+  accounts: number
+}
+
+export interface SubsiteUpstreamHostBalance {
+  upstream_host: string
+  currency: string
+  total: number
+  accounts: number
+}
+
+export interface SubsiteUpstreamBalanceOverview {
+  probed_accounts: number
+  probe_failed: number
+  stale: number
+  currencies: SubsiteUpstreamCurrencyBalance[]
+  upstreams?: SubsiteUpstreamHostBalance[]
 }
 
 export interface SubsiteSelfOperatedAccountItem {
@@ -766,6 +815,7 @@ export interface SubsiteSelfOperatedGroupItem {
   platform: string
   status: string
   rate_multiplier: number
+  search_price_per_1k?: number | null
   self_operated_funding_mode: SelfOperatedFundingMode | string
   sort_order: number
   account_count: number
@@ -780,6 +830,7 @@ export interface SubsiteSelfOperatedGroupCreatePayload {
   description?: string
   platform: string
   rate_multiplier: number
+  search_price_per_1k?: number | null
   self_operated_funding_mode: SelfOperatedFundingMode | string
   sort_order?: number
   account_ids?: number[]
@@ -790,6 +841,7 @@ export interface SubsiteSelfOperatedGroupUpdatePayload {
   description?: string
   status?: string
   rate_multiplier?: number
+  search_price_per_1k?: number | null
   self_operated_funding_mode?: SelfOperatedFundingMode | string
   sort_order?: number
   account_ids?: number[]
@@ -1010,6 +1062,7 @@ export const subsiteAdminAPI = {
   listGroups,
   upsertGroup,
   batchUpsertGroups,
+  updateGroupAutoSyncRule,
   listUsers,
   updateUserStatus,
   listUserGroupRates,

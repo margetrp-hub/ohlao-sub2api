@@ -27,19 +27,45 @@ type SubsiteSelfOperatedSnapshot struct {
 	FreezeDays              int
 }
 
-// SubsiteSelfOperatedOwnerOverview 分站自营总览（配额、有效费率与近况统计）。
+// SubsiteUpstreamCurrencyBalance aggregates cached upstream balances for one currency.
+type SubsiteUpstreamCurrencyBalance struct {
+	Currency string  `json:"currency"`
+	Total    float64 `json:"total"`
+	Accounts int     `json:"accounts"`
+}
+
+// SubsiteUpstreamHostBalance aggregates cached upstream balances for one canonical
+// upstream host in a single currency (never mixing currencies; deduplicating shared wallets).
+type SubsiteUpstreamHostBalance struct {
+	UpstreamHost string  `json:"upstream_host"`
+	Currency     string  `json:"currency"`
+	Total        float64 `json:"total"`
+	Accounts     int     `json:"accounts"`
+}
+
+// SubsiteUpstreamBalanceOverview summarizes cached upstream balances across self-operated accounts.
+type SubsiteUpstreamBalanceOverview struct {
+	ProbedAccounts int                              `json:"probed_accounts"`
+	ProbeFailed    int                              `json:"probe_failed"`
+	Stale          int                              `json:"stale"`
+	Currencies     []SubsiteUpstreamCurrencyBalance `json:"currencies"`
+	Upstreams      []SubsiteUpstreamHostBalance     `json:"upstreams,omitempty"`
+}
+
+// SubsiteSelfOperatedOwnerOverview 分站自营总览（配额、有效费率、各上游余额与近况统计）。
 type SubsiteSelfOperatedOwnerOverview struct {
-	SubsiteID             int64   `json:"subsite_id"`
-	SelfOperatedEnabled   bool    `json:"self_operated_enabled"`
-	MaxAccounts           int     `json:"max_accounts"`
-	UsedAccounts          int64   `json:"used_accounts"`
-	MaxGroups             int     `json:"max_groups"`
-	UsedGroups            int64   `json:"used_groups"`
-	EffectiveBalanceFee   float64 `json:"effective_balance_fee_rate"`
-	EffectiveBonusBaseFee float64 `json:"effective_bonus_base_fee_rate"`
-	AvailableCommission   float64 `json:"available_commission"`
-	OwnerBalance          float64 `json:"owner_balance"`
-	TotalAvailableForFee  float64 `json:"total_available_for_fee"`
+	SubsiteID             int64                           `json:"subsite_id"`
+	SelfOperatedEnabled   bool                            `json:"self_operated_enabled"`
+	MaxAccounts           int                             `json:"max_accounts"`
+	UsedAccounts          int64                           `json:"used_accounts"`
+	MaxGroups             int                             `json:"max_groups"`
+	UsedGroups            int64                           `json:"used_groups"`
+	EffectiveBalanceFee   float64                         `json:"effective_balance_fee_rate"`
+	EffectiveBonusBaseFee float64                         `json:"effective_bonus_base_fee_rate"`
+	AvailableCommission   float64                         `json:"available_commission"`
+	OwnerBalance          float64                         `json:"owner_balance"`
+	TotalAvailableForFee  float64                         `json:"total_available_for_fee"`
+	UpstreamBalance       *SubsiteUpstreamBalanceOverview `json:"upstream_balance,omitempty"`
 }
 
 // SubsiteSelfOperatedAccountItem 分站自营上游账号脱敏视图。
@@ -104,6 +130,7 @@ type SubsiteSelfOperatedGroupItem struct {
 	Platform                string    `json:"platform"`
 	Status                  string    `json:"status"`
 	RateMultiplier          float64   `json:"rate_multiplier"`
+	SearchPricePer1k        *float64  `json:"search_price_per_1k"`
 	SelfOperatedFundingMode string    `json:"self_operated_funding_mode"`
 	SortOrder               int       `json:"sort_order"`
 	AccountCount            int64     `json:"account_count"`
@@ -115,13 +142,14 @@ type SubsiteSelfOperatedGroupItem struct {
 
 // SubsiteSelfOperatedGroupCreateInput 创建分站自营分组输入。
 type SubsiteSelfOperatedGroupCreateInput struct {
-	Name                    string  `json:"name"`
-	Description             string  `json:"description"`
-	Platform                string  `json:"platform"`
-	RateMultiplier          float64 `json:"rate_multiplier"`
-	SelfOperatedFundingMode string  `json:"self_operated_funding_mode"`
-	SortOrder               int     `json:"sort_order"`
-	AccountIDs              []int64 `json:"account_ids"`
+	Name                    string   `json:"name"`
+	Description             string   `json:"description"`
+	Platform                string   `json:"platform"`
+	RateMultiplier          float64  `json:"rate_multiplier"`
+	SearchPricePer1k        *float64 `json:"search_price_per_1k"`
+	SelfOperatedFundingMode string   `json:"self_operated_funding_mode"`
+	SortOrder               int      `json:"sort_order"`
+	AccountIDs              []int64  `json:"account_ids"`
 }
 
 // SubsiteSelfOperatedGroupUpdateInput 更新分站自营分组输入。
@@ -130,6 +158,8 @@ type SubsiteSelfOperatedGroupUpdateInput struct {
 	Description             *string  `json:"description"`
 	Status                  *string  `json:"status"`
 	RateMultiplier          *float64 `json:"rate_multiplier"`
+	SearchPricePer1k        *float64 `json:"search_price_per_1k"`
+	SearchPricePer1kSet     bool     `json:"-"`
 	SelfOperatedFundingMode *string  `json:"self_operated_funding_mode"`
 	SortOrder               *int     `json:"sort_order"`
 	AccountIDs              *[]int64 `json:"account_ids"`
@@ -876,6 +906,12 @@ func (s *SubsiteSelfOperatedService) GetOwnerOverview(ctx context.Context, subsi
 	if funding == nil {
 		funding = &SubsiteSelfOperatedFeeFundingStatus{}
 	}
+	var upstreamBal *SubsiteUpstreamBalanceOverview
+	if accounts, _, _, _, accErr := s.selfRepo.ListOwnerSelfOperatedAccounts(
+		ctx, subsite.ID, "", "", "", pagination.PaginationParams{Page: 1, PageSize: SubsiteMaxSelfOperatedAccountsLimit},
+	); accErr == nil {
+		upstreamBal = aggregateSubsiteSelfOperatedUpstreamBalance(accounts, time.Now())
+	}
 	return &SubsiteSelfOperatedOwnerOverview{
 		SubsiteID:             subsite.ID,
 		SelfOperatedEnabled:   subsite.SelfOperatedEnabled,
@@ -888,6 +924,7 @@ func (s *SubsiteSelfOperatedService) GetOwnerOverview(ctx context.Context, subsi
 		AvailableCommission:   funding.AvailableCommission,
 		OwnerBalance:          funding.OwnerBalance,
 		TotalAvailableForFee:  funding.TotalAvailableForFee,
+		UpstreamBalance:       upstreamBal,
 	}, nil
 }
 
@@ -1410,12 +1447,17 @@ func (s *SubsiteSelfOperatedService) CreateOwnerGroup(
 	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate < SubsiteMinSelfOperatedRateMultiplier || rate > SubsiteMaxRateMultiplier {
 		return nil, ErrSubsiteRateOutOfRange
 	}
+	searchPricePer1k, err := validateAndNormalizeSubsiteSearchPrice(input.SearchPricePer1k)
+	if err != nil {
+		return nil, err
+	}
 	subID := subsite.ID
 	grp := &Group{
 		Name:                    name,
 		Description:             SanitizeSubsitePlainText(input.Description, 500),
 		Platform:                platform,
 		RateMultiplier:          QuantizeUsageBillingAmount(rate),
+		SearchPricePer1k:        searchPricePer1k,
 		SortOrder:               input.SortOrder,
 		IsExclusive:             false,
 		Status:                  StatusActive,
@@ -1430,10 +1472,11 @@ func (s *SubsiteSelfOperatedService) CreateOwnerGroup(
 	if s.subsiteSvc != nil {
 		s.subsiteSvc.invalidateClusterCaches(ctx)
 		s.subsiteSvc.recordAudit(ctx, subsite.ID, actorID, "owner.self_operated.group.create", "group", fmt.Sprintf("%d", created.ID), map[string]any{
-			"name":         created.Name,
-			"platform":     created.Platform,
-			"funding_mode": created.SelfOperatedFundingMode,
-			"rate":         created.RateMultiplier,
+			"name":                created.Name,
+			"platform":            created.Platform,
+			"funding_mode":        created.SelfOperatedFundingMode,
+			"rate":                created.RateMultiplier,
+			"search_price_per_1k": created.SearchPricePer1k,
 		}, ip)
 	}
 	return created, nil
@@ -1474,6 +1517,14 @@ func (s *SubsiteSelfOperatedService) UpdateOwnerGroup(
 		v := QuantizeUsageBillingAmount(*input.RateMultiplier)
 		input.RateMultiplier = &v
 	}
+	if input.SearchPricePer1kSet || input.SearchPricePer1k != nil {
+		normalizedSearch, sErr := validateAndNormalizeSubsiteSearchPrice(input.SearchPricePer1k)
+		if sErr != nil {
+			return nil, sErr
+		}
+		input.SearchPricePer1k = normalizedSearch
+		input.SearchPricePer1kSet = true
+	}
 	if input.SelfOperatedFundingMode != nil {
 		fm, err := normalizeFundingModeStrict(*input.SelfOperatedFundingMode)
 		if err != nil {
@@ -1492,10 +1543,11 @@ func (s *SubsiteSelfOperatedService) UpdateOwnerGroup(
 	if s.subsiteSvc != nil {
 		s.subsiteSvc.invalidateClusterCaches(ctx)
 		s.subsiteSvc.recordAudit(ctx, subsite.ID, actorID, "owner.self_operated.group.update", "group", fmt.Sprintf("%d", groupID), map[string]any{
-			"name":         updated.Name,
-			"status":       updated.Status,
-			"funding_mode": updated.SelfOperatedFundingMode,
-			"rate":         updated.RateMultiplier,
+			"name":                updated.Name,
+			"status":              updated.Status,
+			"funding_mode":        updated.SelfOperatedFundingMode,
+			"rate":                updated.RateMultiplier,
+			"search_price_per_1k": updated.SearchPricePer1k,
 		}, ip)
 	}
 	return updated, nil

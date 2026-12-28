@@ -471,7 +471,7 @@ func (r *subsiteSelfOperatedRepository) DeleteOwnerSelfOperatedAccount(ctx conte
 func (r *subsiteSelfOperatedRepository) ListOwnerSelfOperatedGroups(ctx context.Context, subsiteID int64) ([]service.SubsiteSelfOperatedGroupItem, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT g.id, g.subsite_id, g.name, COALESCE(g.description,''), g.platform, g.status,
-		       g.rate_multiplier::float8, COALESCE(g.self_operated_funding_mode, 'balance_only'),
+		       g.rate_multiplier::float8, g.search_price_per_1k::float8, COALESCE(g.self_operated_funding_mode, 'balance_only'),
 		       g.sort_order, g.created_at, g.updated_at,
 		       COUNT(ag.account_id) FILTER (WHERE a.deleted_at IS NULL) AS acc_total,
 		       COUNT(ag.account_id) FILTER (WHERE a.deleted_at IS NULL AND a.status = 'active' AND a.schedulable = TRUE) AS acc_active
@@ -491,12 +491,17 @@ func (r *subsiteSelfOperatedRepository) ListOwnerSelfOperatedGroups(ctx context.
 	groupIDs := make([]int64, 0)
 	for rows.Next() {
 		var item service.SubsiteSelfOperatedGroupItem
+		var searchPrice sql.NullFloat64
 		if err := rows.Scan(
 			&item.ID, &item.SubsiteID, &item.Name, &item.Description, &item.Platform, &item.Status,
-			&item.RateMultiplier, &item.SelfOperatedFundingMode, &item.SortOrder, &item.CreatedAt, &item.UpdatedAt,
+			&item.RateMultiplier, &searchPrice, &item.SelfOperatedFundingMode, &item.SortOrder, &item.CreatedAt, &item.UpdatedAt,
 			&item.AccountCount, &item.ActiveAccountCount,
 		); err != nil {
 			return nil, err
+		}
+		if searchPrice.Valid {
+			v := searchPrice.Float64
+			item.SearchPricePer1k = &v
 		}
 		item.AccountIDs = []int64{}
 		items = append(items, item)
@@ -566,12 +571,12 @@ func (r *subsiteSelfOperatedRepository) CreateOwnerSelfOperatedGroup(ctx context
 	var id int64
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO groups (
-			name, description, platform, rate_multiplier, sort_order,
+			name, description, platform, rate_multiplier, search_price_per_1k, sort_order,
 			is_exclusive, status, subscription_type, subsite_id, self_operated_funding_mode,
 			created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,FALSE,'active','standard',$6,$7,$8,$8)
+		) VALUES ($1,$2,$3,$4,$5,$6,FALSE,'active','standard',$7,$8,$9,$9)
 		RETURNING id
-	`, grp.Name, grp.Description, grp.Platform, grp.RateMultiplier, grp.SortOrder,
+	`, grp.Name, grp.Description, grp.Platform, grp.RateMultiplier, nullableFloat64(grp.SearchPricePer1k), grp.SortOrder,
 		subsiteID, grp.NormalizedSelfOperatedFundingMode(), now,
 	).Scan(&id)
 	if err != nil {
@@ -609,18 +614,25 @@ func (r *subsiteSelfOperatedRepository) UpdateOwnerSelfOperatedGroup(ctx context
 
 	var name, desc, platform, status, mode string
 	var rate float64
+	var searchPriceNull sql.NullFloat64
 	var sortOrder int
 	if err := tx.QueryRowContext(ctx, `
 		SELECT name, COALESCE(description,''), platform, status, rate_multiplier::float8,
+		       search_price_per_1k::float8,
 		       COALESCE(self_operated_funding_mode, 'balance_only'), sort_order
 		FROM groups
 		WHERE id = $1 AND subsite_id = $2 AND deleted_at IS NULL
 		FOR UPDATE
-	`, groupID, subsiteID).Scan(&name, &desc, &platform, &status, &rate, &mode, &sortOrder); err != nil {
+	`, groupID, subsiteID).Scan(&name, &desc, &platform, &status, &rate, &searchPriceNull, &mode, &sortOrder); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, service.ErrGroupNotFound
 		}
 		return nil, err
+	}
+	var searchPrice *float64
+	if searchPriceNull.Valid {
+		v := searchPriceNull.Float64
+		searchPrice = &v
 	}
 	if input.Name != nil {
 		name = *input.Name
@@ -633,6 +645,9 @@ func (r *subsiteSelfOperatedRepository) UpdateOwnerSelfOperatedGroup(ctx context
 	}
 	if input.RateMultiplier != nil {
 		rate = *input.RateMultiplier
+	}
+	if input.SearchPricePer1kSet || input.SearchPricePer1k != nil {
+		searchPrice = input.SearchPricePer1k
 	}
 	if input.SelfOperatedFundingMode != nil && *input.SelfOperatedFundingMode != mode {
 		// P0-2 防套利：自营分组的资金模式创建后不可修改，防止在途请求切换 bonus_only/balance_only 骗取 96% 真钱分成。
@@ -649,11 +664,12 @@ func (r *subsiteSelfOperatedRepository) UpdateOwnerSelfOperatedGroup(ctx context
 		    description = $4,
 		    status = $5,
 		    rate_multiplier = $6,
-		    self_operated_funding_mode = $7,
-		    sort_order = $8,
-		    updated_at = $9
+		    search_price_per_1k = $7,
+		    self_operated_funding_mode = $8,
+		    sort_order = $9,
+		    updated_at = $10
 		WHERE id = $1 AND subsite_id = $2 AND deleted_at IS NULL
-	`, groupID, subsiteID, name, desc, status, rate, mode, sortOrder, now); err != nil {
+	`, groupID, subsiteID, name, desc, status, rate, nullableFloat64(searchPrice), mode, sortOrder, now); err != nil {
 		if isPGUniqueViolation(err) {
 			return nil, service.ErrGroupExists
 		}

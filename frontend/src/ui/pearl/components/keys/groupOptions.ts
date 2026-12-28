@@ -1,4 +1,4 @@
-import type { GroupPlatform, SubscriptionType } from '@/types'
+import type { GroupPlatform, GroupRecentRateChange, SubscriptionType } from '@/types'
 import { platformMeta } from '../../lib/platforms'
 
 export type KeyGroupOption = {
@@ -20,6 +20,8 @@ export type KeyGroupOption = {
   isActivity?: boolean
   isSelfOperated?: boolean
   selfOperatedFundingMode?: string
+  recentRateChange?: GroupRecentRateChange | null
+  isNew?: boolean
 }
 
 export const ACTIVITY_PLATFORM_KEY = 'activity'

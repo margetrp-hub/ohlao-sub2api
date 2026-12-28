@@ -46,6 +46,7 @@ func RegisterSubsiteAdminRoutes(
 		group.DELETE("/domains/:id", h.SubsiteAdmin.DeleteDomain)
 
 		group.GET("/groups", h.SubsiteAdmin.ListGroups)
+		group.PUT("/groups/auto-sync-rule", h.SubsiteAdmin.UpdateGroupAutoSyncRule)
 		group.PUT("/groups/:group_id", h.SubsiteAdmin.UpsertGroup)
 		group.POST("/groups/batch", h.SubsiteAdmin.BatchUpsertGroups)
 

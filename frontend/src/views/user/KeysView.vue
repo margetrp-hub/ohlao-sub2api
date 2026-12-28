@@ -852,6 +852,8 @@
                 :peak-start="(option as unknown as GroupOption).peakStart"
                 :peak-end="(option as unknown as GroupOption).peakEnd"
                 :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
+                :recent-rate-change="(option as unknown as GroupOption).recentRateChange"
+                :is-new="(option as unknown as GroupOption).isNew"
                 :description="(option as unknown as GroupOption).description"
                 :selected="selected"
               />
@@ -2041,7 +2043,9 @@ const groupOptions = computed(() =>
     platform: group.platform,
     isActivity: Boolean(group.is_activity_group),
     isSelfOperated: Boolean(group.is_self_operated),
-    selfOperatedFundingMode: group.self_operated_funding_mode || ''
+    selfOperatedFundingMode: group.self_operated_funding_mode || '',
+    recentRateChange: group.recent_rate_change ?? null,
+    isNew: Boolean(group.is_new)
   }))
 )
 

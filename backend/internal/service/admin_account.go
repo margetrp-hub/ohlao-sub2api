@@ -52,8 +52,19 @@ func (s *adminServiceImpl) ListOpenAISchedulableAccountsForSchedulerScore(ctx co
 	return s.accountRepo.ListSchedulableUngroupedByPlatform(ctx, PlatformOpenAI)
 }
 
+func isMainSiteManagedAccount(account *Account) bool {
+	return account != nil && account.SubsiteID == nil
+}
+
 func (s *adminServiceImpl) GetAccount(ctx context.Context, id int64) (*Account, error) {
-	return s.accountRepo.GetByID(ctx, id)
+	account, err := s.accountRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !isMainSiteManagedAccount(account) {
+		return nil, ErrAccountNotFound
+	}
+	return account, nil
 }
 
 func (s *adminServiceImpl) GetAccountsByIDs(ctx context.Context, ids []int64) ([]*Account, error) {
@@ -66,7 +77,13 @@ func (s *adminServiceImpl) GetAccountsByIDs(ctx context.Context, ids []int64) ([
 		return nil, fmt.Errorf("failed to get accounts by IDs: %w", err)
 	}
 
-	return accounts, nil
+	filtered := make([]*Account, 0, len(accounts))
+	for _, acc := range accounts {
+		if isMainSiteManagedAccount(acc) {
+			filtered = append(filtered, acc)
+		}
+	}
+	return filtered, nil
 }
 
 const maxAccountNameRunes = 100
@@ -256,6 +273,9 @@ func (s *adminServiceImpl) DuplicateAccount(ctx context.Context, id int64, actor
 	source, err := s.accountRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if !isMainSiteManagedAccount(source) {
+		return nil, ErrAccountNotFound
 	}
 	if source.IsCredentialShadow() {
 		return nil, infraerrors.BadRequest(
@@ -688,6 +708,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 	account, err := s.accountRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if !isMainSiteManagedAccount(account) {
+		return nil, ErrAccountNotFound
 	}
 	if account.Platform == PlatformTypeSafe && input.Type != "" && input.Type != AccountTypeAPIKey {
 		return nil, errors.New("typesafe accounts only support apikey credentials")
@@ -1124,8 +1147,14 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 		if err != nil {
 			return nil, err
 		}
+		if !isMainSiteManagedAccount(account) {
+			return nil, ErrAccountNotFound
+		}
 		loadedAccount = account
 		return loadedAccount, nil
+	}
+	if _, err := loadAccount(); err != nil {
+		return err
 	}
 	if _, exists := updates[openAILongContextBillingEnabledKey]; exists {
 		account, err := loadAccount()
@@ -1226,16 +1255,40 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 
 	needMixedChannelCheck := input.GroupIDs != nil && !input.SkipMixedChannelCheck
 
-	// 预取所有目标账号，供凭据守卫/代理守卫/混合渠道检查/ollama_cloud 保存期门禁共用，
-	// 避免多次 DB 查询。ollama_cloud 门禁需要读到「变更后状态」（credentials/extra 合并、
-	// status/schedulable 切换），所以携带这些输入时也必须预取。
-	var cachedTargets []*Account
-	if len(input.Credentials) > 0 || input.ProxyID != nil || needMixedChannelCheck || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil || input.Schedulable != nil || input.Status != "" || len(input.Extra) > 0 {
-		loaded, err := s.accountRepo.GetByIDs(ctx, input.AccountIDs)
-		if err != nil {
-			return nil, err
+	// 预取所有目标账号：主站批量更新必须强制隔离分站自营账号（SubsiteID != nil），
+	// 并供凭据守卫/代理守卫/混合渠道检查/ollama_cloud 保存期门禁共用。
+	loaded, err := s.accountRepo.GetByIDs(ctx, input.AccountIDs)
+	if err != nil {
+		return nil, err
+	}
+	loadedByID := make(map[int64]*Account, len(loaded))
+	for _, account := range loaded {
+		if account != nil {
+			loadedByID[account.ID] = account
 		}
-		cachedTargets = loaded
+	}
+	allowedIDs := make([]int64, 0, len(input.AccountIDs))
+	cachedTargets := make([]*Account, 0, len(loaded))
+	for _, accountID := range input.AccountIDs {
+		acc, ok := loadedByID[accountID]
+		if ok && !isMainSiteManagedAccount(acc) {
+			result.Failed++
+			result.FailedIDs = append(result.FailedIDs, accountID)
+			result.Results = append(result.Results, BulkUpdateAccountResult{
+				AccountID: accountID,
+				Success:   false,
+				Error:     ErrAccountNotFound.Error(),
+			})
+			continue
+		}
+		allowedIDs = append(allowedIDs, accountID)
+		if ok {
+			cachedTargets = append(cachedTargets, acc)
+		}
+	}
+	input.AccountIDs = allowedIDs
+	if len(input.AccountIDs) == 0 {
+		return result, nil
 	}
 	targetsByID := make(map[int64]*Account, len(cachedTargets))
 	for _, account := range cachedTargets {
@@ -1576,6 +1629,13 @@ func (s *adminServiceImpl) resolveBulkUpdateTargetIDs(ctx context.Context, filte
 }
 
 func (s *adminServiceImpl) DeleteAccount(ctx context.Context, id int64) error {
+	target, err := s.accountRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !isMainSiteManagedAccount(target) {
+		return ErrAccountNotFound
+	}
 	// 级联删除 spark 影子账号（先删影子，再删母账号）
 	shadows, err := s.accountRepo.ListShadowsByParent(ctx, id)
 	if err != nil {
@@ -1600,6 +1660,9 @@ func (s *adminServiceImpl) RefreshAccountCredentials(ctx context.Context, id int
 	if err != nil {
 		return nil, err
 	}
+	if !isMainSiteManagedAccount(account) {
+		return nil, ErrAccountNotFound
+	}
 	// TODO: Implement refresh logic
 	return account, nil
 }
@@ -1608,6 +1671,9 @@ func (s *adminServiceImpl) ClearAccountError(ctx context.Context, id int64) (*Ac
 	current, err := s.accountRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if !isMainSiteManagedAccount(current) {
+		return nil, ErrAccountNotFound
 	}
 	if current != nil && current.IsOllamaCloud() && current.Schedulable && !ollamaCloudSchedulableBySave(current) {
 		if err := validateOllamaCloudAccountModelPricingGate(s.billingService, current); err != nil {
@@ -1643,6 +1709,13 @@ func (s *adminServiceImpl) ClearAccountError(ctx context.Context, id int64) (*Ac
 }
 
 func (s *adminServiceImpl) SetAccountError(ctx context.Context, id int64, errorMsg string) error {
+	account, err := s.accountRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !isMainSiteManagedAccount(account) {
+		return ErrAccountNotFound
+	}
 	if err := s.accountRepo.SetError(ctx, id, errorMsg); err != nil {
 		return err
 	}
@@ -1653,15 +1726,18 @@ func (s *adminServiceImpl) SetAccountError(ctx context.Context, id int64, errorM
 }
 
 func (s *adminServiceImpl) SetAccountSchedulable(ctx context.Context, id int64, schedulable bool) (*Account, error) {
+	account, err := s.accountRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !isMainSiteManagedAccount(account) {
+		return nil, ErrAccountNotFound
+	}
 	// B2-③ 保存期无价门禁：手动启用调度（false→true）与保存路径的「启用」是同一
 	// 调度准入开关，ollama_cloud 账号必须先过门禁，否则存量不合规账号可被一键放量
 	// （评审收口）。判定复用 ollamaCloudSchedulableBySave（active + Schedulable），
 	// 与单账号 Update 的启用语义一致；停用（true→false）属维护性操作，放行不校验。
 	if schedulable {
-		account, err := s.accountRepo.GetByID(ctx, id)
-		if err != nil {
-			return nil, err
-		}
 		if account.IsOllamaCloud() && !ollamaCloudSchedulableBySave(account) {
 			if err := validateOllamaCloudAccountModelPricingGate(s.billingService, account); err != nil {
 				return nil, err
@@ -1682,6 +1758,13 @@ func (s *adminServiceImpl) SetAccountSchedulable(ctx context.Context, id int64, 
 }
 
 func (s *adminServiceImpl) RevertAccountProxyFallback(ctx context.Context, id int64) error {
+	current, err := s.accountRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !isMainSiteManagedAccount(current) {
+		return ErrAccountNotFound
+	}
 	if err := s.accountRepo.RevertProxyFallback(ctx, id); err != nil {
 		return err
 	}
@@ -1700,6 +1783,9 @@ func (s *adminServiceImpl) CreateShadow(ctx context.Context, parentID int64, opt
 	parent, err := s.accountRepo.GetByID(ctx, parentID)
 	if err != nil {
 		return nil, fmt.Errorf("get parent account: %w", err)
+	}
+	if !isMainSiteManagedAccount(parent) {
+		return nil, ErrAccountNotFound
 	}
 	if !parent.IsOpenAIOAuth() {
 		return nil, infraerrors.New(http.StatusBadRequest, "SPARK_SHADOW_INVALID_PARENT",
@@ -1984,6 +2070,9 @@ func (s *adminServiceImpl) ResetAccountQuota(ctx context.Context, id int64) erro
 	account, err := s.accountRepo.GetByID(ctx, id)
 	if err != nil {
 		return err
+	}
+	if !isMainSiteManagedAccount(account) {
+		return ErrAccountNotFound
 	}
 	// spark 影子账号不持自有配额(凭据透传母账号、spark 用量走独立 codex_* 维度由 QueryUsage 维护),
 	// 通用 quota 重置对其无意义且语义不一致——明确 400 拒绝(与 OpenAI reset-credit 对影子一致)(外审第7轮 P2)。

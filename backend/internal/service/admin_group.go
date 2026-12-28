@@ -722,6 +722,11 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		group.AccountCount = int64(len(accountIDsToCopy))
 	}
 
+	if s.subsiteGroupHook != nil {
+		if createdHook, ok := s.subsiteGroupHook.(interface{ OnMainGroupCreated(context.Context, int64) }); ok {
+			createdHook.OnMainGroupCreated(ctx, group.ID)
+		}
+	}
 	s.invalidateModelCatalogCaches(&group.ID, group.Platform)
 	return group, nil
 }
