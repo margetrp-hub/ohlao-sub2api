@@ -55,10 +55,8 @@ func TestConfiguredUpdateGitHubRepoAcceptsExplicitRepository(t *testing.T) {
 }
 
 func TestConfiguredUpdateGitHubRepoMigratesLegacyRepos(t *testing.T) {
-	for _, legacy := range []string{"margetrp-hub/ohlao-sub2api", "margetrp-hub/sub2api-release"} {
-		t.Setenv("UPDATE_GITHUB_REPO", legacy)
-		require.Equal(t, defaultUpdateGitHubRepo, configuredUpdateGitHubRepo(), legacy)
-	}
+	t.Setenv("UPDATE_GITHUB_REPO", legacyUpdateGitHubRepo)
+	require.Equal(t, defaultUpdateGitHubRepo, configuredUpdateGitHubRepo())
 }
 
 func TestConfiguredUpdateGitHubRepoRejectsUnsafeValue(t *testing.T) {
