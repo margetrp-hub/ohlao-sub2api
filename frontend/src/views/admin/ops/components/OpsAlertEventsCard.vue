@@ -10,6 +10,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { opsAPI, type AlertEventsQuery } from '@/api/admin/ops'
 import type { AlertEvent } from '../types'
 import { formatDateTime } from '../utils/opsFormatters'
+import { emailSeverityOptions } from '../utils/emailSeverity'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -45,6 +46,10 @@ const silenceDurationOptions = computed(() => [
   { value: '24h', label: t('admin.ops.timeRange.24h') },
   { value: '7d', label: t('admin.ops.timeRange.7d') }
 ])
+
+const emailSeverityLegend = computed(() =>
+  emailSeverityOptions(t).filter(option => option.value).map(option => option.label).join(' · ')
+)
 
 // Filters
 const filtersOpen = ref(false)
@@ -374,7 +379,10 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
 <template>
   <div class="pearl-alert-events">
     <header class="pearl-alert-heading">
-      <h3>{{ t('admin.ops.alertEvents.title') }}</h3>
+      <div>
+        <h3>{{ t('admin.ops.alertEvents.title') }}</h3>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ emailSeverityLegend }}</p>
+      </div>
       <div class="pearl-alert-actions">
         <button type="button" data-testid="alert-filters-toggle" :aria-expanded="filtersOpen" aria-controls="pearl-alert-filters" @click="filtersOpen = !filtersOpen">
           <SlidersHorizontal :size="14" aria-hidden="true" />{{ t('common.filter') }}<span v-if="activeFilterCount" class="pearl-alert-filter-count">{{ activeFilterCount }}</span><ChevronDown :size="13" aria-hidden="true" :class="{ 'pearl-alert-chevron-open': filtersOpen }" />
