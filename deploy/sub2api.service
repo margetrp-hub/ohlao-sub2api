@@ -1,6 +1,6 @@
 [Unit]
 Description=Sub2API - AI API Gateway Platform
-Documentation=https://github.com/margetrp-hub/ohlao-sub2api
+Documentation=https://github.com/ohlao/ohlao-sub2api
 After=network.target postgresql.service redis.service
 Wants=postgresql.service redis.service
 
@@ -32,7 +32,7 @@ Environment=SERVER_PORT=8080
 
 # Environment - Release updates
 # Keep any optional token in a root-managed file; do not commit it to this unit.
-Environment=UPDATE_GITHUB_REPO=margetrp-hub/ohlao-sub2api
+Environment=UPDATE_GITHUB_REPO=ohlao/ohlao-sub2api
 Environment=UPDATE_DISABLE_IN_PLACE=false
 EnvironmentFile=-/etc/sub2api/update.env
 

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
+All notable changes to **OHLao Sub2API** (`ohlao/ohlao-sub2api`) are documented in this file.
 
 ## [v0.2.33-OL.1.0] - 2026-12-28
 

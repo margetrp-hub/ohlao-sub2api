@@ -710,10 +710,10 @@ import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
 import { useRoute } from 'vue-router'
 
-const GITHUB_REPO = 'margetrp-hub/ohlao-sub2api'
-const RELEASE_REPO_URL = 'https://github.com/margetrp-hub/ohlao-sub2api'
+const GITHUB_REPO = 'ohlao/ohlao-sub2api'
+const RELEASE_REPO_URL = 'https://github.com/ohlao/ohlao-sub2api'
 const RELEASE_LIST_URL = `${RELEASE_REPO_URL}/releases`
-const DOCKER_IMAGE = 'ghcr.io/margetrp-hub/ohlao-sub2api'
+const DOCKER_IMAGE = 'ghcr.io/ohlao/ohlao-sub2api'
 
 const { t } = useI18n()
 

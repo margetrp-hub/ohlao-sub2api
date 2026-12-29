@@ -50,8 +50,15 @@ func TestConfiguredUpdateGitHubRepoUsesPrivateReleaseRepository(t *testing.T) {
 }
 
 func TestConfiguredUpdateGitHubRepoAcceptsExplicitRepository(t *testing.T) {
-	t.Setenv("UPDATE_GITHUB_REPO", "margetrp-hub/ohlao-sub2api-canary")
-	require.Equal(t, "margetrp-hub/ohlao-sub2api-canary", configuredUpdateGitHubRepo())
+	t.Setenv("UPDATE_GITHUB_REPO", "ohlao/ohlao-sub2api-canary")
+	require.Equal(t, "ohlao/ohlao-sub2api-canary", configuredUpdateGitHubRepo())
+}
+
+func TestConfiguredUpdateGitHubRepoMigratesLegacyRepos(t *testing.T) {
+	for _, legacy := range []string{"margetrp-hub/ohlao-sub2api", "margetrp-hub/sub2api-release"} {
+		t.Setenv("UPDATE_GITHUB_REPO", legacy)
+		require.Equal(t, defaultUpdateGitHubRepo, configuredUpdateGitHubRepo(), legacy)
+	}
 }
 
 func TestConfiguredUpdateGitHubRepoRejectsUnsafeValue(t *testing.T) {
@@ -134,19 +141,19 @@ func TestUpdateServicePerformUpdateNoUpdateReturnsSentinel(t *testing.T) {
 func TestUpdateServiceCacheIsScopedToReleaseRepository(t *testing.T) {
 	cache := &updateServiceCacheStub{}
 	firstClient := &updateServiceGitHubClientStub{release: &GitHubRelease{TagName: "v0.1.185"}}
-	first := NewUpdateServiceForRepo(cache, firstClient, "0.1.184", "source", "margetrp-hub/ohlao-sub2api")
+	first := NewUpdateServiceForRepo(cache, firstClient, "0.1.184", "source", "ohlao/ohlao-sub2api")
 
 	_, err := first.CheckUpdate(context.Background(), true)
 	require.NoError(t, err)
-	require.Equal(t, []string{"margetrp-hub/ohlao-sub2api"}, firstClient.latestRepos)
+	require.Equal(t, []string{"ohlao/ohlao-sub2api"}, firstClient.latestRepos)
 
 	secondClient := &updateServiceGitHubClientStub{release: &GitHubRelease{TagName: "v0.1.186"}}
-	second := NewUpdateServiceForRepo(cache, secondClient, "0.1.184", "source", "margetrp-hub/ohlao-sub2api-canary")
+	second := NewUpdateServiceForRepo(cache, secondClient, "0.1.184", "source", "ohlao/ohlao-sub2api-canary")
 	info, err := second.CheckUpdate(context.Background(), false)
 
 	require.NoError(t, err)
 	require.Equal(t, "0.1.186", info.LatestVersion)
-	require.Equal(t, []string{"margetrp-hub/ohlao-sub2api-canary"}, secondClient.latestRepos)
+	require.Equal(t, []string{"ohlao/ohlao-sub2api-canary"}, secondClient.latestRepos)
 }
 
 func newRollbackTestService(current string, releases []*GitHubRelease) *UpdateService {

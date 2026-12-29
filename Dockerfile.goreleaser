@@ -12,9 +12,9 @@ FROM ${POSTGRES_IMAGE} AS pg-client
 
 FROM ${ALPINE_IMAGE}
 
-LABEL maintainer="Margetrp-Hub <https://github.com/margetrp-hub/ohlao-sub2api>"
+LABEL maintainer="Margetrp-Hub <https://github.com/ohlao/ohlao-sub2api>"
 LABEL description="OHLao Sub2API - Multi-Tenant AI API Gateway Platform"
-LABEL org.opencontainers.image.source="https://github.com/margetrp-hub/ohlao-sub2api"
+LABEL org.opencontainers.image.source="https://github.com/ohlao/ohlao-sub2api"
 
 # Install runtime dependencies
 RUN apk add --no-cache \

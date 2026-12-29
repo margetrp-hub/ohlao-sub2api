@@ -34,7 +34,9 @@ const (
 	updateCacheKey = "update_check_cache"
 	updateCacheTTL = 1200 // 20 minutes
 	// Default GitHub repository used for update checks (override via UPDATE_GITHUB_REPO).
-	defaultUpdateGitHubRepo = "margetrp-hub/ohlao-sub2api"
+	defaultUpdateGitHubRepo = "ohlao/ohlao-sub2api"
+	legacyUpdateGitHubRepo1 = "margetrp-hub/ohlao-sub2api"
+	legacyUpdateGitHubRepo2 = "margetrp-hub/sub2api-release"
 
 	// Security: allowed download domains for updates
 	allowedDownloadHost = "github.com"
@@ -103,6 +105,9 @@ func NewUpdateServiceForRepo(
 
 func configuredUpdateGitHubRepo() string {
 	if repo := strings.TrimSpace(os.Getenv("UPDATE_GITHUB_REPO")); isValidGitHubRepo(repo) {
+		if strings.EqualFold(repo, legacyUpdateGitHubRepo1) || strings.EqualFold(repo, legacyUpdateGitHubRepo2) {
+			return defaultUpdateGitHubRepo
+		}
 		return repo
 	}
 	return defaultUpdateGitHubRepo

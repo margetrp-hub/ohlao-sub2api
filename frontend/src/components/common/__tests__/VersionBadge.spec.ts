@@ -223,17 +223,17 @@ describe('VersionBadge Pearl update entry', () => {
     render(false)
     await wrapper.get('button').trigger('click')
     const link = panel().get('a[target="_blank"]')
-    expect(link.attributes('href')).toBe('https://github.com/margetrp-hub/ohlao-sub2api/releases')
+    expect(link.attributes('href')).toBe('https://github.com/ohlao/ohlao-sub2api/releases')
 
     wrapper.unmount()
     app.releaseInfo = {
       ...app.releaseInfo,
-      html_url: 'https://github.com/margetrp-hub/ohlao-sub2api/releases/tag/v0.2.27-OL.1.0'
+      html_url: 'https://github.com/ohlao/ohlao-sub2api/releases/tag/v0.2.27-OL.1.0'
     }
     render(false)
     await wrapper.get('button').trigger('click')
     expect(panel().get('a[target="_blank"]').attributes('href')).toBe(
-      'https://github.com/margetrp-hub/ohlao-sub2api/releases/tag/v0.2.27-OL.1.0'
+      'https://github.com/ohlao/ohlao-sub2api/releases/tag/v0.2.27-OL.1.0'
     )
   })
 })

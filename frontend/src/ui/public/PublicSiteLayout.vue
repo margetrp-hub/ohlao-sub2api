@@ -356,7 +356,7 @@ const mainHref = (href: string) =>
           <a v-if="isLegacyMainHost()" :href="mainHref('/docs')">{{ isZh ? '文档' : 'Docs' }}</a>
           <RouterLink v-else to="/docs">{{ isZh ? '文档' : 'Docs' }}</RouterLink>
           <a
-            href="https://github.com/margetrp-hub/ohlao-sub2api"
+            href="https://github.com/ohlao/ohlao-sub2api"
             target="_blank"
             rel="noopener noreferrer"
             class="oh-site-github-icon"
