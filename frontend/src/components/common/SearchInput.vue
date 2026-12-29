@@ -31,7 +31,7 @@
     <kbd
       v-else-if="!focused"
       aria-hidden="true"
-      class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[var(--border)] bg-[var(--surface-soft)] px-1.5 py-0.5 font-mono text-[11px] leading-none text-[var(--muted)]"
+      class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[var(--ui-btn-border,var(--border))] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] leading-none text-[var(--muted)] shadow-[0_1px_0_var(--ui-btn-border,var(--border))]"
     >/</kbd>
   </div>
 </template>

@@ -602,7 +602,7 @@ const hasFirstTokenMetric = (row: AdminUsageLog): boolean =>
 <style scoped>
 .pearl-usage-table{min-width:0;background:var(--surface,#fff);border-color:var(--border,#dce6eb);color:var(--text,#26363d)}
 .pearl-usage-table :deep(.usage-data-tag){border-radius:5px;font-size:11px;font-weight:450;padding:2px 4px}
-.pearl-usage-table :deep(td){font-variant-numeric:tabular-nums;padding:7px 4px}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
+.pearl-usage-table :deep(td){font-variant-numeric:tabular-nums;padding:7px 4px}.pearl-usage-table :deep(.table-header){background:transparent}
 .pearl-usage-table :deep(.table-header th){font-size:11.5px;font-weight:520;letter-spacing:.01em;padding:8px 4px}
 .pearl-usage-table :deep(.table-header th),.pearl-usage-table :deep(td){border-color:var(--border,#dce6eb)}
 .pearl-usage-table :deep(th:first-child),.pearl-usage-table :deep(td:first-child){padding-left:14px}

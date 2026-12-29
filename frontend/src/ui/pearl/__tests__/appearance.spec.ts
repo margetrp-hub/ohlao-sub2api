@@ -366,13 +366,16 @@ describe('Pearl interactive appearance transitions', () => {
       expect(readView(file)).toContain('rounded-[var(--radius-control,')
     }
 
-    // 5. Liquid Glass solid-accent segment thumb must pair with --on-accent ink (prevents blue-on-blue invisible active text)
+    // 5. Plan A bare-track ceramic segment controls across Liquid Glass & all themes (crisp --text ink on ceramic tile)
     const densityCss = readPearl('styles/pearl-density-effects.css')
-    expect(densityCss).toContain('color: var(--on-accent, #ffffff);')
+    expect(densityCss).toContain('--segment-fill: var(--ui-btn-bg, var(--ios-glass-strong, var(--surface)));')
+    expect(densityCss).toContain('color: var(--text);')
 
-    // 6. Unified theme-adaptive secondary buttons across Accounts & Ops Monitor + circular BackToTop kinetic ring
+    // 6. Unified Plan A ceramic secondary buttons, bare-track segments, transparent table headers & clean key tiles
     expect(surfacesCss).toContain('.po-button:not(.po-primary)')
     expect(surfacesCss).toContain('.po-icon-button')
+    expect(surfacesCss).toContain('background: transparent;')
+    expect(readPearl('styles/pearl-theme-packs.css')).toContain('.pearl-table-scroll.is-scrollable :is(th.pearl-sticky-cell, td.pearl-sticky-cell)')
     const backToTop = readFileSync(resolve(__dirname, '../../../components/common/BackToTopButton.vue'), 'utf8')
     expect(backToTop).toContain('data-ui-shape="circle"')
     expect(backToTop).toContain('border-radius: 9999px !important')

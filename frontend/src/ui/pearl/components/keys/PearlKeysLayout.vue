@@ -34,7 +34,7 @@ const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
 .keys-heading>div:first-child{display:flex;align-items:center;gap:10px;min-width:0}
 .keys-heading-right{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
 .keys-heading h1{margin:0;font-family:var(--font-display);font-size:21px;font-weight:600;line-height:1.25;letter-spacing:-.03em}
-.key-count{font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--muted,#819097);background:var(--surface-soft,#eff3f4);border:1px solid var(--border,#dfe6e8);border-radius:999px;padding:2px 8px}
+.key-count{font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--muted,#819097);background:var(--ui-btn-bg,var(--surface,#fff));border:1px solid var(--ui-btn-border,var(--border,#dfe6e8));border-radius:999px;padding:2px 8px}
 .keys-surface{min-width:0;max-width:100%;border:1px solid var(--border,#dfe6e8);border-radius:var(--radius-panel,14px);background:var(--surface,#fff);box-shadow:var(--panel-shadow);overflow:clip;transition:border-color 220ms ease}
 .keys-filter-surface{padding:13px 16px;border-bottom:1px solid var(--pearl-divider,var(--border,#e7ecee))}
 footer{padding:10px 16px;border-top:1px solid var(--pearl-divider,var(--border,#e7ecee))}

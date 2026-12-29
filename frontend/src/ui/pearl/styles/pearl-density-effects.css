@@ -102,10 +102,10 @@
 :root[data-ui-theme='pearl'] [data-pearl-segment] {
   position: relative;
   isolation: isolate;
-  --segment-inset: 3px;
-  --segment-radius: var(--radius-control-inner, 7px);
-  --segment-fill: var(--surface);
-  --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
+  --segment-inset: 2px;
+  --segment-radius: var(--radius-control-inner, 8px);
+  --segment-fill: var(--ui-btn-bg, var(--surface));
+  --segment-stroke: var(--ui-btn-border, var(--border));
 }
 :root[data-ui-theme='pearl'] [data-pearl-segment][data-indicator-ready='true']:not([data-multiline])::before {
   content: '';
@@ -119,7 +119,7 @@
   background: var(--segment-fill);
   background-origin: border-box;
   border: 1px solid var(--segment-stroke);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: var(--ui-btn-shadow, inset 0 1px 0 var(--glass-highlight), 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent));
   pointer-events: none;
   z-index: -1;
 }
@@ -145,30 +145,32 @@
   --segment-stroke: transparent;
 }
 :root[data-ui-theme='pearl'] .usage-detail-tabs[data-pearl-segment] {
-  --segment-inset: 3px;
+  --segment-inset: 2px;
   --segment-radius: var(--radius-control-inner, 8px);
-  --segment-fill: var(--surface);
-  --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
+  --segment-fill: var(--ui-btn-bg, var(--surface));
+  --segment-stroke: var(--ui-btn-border, var(--border));
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-usage-surface .usage-detail-tabs button {
   border-radius: var(--radius-control-inner, 8px);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) {
-  --segment-fill: var(--accent);
-  --segment-stroke: transparent;
+  --segment-fill: var(--ui-btn-bg, var(--ios-glass-strong, var(--surface)));
+  --segment-stroke: var(--ui-btn-border, var(--ios-border, var(--border)));
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment][data-indicator-ready='true']:not([data-multiline]):is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) > :is(button, .tab):is([aria-pressed='true'], [aria-selected='true'], [data-active='true'], .tab-active) {
-  color: var(--on-accent, #ffffff);
+  color: var(--text);
+  font-weight: 500;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
-  --segment-fill: var(--ios-glass-strong, var(--surface));
-  --segment-stroke: var(--ios-border, var(--border));
+  --segment-fill: var(--ui-btn-bg, var(--ios-glass-strong, var(--surface)));
+  --segment-stroke: var(--ui-btn-border, var(--ios-border, var(--border)));
   --segment-radius: var(--radius-control-inner, 8px);
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .usage-detail-tabs[data-pearl-segment] { --segment-inset: 3px; }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .chart-modes[data-pearl-segment] { --segment-inset: 2px; }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .usage-detail-tabs[data-pearl-segment] { --segment-inset: 2px; }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .period-switch[data-pearl-segment] {
-  --segment-fill: var(--wallet-button-bg, var(--ios-glass-strong));
+  --segment-fill: var(--ui-btn-bg, var(--wallet-button-bg, var(--ios-glass-strong)));
+  --segment-stroke: var(--ui-btn-border, var(--ios-border, var(--border)));
   --segment-radius: var(--radius-control-inner, 8px);
 }
 

@@ -18,18 +18,18 @@
 .pearl-usage-surface :deep(.card){border-color:var(--border,#dce6eb);border-radius:var(--radius-panel,14px);box-shadow:var(--panel-shadow);overflow:clip}
 .pearl-usage-surface :deep(.usage-detail-header){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 20px;border-bottom:1px solid var(--pearl-divider,var(--border))}
 .pearl-usage-surface :deep(.usage-detail-header-actions){display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;min-width:0}
-.pearl-usage-surface :deep(.usage-detail-tabs){display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--pearl-divider,var(--border));border-radius:var(--radius-control,10px);background:var(--surface-soft);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.pearl-usage-surface :deep(.usage-detail-tabs){display:inline-flex;align-items:center;gap:2px;padding:2px;border:0;border-radius:var(--radius-control,10px);background:transparent;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .pearl-usage-surface :deep(.usage-detail-tabs::-webkit-scrollbar){display:none}
-.pearl-usage-surface :deep(.usage-detail-tabs button){display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:5px 12px;border:1px solid transparent;border-radius:calc(var(--radius-control,10px) - 2px);background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;white-space:nowrap;transition:color 150ms ease,background-color 150ms ease}
+.pearl-usage-surface :deep(.usage-detail-tabs button){display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:5px 12px;border:1px solid transparent;border-radius:var(--radius-control-inner,8px);background:transparent;color:var(--muted);font-size:12.5px;font-weight:450;white-space:nowrap;transition:color 150ms ease,background-color 150ms ease}
 .pearl-usage-surface :deep(.usage-detail-tabs button:hover){color:var(--text)}
-.pearl-usage-surface :deep(.usage-detail-tabs button[aria-pressed=true]){color:var(--accent);background:var(--surface);border-color:color-mix(in srgb,var(--accent) 20%,var(--border));box-shadow:0 1px 3px color-mix(in srgb,var(--text) 7%,transparent);font-weight:600}
+.pearl-usage-surface :deep(.usage-detail-tabs button[aria-pressed=true]){color:var(--text);background:var(--ui-btn-bg,var(--surface));border-color:var(--ui-btn-border,var(--border));box-shadow:var(--ui-btn-shadow,none);font-weight:500}
 .pearl-usage-surface :deep(.usage-detail-tabs button:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
 @container pearl-usage (max-width:640px){.pearl-usage-surface :deep(.usage-detail-header){padding:10px 14px}.pearl-usage-surface :deep(.usage-detail-tabs){width:100%}.pearl-usage-surface :deep(.usage-detail-tabs button){flex:1;padding-inline:8px;font-size:12px}.pearl-usage-surface :deep(.usage-detail-header-actions){width:100%;justify-content:flex-start}}
 .pearl-usage-surface :deep(.instrument-filter-panel){background:var(--surface,#fff)}
 .pearl-usage-surface :deep(.btn){min-height:34px;border-radius:var(--radius-control, 8px);font-weight:480;font-size:12px}
 .pearl-usage-surface :deep(.input-label){font-size:12px;font-weight:500;color:var(--muted,#75858a)}
 .pearl-usage-surface :deep(.pearl-usage-filters){gap:12px}.pearl-usage-surface :deep(.pearl-usage-filter-actions){flex-wrap:nowrap;flex-shrink:0}
-.pearl-usage-surface :deep(.pearl-usage-table){font-variant-numeric:tabular-nums}.pearl-usage-surface :deep(.pearl-usage-table .table-header){background:var(--surface-soft,#f5f8fa)}
+.pearl-usage-surface :deep(.pearl-usage-table){font-variant-numeric:tabular-nums}.pearl-usage-surface :deep(.pearl-usage-table .table-header){background:transparent}
 .pearl-usage-surface :deep(.pearl-usage-table td){padding-block:10px}.pearl-usage-surface :deep(.pearl-usage-table th){font-weight:550;font-size:12px}
 @container pearl-usage (max-width:1080px){.pearl-usage-surface :deep(.usage-stat-card){padding:16px 16px}.pearl-usage-surface :deep(.usage-stat-card .text-xl){font-size:24px}}
 @container pearl-usage (max-width:760px){.pearl-usage-surface :deep(.usage-stat-card){padding:16px}.pearl-usage-surface :deep(.usage-stat-card:nth-child(3)){border-left:0}.pearl-usage-surface :deep(.usage-stat-card:nth-child(n+3)){border-top:1px solid var(--pearl-divider,var(--border,#dce6eb))}.pearl-usage-surface :deep(.usage-command-copy h1){font-size:21px}.pearl-usage-surface :deep(.pearl-usage-filter-actions){width:100%;justify-content:flex-start;gap:8px}}

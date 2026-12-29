@@ -28,17 +28,17 @@
 .pearl-support-surface :deep(.btn-secondary:hover:not(:disabled)){border-color:color-mix(in srgb,var(--accent) 34%,var(--border));background:var(--surface-soft)}
 
 /* Modern segmented tabs inside channel monitor */
-.pearl-support-surface :deep(.tabs){display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--border);border-radius:var(--radius-control,10px);background:var(--surface-soft)}
-.pearl-support-surface :deep(.tab){border-radius:calc(var(--radius-control,10px) - 3px);font-weight:500;color:var(--muted);transition:background-color .16s ease,color .16s ease,box-shadow .16s ease}
+.pearl-support-surface :deep(.tabs){display:inline-flex;align-items:center;gap:2px;padding:2px;border:0;border-radius:var(--radius-control,10px);background:transparent}
+.pearl-support-surface :deep(.tab){border:1px solid transparent;border-radius:var(--radius-control-inner,8px);font-weight:450;color:var(--muted);transition:background-color .16s ease,color .16s ease,box-shadow .16s ease}
 .pearl-support-surface :deep(.tab:hover:not(.tab-active)){color:var(--text)}
-.pearl-support-surface :deep(.tab-active){background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.pearl-support-surface :deep(.tab-active){background:var(--ui-btn-bg,var(--surface));border-color:var(--ui-btn-border,var(--border));color:var(--text);font-weight:500;box-shadow:var(--ui-btn-shadow,none)}
 
 /* Refined MetricCell cards & monitor tables */
 .pearl-support-surface :deep(.stat-card){border:1px solid var(--border) !important;border-radius:var(--radius-panel,14px) !important;background:var(--surface) !important;box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow) !important;padding:16px 18px !important;transition:border-color .18s ease,box-shadow .18s ease}
 .pearl-support-surface :deep(.stat-card:hover){border-color:color-mix(in srgb,var(--accent) 30%,var(--border)) !important}
 .pearl-support-surface :deep(.stat-card .stat-value){font-family:var(--font-display);font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums}
 .pearl-support-surface :deep(.monitor-table){width:100%;border-collapse:separate;border-spacing:0}
-.pearl-support-surface :deep(.monitor-table th){padding:10px 14px;font-size:12.5px;font-weight:600;letter-spacing:.03em;color:var(--muted);background:var(--surface-soft);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+.pearl-support-surface :deep(.monitor-table th){padding:10px 14px;font-size:12.5px;font-weight:500;letter-spacing:.02em;color:var(--muted);background:transparent;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
 .pearl-support-surface :deep(.monitor-table th:first-child){border-top-left-radius:10px}
 .pearl-support-surface :deep(.monitor-table th:last-child){border-top-right-radius:10px}
 .pearl-support-surface :deep(.monitor-table td){padding:12px 14px;border-bottom:1px solid color-mix(in srgb,var(--border) 72%,transparent);font-variant-numeric:tabular-nums lining-nums;vertical-align:middle}

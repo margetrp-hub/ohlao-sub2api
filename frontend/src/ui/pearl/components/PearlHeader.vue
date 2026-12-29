@@ -180,20 +180,22 @@ const breadcrumbCount = computed<string | null>(() => {
   gap: 6px;
   height: 30px;
   padding: 0 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--ui-btn-border, var(--border));
   border-radius: var(--radius-control, 8px);
-  background: var(--surface-soft);
+  background: var(--ui-btn-bg, var(--surface));
+  box-shadow: var(--ui-btn-shadow, none);
   color: var(--muted);
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 .pearl-header-cmd-capsule:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--ui-btn-border-hover, color-mix(in srgb, var(--accent) 45%, var(--border)));
   color: var(--text);
-  background: var(--surface);
+  background: var(--ui-btn-bg-hover, var(--surface));
+  box-shadow: var(--ui-btn-shadow-hover, var(--ui-btn-shadow, none));
 }
 .pearl-header-cmd-capsule:focus-visible {
   outline: 2px solid var(--accent);
@@ -215,9 +217,10 @@ const breadcrumbCount = computed<string | null>(() => {
   position: relative;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--ui-btn-border, var(--border));
   border-radius: var(--radius-control, 8px);
-  background: var(--surface-soft);
+  background: var(--ui-btn-bg, var(--surface));
+  box-shadow: var(--ui-btn-shadow, none);
   color: var(--muted);
 }
 .pearl-header-more-trigger:hover,
