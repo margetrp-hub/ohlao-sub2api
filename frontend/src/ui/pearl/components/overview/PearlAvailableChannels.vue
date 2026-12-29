@@ -93,7 +93,7 @@ function toggleExpand(key: string) {
 .channel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--section-gap,14px);align-items:stretch}
 .channel-card{min-width:0;padding:18px 20px;border-radius:var(--radius-panel,14px);display:flex;flex-direction:column;gap:12px}
 .channel-card header{display:flex;align-items:center;gap:11px}
-.channel-platform{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--surface-soft);flex:none}
+.channel-platform{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--ui-btn-border,var(--border));background:var(--ui-btn-bg,var(--surface));box-shadow:var(--ui-btn-shadow,none);flex:none}
 .channel-card header>div{min-width:0;flex:1}
 .channel-card h2{font-family:var(--font-display);font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
 .channel-card header>div>span,.channel-card header>small{font-size:12px;color:var(--muted)}
@@ -109,9 +109,9 @@ function toggleExpand(key: string) {
 .channel-skeleton-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .channel-skeleton-card{padding:20px;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);display:flex;flex-direction:column;gap:14px}
 .channel-skeleton-head{display:flex;align-items:center;gap:11px}
-.channel-sk-icon{width:38px;height:38px;border-radius:11px;background:var(--surface-soft);animation:channel-sk-pulse 1.5s ease-in-out infinite}
+.channel-sk-icon{width:38px;height:38px;border-radius:11px;background:color-mix(in srgb,var(--text) 7%,transparent);animation:channel-sk-pulse 1.5s ease-in-out infinite}
 .channel-sk-lines{flex:1;display:grid;gap:6px}
-.channel-sk-lines span,.channel-sk-bar,.channel-sk-chips span{display:block;height:12px;border-radius:6px;background:var(--surface-soft);animation:channel-sk-pulse 1.5s ease-in-out infinite}
+.channel-sk-lines span,.channel-sk-bar,.channel-sk-chips span{display:block;height:12px;border-radius:6px;background:color-mix(in srgb,var(--text) 7%,transparent);animation:channel-sk-pulse 1.5s ease-in-out infinite}
 .channel-sk-chips{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
 .channel-sk-chips span{width:76px;height:22px;border-radius:999px}
 @keyframes channel-sk-pulse{0%,100%{opacity:.55}50%{opacity:.95}}

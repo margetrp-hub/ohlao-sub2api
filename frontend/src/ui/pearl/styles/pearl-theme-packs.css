@@ -182,14 +182,20 @@
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.resource-data-surface tbody, .pearl-table-surface tbody, .resource-data-surface table, .pearl-table-surface table, .pearl-table-scroll, .pearl-table-body td, .pearl-mobile-table, .pearl-table-heading, .pearl-pagination) {
   background: transparent;
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main .pearl-table-scroll.is-scrollable :is(th.pearl-sticky-cell, td.pearl-sticky-cell) {
-  background: color-mix(in srgb, var(--ios-base, var(--surface)) 94%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.25);
-  backdrop-filter: blur(10px) saturate(1.25);
-}
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.resource-data-surface th, .pearl-table-surface th, .pearl-table-filters) {
   background: transparent;
   border-color: var(--ios-hairline);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main .pearl-table-scroll.is-scrollable :is(th.pearl-sticky-cell, td.pearl-sticky-cell) {
+  background: color-mix(in srgb, var(--ios-base, var(--surface)) 72%, var(--bg, #eef4fc));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-main .pearl-table-scroll.is-scrollable :is(th.pearl-sticky-cell, td.pearl-sticky-cell) {
+  background: color-mix(in srgb, var(--ios-base, var(--surface)) 82%, var(--bg, #070e1d));
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main .pearl-table-scroll.is-scrollable:not(.at-right) .pearl-sticky-actions {
+  border-left: 1px solid var(--ios-hairline);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account, .pearl-member-card) {
   border-radius: var(--radius-panel);
