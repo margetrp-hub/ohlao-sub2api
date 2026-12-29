@@ -56,10 +56,11 @@ RUN npm run build:studio && test ! -f dist/admin.html && \
     cp -r dist /app/backend/internal/web/dist/studio
 
 WORKDIR /app/apps/haolema
-COPY apps/haolema/package.json ./
+COPY apps/haolema/package.json apps/haolema/package-lock.json ./
+COPY apps/haolema/vendor/ ./vendor/
 RUN --mount=type=cache,id=sub2api-npm-cache,target=/root/.npm \
     if [ -n "${NPM_CONFIG_REGISTRY}" ]; then npm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
-    npm install
+    npm ci
 COPY apps/haolema/ ./
 RUN npm run build && \
     rm -rf /app/backend/internal/web/dist/game && \
