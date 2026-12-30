@@ -31,6 +31,17 @@ export const ANIMATED_SQUAD_IDS = [
   "xiaoman",
   "doubao",
 ] as const;
+
+/** ASF Phase 2: per-pony individualized 3A crew atlases (1x4 walk strips; auto-upgrades if future 2x4 multi-action sheet is dropped in). */
+export const CREW_VARIANT_IDS = [
+  "code_xiaoma",
+  "cryo_chen",
+  "tensor_sage",
+  "alch_laoma",
+  "star_admiral",
+  "vault_guard",
+  "dyson_chief",
+] as const;
 const SQUAD_ANIM_CELL_W = 128;
 const SQUAD_ANIM_CELL_H = 184;
 const SQUAD_ANIM_FOOT_RATIO = 180 / 184;
@@ -295,6 +306,7 @@ export class BunkerResidentManager {
   activeVip: ActiveAiVip | null = null;
   advisor: AdvisorActor | null = null;
   private crewSet: BakedAtlasSet | null = null;
+  private crewVariantSets = new Map<string, BakedAtlasSet>();
   private vipSet: BakedAtlasSet | null = null;
   private squadAnimSets = new Map<string, BakedAtlasSet>();
   private locale: BunkerLocale = "zh-CN";
@@ -305,6 +317,14 @@ export class BunkerResidentManager {
 
   setCrewAtlas(img: HTMLImageElement): void {
     this.crewSet = buildAtlasSet(img, CELL_H);
+  }
+
+  setCrewVariantAtlas(crewId: string, img: HTMLImageElement): void {
+    this.crewVariantSets.set(crewId, buildAtlasSet(img, CELL_H));
+  }
+
+  getCrewVariantCount(): number {
+    return this.crewVariantSets.size;
   }
 
   setVipAtlas(img: HTMLImageElement): void {
@@ -939,9 +959,12 @@ export class BunkerResidentManager {
   drawResident(ctx: CanvasRenderingContext2D, r: BunkerResident, tick: number, hideTag = false): void {
     if (!this.crewSet) return;
     const walking = (r.phase === "patrol" && r.pauseTimer <= 0) || r.phase === "to_elevator" || r.phase === "exiting";
-    const frameCol = walking ? Math.floor(r.walkCycle) % 4 : 1;
+    const variantSet = this.crewVariantSets.get(r.id);
+    const activeSet = variantSet ?? this.crewSet;
+    const hasCustomIdleRow = Boolean(variantSet && variantSet.lit.warm.height >= CELL_H * 2);
+    const frameCol = walking ? Math.floor(r.walkCycle) % 4 : hasCustomIdleRow ? Math.floor(tick * 2.2) % 4 : 1;
     const sx = frameCol * CELL_W;
-    const sy = r.spriteRow * CELL_H;
+    const sy = variantSet ? (hasCustomIdleRow && !walking ? CELL_H : 0) : r.spriteRow * CELL_H;
     const scale = r.phase === "riding" ? 0.76 : 1.0;
     const dw = DRAW_W * scale;
     const dh = DRAW_H * scale;
@@ -962,7 +985,7 @@ export class BunkerResidentManager {
 
     this.drawGroundedSprite(
       ctx,
-      this.crewSet,
+      activeSet,
       mood,
       sx,
       sy,
@@ -976,6 +999,56 @@ export class BunkerResidentManager {
       bobY,
       r.phase !== "riding",
     );
+
+    // Phase 2: restrained Quiet-Luxury per-pony role micro-VFX (hidden during Stress Drill)
+    if (!hideTag && r.phase !== "riding") {
+      const seed = r.id.length * 1.7 + r.spriteRow * 2.3;
+      if (r.id === "tensor_sage" || r.id === "star_admiral") {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 2; i += 1) {
+          const ang = tick * 1.35 + seed + i * Math.PI;
+          const ox = Math.cos(ang) * 34;
+          const oy = -dh * (0.42 + i * 0.22) + Math.sin(ang * 1.5) * 6;
+          ctx.globalAlpha = 0.36 + 0.32 * Math.abs(Math.sin(tick * 3.1 + i * 1.6));
+          ctx.fillStyle = r.id === "star_admiral" ? "#ffe39a" : "#b89bff";
+          drawFourPointStar(ctx, ox, oy, 3.0);
+        }
+        ctx.restore();
+      } else if (!walking) {
+        const phase = (tick * 0.85 + seed) % 1;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        if (r.id === "alch_laoma" || r.id === "dyson_chief") {
+          for (let i = 0; i < 2; i += 1) {
+            const p = (phase + i * 0.5) % 1;
+            ctx.globalAlpha = (1 - p) * 0.58;
+            ctx.fillStyle = i === 0 ? "#ff9d48" : "#ffe186";
+            ctx.beginPath();
+            ctx.arc(r.facing * (14 + i * 8) + Math.sin(tick * 4 + i) * 3, -dh * 0.35 - p * 32, 2.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (r.id === "cryo_chen") {
+          for (let i = 0; i < 2; i += 1) {
+            const p = (phase + i * 0.5) % 1;
+            ctx.globalAlpha = Math.sin(p * Math.PI) * 0.56;
+            ctx.fillStyle = "#9ef2ff";
+            ctx.beginPath();
+            ctx.arc(r.facing * (12 + i * 10), -dh * 0.52 + p * 24, 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (r.id === "code_xiaoma") {
+          ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(tick * 4.5 + seed));
+          ctx.fillStyle = "#5ef0ff";
+          ctx.fillRect(r.facing * 20 - 3, -dh * 0.52, 6, 2.4);
+        } else if (r.id === "vault_guard" || r.id === "drill_zhuang") {
+          ctx.globalAlpha = 0.28 + 0.35 * Math.abs(Math.sin(tick * 3.4 + seed));
+          ctx.fillStyle = r.id === "vault_guard" ? "#d09eff" : "#ffd875";
+          drawFourPointStar(ctx, r.facing * 18, -dh * 0.44, 2.8);
+        }
+        ctx.restore();
+      }
+    }
 
     if (!hideTag && r.phase !== "riding" && r.homeFloor) {
       const tag = `${r.name} ${r.stars}星`;
