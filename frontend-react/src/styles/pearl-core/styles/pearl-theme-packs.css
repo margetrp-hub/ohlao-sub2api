@@ -184,7 +184,10 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   border-color: transparent !important;
-  corner-shape: squircle;
+  box-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.24), 0 2px 8px -2px rgba(15, 23, 42, 0.08) !important;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'][data-ui-glass='clear'] :has(> .pearl-liquid-lens) {
+  box-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.56), 0 2px 8px -2px rgba(0, 0, 0, 0.28) !important;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='clear'] :has(> .pearl-liquid-lens):not(.pearl-header):not(.pearl-magnetic-drawer):not(.pearl-sidebar) {
   position: relative;
@@ -196,10 +199,9 @@
 .ui-lens.pearl-liquid-lens,
 .ui-lens.pearl-liquid-lens[data-refraction='true'] {
   position: absolute;
-  inset: 0;
+  inset: -1px;
   z-index: 0;
   border-radius: inherit;
-  corner-shape: squircle;
   overflow: hidden;
   pointer-events: none;
   background-image: var(--ios-glass-sheen);
@@ -336,6 +338,9 @@
   --border: rgba(255, 255, 255, 0.22);
   --surface: rgba(12, 16, 26, 0.42);
   --surface-soft: rgba(255, 255, 255, 0.14);
+  --ui-btn-bg: rgba(255, 255, 255, 0.14);
+  --ui-btn-border: rgba(255, 255, 255, 0.24);
+  --ui-btn-shadow: none;
   --accent: #7cc4ff;
   --accent-soft: rgba(124, 196, 255, 0.22);
   --ios-base: #0b101c;
@@ -355,15 +360,55 @@
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) .pearl-liquid-lens::before {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.14) 24%, transparent 48%, transparent 72%, rgba(255, 255, 255, 0.24) 100%);
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(.pearl-sb-glance-btn.is-primary, .connect-action) {
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(.btn-primary, .connect-action, [data-pearl-action='primary'], .pearl-sb-glance-btn.is-primary) {
   background: linear-gradient(180deg, #2b70f5 0%, #1b54cc 100%);
-  border: 1px solid rgba(147, 197, 253, 0.38);
-  color: #f8fbff;
+  border: 1px solid rgba(147, 197, 253, 0.42);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 6px 16px -6px rgba(27, 84, 204, 0.54);
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(.pearl-sb-glance-btn:not(.is-primary), .pearl-sidebar-cmd, .pearl-account-trigger, .pearl-mode-segment) {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(.btn-primary, .connect-action, [data-pearl-action='primary'], .pearl-sb-glance-btn.is-primary):hover:not(:disabled) {
+  filter: brightness(1.08);
+  color: #ffffff;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(
+  .btn:not(.btn-primary):not([data-pearl-action='primary']),
+  .ops-pill,
+  .po-button,
+  .po-icon-button,
+  .usage-records-jump,
+  .pearl-select-trigger,
+  .pearl-sb-glance-btn:not(.is-primary),
+  .pearl-sidebar-cmd,
+  .pearl-account-trigger,
+  .pearl-mode-segment
+) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
   color: #f8fbff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(
+  .btn:not(.btn-primary):not([data-pearl-action='primary']),
+  .ops-pill,
+  .po-button,
+  .po-icon-button,
+  .usage-records-jump,
+  .pearl-select-trigger,
+  .pearl-sb-glance-btn:not(.is-primary),
+  .pearl-sidebar-cmd,
+  .pearl-account-trigger
+):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #ffffff;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) .pearl-header .pearl-header-tabs .tab {
+  color: rgba(236, 244, 255, 0.78);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) .pearl-header .pearl-header-tabs .tab.tab-active {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.30);
+  color: #ffffff;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) kbd {
   background: rgba(255, 255, 255, 0.16);
@@ -416,9 +461,39 @@
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
     grid-template-columns: 82px minmax(0, 1fr);
   }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    overflow-x: clip;
+    overscroll-behavior: contain;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main[data-scrolled='true'] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 14px, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0px, #000 14px, #000 100%);
+  }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sidebar {
-    position: sticky;
-    top: 10px;
+    position: relative;
+    top: 0;
     height: calc(100dvh - 20px);
     align-self: start;
     margin: 10px 0 10px 10px;
@@ -431,11 +506,13 @@
     height: 100%;
   }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header {
-    margin: 10px var(--content-inset) 4px;
+    position: relative;
+    flex: none;
+    margin: 10px var(--content-inset) 6px;
     border: 1px solid var(--ios-border);
-    border-radius: var(--ui-radius-inset, 14px);
+    border-radius: var(--ui-radius-inset, 16px);
     padding-inline: 16px;
-    top: 10px;
+    top: 0;
     box-shadow: var(--panel-shadow);
   }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header::before {

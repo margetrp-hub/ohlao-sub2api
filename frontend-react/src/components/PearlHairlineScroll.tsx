@@ -438,7 +438,11 @@ export function PearlHairlineScroll<T extends ElementType = 'div'>({
  * capsule (ratio / (1 + ratio)) with sub-pixel spring glide, pointer-captured drag, and smooth
  * track-click jump. Native window wheel scrolling stays untouched for zero interference.
  */
-export function PearlViewportHairline() {
+export function PearlViewportHairline({
+  targetRef,
+}: {
+  targetRef?: React.RefObject<HTMLElement | null>
+} = {}) {
   const trackRef = useRef<HTMLDivElement | null>(null)
   const thumbRef = useRef<HTMLDivElement | null>(null)
   const hideTimerRef = useRef<number | null>(null)
@@ -452,6 +456,32 @@ export function PearlViewportHairline() {
     rafId: number
     lastTs: number
   } | null>(null)
+
+  const getScrollMetrics = useCallback(() => {
+    const el = targetRef?.current
+    if (el && typeof window !== 'undefined') {
+      const ovY = getComputedStyle(el).overflowY
+      if ((ovY === 'auto' || ovY === 'scroll') && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 6) {
+        return {
+          el,
+          clientH: el.clientHeight,
+          scrollH: el.scrollHeight,
+          scrollTop: el.scrollTop,
+          maxScroll: Math.max(0, el.scrollHeight - el.clientHeight),
+        }
+      }
+    }
+    const doc = document.documentElement
+    const clientH = window.innerHeight || doc.clientHeight
+    const scrollH = Math.max(doc.scrollHeight, document.body?.scrollHeight ?? 0)
+    return {
+      el: null as HTMLElement | null,
+      clientH,
+      scrollH,
+      scrollTop: window.scrollY,
+      maxScroll: Math.max(0, scrollH - clientH),
+    }
+  }, [targetRef])
 
   const thumbSpringRef = useRef<{
     currentY: number
@@ -499,10 +529,7 @@ export function PearlViewportHairline() {
   const syncViewport = useCallback(
     (immediate = false) => {
       if (typeof window === 'undefined' || typeof document === 'undefined') return
-      const doc = document.documentElement
-      const clientH = window.innerHeight || doc.clientHeight
-      const scrollH = Math.max(doc.scrollHeight, document.body?.scrollHeight ?? 0)
-      const maxScroll = Math.max(0, scrollH - clientH)
+      const { clientH, scrollH, scrollTop, maxScroll } = getScrollMetrics()
       const overflow = maxScroll > 6
       setHasOverflow((prev) => (prev === overflow ? prev : overflow))
 
@@ -517,7 +544,7 @@ export function PearlViewportHairline() {
       const trackH = trackRef.current?.clientHeight || Math.max(40, clientH - 16)
       const thumbH = computeAdaptiveThumbHeight(clientH, scrollH, trackH)
       const travel = Math.max(0, trackH - thumbH)
-      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll))
+      const ratio = Math.min(1, Math.max(0, scrollTop / maxScroll))
       const targetY = ratio * travel
       thumb.style.height = `${thumbH.toFixed(1)}px`
 
@@ -536,11 +563,12 @@ export function PearlViewportHairline() {
         s.rafId = requestAnimationFrame(stepThumbSpring)
       }
     },
-    [applyThumbTransform, stepThumbSpring],
+    [applyThumbTransform, getScrollMetrics, stepThumbSpring],
   )
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    const targetEl = targetRef?.current ?? null
     const onScroll = () => {
       syncViewport(false)
       revealTemporarily()
@@ -548,6 +576,7 @@ export function PearlViewportHairline() {
     const onResize = () => syncViewport(true)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize, { passive: true })
+    targetEl?.addEventListener('scroll', onScroll, { passive: true })
     syncViewport(true)
 
     let ro: ResizeObserver | null = null
@@ -557,19 +586,34 @@ export function PearlViewportHairline() {
       if (document.body) ro.observe(document.body)
       const rootEl = document.getElementById('root')
       if (rootEl) ro.observe(rootEl)
+      if (targetEl) {
+        ro.observe(targetEl)
+        if (targetEl.firstElementChild) ro.observe(targetEl.firstElementChild)
+      }
+    }
+
+    let mo: MutationObserver | null = null
+    if (targetEl && typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(() => {
+        syncViewport(true)
+        if (ro && targetEl.firstElementChild) ro.observe(targetEl.firstElementChild)
+      })
+      mo.observe(targetEl, { childList: true, subtree: true })
     }
 
     return () => {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
+      targetEl?.removeEventListener('scroll', onScroll)
       ro?.disconnect()
+      mo?.disconnect()
       if (thumbSpringRef.current.rafId) {
         cancelAnimationFrame(thumbSpringRef.current.rafId)
         thumbSpringRef.current.rafId = 0
       }
       if (hideTimerRef.current != null) window.clearTimeout(hideTimerRef.current)
     }
-  }, [revealTemporarily, syncViewport])
+  }, [revealTemporarily, syncViewport, targetRef])
 
   useEffect(() => {
     if (hasOverflow) syncViewport(true)
@@ -580,30 +624,28 @@ export function PearlViewportHairline() {
       const track = trackRef.current
       const thumb = thumbRef.current
       if (!track || !thumb || e.target === thumb || typeof window === 'undefined') return
-      const doc = document.documentElement
-      const clientH = window.innerHeight || doc.clientHeight
-      const scrollH = Math.max(doc.scrollHeight, document.body?.scrollHeight ?? 0)
-      const maxScroll = Math.max(0, scrollH - clientH)
+      const { el, maxScroll } = getScrollMetrics()
       if (maxScroll <= 6) return
       e.preventDefault()
       const rect = track.getBoundingClientRect()
       const thumbH = thumb.getBoundingClientRect().height || 36
       const travel = Math.max(1, rect.height - thumbH)
       const clickRatio = Math.min(1, Math.max(0, (e.clientY - rect.top - thumbH / 2) / travel))
-      window.scrollTo({ top: clickRatio * maxScroll, behavior: 'smooth' })
+      if (el) {
+        el.scrollTo({ top: clickRatio * maxScroll, behavior: 'smooth' })
+      } else {
+        window.scrollTo({ top: clickRatio * maxScroll, behavior: 'smooth' })
+      }
       revealTemporarily()
     },
-    [revealTemporarily],
+    [getScrollMetrics, revealTemporarily],
   )
 
   const onThumbPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       const thumb = thumbRef.current
       if (!thumb || typeof window === 'undefined') return
-      const doc = document.documentElement
-      const clientH = window.innerHeight || doc.clientHeight
-      const scrollH = Math.max(doc.scrollHeight, document.body?.scrollHeight ?? 0)
-      const maxScroll = Math.max(0, scrollH - clientH)
+      const { el, clientH, scrollTop, maxScroll } = getScrollMetrics()
       if (maxScroll <= 6) return
       e.preventDefault()
       e.stopPropagation()
@@ -621,10 +663,10 @@ export function PearlViewportHairline() {
       const dragState = {
         pointerId: e.pointerId,
         startY: e.clientY,
-        startTop: window.scrollY,
+        startTop: scrollTop,
         maxScroll,
         trackTravel,
-        targetTop: window.scrollY,
+        targetTop: scrollTop,
         rafId: 0,
         lastTs: performance.now(),
       }
@@ -639,15 +681,18 @@ export function PearlViewportHairline() {
         if (!d) return
         const dt = Math.min(0.05, Math.max(0.001, (now - d.lastTs) / 1000))
         d.lastTs = now
-        const cur = window.scrollY
+        const cur = el ? el.scrollTop : window.scrollY
         const diff = d.targetTop - cur
         if (Math.abs(diff) < 0.35) {
-          window.scrollTo({ top: d.targetTop, behavior: 'auto' })
+          if (el) el.scrollTop = d.targetTop
+          else window.scrollTo({ top: d.targetTop, behavior: 'auto' })
           d.rafId = 0
           return
         }
         const alpha = 1 - Math.exp(-34 * dt)
-        window.scrollTo({ top: cur + diff * alpha, behavior: 'auto' })
+        const nextTop = cur + diff * alpha
+        if (el) el.scrollTop = nextTop
+        else window.scrollTo({ top: nextTop, behavior: 'auto' })
         d.rafId = requestAnimationFrame(stepDrag)
       }
 

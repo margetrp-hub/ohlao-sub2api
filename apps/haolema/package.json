@@ -11,9 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-design-system/effects": "file:./vendor/ai-design-system-effects-26.1230.2.tgz",
-    "@ai-design-system/styles": "file:./vendor/ai-design-system-styles-26.1230.2.tgz",
-    "@ai-design-system/tokens": "file:./vendor/ai-design-system-tokens-26.1230.2.tgz",
+    "@ai-design-system/effects": "file:./vendor/ai-design-system-effects-26.1230.3.tgz",
+    "@ai-design-system/styles": "file:./vendor/ai-design-system-styles-26.1230.3.tgz",
+    "@ai-design-system/tokens": "file:./vendor/ai-design-system-tokens-26.1230.3.tgz",
     "lucide": "^1.41.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

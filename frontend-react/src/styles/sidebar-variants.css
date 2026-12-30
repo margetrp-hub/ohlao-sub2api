@@ -67,8 +67,7 @@
   --_ap-tile-fill: clamp(8%, calc(8% + var(--ios-gt, 0%) * 0.60), 46%);
   --_ap-bar-fill: clamp(14%, calc(14% + var(--ios-gt, 0%) * 0.56), 52%);
   --_ap-pill-fill: clamp(24%, calc(24% + var(--ios-gt, 0%) * 0.48), 64%);
-  border-radius: 24px;
-  corner-shape: squircle;
+  border-radius: 22px;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell {
   --_ap-tile-fill: clamp(26%, calc(26% + var(--ios-gt, 0%) * 0.68), 80%);
@@ -79,8 +78,7 @@
   --_ap-tile-fill: clamp(10%, calc(10% + var(--ios-gt, 0%) * 0.60), 50%);
   --_ap-bar-fill: clamp(16%, calc(16% + var(--ios-gt, 0%) * 0.56), 56%);
   --_ap-pill-fill: clamp(26%, calc(26% + var(--ios-gt, 0%) * 0.48), 66%);
-  border-radius: 24px;
-  corner-shape: squircle;
+  border-radius: 22px;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell :is(
   .ui-ap-head,
@@ -932,11 +930,15 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
     grid-template-columns: 74px minmax(0, 1fr);
   }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) {
+    height: 100dvh;
+    overflow: hidden;
+  }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sidebar {
     position: relative;
     top: 0;
-    height: auto;
-    overflow: visible;
+    height: 100dvh;
+    overflow: hidden;
     margin: 0;
     border: 0 !important;
     border-radius: 0 !important;
@@ -964,18 +966,35 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     box-shadow: var(--panel-shadow);
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content {
+    display: flex;
+    flex-direction: column;
     margin: 12px 12px 12px 2px;
     border: 1px solid var(--border);
     border-radius: calc(var(--radius-panel, 18px) + 4px);
     background: color-mix(in srgb, var(--surface) 78%, var(--canvas));
     box-shadow: var(--panel-shadow);
-    min-height: calc(100dvh - 24px);
+    height: calc(100dvh - 24px);
+    min-height: 0;
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
     overflow-x: clip;
+    overscroll-behavior: contain;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
   /* Unified Apple Liquid Glass Frameless Canvas ("上层就是玻璃，放在背景上面"):
-     Retire the extra rounded wrapper box around .pearl-content so ONE uninterrupted
-     full-bleed backdrop spans the entire viewport, and sidebar controls + header +
-     dashboard cards float together as ONE cohesive luminous glass layer directly on top. */
+     Retire the extra rounded wrapper box around .pearl-content while scrolling ONLY
+     the inner .pearl-main pane so the sidebar stays locked and zero content leaks above header. */
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content {
     margin: 0;
     border: 0;
@@ -983,8 +1002,9 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     background: transparent;
     background-image: none;
     box-shadow: none;
-    min-height: 100dvh;
-    overflow-x: clip;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sidebar-cmd {
     border-color: var(--ios-border);
@@ -999,6 +1019,8 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     text-shadow: 0 1px 8px rgba(3, 8, 22, 0.65);
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-header {
+    position: relative !important;
+    flex: none;
     margin: 0 !important;
     top: 0 !important;
     border: 0 !important;
@@ -1008,6 +1030,8 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     background: transparent !important;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header {
+    position: relative !important;
+    flex: none;
     margin: 0 !important;
     top: 0 !important;
     min-height: 58px;
@@ -1027,8 +1051,8 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
       box-shadow 220ms ease;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header[data-scrolled='true'] {
-    margin: 10px var(--content-inset) 0 !important;
-    top: 10px !important;
+    margin: 10px var(--content-inset) 4px !important;
+    top: 0 !important;
     min-height: 48px;
     padding: 6px 14px !important;
     border-radius: var(--ui-radius-inset, 16px) !important;

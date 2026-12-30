@@ -243,14 +243,30 @@ function PearlWorkspaceShellChrome({
   })
   const [balanceRefreshing, setBalanceRefreshing] = useState(false)
   const [headerScrolled, setHeaderScrolled] = useState(false)
+  const mainRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const syncScroll = () => setHeaderScrolled(window.scrollY > 8)
+    const mainEl = mainRef.current
+    const syncScroll = () => {
+      const mainTop = mainEl ? mainEl.scrollTop : 0
+      setHeaderScrolled(mainTop > 8 || window.scrollY > 8)
+    }
     syncScroll()
     window.addEventListener('scroll', syncScroll, { passive: true })
-    return () => window.removeEventListener('scroll', syncScroll)
+    mainEl?.addEventListener('scroll', syncScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', syncScroll)
+      mainEl?.removeEventListener('scroll', syncScroll)
+    }
   }, [])
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0
+    }
+    setHeaderScrolled(false)
+  }, [location.pathname])
 
   const toggleMagneticPin = useCallback(() => {
     setMagneticPinned((prev) => {
@@ -1313,7 +1329,7 @@ function PearlWorkspaceShellChrome({
               : 'Skip to main content'}
         </a>
 
-        <PearlViewportHairline />
+        <PearlViewportHairline targetRef={mainRef} />
 
         <aside className="pearl-sidebar" aria-label={isZh ? '主导航' : 'Sidebar'}>
           {sidebarVariant === 'fluid-ribbon' ? (
@@ -1457,7 +1473,12 @@ function PearlWorkspaceShellChrome({
             </div>
           </header>
 
-          <main id="main-content" className="pearl-main">
+          <main
+            id="main-content"
+            ref={mainRef}
+            className="pearl-main"
+            data-scrolled={headerScrolled ? 'true' : undefined}
+          >
             {headerActions ? (
               <div className="pearl-page-command-bar">{headerActions}</div>
             ) : null}
