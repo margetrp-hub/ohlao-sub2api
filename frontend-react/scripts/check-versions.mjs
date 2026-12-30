@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const vuePkg = JSON.parse(readFileSync(join(root, '..', 'frontend', 'package.json'), 'utf8'))
 const reactPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-const VERSION_RE = /(\d+\.\d+\.\d+)\.tgz$/
+const VERSION_RE = /-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))\.tgz$/
 
 function extractVersion(pkg, name) {
   const spec = pkg.dependencies?.[name] ?? pkg.pnpm?.overrides?.[name]

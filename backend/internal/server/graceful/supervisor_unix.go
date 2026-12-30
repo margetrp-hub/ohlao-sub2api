@@ -238,16 +238,12 @@ func RunSupervisor(cfg SupervisorConfig) int {
 		return active == nil && spawning == nil && len(draining) == 0
 	}
 
-	// resolveTargetBinary follows any symlink on exePath at spawn/reload time so
-	// both in-place binary updates and atomic symlink flips launch the new release,
-	// while keeping exePath itself as SUB2API_EXECUTABLE_PATH for future reloads.
+	// resolveTargetBinary resolves either a staged runtime override (when the
+	// base binary lives on a read-only container rootfs and UpdateService staged
+	// the new binary into a writable DATA_DIR/.runtime volume) or follows any
+	// symlink on exePath, while keeping exePath itself as SUB2API_EXECUTABLE_PATH.
 	resolveTargetBinary := func() string {
-		if resolved, resolveErr := filepath.EvalSymlinks(exePath); resolveErr == nil && resolved != "" {
-			if abs, absErr := filepath.Abs(resolved); absErr == nil {
-				return filepath.Clean(abs)
-			}
-		}
-		return exePath
+		return sysutil.ResolveReloadBinaryPath(exePath)
 	}
 
 	spawn := func(targetLn net.Listener, skipSlotCleanup bool) (*managedWorker, error) {

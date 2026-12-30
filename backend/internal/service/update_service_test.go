@@ -15,9 +15,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -502,4 +504,147 @@ func TestUpdateServicePerformUpdateAndImmediateRollbackUsesCanonicalExePath(t *t
 	require.NoError(t, err)
 	_, err = os.Stat(exePath + ".backup")
 	require.True(t, os.IsNotExist(err))
+}
+
+func TestUpdateServiceReadOnlyExeDirFallsBackToWritableRuntimeDirAndSupportsRollback(t *testing.T) {
+	selfExe, err := os.Executable()
+	require.NoError(t, err)
+	baseExeBytes, err := os.ReadFile(selfExe)
+	require.NoError(t, err)
+
+	// Make updated payload distinct from baseExeBytes while keeping valid platform binary headers.
+	updatedExeBytes := append([]byte(nil), baseExeBytes...)
+	updatedExeBytes = append(updatedExeBytes, []byte("sub2api-v0.2.0-marker")...)
+
+	roDir := t.TempDir()
+	runtimeDir := filepath.Join(t.TempDir(), ".runtime")
+	baseExePath := filepath.Join(roDir, sysutil.RuntimeBinaryName())
+	require.NoError(t, os.WriteFile(baseExePath, baseExeBytes, 0o755))
+
+	archiveName := fmt.Sprintf("sub2api_0.2.0_%s_%s.zip", runtime.GOOS, runtime.GOARCH)
+	archiveBytes := buildZipWithBinary(t, sysutil.RuntimeBinaryName(), updatedExeBytes)
+
+	gh := &downloadableGitHubClientStub{
+		archiveBytes: archiveBytes,
+		archiveName:  archiveName,
+		updateServiceGitHubClientStub: updateServiceGitHubClientStub{
+			release: &GitHubRelease{
+				TagName: "v0.2.0",
+				Assets: []GitHubAsset{
+					{Name: archiveName, BrowserDownloadURL: "https://github.com/ohlao/ohlao-sub2api/releases/download/v0.2.0/" + archiveName},
+					{Name: "checksums.txt", BrowserDownloadURL: "https://github.com/ohlao/ohlao-sub2api/releases/download/v0.2.0/checksums.txt"},
+				},
+			},
+		},
+	}
+
+	svc := NewUpdateService(&updateServiceCacheStub{}, gh, "0.1.0", "release")
+	svc.executablePathFn = func() (string, error) { return baseExePath, nil }
+	svc.runtimeBinaryDirsFn = func() []string { return []string{runtimeDir} }
+	svc.mkTempDirFn = func(dir, pattern string) (string, error) {
+		if filepath.Clean(dir) == filepath.Clean(roDir) {
+			return "", os.ErrPermission
+		}
+		return os.MkdirTemp(dir, pattern)
+	}
+	svc.verifyBinaryFn = func(_ context.Context, path string) error {
+		return sysutil.VerifyBinaryForCurrentPlatform(path)
+	}
+
+	require.NoError(t, svc.PerformUpdate(context.Background()))
+
+	// Base read-only binary must remain untouched.
+	baseAfter, err := os.ReadFile(baseExePath)
+	require.NoError(t, err)
+	require.Equal(t, baseExeBytes, baseAfter)
+
+	// New binary, backup copy of base binary, and base-image-sha256 marker must all exist in runtimeDir.
+	stagedBin := filepath.Join(runtimeDir, sysutil.RuntimeBinaryName())
+	stagedAfter, err := os.ReadFile(stagedBin)
+	require.NoError(t, err)
+	require.Equal(t, updatedExeBytes, stagedAfter)
+
+	backupAfter, err := os.ReadFile(stagedBin + ".backup")
+	require.NoError(t, err)
+	require.Equal(t, baseExeBytes, backupAfter)
+
+	expectedBaseHash, err := sysutil.FileSHA256(baseExePath)
+	require.NoError(t, err)
+	markerBytes, err := os.ReadFile(filepath.Join(runtimeDir, sysutil.BaseImageMarkerFile))
+	require.NoError(t, err)
+	require.Equal(t, expectedBaseHash, strings.TrimSpace(string(markerBytes)))
+
+	// Supervisor reload resolver must pick up the staged binary while base image hash matches.
+	t.Setenv(sysutil.RuntimeBinaryDirEnv, runtimeDir)
+	require.Equal(t, stagedBin, sysutil.ResolveReloadBinaryPath(baseExePath))
+
+	// Rollback must restore baseExeBytes into stagedBin cleanly.
+	require.NoError(t, svc.Rollback())
+	rolledBack, err := os.ReadFile(stagedBin)
+	require.NoError(t, err)
+	require.Equal(t, baseExeBytes, rolledBack)
+	_, err = os.Stat(stagedBin + ".backup")
+	require.True(t, os.IsNotExist(err))
+}
+
+func TestUpdateServiceReadOnlyWithoutWritableFallbackReturnsActionableConflict(t *testing.T) {
+	roDir := t.TempDir()
+	baseExePath := filepath.Join(roDir, sysutil.RuntimeBinaryName())
+	require.NoError(t, os.WriteFile(baseExePath, []byte("binary"), 0o755))
+
+	archiveName := fmt.Sprintf("sub2api_0.2.0_%s_%s.zip", runtime.GOOS, runtime.GOARCH)
+	gh := &downloadableGitHubClientStub{
+		archiveBytes: buildZipWithBinary(t, sysutil.RuntimeBinaryName(), []byte("binary")),
+		archiveName:  archiveName,
+		updateServiceGitHubClientStub: updateServiceGitHubClientStub{
+			release: &GitHubRelease{
+				TagName: "v0.2.0",
+				Assets: []GitHubAsset{
+					{Name: archiveName, BrowserDownloadURL: "https://github.com/ohlao/ohlao-sub2api/releases/download/v0.2.0/" + archiveName},
+				},
+			},
+		},
+	}
+
+	svc := NewUpdateService(&updateServiceCacheStub{}, gh, "0.1.0", "release")
+	svc.executablePathFn = func() (string, error) { return baseExePath, nil }
+	svc.runtimeBinaryDirsFn = func() []string { return nil }
+	svc.mkTempDirFn = func(_, _ string) (string, error) { return "", os.ErrPermission }
+
+	err := svc.PerformUpdate(context.Background())
+	require.ErrorIs(t, err, ErrUpdateDirReadOnly)
+}
+
+func TestUpdateServiceNoExecRuntimeDirReturnsActionableConflict(t *testing.T) {
+	selfExe, err := os.Executable()
+	require.NoError(t, err)
+	validExeBytes, err := os.ReadFile(selfExe)
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	exePath := filepath.Join(dir, sysutil.RuntimeBinaryName())
+	require.NoError(t, os.WriteFile(exePath, validExeBytes, 0o755))
+
+	archiveName := fmt.Sprintf("sub2api_0.2.0_%s_%s.zip", runtime.GOOS, runtime.GOARCH)
+	gh := &downloadableGitHubClientStub{
+		archiveBytes: buildZipWithBinary(t, sysutil.RuntimeBinaryName(), validExeBytes),
+		archiveName:  archiveName,
+		updateServiceGitHubClientStub: updateServiceGitHubClientStub{
+			release: &GitHubRelease{
+				TagName: "v0.2.0",
+				Assets: []GitHubAsset{
+					{Name: archiveName, BrowserDownloadURL: "https://github.com/ohlao/ohlao-sub2api/releases/download/v0.2.0/" + archiveName},
+				},
+			},
+		},
+	}
+
+	svc := NewUpdateService(&updateServiceCacheStub{}, gh, "0.1.0", "release")
+	svc.executablePathFn = func() (string, error) { return exePath, nil }
+	svc.verifyBinaryFn = func(_ context.Context, _ string) error {
+		return fmt.Errorf("binary preflight execution failed: %w", os.ErrPermission)
+	}
+
+	err = svc.PerformUpdate(context.Background())
+	require.ErrorIs(t, err, ErrUpdateDirNoExec)
 }

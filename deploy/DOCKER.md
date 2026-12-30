@@ -63,6 +63,24 @@ and a simple SQL query. `depends_on: condition: service_healthy` helps order a
 fresh Compose start, but application-level retries are still required when
 Docker restores existing containers after a host restart.
 
+## In-Place Updates & Read-Only Container Rootfs
+
+The container entrypoint automatically stages `/app/sub2api` into a writable
+persistent runtime directory (`${SUB2API_RUNTIME_DIR:-${DATA_DIR:-/app/data}/.runtime}/sub2api`)
+and records the base image binary's SHA256 digest in `base-image-sha256`:
+
+- **Read-only rootfs (`read_only: true`)**: Web UI one-click updates and
+  rollbacks write to `${DATA_DIR}/.runtime` instead of `/app`, then perform a
+  zero-downtime blue-green reload via the built-in supervisor.
+- **Persistence vs. explicit image upgrades**: Web UI updates persist across
+  `docker restart` and container recreations while the base image digest is
+  unchanged. Running `docker compose pull && docker compose up -d` updates
+  `/app/sub2api`'s SHA256 digest so the new image binary automatically takes over.
+- **`noexec` safety**: If `${DATA_DIR}` is mounted `noexec`, the entrypoint
+  falls back cleanly without failing boot; set `SUB2API_RUNTIME_DIR` to a
+  writable executable volume (or set `UPDATE_DISABLE_IN_PLACE=true` for
+  immutable image-only upgrades).
+
 ## Environment Variables
 
 | Variable | Description | Required | Default |

@@ -57,7 +57,6 @@ RUN npm run build:studio && test ! -f dist/admin.html && \
 
 WORKDIR /app/apps/haolema
 COPY apps/haolema/package.json apps/haolema/package-lock.json ./
-COPY apps/haolema/vendor/ ./vendor/
 RUN --mount=type=cache,id=sub2api-npm-cache,target=/root/.npm \
     if [ -n "${NPM_CONFIG_REGISTRY}" ]; then npm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
     npm ci

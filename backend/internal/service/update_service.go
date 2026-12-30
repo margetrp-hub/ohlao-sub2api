@@ -28,6 +28,8 @@ var (
 	ErrNoUpdateAvailable         = infraerrors.Conflict("ALREADY_UP_TO_DATE", "no update available; current version is latest")
 	ErrRollbackVersionNotAllowed = infraerrors.BadRequest("ROLLBACK_VERSION_NOT_ALLOWED", "version is not in the allowed rollback list")
 	ErrInPlaceUpdateDisabled     = infraerrors.Conflict("IN_PLACE_UPDATE_DISABLED", "in-place updates are disabled by UPDATE_DISABLE_IN_PLACE")
+	ErrUpdateDirReadOnly         = infraerrors.Conflict("UPDATE_DIR_READ_ONLY", "binary directory is read-only and no writable runtime directory is available; mount a writable DATA_DIR (e.g. /app/data) or set SUB2API_RUNTIME_DIR")
+	ErrUpdateDirNoExec           = infraerrors.Conflict("UPDATE_DIR_NOEXEC", "target update directory is mounted noexec or lacks execute permission; remount with exec or point SUB2API_RUNTIME_DIR to an executable writable directory")
 )
 
 const (
@@ -73,8 +75,10 @@ type UpdateService struct {
 	buildType      string // "source" for manual builds, "release" for CI builds
 
 	// Optional test seams; nil uses production sysutil implementations.
-	executablePathFn func() (string, error)
-	verifyBinaryFn   func(ctx context.Context, path string) error
+	executablePathFn    func() (string, error)
+	verifyBinaryFn      func(ctx context.Context, path string) error
+	runtimeBinaryDirsFn func() []string
+	mkTempDirFn         func(dir, pattern string) (string, error)
 }
 
 // NewUpdateService creates a new UpdateService
@@ -291,13 +295,9 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 		return fmt.Errorf("failed to get executable path: %w", err)
 	}
 
-	exeDir := filepath.Dir(exePath)
-
-	// Create temp directory in the SAME directory as executable
-	// This ensures os.Rename is atomic (same filesystem)
-	tempDir, err := os.MkdirTemp(exeDir, ".sub2api-update-*")
+	targetPath, tempDir, stagedFromBase, err := s.prepareUpdateTarget(exePath)
 	if err != nil {
-		return fmt.Errorf("failed to create temp dir: %w", err)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(tempDir) }()
 
@@ -320,10 +320,7 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 	}
 
 	// Extract binary from archive (preserve .exe extension on Windows so preflight CreateProcess succeeds)
-	extractedName := "sub2api"
-	if runtime.GOOS == "windows" {
-		extractedName = "sub2api.exe"
-	}
+	extractedName := sysutil.RuntimeBinaryName()
 	newBinaryPath := filepath.Join(tempDir, extractedName)
 	if err := s.extractBinary(archivePath, newBinaryPath); err != nil {
 		return fmt.Errorf("extraction failed: %w", err)
@@ -337,37 +334,135 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 	// Verify executable format, CPU architecture, and runnable preflight check
 	// BEFORE touching the active binary on disk.
 	if err := s.verifyBinary(ctx, newBinaryPath); err != nil {
+		if sysutil.IsReadOnlyOrPermissionError(err) || strings.Contains(strings.ToLower(err.Error()), "permission denied") {
+			return ErrUpdateDirNoExec.WithCause(err)
+		}
 		return fmt.Errorf("binary verification failed: %w", err)
 	}
 
 	// Atomic replacement using rename pattern:
-	// 1. Rename current -> backup (atomic on Unix)
-	// 2. Rename new -> current (atomic on Unix, same filesystem)
+	// 1. Preserve current binary at targetPath.backup (rename existing target, or copy read-only base on first fallback)
+	// 2. Rename new -> targetPath (atomic on Unix, same filesystem)
 	// If step 2 fails, restore backup
-	backupPath := exePath + ".backup"
+	backupPath := targetPath + ".backup"
 
 	// Remove old backup if exists; if locked by a retiring process (e.g. on Windows), move it aside.
 	if removeErr := os.Remove(backupPath); removeErr != nil && !os.IsNotExist(removeErr) {
 		_ = os.Rename(backupPath, fmt.Sprintf("%s.old.%d", backupPath, time.Now().UnixNano()))
 	}
 
-	// Step 1: Move current binary to backup
-	if err := os.Rename(exePath, backupPath); err != nil {
-		return fmt.Errorf("backup failed: %w", err)
+	hadExistingTarget := false
+	if _, statErr := os.Stat(targetPath); statErr == nil {
+		hadExistingTarget = true
+		if err := os.Rename(targetPath, backupPath); err != nil {
+			return fmt.Errorf("backup failed: %w", err)
+		}
+	} else if stagedFromBase {
+		if err := copyFileAtomic(exePath, backupPath, tempDir); err != nil {
+			return fmt.Errorf("backup base binary failed: %w", err)
+		}
+	} else {
+		return fmt.Errorf("backup failed: %w", statErr)
 	}
 
 	// Step 2: Move new binary to target location (atomic, same filesystem)
-	if err := os.Rename(newBinaryPath, exePath); err != nil {
+	if err := os.Rename(newBinaryPath, targetPath); err != nil {
 		// Restore backup on failure
-		if restoreErr := os.Rename(backupPath, exePath); restoreErr != nil {
-			return fmt.Errorf("replace failed and restore failed: %w (restore error: %v)", err, restoreErr)
+		if hadExistingTarget {
+			if restoreErr := os.Rename(backupPath, targetPath); restoreErr != nil {
+				return fmt.Errorf("replace failed and restore failed: %w (restore error: %v)", err, restoreErr)
+			}
+		} else {
+			_ = os.Remove(backupPath)
 		}
 		return fmt.Errorf("replace failed (restored backup): %w", err)
+	}
+
+	// When updating from a read-only base binary into a writable runtime dir,
+	// record base-image-sha256 so the blue-green supervisor loads targetPath on
+	// reload while automatically superseding it if the container image is later upgraded.
+	if stagedFromBase {
+		if baseHash, hashErr := sysutil.FileSHA256(exePath); hashErr == nil && baseHash != "" {
+			markerPath := filepath.Join(filepath.Dir(targetPath), sysutil.BaseImageMarkerFile)
+			tmpMarker := filepath.Join(tempDir, sysutil.BaseImageMarkerFile)
+			if writeErr := os.WriteFile(tmpMarker, []byte(baseHash+"\n"), 0o644); writeErr == nil {
+				_ = os.Rename(tmpMarker, markerPath)
+			}
+		}
 	}
 
 	// Success - backup file is kept for rollback capability
 	// It will be cleaned up on next successful update
 	return nil
+}
+
+func (s *UpdateService) prepareUpdateTarget(exePath string) (string, string, bool, error) {
+	exeDir := filepath.Dir(exePath)
+	tempDir, err := s.mkTempDir(exeDir, ".sub2api-update-*")
+	if err == nil {
+		return exePath, tempDir, false, nil
+	}
+	if !sysutil.IsReadOnlyOrPermissionError(err) {
+		return "", "", false, fmt.Errorf("failed to create temp dir: %w", err)
+	}
+
+	// Base binary directory is read-only (e.g. hardened container rootfs).
+	// Fall back to a writable persistent runtime directory such as DATA_DIR/.runtime.
+	binName := sysutil.RuntimeBinaryName()
+	cleanExeDir := filepath.Clean(exeDir)
+	for _, candidateDir := range s.resolveRuntimeBinaryDirs() {
+		if filepath.Clean(candidateDir) == cleanExeDir {
+			continue
+		}
+		if mkErr := os.MkdirAll(candidateDir, 0o755); mkErr != nil {
+			continue
+		}
+		fallbackTemp, tmpErr := s.mkTempDir(candidateDir, ".sub2api-update-*")
+		if tmpErr != nil {
+			continue
+		}
+		return filepath.Join(candidateDir, binName), fallbackTemp, true, nil
+	}
+
+	return "", "", false, ErrUpdateDirReadOnly.WithCause(err)
+}
+
+func (s *UpdateService) mkTempDir(dir, pattern string) (string, error) {
+	if s.mkTempDirFn != nil {
+		return s.mkTempDirFn(dir, pattern)
+	}
+	return os.MkdirTemp(dir, pattern)
+}
+
+func (s *UpdateService) resolveRuntimeBinaryDirs() []string {
+	if s.runtimeBinaryDirsFn != nil {
+		return s.runtimeBinaryDirsFn()
+	}
+	return sysutil.RuntimeBinaryCandidates()
+}
+
+func copyFileAtomic(srcPath, destPath, tempDir string) error {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = src.Close() }()
+
+	tmpCopy := filepath.Join(tempDir, filepath.Base(destPath)+".copy")
+	dst, err := os.OpenFile(tmpCopy, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		_ = dst.Close()
+		_ = os.Remove(tmpCopy)
+		return err
+	}
+	if err := dst.Close(); err != nil {
+		_ = os.Remove(tmpCopy)
+		return err
+	}
+	return os.Rename(tmpCopy, destPath)
 }
 
 func releaseAssetFileName(rawName string) string {
@@ -388,9 +483,24 @@ func (s *UpdateService) Rollback() error {
 		return fmt.Errorf("failed to get executable path: %w", err)
 	}
 
+	targetPath := exePath
 	backupFile := exePath + ".backup"
-	if _, err := os.Stat(backupFile); os.IsNotExist(err) {
-		return fmt.Errorf("no backup found")
+	if _, statErr := os.Stat(backupFile); os.IsNotExist(statErr) {
+		found := false
+		binName := sysutil.RuntimeBinaryName()
+		for _, dir := range s.resolveRuntimeBinaryDirs() {
+			candidateTarget := filepath.Join(dir, binName)
+			candidateBackup := candidateTarget + ".backup"
+			if _, candErr := os.Stat(candidateBackup); candErr == nil {
+				targetPath = candidateTarget
+				backupFile = candidateBackup
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("no backup found")
+		}
 	}
 
 	if err := sysutil.VerifyBinaryForCurrentPlatform(backupFile); err != nil {
@@ -398,19 +508,19 @@ func (s *UpdateService) Rollback() error {
 	}
 
 	// Atomic two-step swap (also safe on platforms that disallow renaming directly over an open executable)
-	stagingOld := exePath + ".rollback-old"
+	stagingOld := targetPath + ".rollback-old"
 	_ = os.Remove(stagingOld)
 	hadCurrent := false
-	if _, statErr := os.Stat(exePath); statErr == nil {
-		if err := os.Rename(exePath, stagingOld); err != nil {
+	if _, statErr := os.Stat(targetPath); statErr == nil {
+		if err := os.Rename(targetPath, stagingOld); err != nil {
 			return fmt.Errorf("rollback staging failed: %w", err)
 		}
 		hadCurrent = true
 	}
 
-	if err := os.Rename(backupFile, exePath); err != nil {
+	if err := os.Rename(backupFile, targetPath); err != nil {
 		if hadCurrent {
-			_ = os.Rename(stagingOld, exePath)
+			_ = os.Rename(stagingOld, targetPath)
 		}
 		return fmt.Errorf("rollback failed: %w", err)
 	}
