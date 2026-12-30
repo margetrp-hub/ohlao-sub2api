@@ -20,6 +20,7 @@ import { useLocale } from '@/app/useLocale'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { PearlPagination } from '@/components/PearlPagination'
 import { PearlSelect } from '@/components/PearlSelect'
+import { BillingHubTabs } from '@/components/WorkspaceHubTabs'
 import { ordersDomain } from '@/api/domains/orders'
 import type { PaymentOrder, UserRefundableSummary } from '@/api/contracts/orders'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
@@ -280,6 +281,7 @@ export function OrdersPage() {
   return (
     <PearlWorkspaceShell>
       <PearlAccountPage title={t('nav.myOrders')} actions={actions}>
+        <BillingHubTabs />
         <section className="pearl-kpi-strip" aria-label={isZh ? '订单概览' : 'Order summary'}>
           <div className="pearl-kpi-card">
             <span>{isZh ? '历史订单总数' : 'Total Orders'}</span>

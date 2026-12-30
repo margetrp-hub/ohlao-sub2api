@@ -39,4 +39,6 @@
 @import './subsite-admin.css';
 @import './auth.css';
 @import './payment.css';
+@import './weather-badge.css';
+@import './mascot-dock.css';
 @import './home.css';

@@ -335,7 +335,7 @@ export function SubsiteWorkspaceShell({
               </PlaneLink>
             ) : null}
           </section>
-        ) : overview ? (
+        ) : overview && overview.subsite ? (
           <>
             {overview.subsite.status !== 'active' ? (
               <div className="subsite-banner is-warning" role="alert">
@@ -369,14 +369,14 @@ export function SubsiteWorkspaceShell({
               <div className="pearl-account-surface subsite-kpi-card">
                 <span className="subsite-kpi-label">{t('subsite.workspace.overview.activeDomains')}</span>
                 <strong className="subsite-kpi-value font-mono">
-                  {overview.active_domains} / {overview.domains.length}
+                  {overview.active_domains ?? 0} / {(overview.domains ?? []).length}
                 </strong>
                 <span className="subsite-kpi-sub">{overview.subsite.site_name || '—'}</span>
               </div>
 
               <div className="pearl-account-surface subsite-kpi-card">
                 <span className="subsite-kpi-label">{t('subsite.workspace.overview.usersCount')}</span>
-                <strong className="subsite-kpi-value font-mono">{overview.user_count}</strong>
+                <strong className="subsite-kpi-value font-mono">{overview.user_count ?? 0}</strong>
                 <span className="subsite-kpi-sub">
                   {overview.subsite.rebate_mode === 'hybrid'
                     ? t('subsite.common.hybrid')

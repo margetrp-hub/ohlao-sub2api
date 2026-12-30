@@ -10,6 +10,7 @@ import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
+import { BillingHubTabs } from '@/components/WorkspaceHubTabs'
 import { subscriptionsDomain } from '@/api/domains/subscriptions'
 import type { PointsRedeemItem, UserSubscription } from '@/api/contracts/subscriptions'
 import { useAppStore } from '@/stores/app'
@@ -238,6 +239,7 @@ export function SubscriptionsPage() {
   return (
     <PearlWorkspaceShell>
       <PearlAccountPage title={t('nav.mySubscriptions')} actions={actions}>
+        <BillingHubTabs />
         {passRedeemItems.length > 0 ? (
           <section ref={pointsSectionRef} className="pearl-account-surface points-pass-panel">
             <div className="points-pass-head">

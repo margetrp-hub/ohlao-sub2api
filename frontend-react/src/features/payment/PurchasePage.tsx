@@ -1,7 +1,7 @@
 /**
  * /purchase — 1:1 mirror of Vue PaymentView.vue (Top Up / Subscription Plans / Redeem tabs, bonus quotes, method limits, order launch).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -118,6 +118,7 @@ function PurchaseContent() {
   const [selectedMethod, setSelectedMethod] = useState('')
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const [errorMessage, setErrorMessage] = useState('')
 
   const checkoutQuery = useQuery({
@@ -198,7 +199,8 @@ function PurchaseContent() {
   }, [currency, isZh, maxAmt, minAmt, parsedAmount])
 
   async function launchOrder(orderType: 'balance' | 'subscription', amountVal: number, planId?: number) {
-    if (!selectedMethod || submitting) return
+    if (!selectedMethod || submitting || submittingRef.current) return
+    submittingRef.current = true
     setSubmitting(true)
     setErrorMessage('')
     try {
@@ -226,8 +228,11 @@ function PurchaseContent() {
       })
 
       if (res.result_type === 'oauth_required' && res.oauth?.authorize_url) {
-        window.location.assign(res.oauth.authorize_url)
-        return
+        const safeOAuthUrl = sanitizeUrl(res.oauth.authorize_url)
+        if (safeOAuthUrl) {
+          window.location.assign(safeOAuthUrl)
+          return
+        }
       }
       if ((res.payment_type || selectedMethod) === 'stripe' && res.client_secret) {
         void navigate(`/payment/stripe?order_id=${res.order_id}${res.resume_token ? `&resume_token=${encodeURIComponent(res.resume_token)}` : ''}`)
@@ -272,6 +277,7 @@ function PurchaseContent() {
       setErrorMessage(msg)
       toast.notify({ title: msg, tone: 'danger' })
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -289,7 +295,10 @@ function PurchaseContent() {
   )
 
   const plans = checkout?.plans ?? []
-  const safeHelpImg = sanitizeUrl(checkout?.help_image_url || '', { allowRelative: true })
+  const safeHelpImg = sanitizeUrl(checkout?.help_image_url || '', {
+    allowRelative: true,
+    allowDataUrl: true,
+  })
   const backupRechargeLinks = useMemo(
     () => resolveBackupRechargeLinks(publicSettings, isSubsite, t('payment.tabBackupRecharge')),
     [isSubsite, publicSettings, t],
@@ -446,6 +455,43 @@ function PurchaseContent() {
                         </div>
                       ) : null}
                       <div className="pearl-checkout-amount">
+                        <label htmlFor="pearl-custom-amount" className="pearl-checkout-field-heading">
+                          <span>{t('payment.customAmount')}</span>
+                          {minAmt > 0 || maxAmt > 0 ? (
+                            <small>
+                              {minAmt > 0 && maxAmt > 0
+                                ? `${minAmt} - ${maxAmt}`
+                                : minAmt > 0
+                                  ? `≥ ${minAmt}`
+                                  : `≤ ${maxAmt}`}
+                            </small>
+                          ) : null}
+                        </label>
+                        <div className="pearl-checkout-custom-amount">
+                          <input
+                            id="pearl-custom-amount"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder={isZh ? '自定义金额' : 'Custom amount'}
+                            value={customAmountInput}
+                            aria-label={t('payment.customAmount')}
+                            onChange={(e) => {
+                              const next = e.target.value
+                              if (!/^\d*(\.\d{0,2})?$/.test(next)) return
+                              setCustomAmountInput(next)
+                              if (next.trim() !== '') {
+                                setSelectedPreset(null)
+                              }
+                            }}
+                          />
+                          <small>{currency}</small>
+                        </div>
+                        {amountError && (
+                          <p className="pearl-checkout-inline-error" role="status">
+                            {amountError}
+                          </p>
+                        )}
                         <div className="pearl-checkout-field-heading">
                           <span>{t('payment.quickAmounts')}</span>
                           <small>{currency}</small>
@@ -489,43 +535,6 @@ function PurchaseContent() {
                             )
                           })}
                         </div>
-                        <label htmlFor="pearl-custom-amount" className="pearl-checkout-field-heading">
-                          <span>{t('payment.customAmount')}</span>
-                          {minAmt > 0 || maxAmt > 0 ? (
-                            <small>
-                              {minAmt > 0 && maxAmt > 0
-                                ? `${minAmt} - ${maxAmt}`
-                                : minAmt > 0
-                                  ? `≥ ${minAmt}`
-                                  : `≤ ${maxAmt}`}
-                            </small>
-                          ) : null}
-                        </label>
-                        <div className="pearl-checkout-custom-amount">
-                          <input
-                            id="pearl-custom-amount"
-                            type="text"
-                            inputMode="decimal"
-                            autoComplete="off"
-                            placeholder={isZh ? '自定义金额' : 'Custom amount'}
-                            value={customAmountInput}
-                            aria-label={t('payment.customAmount')}
-                            onChange={(e) => {
-                              const next = e.target.value
-                              if (!/^\d*(\.\d{0,2})?$/.test(next)) return
-                              setCustomAmountInput(next)
-                              if (next.trim() !== '') {
-                                setSelectedPreset(null)
-                              }
-                            }}
-                          />
-                          <small>{currency}</small>
-                        </div>
-                        {amountError && (
-                          <p className="pearl-checkout-inline-error" role="status">
-                            {amountError}
-                          </p>
-                        )}
                       </div>
                     </section>
 

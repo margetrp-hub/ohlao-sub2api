@@ -21,6 +21,7 @@ import { useLocale } from '@/app/useLocale'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { PearlGroupBadge } from '@/components/PearlGroupBadge'
 import { PlatformIcon } from '@/components/PlatformIcon'
+import { ModelHubTabs } from '@/components/WorkspaceHubTabs'
 import { channelsDomain } from '@/api/domains/channels'
 import type { UserAvailableChannel, UserAvailableGroup } from '@/api/contracts/channels'
 import { useAppStore } from '@/stores/app'
@@ -52,7 +53,19 @@ export function AvailableChannelsPage() {
     retry: false,
   })
 
-  const channels = Array.isArray(channelsQuery.data) ? channelsQuery.data : []
+  const channels = useMemo<UserAvailableChannel[]>(() => {
+    const raw = Array.isArray(channelsQuery.data) ? channelsQuery.data : []
+    return raw.map((ch) => ({
+      ...ch,
+      platforms: Array.isArray(ch.platforms)
+        ? ch.platforms.map((p) => ({
+            ...p,
+            groups: Array.isArray(p.groups) ? p.groups : [],
+            supported_models: Array.isArray(p.supported_models) ? p.supported_models : [],
+          }))
+        : [],
+    }))
+  }, [channelsQuery.data])
   const userGroupRates = ratesQuery.data ?? {}
 
   const stats = useMemo(() => {
@@ -241,6 +254,7 @@ export function AvailableChannelsPage() {
   return (
     <PearlWorkspaceShell>
       <PearlAccountPage title={t('nav.availableChannels')} actions={actions}>
+        <ModelHubTabs />
         <section className="pearl-kpi-strip" aria-label={isZh ? '可用渠道概览' : 'Channel summary'}>
           <div className="pearl-kpi-card is-accent">
             <span>{isZh ? '可用渠道' : 'Channels'}</span>

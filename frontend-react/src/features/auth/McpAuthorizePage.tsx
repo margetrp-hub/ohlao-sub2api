@@ -8,10 +8,12 @@ import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
 import { PearlSelect } from '@/components/PearlSelect'
 import { mcpDomain, type MCPAccessScope, type MCPAuthorization, type MCPConsent } from '@/api/domains/mcp'
+import { sanitizeOAuthRedirectUrl } from '@/lib/url'
 import { useAuthStore } from '@/stores/auth'
 
 export function McpAuthorizePage() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
   const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
   const isAdmin = useAuthStore((s) => s.isAdmin)
@@ -84,7 +86,12 @@ export function McpAuthorizePage() {
         scope: approved && isAdmin ? scope : 'user',
         read_only: approved ? readOnly : true,
       })
-      window.location.assign(res.redirect_url)
+      const safeRedirect = sanitizeOAuthRedirectUrl(res.redirect_url)
+      if (!safeRedirect) {
+        setSubmitError(isZh ? '回调地址协议不合法，已拒绝跳转' : 'Blocked unsafe redirect URL')
+        return
+      }
+      window.location.assign(safeRedirect)
     } catch (err) {
       setSubmitError(
         err && typeof err === 'object' && 'message' in err

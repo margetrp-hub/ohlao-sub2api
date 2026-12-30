@@ -77,7 +77,7 @@ function SubsiteUsersContent({
     transferForm.amount > 0 && transferForm.amount > selectedTransferBalance + 0.0001
 
   const selectedRateGroup = useMemo(
-    () => ownerGroups.find((g) => g.group_id === rateGroupId) ?? null,
+    () => (Array.isArray(ownerGroups) ? ownerGroups.find((g) => g.group_id === rateGroupId) : null) ?? null,
     [ownerGroups, rateGroupId],
   )
   const isCustomRateInvalid = useMemo(() => {
@@ -134,7 +134,7 @@ function SubsiteUsersContent({
       loadUsers(page),
       subsiteAdminDomain
         .listGroups()
-        .then((g) => setOwnerGroups(g || []))
+        .then((g) => setOwnerGroups(Array.isArray(g) ? g : []))
         .catch(() => undefined),
     ])
   }, [loadUsers, overview, page])
@@ -164,9 +164,11 @@ function SubsiteUsersContent({
   const openRatesDialog = async (u: SubsiteDownstreamUserItem) => {
     setRatesTarget(u)
     try {
-      const groups = ownerGroups.length ? ownerGroups : (await subsiteAdminDomain.listGroups()) || []
+      const fetchedGroups = ownerGroups.length ? ownerGroups : await subsiteAdminDomain.listGroups()
+      const groups = Array.isArray(fetchedGroups) ? fetchedGroups : []
       if (!ownerGroups.length) setOwnerGroups(groups)
-      const rates = (await subsiteAdminDomain.listUserGroupRates(u.id)) || []
+      const fetchedRates = await subsiteAdminDomain.listUserGroupRates(u.id)
+      const rates = Array.isArray(fetchedRates) ? fetchedRates : []
       setUserRates(rates)
       if (groups.length) {
         const gid = groups[0].group_id

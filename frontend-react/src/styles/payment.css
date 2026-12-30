@@ -12,6 +12,7 @@
 .pearl-checkout-help>summary{display:flex;align-items:center;gap:6px;width:fit-content;padding:12px 0;cursor:pointer;list-style:none}
 .pearl-checkout-help>summary::-webkit-details-marker{display:none}
 .pearl-checkout-help-body{display:flex;align-items:flex-start;gap:14px;min-width:0;padding:0 0 10px}
+.pearl-checkout-help-body>:not(.pearl-checkout-help-image){min-width:0;flex:1;overflow-wrap:anywhere}
 .pearl-checkout-help-image{flex:none;padding:0;border:0;background:transparent;cursor:zoom-in}
 .pearl-checkout-help-image>img{width:108px;height:108px;max-width:108px;max-height:108px;border:1px solid var(--border);border-radius:9px;padding:4px;background:#fff;object-fit:contain}
 .pearl-checkout-preview-image{display:block;max-width:100%;max-height:75dvh;margin:0 auto;object-fit:contain;border-radius:10px}

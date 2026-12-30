@@ -11,14 +11,11 @@ import { useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 import { isTargetOnReactPlane } from '@/app/plane'
 import { authDomain, type PendingOAuthResponse } from '@/api/domains/auth'
+import { resolveSafeInternalRedirect } from '@/lib/url'
 import { useAuthStore } from '@/stores/auth'
 import { PearlAuthLayout } from './PearlAuthLayout'
 
-function safeRedirect(raw: string | null | undefined, fallback = '/dashboard'): string {
-  const val = (raw || '').trim()
-  if (!val || !val.startsWith('/') || val.startsWith('//') || val.includes('://')) return fallback
-  return val
-}
+const safeRedirect = resolveSafeInternalRedirect
 
 function readFragment(): URLSearchParams {
   if (typeof window === 'undefined') return new URLSearchParams()

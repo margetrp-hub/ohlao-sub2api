@@ -25,6 +25,7 @@ import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShe
 import { useLocale } from '@/app/useLocale'
 import { useAuthStore } from '@/stores/auth'
 import { PlatformIcon } from '@/components/PlatformIcon'
+import { ModelHubTabs } from '@/components/WorkspaceHubTabs'
 import { PearlHint } from '@/components/PearlHint'
 import { PearlSelect } from '@/components/PearlSelect'
 import { Markdown } from '@/components/Markdown'
@@ -315,6 +316,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
 
   return (
     <section ref={rootRef} className="pearl-model-plaza" aria-busy={query.isFetching}>
+      {embedded ? <ModelHubTabs /> : null}
       {!embedded ? (
         <header className="plaza-heading">
           <div className="plaza-heading-main">

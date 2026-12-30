@@ -249,7 +249,7 @@
   -webkit-mask: none;
   opacity: 0.44;
 }
-:root:is([data-ui-glass-dragging='true'], [data-ui-scrolling='true']) .pearl-liquid-lens[data-refraction='true'] {
+:root[data-ui-glass-dragging='true'] .pearl-liquid-lens[data-refraction='true'] {
   -webkit-backdrop-filter: blur(var(--ios-blur, 0.5px)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
   backdrop-filter: blur(var(--ios-blur, 0.5px)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
 }
@@ -259,17 +259,12 @@
     inset: 0;
   }
 }
-/* Mobile tile-GPU optimization (zero visual degradation):
-   - 6px Gaussian kernel over soft silk wallpapers looks identical to 12px while cutting
-     fragment blur taps 4x on mobile GPUs
-   - content-visibility:auto skips GPU backdrop-filter passes on off-screen cards below the fold */
+/* Mobile tile-GPU optimization (zero visual degradation, zero scroll height snap):
+   6px Gaussian kernel over soft silk wallpapers looks identical to 12px while cutting
+   fragment blur taps 4x on mobile GPUs without content-visibility height jitter */
 @media (max-width: 767px) {
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) {
     --ios-content-blur: 6px;
-  }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid section, .pearl-account-surface, .pearl-table-surface, .workspace-quickbar, .workspace-metrics, .workspace-models, .keys-surface, .pearl-usage-analytics, .pearl-kpi-card) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 200px;
   }
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='regular'] {
@@ -529,10 +524,8 @@
     width: 0;
     height: 0;
   }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main[data-scrolled='true'] {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 22px, #000 100%);
-    mask-image: linear-gradient(to bottom, transparent 0px, #000 22px, #000 100%);
-  }
+  /* Keep scrollable .pearl-main free of dynamic mask-image toggles so Chromium preserves
+     hardware-composited smooth scroll with zero frame shudder. */
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sidebar {
     position: relative;
     top: 0;

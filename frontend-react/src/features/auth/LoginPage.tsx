@@ -9,18 +9,12 @@ import { PlaneLink } from '@/app/PlaneLink'
 import { isTargetOnReactPlane } from '@/app/plane'
 import { useLocale } from '@/app/useLocale'
 import { authDomain, isTotp2FARequired, type OAuthLoginProvider } from '@/api/domains/auth'
+import { resolveSafeInternalRedirect } from '@/lib/url'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { PearlAuthLayout } from './PearlAuthLayout'
 
-function resolveSafeRedirect(raw: string | null): string {
-  if (!raw) return '/dashboard'
-  const trimmed = raw.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
-    return '/dashboard'
-  }
-  return trimmed
-}
+const resolveSafeRedirect = resolveSafeInternalRedirect
 
 export function LoginPage() {
   const { locale, t } = useLocale()

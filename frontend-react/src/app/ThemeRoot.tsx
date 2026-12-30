@@ -13,6 +13,7 @@ import {
 } from '@ai-design-system/react/primitives'
 import type { Decoration, DesignStyle, FontFamily, Palette } from '@ai-design-system/tokens'
 import { useLocale } from './useLocale'
+import { AITroupeMascotDock } from '@/components/AITroupeMascotDock'
 import { useAppStore, type DevSubsiteTheme } from '@/stores/app'
 import { useAppearanceStore } from '@/stores/appearance'
 import { resolveBrandName, SITE_DEFAULTS } from '@/config/brand'
@@ -189,6 +190,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
     >
       <UiToastProvider>
         {children}
+        <AITroupeMascotDock />
         <DevSubsitePreviewBar />
       </UiToastProvider>
     </UiTheme>

@@ -64,10 +64,13 @@ import { PearlAppearance } from '@/components/PearlAppearance'
 import { PearlHairlineScroll, PearlViewportHairline } from '@/components/PearlHairlineScroll'
 import { PearlLiquidBackdrop } from '@/components/PearlLiquidBackdrop'
 import { PearlLiquidLens } from '@/components/PearlLiquidLens'
+import { PearlWeatherBadge } from '@/components/PearlWeatherBadge'
+import { AI_TROUPE_PERSONAS, type AITroupeMemberId } from '@/constants/aiTroupePersonas'
 import { setLocale } from '@/i18n'
 import { useLocale } from './useLocale'
 import { PlaneLink } from './PlaneLink'
 import { isTargetOnReactPlane } from './plane'
+import { useAITroupeStore } from '@/stores/aiTroupe'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useAppearanceStore } from '@/stores/appearance'
@@ -330,6 +333,11 @@ function PearlWorkspaceShellChrome({
   const sidebarVariant = useAppearanceStore((s) => s.sidebarVariant)
   const ambientBreath = useAppearanceStore((s) => s.ambientBreath)
 
+  const mascotEnabled = useAITroupeStore((s) => s.mascotEnabled)
+  const pinnedMemberId = useAITroupeStore((s) => s.pinnedMemberId)
+  const setMascotEnabled = useAITroupeStore((s) => s.setEnabled)
+  const setMascotPinned = useAITroupeStore((s) => s.setPinnedMember)
+
   const [headerTitle, setHeaderTitle] = useState('')
   const [headerActions, setHeaderActions] = useState<ReactNode>(null)
   const [commandOpen, setCommandOpen] = useState(false)
@@ -347,15 +355,22 @@ function PearlWorkspaceShellChrome({
     }
   })
   const [balanceRefreshing, setBalanceRefreshing] = useState(false)
-  const [headerScrolled, setHeaderScrolled] = useState(false)
+  const headerRef = useRef<HTMLElement | null>(null)
   const mainRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     const mainEl = mainRef.current
+    let lastScrolled = false
     const syncScroll = () => {
       const mainTop = mainEl ? mainEl.scrollTop : 0
-      setHeaderScrolled(mainTop > 8 || window.scrollY > 8)
+      const next = mainTop > 8 || window.scrollY > 8
+      if (next === lastScrolled) return
+      lastScrolled = next
+      if (headerRef.current) {
+        if (next) headerRef.current.setAttribute('data-scrolled', 'true')
+        else headerRef.current.removeAttribute('data-scrolled')
+      }
     }
     syncScroll()
     window.addEventListener('scroll', syncScroll, { passive: true })
@@ -370,7 +385,7 @@ function PearlWorkspaceShellChrome({
     if (mainRef.current) {
       mainRef.current.scrollTop = 0
     }
-    setHeaderScrolled(false)
+    headerRef.current?.removeAttribute('data-scrolled')
   }, [location.pathname])
 
   const toggleMagneticPin = useCallback(() => {
@@ -570,10 +585,14 @@ function PearlWorkspaceShellChrome({
     }
     if (modelChannelItems.length >= 2) {
       list.push({
-        id: 'models-menu',
-        label: isZh ? '模型中心' : 'Model Hub',
-        icon: 'layers',
-        items: modelChannelItems,
+        id: 'model-hub',
+        items: [
+          {
+            path: modelChannelItems[0].path,
+            label: isZh ? '模型中心' : 'Model Hub',
+            icon: 'layers',
+          },
+        ],
       })
     } else if (modelChannelItems.length === 1) {
       list.push({ id: 'models-single', items: modelChannelItems })
@@ -608,18 +627,22 @@ function PearlWorkspaceShellChrome({
     }
 
     const billingItems: NavEntry[] = []
-    if (subscriptionEnabled && !isSubsite) {
-      billingItems.push({ path: '/subscriptions', label: t('userSubscriptions.title'), icon: 'credit-card' })
-    }
     if (paymentEnabled) {
       billingItems.push({ path: '/orders', label: t('nav.myOrders'), icon: 'receipt' })
     }
+    if (subscriptionEnabled && !isSubsite) {
+      billingItems.push({ path: '/subscriptions', label: t('userSubscriptions.title'), icon: 'credit-card' })
+    }
     if (billingItems.length >= 2) {
       list.push({
-        id: 'billing-menu',
-        label: isZh ? '订阅与订单' : 'Subscriptions & Orders',
-        icon: 'credit-card',
-        items: billingItems,
+        id: 'billing-hub',
+        items: [
+          {
+            path: billingItems[0].path,
+            label: isZh ? '账单清单' : 'Billing',
+            icon: 'receipt',
+          },
+        ],
       })
     } else if (billingItems.length === 1) {
       list.push({ id: 'billing', items: billingItems })
@@ -725,20 +748,42 @@ function PearlWorkspaceShellChrome({
     })
   }, [location.pathname, navGroups])
 
-  const commandItems = useMemo(
-    () =>
-      allNavItems.map((item) => ({
-        id: item.path,
-        label: item.label,
-        hint: item.path,
-        group: isZh ? '导航' : 'Navigation',
-        onSelect: () => {
-          setCommandOpen(false)
-          goToPath(item.path)
-        },
-      })),
-    [allNavItems, goToPath, isZh],
-  )
+  const commandItems = useMemo(() => {
+    const seen = new Set<string>()
+    const entries: Array<{ path: string; label: string }> = []
+    const pushUnique = (path: string, label: string) => {
+      if (seen.has(path)) return
+      seen.add(path)
+      entries.push({ path, label })
+    }
+    for (const item of allNavItems) pushUnique(item.path, item.label)
+    // Keep all consolidated hub sub-views directly searchable in Cmd+K
+    if (publicSettings?.model_plaza_enabled !== false) {
+      pushUnique('/model-plaza', t('nav.modelPlaza'))
+    }
+    if (publicSettings?.available_channels_enabled !== false) {
+      pushUnique('/available-channels', t('availableChannels.title'))
+    }
+    if (publicSettings?.channel_monitor_enabled !== false) {
+      pushUnique('/monitor', t('nav.channelStatus'))
+    }
+    if (paymentEnabled) {
+      pushUnique('/orders', t('nav.myOrders'))
+    }
+    if (subscriptionEnabled && !isSubsite) {
+      pushUnique('/subscriptions', t('userSubscriptions.title'))
+    }
+    return entries.map((item) => ({
+      id: item.path,
+      label: item.label,
+      hint: item.path,
+      group: isZh ? '导航' : 'Navigation',
+      onSelect: () => {
+        setCommandOpen(false)
+        goToPath(item.path)
+      },
+    }))
+  }, [allNavItems, goToPath, isSubsite, isZh, paymentEnabled, publicSettings, subscriptionEnabled, t])
 
   const mobileNavItems: ReadonlyArray<BottomNavItem> = useMemo(
     () => [
@@ -784,6 +829,25 @@ function PearlWorkspaceShellChrome({
         )
       }
       if (path === '/activities/game') return isGamePath
+      if (path === '/model-plaza') {
+        return (
+          location.pathname === '/model-plaza' ||
+          location.pathname.startsWith('/model-plaza/') ||
+          location.pathname === '/catalog' ||
+          location.pathname === '/available-channels' ||
+          location.pathname.startsWith('/available-channels/') ||
+          location.pathname === '/monitor' ||
+          location.pathname.startsWith('/monitor/')
+        )
+      }
+      if (path === '/orders') {
+        return (
+          location.pathname === '/orders' ||
+          location.pathname.startsWith('/orders/') ||
+          location.pathname === '/subscriptions' ||
+          location.pathname.startsWith('/subscriptions/')
+        )
+      }
       if (path === '/subsite-admin/overview') {
         return location.pathname === '/subsite-admin' || location.pathname.startsWith('/subsite-admin/')
       }
@@ -1081,6 +1145,55 @@ function PearlWorkspaceShellChrome({
               onValueChange={(next) => setLocale(next === 'zh-CN' ? 'zh' : 'en')}
             />
           </div>
+          {!isSubsite ? (
+            <>
+              <div className="pearl-profile-locale" data-testid="profile-mascot-toggle-row">
+                <Sparkles size={15} aria-hidden="true" />
+                <span className="pearl-profile-locale-label">{isZh ? '看板娘' : 'Mascot'}</span>
+                <div
+                  className="pearl-mascot-segment"
+                  role="group"
+                  aria-label={isZh ? '看板娘显示开关' : 'Mascot visibility'}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={mascotEnabled}
+                    className={`pearl-mascot-chip${mascotEnabled ? ' is-active' : ''}`}
+                    onClick={() => setMascotEnabled(true)}
+                  >
+                    {isZh ? '显示' : 'Show'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!mascotEnabled}
+                    className={`pearl-mascot-chip${!mascotEnabled ? ' is-active' : ''}`}
+                    onClick={() => setMascotEnabled(false)}
+                  >
+                    {isZh ? '隐藏' : 'Hide'}
+                  </button>
+                </div>
+              </div>
+              {mascotEnabled ? (
+                <div className="pearl-profile-locale" data-testid="profile-mascot-pin-row">
+                  <Pin size={15} aria-hidden="true" />
+                  <span className="pearl-profile-locale-label">{isZh ? '固定角色' : 'Pin'}</span>
+                  <select
+                    className="pearl-mascot-select"
+                    aria-label={isZh ? '固定看板娘角色' : 'Pin mascot character'}
+                    value={pinnedMemberId}
+                    onChange={(e) => setMascotPinned(e.target.value as AITroupeMemberId | '')}
+                  >
+                    <option value="">{isZh ? '随心切换' : 'Auto'}</option>
+                    {AI_TROUPE_PERSONAS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </>
+          ) : null}
           <div className="pearl-profile-separator" role="separator" />
           <button
             type="button"
@@ -1610,11 +1723,8 @@ function PearlWorkspaceShellChrome({
         </aside>
 
         <div className="pearl-content">
-          <header
-            className="pearl-header"
-            data-scrolled={headerScrolled ? 'true' : undefined}
-          >
-            {sidebarVariant !== 'frameless' || headerScrolled ? (
+          <header ref={headerRef} className="pearl-header">
+            {sidebarVariant !== 'frameless' ? (
               <PearlLiquidLens depth={0.38} bend={0.94} zoom={1.28} />
             ) : null}
             <div className="pearl-header-context">
@@ -1643,6 +1753,7 @@ function PearlWorkspaceShellChrome({
                   <h1 className="pearl-breadcrumb-title">{activeTitle}</h1>
                 </nav>
               ) : null}
+              <PearlWeatherBadge compact={Boolean(headerActions)} />
               {sidebarVariant === 'spatial-capsule' && activeSpatialDomain && activeSpatialDomain.items.length > 1 ? (
                 <nav
                   className="pearl-spatial-subnav"
@@ -1744,12 +1855,7 @@ function PearlWorkspaceShellChrome({
             </div>
           </header>
 
-          <main
-            id="main-content"
-            ref={mainRef}
-            className="pearl-main"
-            data-scrolled={headerScrolled ? 'true' : undefined}
-          >
+          <main id="main-content" ref={mainRef} className="pearl-main">
             {headerActions ? (
               <div className="pearl-page-command-bar">{headerActions}</div>
             ) : null}

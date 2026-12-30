@@ -13,6 +13,7 @@ import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { PearlSelect } from '@/components/PearlSelect'
+import { ModelHubTabs } from '@/components/WorkspaceHubTabs'
 import { monitorDomain } from '@/api/domains/monitor'
 import type {
   HealthState,
@@ -33,6 +34,7 @@ import {
   monitorBarHeight,
   monitorDataIsStale,
   monitorFilteredSuccessRate,
+  monitorHasObservations,
   monitorObservedSuccessRate,
   monitorOutcomeStatus,
   monitorOutcomeThresholds,
@@ -284,6 +286,55 @@ export function MonitorPage() {
     retry: false,
   })
 
+  const hasIdleRows = useMemo(
+    () =>
+      range !== '30d' &&
+      (matrixQuery.data?.items ?? []).some((row) => !monitorHasObservations(row.metrics, row.health)),
+    [matrixQuery.data?.items, range],
+  )
+
+  const fallbackMatrixQuery = useQuery({
+    queryKey: ['monitor', 'matrix-last-known', filter.platforms, filter.groupIds, filter.models, groupBy, apiMode],
+    queryFn: ({ signal }) =>
+      monitorDomain.getMatrix({ ...filter, range: '30d' }, groupBy, apiMode, signal),
+    enabled: hasIdleRows,
+    staleTime: 300_000,
+    retry: false,
+  })
+
+  const lastKnownByRowKey = useMemo(() => {
+    const map = new Map<string, Pick<MonitorMatrixRow, 'metrics' | 'health'>>()
+    for (const item of fallbackMatrixQuery.data?.items ?? []) {
+      const key = `${item.platform}|${item.group_id ?? ''}|${item.model ?? ''}`
+      // Prefer the latest historical bucket with real observations; fall back to 30d aggregate
+      const buckets = item.buckets ?? []
+      let chosen: Pick<MonitorMatrixRow, 'metrics' | 'health'> | null = null
+      for (let i = buckets.length - 1; i >= 0; i -= 1) {
+        const b = buckets[i]
+        if (
+          monitorHasObservations(b.metrics, b.health) &&
+          monitorObservedSuccessRate(b.metrics, b.health) !== null
+        ) {
+          chosen = { metrics: b.metrics, health: b.health }
+          break
+        }
+      }
+      if (!chosen && monitorHasObservations(item.metrics, item.health)) {
+        chosen = { metrics: item.metrics, health: item.health }
+      }
+      if (chosen) map.set(key, chosen)
+    }
+    return map
+  }, [fallbackMatrixQuery.data?.items])
+
+  const resolveDisplaySnapshot = (row: MonitorMatrixRow): Pick<MonitorMatrixRow, 'metrics' | 'health'> => {
+    if (monitorHasObservations(row.metrics, row.health)) {
+      return { metrics: row.metrics, health: row.health }
+    }
+    const key = `${row.platform}|${row.group_id ?? ''}|${row.model ?? ''}`
+    return lastKnownByRowKey.get(key) ?? { metrics: row.metrics, health: row.health }
+  }
+
   const publicGroupsQuery = useQuery({
     queryKey: ['monitor', 'public-groups'],
     queryFn: ({ signal }) => monitorDomain.getPublicGroups(signal),
@@ -493,6 +544,7 @@ export function MonitorPage() {
 
   const body = (
     <div className={`channel-status-page${!isAuthenticated ? ' oh-public-monitor' : ''}`}>
+      {isAuthenticated ? <ModelHubTabs /> : null}
       {!isAuthenticated ? (
         <div className="guest-monitor-banner">
           <div className="guest-monitor-copy">
@@ -919,7 +971,8 @@ export function MonitorPage() {
             <tbody>
               {rows.map((row, idx) => {
                 const st = statusOfRow(row)
-                const filteredRate = monitorFilteredSuccessRate(row.metrics, row.health)
+                const displaySnap = resolveDisplaySnapshot(row)
+                const filteredRate = monitorFilteredSuccessRate(displaySnap.metrics, displaySnap.health)
                 const slots = buildTimelineSlots(row.buckets, coverage, row.idle_bucket_starts)
                 return (
                   <tr key={`${row.platform}-${row.group_id ?? ''}-${row.model ?? ''}-${idx}`}>
@@ -932,7 +985,6 @@ export function MonitorPage() {
                     <td>
                       <span
                         className={`monitor-status-badge monitor-status-${st}`}
-                        title={filteredRate == null ? t('channelMonitorV2.history.idle') : undefined}
                       >
                         {filteredRate != null
                           ? formatMonitorPercent(filteredRate)
@@ -940,16 +992,16 @@ export function MonitorPage() {
                       </span>
                     </td>
                     <td style={{ fontFamily: 'var(--font-mono)' }}>
-                      {formatMonitorPercent(monitorObservedSuccessRate(row.metrics, row.health))}
+                      {formatMonitorPercent(monitorObservedSuccessRate(displaySnap.metrics, displaySnap.health))}
                     </td>
                     <td style={{ fontFamily: 'var(--font-mono)' }}>
-                      {formatMonitorMs(row.metrics.ttft.avg_ms ?? row.metrics.ttft.p50_ms)}
+                      {formatMonitorMs(displaySnap.metrics.ttft.avg_ms ?? displaySnap.metrics.ttft.p50_ms)}
                     </td>
                     <td style={{ fontFamily: 'var(--font-mono)' }}>
-                      {formatMonitorMs(row.metrics.duration.avg_ms ?? row.metrics.duration.p50_ms)}
+                      {formatMonitorMs(displaySnap.metrics.duration.avg_ms ?? displaySnap.metrics.duration.p50_ms)}
                     </td>
                     <td style={{ fontFamily: 'var(--font-mono)' }}>
-                      {formatObservedCache(row.metrics, row.health)}
+                      {formatObservedCache(displaySnap.metrics, displaySnap.health)}
                     </td>
                     <td style={{ minWidth: 180 }}>
                       <div
@@ -1008,7 +1060,8 @@ export function MonitorPage() {
                   const rawOutcome = rawOutcomeOfRow(row)
                   const st = statusOfRow(row)
                   const isIdleDefault = rawOutcome === 'unknown' && st === 'healthy'
-                  const filteredRate = monitorFilteredSuccessRate(row.metrics, row.health)
+                  const displaySnap = resolveDisplaySnapshot(row)
+                  const filteredRate = monitorFilteredSuccessRate(displaySnap.metrics, displaySnap.health)
                   const mult = row.group_id != null ? rateByGroupId.get(row.group_id) : undefined
                   return (
                     <article
@@ -1037,7 +1090,6 @@ export function MonitorPage() {
                         </div>
                         <span
                           className={`monitor-status-badge monitor-status-${st}`}
-                          title={isIdleDefault ? t('channelMonitorV2.history.idle') : undefined}
                         >
                           {isIdleDefault
                             ? t('channelMonitorV2.status.healthy')
@@ -1060,7 +1112,7 @@ export function MonitorPage() {
                           </p>
                           <p className="monitor-rate-num">
                             {formatMonitorPercent(
-                              monitorObservedSuccessRate(row.metrics, row.health),
+                              monitorObservedSuccessRate(displaySnap.metrics, displaySnap.health),
                             )}
                           </p>
                         </div>
@@ -1074,7 +1126,7 @@ export function MonitorPage() {
                             {t('channelMonitorV2.avgTtft')}
                           </p>
                           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
-                            {formatMonitorMs(row.metrics.ttft.avg_ms ?? row.metrics.ttft.p50_ms)}
+                            {formatMonitorMs(displaySnap.metrics.ttft.avg_ms ?? displaySnap.metrics.ttft.p50_ms)}
                           </p>
                         </div>
                         <div>
@@ -1083,7 +1135,7 @@ export function MonitorPage() {
                           </p>
                           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
                             {formatMonitorMs(
-                              row.metrics.duration.avg_ms ?? row.metrics.duration.p50_ms,
+                              displaySnap.metrics.duration.avg_ms ?? displaySnap.metrics.duration.p50_ms,
                             )}
                           </p>
                         </div>
@@ -1093,7 +1145,7 @@ export function MonitorPage() {
                               {t('channelMonitorV2.metrics.tps')}
                             </p>
                             <p style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
-                              {formatMonitorTps(row.metrics.tpm)}
+                              {formatMonitorTps(displaySnap.metrics.tpm)}
                             </p>
                           </div>
                         ) : null}
@@ -1102,7 +1154,7 @@ export function MonitorPage() {
                             {t('channelMonitorV2.metrics.cacheRate')}
                           </p>
                           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
-                            {formatObservedCache(row.metrics, row.health)}
+                            {formatObservedCache(displaySnap.metrics, displaySnap.health)}
                           </p>
                         </div>
                       </div>

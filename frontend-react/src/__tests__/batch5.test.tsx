@@ -94,8 +94,8 @@ describe('Batch 5 payment pages 1:1 parity', () => {
         { min_amount: 500, bonus_percent: 4 },
         { min_amount: 1000, bonus_percent: 5 },
       ],
-      help_text: '',
-      help_image_url: '',
+      help_text: '售后群：1104213764',
+      help_image_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=',
       stripe_publishable_key: '',
     })
     vi.spyOn(subscriptionsDomain, 'getActiveSubscriptions').mockResolvedValueOnce([])
@@ -110,9 +110,16 @@ describe('Batch 5 payment pages 1:1 parity', () => {
     expect(btn100.textContent).not.toMatch(/[¥$≈]/)
     const btn50 = screen.getByTestId('quick-amount-50')
     expect(btn50.textContent?.trim()).toBe('50')
-    // Custom amount input defaults to empty with placeholder
+    // Custom amount input defaults to empty with placeholder and appears above quick presets
     const customInput = screen.getByPlaceholderText('自定义金额') as HTMLInputElement
     expect(customInput.value).toBe('')
+    expect(
+      Boolean(customInput.compareDocumentPosition(btn100) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
+    // Base64 data:image help image renders cleanly inside the help disclosure
+    const helpImg = document.querySelector('.pearl-checkout-help-image img') as HTMLImageElement | null
+    expect(helpImg).not.toBeNull()
+    expect(helpImg?.getAttribute('src')).toMatch(/^data:image\/png;base64,/)
     expect(screen.getByTestId('recharge-credited-row')).toHaveTextContent('$102.00')
     // Subscription tab renders whenever subscriptionEnabled is true (even when plans list is empty)
     expect(screen.getByRole('tab', { name: '订阅' })).toBeInTheDocument()
