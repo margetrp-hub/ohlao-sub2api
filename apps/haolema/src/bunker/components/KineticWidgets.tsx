@@ -251,10 +251,11 @@ export function KineticRing({
   const circumference = 2 * Math.PI * radius;
 
   const arcMeta = useMemo(() => {
-    const totalMax = Math.max(1, slices.reduce((s, x) => s + Math.max(1, x.maxValue), 0));
-    const gap = slices.length > 1 ? 5 : 0;
+    const ordered = [...slices].sort((a, b) => Number(b.value > 0) - Number(a.value > 0));
+    const totalMax = Math.max(1, ordered.reduce((s, x) => s + Math.max(1, x.maxValue), 0));
+    const gap = ordered.length > 1 ? 5 : 0;
     let offset = 0;
-    return slices.map((sl) => {
+    return ordered.map((sl) => {
       const share = Math.max(1, sl.maxValue) / totalMax;
       const segLen = share * circumference;
       const trackLen = Math.max(4, segLen - gap);
@@ -482,7 +483,7 @@ export function YieldWaterfall({
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const { bars, connectors } = useMemo(() => {
+  const bars = useMemo(() => {
     let running = 0;
     const computed = steps.map((st) => {
       const start = st.isTotal ? 0 : running;
@@ -496,21 +497,13 @@ export function YieldWaterfall({
     const colW = plotW / Math.max(1, computed.length);
     const barW = Math.min(52, colW * 0.56);
 
-    const nextBars = computed.map((item, idx) => {
+    return computed.map((item, idx) => {
       const cx = pad.left + idx * colW + colW / 2;
       const yTop = sy(Math.max(item.start, item.end));
       const yBot = sy(Math.min(item.start, item.end));
       const h = Math.max(item.value === 0 ? 3 : 6, yBot - yTop);
       return { ...item, cx, x: cx - barW / 2, y: yTop, width: barW, height: h, colW };
     });
-
-    const nextConnectors = nextBars.slice(0, -1).map((b, i) => ({
-      id: `${b.id}-${nextBars[i + 1].id}`,
-      x1: b.x + b.width,
-      x2: nextBars[i + 1].x,
-      y: sy(b.end),
-    }));
-    return { bars: nextBars, connectors: nextConnectors };
   }, [steps, pad.left, pad.top, plotH, plotW]);
 
   const activeBar = hoveredId ? bars.find((b) => b.id === hoveredId) : undefined;

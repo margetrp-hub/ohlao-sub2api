@@ -34,6 +34,7 @@ export function BunkerHud({
   isEmbedded,
   nativeEmbedded,
   tutorialStep,
+  hideNextGoal = false,
   onOpenPanel,
   onToggleDock,
   onClaimAirdrop,
@@ -56,6 +57,7 @@ export function BunkerHud({
   isEmbedded: boolean;
   nativeEmbedded: boolean;
   tutorialStep: number;
+  hideNextGoal?: boolean;
   onOpenPanel: (panel: ActivePanel) => void;
   onToggleDock: (panel: ActivePanel) => void;
   onClaimAirdrop: (anchor: HTMLElement) => void;
@@ -279,7 +281,6 @@ export function BunkerHud({
             onClick={() => onOpenPanel("codex")}
           >
             <BunkerIcon name="codex" size={16} />
-            <span style={{ fontSize: 10 }}>{(b ? Math.round(((b.codex.crewCollected + b.codex.chipsCollected + b.codex.vipsMet) / Math.max(1, b.codex.crewTotal + b.codex.chipsTotal + b.codex.vipsTotal)) * 100) : 0)}%</span>
           </button>
           {!nativeEmbedded && (
             <button
@@ -308,7 +309,7 @@ export function BunkerHud({
         </button>
       </div>
 
-      {appData && (() => {
+      {appData && !hideNextGoal && (() => {
         const goal = computeNextGoal(appData);
         if (!goal) return null;
         return (

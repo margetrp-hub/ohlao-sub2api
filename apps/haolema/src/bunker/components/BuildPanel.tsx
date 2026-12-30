@@ -561,7 +561,7 @@ export function BuildPanel({
                 <div className="ascend-checklist">
                   {reqChecks.map((ck) => (
                     <div key={ck.label} className={`ascend-check-item${ck.ok ? " is-done" : ""}`}>
-                      <span>{ck.ok ? <BunkerIcon name="check" size={13} /> : <span className="ascend-check-pending" aria-hidden="true" />} {ck.label}</span>
+                      <span>{ck.ok ? <span className="ascend-check-ok" aria-hidden="true" /> : <span className="ascend-check-pending" aria-hidden="true" />} {ck.label}</span>
                       <strong>{ck.val}</strong>
                     </div>
                   ))}
@@ -589,19 +589,21 @@ export function BuildPanel({
                   </div>
                 )}
               </div>
-              <button
-                type="button"
-                className="action-btn is-gold"
-                data-do-ascend
-                disabled={!pr.canAscend}
-                onClick={() => setAscendConfirm(true)}
-              >
-                {pr.canAscend
-                  ? isEn
-                    ? `Ascend +${pr.ascendRewardCores}`
-                    : `飞升 +${pr.ascendRewardCores}`
-                  : t("未达门槛", "Locked")}
-              </button>
+              {!ascendConfirm && (
+                <button
+                  type="button"
+                  className="action-btn is-gold"
+                  data-do-ascend
+                  disabled={!pr.canAscend}
+                  onClick={() => setAscendConfirm(true)}
+                >
+                  {pr.canAscend
+                    ? isEn
+                      ? `Ascend +${pr.ascendRewardCores}`
+                      : `飞升 +${pr.ascendRewardCores}`
+                    : t("未达门槛", "Locked")}
+                </button>
+              )}
             </div>
 
             {pr.relics.map((r) => {

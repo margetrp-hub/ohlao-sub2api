@@ -10,7 +10,7 @@ import {
   type BunkerRulesResolved,
   type CrewTab,
 } from "../utils";
-import { BunkerIcon } from "./BunkerIcon";
+import { BunkerIcon, ItemArt } from "./BunkerIcon";
 import { SpringSegmentedControl } from "./KineticWidgets";
 
 export function CrewPanel({
@@ -218,15 +218,16 @@ export function CrewPanel({
                   className={`grouped-row${c.resonating || canStar ? " is-highlight" : ""}${lastFlashKey === `crew:${c.id}` ? " is-just-upgraded" : ""}`}
                   data-flash-key={`crew:${c.id}`}
                 >
-                  <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "flex-start" }}>
-                    <img
-                      src={resolveAssetUrl(`bunker-aaa/crew/${c.id}.webp`)}
-                      alt={ct.name}
-                      width={44}
-                      height={44}
-                      loading="lazy"
-                      style={{ width: 44, height: 44, borderRadius: 10, objectFit: "cover", flexShrink: 0, opacity: c.owned ? 1 : 0.45, filter: c.owned ? undefined : "grayscale(0.7)" }}
-                    />
+                  <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "center" }}>
+                    <span className={`crew-avatar-frame${c.owned ? "" : " is-locked"}`}>
+                      <img
+                        src={resolveAssetUrl(`bunker-aaa/crew/${c.id}.webp`)}
+                        alt={ct.name}
+                        width={44}
+                        height={44}
+                        loading="lazy"
+                      />
+                    </span>
                     <div style={{ minWidth: 0 }}>
                     <div className="row-title">
                       <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
@@ -360,7 +361,7 @@ export function CrewPanel({
                     <strong>{cst.name}</strong>
                     <span className="row-lv-tag">{cs.equippedCount}/4</span>
                   </div>
-                  <div className="chip-set-meta">{cst.bonusSummary}</div>
+                  <div className="chip-set-meta">{cst.bonusSummary.replace(/\s+([+-]\d)/g, "\u00A0$1")}</div>
                   {setForge > 0 && (
                     <button
                       type="button"
@@ -390,7 +391,9 @@ export function CrewPanel({
                   className={`grouped-row${ch.equippedOn.length > 0 ? " is-highlight" : ""}${lastFlashKey === `chip:${ch.id}` ? " is-just-upgraded" : ""}`}
                   data-flash-key={`chip:${ch.id}`}
                 >
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "center" }}>
+                    <ItemArt rel={`bunker-aaa/items/chip-${ch.id}.webp`} size={36} dim={!ch.owned} />
+                    <div style={{ minWidth: 0 }}>
                     <div className="row-title">
                       <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
                       <span>{cht.name}</span>
@@ -410,6 +413,7 @@ export function CrewPanel({
                         <div className="hairline-fill" style={{ width: `${lvPct}%` }} />
                       </div>
                     )}
+                    </div>
                   </div>
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     {ch.owned && ch.count >= 3 && (
@@ -423,7 +427,7 @@ export function CrewPanel({
                       </button>
                     )}
                     {!ch.owned ? (
-                      <span className="row-lv-tag">{t("扭蛋", "Gacha")}</span>
+                      <span className="row-locked-pill">{t("扭蛋获取", "Gacha")}</span>
                     ) : ch.upgradeCost !== null ? (
                       <button
                         type="button"

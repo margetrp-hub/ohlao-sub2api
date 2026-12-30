@@ -77,8 +77,8 @@ export function GachaPanel({
         </div>
       </div>
 
-      <div className="row-meta" style={{ textAlign: "center", padding: "2px 0 6px" }}>
-        {t("单抽概率：SSR 4.5% · SR 约 17.5% · R 约 78%；品类：小马 46% / 芯片 44% / 邀请函 10%。保底：SR 10 抽、SSR 30 抽（哈吉米顾问 24 抽）必出。", "Rates: SSR 4.5% · SR ~17.5% · R ~78%; Crew 46% / Chip 44% / Invite 10%. Pity: SR 10, SSR 30 (Hajimi advisor 24).")}
+      <div className="row-meta" style={{ textAlign: "center", padding: "0 6px 2px", wordBreak: "keep-all" }}>
+        {t("概率：SSR 4.5% · SR 17.5% · R 78% ｜ 小马 46% · 芯片 44% · 邀请函 10% ｜ 10抽保SR · 30抽保SSR（哈吉米24抽）", "Rates: SSR 4.5% · SR 17.5% · R 78% | Crew 46% · Chip 44% · Invite 10% | Pity: 10 SR · 30 SSR (Hajimi 24)")}
       </div>
       <div className="gacha-stage">
         <div className={`gacha-hero-frame${spinning ? " is-shaking" : ""}`}>

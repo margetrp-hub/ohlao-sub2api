@@ -21,7 +21,7 @@ import {
 import type { AlchemyParams } from "./components/BuildPanel";
 import { BunkerErrorBoundary } from "./components/BunkerErrorBoundary";
 import { BunkerHud, DrillHud, ToastBanner, TutorialOverlay, VisitBanner, WelcomeReportModal } from "./components/BunkerHud";
-import { BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
+import { BunkerAssetProvider, BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
 
 
 import { FloorInspector } from "./components/FloorInspector";
@@ -1452,11 +1452,20 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const panelHeader = activePanel !== "none" ? PANEL_META[activePanel] : null;
   const panelHeaderTitle = panelHeader ? (i18n.isEn ? panelHeader.titleEn : panelHeader.titleZh) : i18n.t("地堡蓝图", "Blueprints");
 
+  const hideNextGoal =
+    activePanel !== "none" ||
+    Boolean(visitingNeighbor) ||
+    Boolean(drillSnapshot?.active) ||
+    tutorialStep >= 0 ||
+    welcomeVisible ||
+    selectedFloor !== null;
+
   return (
     <BunkerI18nProvider locale={locale}>
+      <BunkerAssetProvider resolveAssetUrl={resolveAssetUrl}>
       <div
         ref={viewportRef}
-        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}`}
+        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}${activePanel !== "none" || welcomeVisible ? " has-modal" : ""}`}
         data-bunker-theme={nativeHost.theme ?? "dark"}
         data-bunker-locale={locale}
       >
@@ -1475,6 +1484,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         isEmbedded={isEmbedded}
         nativeEmbedded={Boolean(nativeHost.nativeEmbedded)}
         tutorialStep={tutorialStep}
+        hideNextGoal={hideNextGoal}
         onOpenPanel={(panel) => {
           sound.playClick();
           openPanel(panel);
@@ -2224,6 +2234,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
       <ToastBanner toast={toast} />
       </div>
+      </BunkerAssetProvider>
     </BunkerI18nProvider>
   );
 }
