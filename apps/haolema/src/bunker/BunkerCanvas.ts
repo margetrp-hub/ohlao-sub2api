@@ -1,5 +1,5 @@
 import { createBunkerI18n, localizeVisualTierText, type BunkerLocale } from "./i18n";
-import { ANIMATED_SQUAD_IDS, BunkerResidentManager } from "./bunkerResidents";
+import { ANIMATED_SQUAD_IDS, BunkerResidentManager, CREW_VARIANT_IDS } from "./bunkerResidents";
 import { BOSS_POKE_HITS_THRESHOLD } from "./catalog";
 import type {
   ActiveModelCoder,
@@ -118,6 +118,7 @@ const SMASHABLE_SPRITE_KINDS: readonly SmashableSpriteKind[] = [
   "crawler_mole",
   "golden_surge",
 ];
+const FLOOR_NEAR_IDS: readonly UndergroundFloorId[] = ["m1", "b1", "b2", "b3", "b4", "b6", "b10"];
 const DRILL_SPRITE_CELL = 144;
 
 interface DrillShatterFx {
@@ -329,7 +330,7 @@ export class BunkerCanvas {
   private wonderSprites: Partial<Record<1 | 2 | 3 | 4, HTMLImageElement>> = {};
   private drillSprites: Partial<Record<SmashableSpriteKind, HTMLImageElement>> = {};
   private drillShatters: DrillShatterFx[] = [];
-  private m1NearImg: HTMLImageElement | null = null;
+  private roomNearImgs: Partial<Record<UndergroundFloorId, HTMLImageElement>> = {};
   private locale: BunkerLocale = "zh-CN";
   private ready = false;
   private destroyed = false;
@@ -504,8 +505,10 @@ export class BunkerCanvas {
     };
     idle(() => {
       if (this.destroyed) return;
-      void loadImg("bunker-aaa/props/room-m1-near.webp", assetBase)
-        .then((img) => { this.m1NearImg = img; }).catch(() => undefined);
+      for (const fid of FLOOR_NEAR_IDS) {
+        void loadImg(`bunker-aaa/props/room-${fid}-near.webp`, assetBase)
+          .then((img) => { this.roomNearImgs[fid] = img; }).catch(() => undefined);
+      }
       for (const stage of [1, 2, 3, 4] as const) {
         void loadImg(`bunker-aaa/props/wonder-s${stage}.webp`, assetBase)
           .then((img) => { this.wonderSprites[stage] = img; }).catch(() => undefined);
@@ -513,6 +516,10 @@ export class BunkerCanvas {
       for (const sid of ANIMATED_SQUAD_IDS) {
         void loadImg(`bunker-aaa/squad-anim/${sid}.webp`, assetBase)
           .then((img) => { this.residents.setSquadAnimAtlas(sid, img); }).catch(() => undefined);
+      }
+      for (const cid of CREW_VARIANT_IDS) {
+        void loadImg(`bunker-aaa/crew-anim/${cid}.webp`, assetBase)
+          .then((img) => { this.residents.setCrewVariantAtlas(cid, img); }).catch(() => undefined);
       }
       for (const kind of SMASHABLE_SPRITE_KINDS) {
         void loadImg(`bunker-aaa/props/drill-${kind}.webp`, assetBase)
@@ -946,8 +953,10 @@ export class BunkerCanvas {
     phase4AssetsReady: boolean;
     wonderSpritesReady: boolean;
     animatedSquadLoaded: number;
+    crewVariantsLoaded: number;
     drillSpritesLoaded: number;
     m1NearReady: boolean;
+    roomNearLoaded: number;
     surfaceImgKey: string;
     activeModelCoders: number;
     residentCount: number;
@@ -1005,8 +1014,10 @@ export class BunkerCanvas {
       phase4AssetsReady,
       wonderSpritesReady,
       animatedSquadLoaded: this.residents.getAnimatedSquadCount(),
+      crewVariantsLoaded: this.residents.getCrewVariantCount(),
       drillSpritesLoaded: SMASHABLE_SPRITE_KINDS.filter((k) => Boolean(this.drillSprites[k])).length,
-      m1NearReady: Boolean(this.m1NearImg),
+      m1NearReady: Boolean(this.roomNearImgs.m1),
+      roomNearLoaded: FLOOR_NEAR_IDS.filter((f) => Boolean(this.roomNearImgs[f])).length,
       surfaceImgKey,
       activeModelCoders: Math.min(5, this.activeModels.length),
       residentCount: this.residents.list.length,
@@ -2542,12 +2553,9 @@ export class BunkerCanvas {
     // 3. Tier-aware volumetric god-rays, kinetic VFX & prestige architectural lighting
     this.drawFloorKineticLighting(ctx, id, r, level, visualTier, floor?.equippedChipIds.length ?? 0);
 
-    // 3a. M1 3-Layer Depth Room: z-scene (room-m1) -> z-mid (living roaming AI Squad actors) -> z-near (foreground brass pillars/ceiling)!
+    // 3a. M1 Live AI Model Studio coders (z-mid)
     if (id === "m1") {
       this.residents.drawModelCodersOnM1(ctx, r, this.activeModels, this.tick);
-      if (this.m1NearImg) {
-        ctx.drawImage(this.m1NearImg, r.x, r.y, r.w, r.h);
-      }
     }
 
     // 3b. Living Chief Resident AI Advisor patrolling unlocked floors!
@@ -2587,6 +2595,40 @@ export class BunkerCanvas {
     if (this.residents.activeVip && this.residents.activeVip.floorId === id) {
       this.residents.drawActiveVip(ctx, this.tick, this.residents.activeVip.vip.id === this.favoriteVipId);
     }
+
+    // 5a. Phase 2: 2.5D Foreground Structural Depth Occlusion (M1/B1/B2/B3/B4/B6/B10 pillars & ceiling frame over characters)
+    const nearImg = this.roomNearImgs[id];
+    if (nearImg) {
+      ctx.drawImage(nearImg, r.x, r.y, r.w, r.h);
+    }
+
+    // 5a2. Recessed Brass Elevator Arrival Indicator Lamp beside the shaft doorway
+    const elevProx = Math.max(0, 1 - Math.abs(this.elevatorY - r.elevatorY) / 115);
+    const lampX = r.x + 11;
+    const lampY = r.y + 84;
+    ctx.save();
+    ctx.fillStyle = "#261b12";
+    ctx.strokeStyle = elevProx > 0.25 ? "rgba(255, 224, 134, 0.85)" : "rgba(182, 144, 88, 0.42)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(lampX, lampY, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = elevProx > 0.25 ? `rgba(255, 226, 132, ${0.55 + elevProx * 0.45})` : "rgba(196, 146, 76, 0.28)";
+    ctx.beginPath();
+    ctx.arc(lampX, lampY, 3.0, 0, Math.PI * 2);
+    ctx.fill();
+    if (elevProx > 0.18) {
+      ctx.globalCompositeOperation = "lighter";
+      const lg = ctx.createRadialGradient(lampX, lampY, 1, lampX, lampY, 22 * elevProx + 6);
+      lg.addColorStop(0, `rgba(255, 218, 122, ${0.42 * elevProx})`);
+      lg.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lampX, lampY, 22 * elevProx + 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
     // 5b. 2x Fever Golden Overdrive room rim shimmer!
     if (this.feverActive) {
@@ -2771,6 +2813,68 @@ export class BunkerCanvas {
         ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Phase 2: B3 Alchemy rising embers & B6 cryo coolant floor mist
+      if (id === "b3") {
+        for (let e = 0; e < 4; e += 1) {
+          const ep = (this.tick * (0.28 + e * 0.05) + e * 0.27) % 1;
+          const ex = r.x + r.w * (0.58 + e * 0.055) + Math.sin(this.tick * 2.4 + e * 1.9) * 12;
+          const ey = r.baselineY - 40 - ep * 168;
+          ctx.fillStyle = `rgba(255, ${156 + e * 18}, 74, ${(1 - ep) * 0.48})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2.2 * (1 - ep * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (id === "b6") {
+        for (let m = 0; m < 3; m += 1) {
+          const mx = r.x + ((this.tick * (18 + m * 6) + m * 380) % (r.w - 160)) + 80;
+          const mg = ctx.createRadialGradient(mx, r.baselineY - 8, 8, mx, r.baselineY - 8, 128);
+          mg.addColorStop(0, "rgba(116, 234, 255, 0.11)");
+          mg.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.ellipse(mx, r.baselineY - 8, 128, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (id === "b11" || id === "b12" || id === "b13" || id === "b14" || id === "b15") {
+      // Phase 2/3: High-Era Starship / Orbital / Singularity dedicated warp conduits & zero-G stardust
+      const warpPhase = (this.tick * 120) % 140;
+      const isSingularity = id === "b14" || id === "b15";
+      ctx.strokeStyle = isSingularity ? "rgba(255, 212, 118, 0.34)" : "rgba(96, 236, 255, 0.34)";
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([28, 112]);
+      ctx.lineDashOffset = -warpPhase;
+      ctx.beginPath();
+      ctx.moveTo(r.x + 36, r.y + 34);
+      ctx.lineTo(r.x + r.w - 36, r.y + 34);
+      ctx.moveTo(r.x + 36, r.baselineY + 12);
+      ctx.lineTo(r.x + r.w - 36, r.baselineY + 12);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Subtle central orbital telemetry ring
+      const ox = r.x + r.w * 0.50;
+      const oy = r.y + r.h * 0.46;
+      const op = 0.14 + 0.08 * Math.sin(this.tick * 2.5 + r.y * 0.01);
+      const og = ctx.createRadialGradient(ox, oy, 6, ox, oy, 114);
+      og.addColorStop(0, isSingularity ? `rgba(255, 216, 126, ${op})` : `rgba(104, 236, 255, ${op})`);
+      og.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 114, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Zero-G drifting stardust motes
+      for (let s = 0; s < 6; s += 1) {
+        const sx = r.x + 90 + (((s * 187 + this.tick * (10 + s * 2)) % (r.w - 180)) + (r.w - 180)) % (r.w - 180);
+        const sy = r.y + 68 + ((s * 59) % 270) + Math.sin(this.tick * 1.6 + s * 1.3) * 14;
+        const sa = 0.28 + 0.36 * Math.abs(Math.sin(this.tick * 2.8 + s * 1.7));
+        ctx.fillStyle = s % 2 === 0 ? `rgba(136, 244, 255, ${sa})` : `rgba(255, 224, 146, ${sa})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
       // Deep refinery / Dyson crystal core lighting
       if (visualTier === 2) {
@@ -2810,7 +2914,7 @@ export class BunkerCanvas {
         ctx.restore();
       }
 
-      // Glowing crystal vein radiance (gold / amethyst / solar-magma)
+      // Glowing crystal vein radiance (gold / amethyst / solar-magma) + slow mineral dust motes
       const clusters: Array<[number, number, number]> = [
         [0.72, 0.44, 76],
         [0.75, 0.70, 68],
@@ -2831,6 +2935,66 @@ export class BunkerCanvas {
         ctx.arc(cx, cy, rad, 0, Math.PI * 2);
         ctx.fill();
       });
+      if (id === "b4") {
+        for (let m = 0; m < 5; m += 1) {
+          const mp = (this.tick * (0.16 + m * 0.03) + m * 0.21) % 1;
+          const mx = r.x + r.w * (0.64 + m * 0.06) + Math.sin(this.tick * 1.8 + m) * 14;
+          const my = r.baselineY - 26 - mp * 190;
+          ctx.fillStyle = `rgba(255, 224, 126, ${Math.sin(mp * Math.PI) * 0.44})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Phase 2: Active Floor Hazard / Event Side-Pillar & Ceiling Alert Beacons (visible below Drill HUD!)
+    const activeDrill = this.drillActive ? this.drillTargets.find((t) => t.floorId === id) : undefined;
+    const activeEvt = !this.drillActive ? this.events.find((e) => e.floorId === id) : undefined;
+    if (activeDrill || activeEvt) {
+      const alertKind = activeDrill ? activeDrill.kind : activeEvt!.kind;
+      const alertRgb =
+        alertKind === "golden_surge"
+          ? "255, 212, 92"
+          : alertKind === "steam_vent"
+            ? "104, 236, 255"
+            : alertKind === "crawler_mole"
+              ? "198, 126, 255"
+              : "255, 82, 58";
+      const strobe = 0.55 + 0.45 * Math.sin(this.tick * 7.5);
+
+      // Twin eye-level pillar hazard beacons + inward volumetric cones (always visible below top Stress Drill HUD)
+      const beaconY = r.y + 132;
+      for (const side of [-1, 1] as const) {
+        const bx = side === -1 ? r.x + 34 : r.x + r.w - 34;
+        const inward = -side;
+        const halo = ctx.createRadialGradient(bx, beaconY, 4, bx, beaconY, 56);
+        halo.addColorStop(0, `rgba(${alertRgb}, ${0.58 * strobe})`);
+        halo.addColorStop(0.45, `rgba(${alertRgb}, ${0.22 * strobe})`);
+        halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(bx, beaconY, 56, 0, Math.PI * 2);
+        ctx.fill();
+
+        const cone = ctx.createLinearGradient(bx, beaconY, bx + inward * 240, beaconY + 60);
+        cone.addColorStop(0, `rgba(${alertRgb}, ${0.26 * strobe})`);
+        cone.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(bx, beaconY - 10);
+        ctx.lineTo(bx + inward * 240, beaconY - 58);
+        ctx.lineTo(bx + inward * 240, beaconY + 110);
+        ctx.lineTo(bx, beaconY + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp bright beacon core
+        ctx.fillStyle = `rgba(${alertRgb}, ${0.72 + 0.28 * strobe})`;
+        ctx.beginPath();
+        ctx.arc(bx, beaconY, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
