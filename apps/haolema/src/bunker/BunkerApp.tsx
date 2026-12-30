@@ -8,6 +8,7 @@ import {
 } from "./BunkerCanvas";
 import {
   BOSS_POKE_HITS_THRESHOLD,
+  ERA_TITLES,
   PRACTICE_PASS_SCORE_THRESHOLD,
   SITE_MILESTONE_ALCHEMY_POINTS,
   SITE_MILESTONE_ASCEND_POINTS,
@@ -16,6 +17,7 @@ import {
   STRESS_GRADE_TABLE,
   VIP_MAX_BATCH_INVITE,
   computeOverclock,
+  nextEraUnlockLabels,
   stressGradeForScore,
 } from "./catalog";
 import type { AlchemyParams } from "./components/BuildPanel";
@@ -1424,6 +1426,33 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       exitVisit: () => handleExitVisitMode(),
       openWelcomeReport: () => openWelcomeReport(),
       setLocale: (next: string) => setLocale(normalizeBunkerLocale(next)),
+      previewEra: (era: number, unlockHighFloors = false) => {
+        if (gateway.getCapabilities().live) return;
+        const safeEra = Math.max(1, Math.min(6, Math.trunc(era)));
+        const curTitle = ERA_TITLES[Math.min(ERA_TITLES.length - 1, safeEra - 1)] ?? `纪元 ${safeEra}`;
+        const nextTitle = ERA_TITLES[Math.min(ERA_TITLES.length - 1, safeEra)] ?? `纪元 ${safeEra + 1}`;
+        setAppData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            bunker: {
+              ...prev.bunker,
+              prestige: {
+                ...prev.bunker.prestige,
+                era: safeEra,
+                eraTitle: curTitle,
+                nextEraTitle: nextTitle,
+                nextEraNewFloors: nextEraUnlockLabels(safeEra),
+              },
+              floors: unlockHighFloors
+                ? prev.bunker.floors.map((f) =>
+                    (f.minEra ?? 1) <= safeEra ? { ...f, unlocked: true, eraLocked: false, level: Math.max(1, f.level) } : f,
+                  )
+                : prev.bunker.floors,
+            },
+          };
+        });
+      },
       previewFloorLevels: (overrides: Record<string, number>) => {
         if (gateway.getCapabilities().live) return;
         setAppData((prev) => {

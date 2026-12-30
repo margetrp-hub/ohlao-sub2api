@@ -365,6 +365,40 @@ select:focus-visible {
   color: #4a2a84;
 }
 
+.bunker-viewport[data-bunker-theme="light"] .civ-evolution-card {
+  background: rgba(250, 245, 236, 0.92);
+  border-color: rgba(154, 114, 52, 0.26);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .civ-rail-node {
+  background: rgba(154, 114, 52, 0.07);
+  border-color: rgba(154, 114, 52, 0.18);
+  color: #5b4832;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .civ-rail-node.is-current {
+  background: rgba(166, 116, 38, 0.15);
+  border-color: rgba(166, 116, 38, 0.56);
+  color: #6b3e04;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .civ-rail-node.is-done {
+  background: rgba(27, 135, 81, 0.10);
+  border-color: rgba(27, 135, 81, 0.34);
+  color: #166840;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .civ-seat {
+  background: rgba(255, 252, 246, 0.88);
+  border-color: rgba(154, 114, 52, 0.22);
+  color: #3d2c1a;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .civ-seat.is-live {
+  border-color: rgba(11, 123, 150, 0.42);
+  background: rgba(11, 123, 150, 0.08);
+}
+
 .bunker-viewport[data-bunker-theme="light"] .gacha-stage {
   background: radial-gradient(circle at 50% 18%, rgba(11, 123, 150, 0.08) 0%, rgba(246, 241, 232, 0.94) 72%);
   border-color: rgba(154, 114, 52, 0.22);
@@ -3534,6 +3568,200 @@ select:focus-visible {
 
 .next-era-preview strong {
   color: var(--ui-accent-gold-strong);
+}
+
+/* Phase 3: Civilization Ladder (Bunker -> Starship -> Station -> Colony) & 4-Seat Bridge Deck */
+.civ-evolution-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 181, 92, 0.26);
+  background: linear-gradient(180deg, rgba(30, 22, 16, 0.82) 0%, rgba(18, 14, 11, 0.88) 100%);
+}
+
+.civ-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.civ-rail-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 164, 78, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+}
+
+.civ-rail-node.is-current {
+  border-color: rgba(245, 206, 125, 0.62);
+  background: rgba(245, 206, 125, 0.12);
+  color: #ffe7a8;
+  font-weight: 600;
+}
+
+.civ-rail-node.is-done {
+  border-color: rgba(93, 216, 153, 0.38);
+  background: rgba(93, 216, 153, 0.09);
+  color: #9df2c6;
+}
+
+.civ-rail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.civ-rail-era {
+  font-size: 10px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.civ-landmark-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.civ-landmark-box {
+  position: relative;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 164, 78, 0.28);
+  aspect-ratio: 16 / 5.4;
+  background: #140f0b;
+}
+
+.civ-landmark-box.is-next {
+  border-color: rgba(126, 238, 255, 0.34);
+}
+
+.civ-landmark-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.civ-landmark-cap {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: linear-gradient(180deg, rgba(12, 9, 7, 0) 0%, rgba(12, 9, 7, 0.88) 42%);
+  font-size: 10.5px;
+  color: #f3e4c8;
+}
+
+.civ-landmark-cap strong {
+  color: #ffe39b;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.civ-landmark-arrow {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-accent-gold-strong);
+  opacity: 0.85;
+}
+
+.civ-bridge-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.civ-bridge-lbl {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+}
+
+.civ-bridge-seats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.civ-seat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 164, 78, 0.2);
+  background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+}
+
+.civ-seat.is-live {
+  border-color: rgba(92, 230, 255, 0.42);
+  background: rgba(92, 230, 255, 0.07);
+}
+
+.civ-seat.is-empty {
+  justify-content: center;
+  border-style: dashed;
+  opacity: 0.56;
+  font-size: 11px;
+  min-height: 38px;
+}
+
+.civ-seat img {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.civ-seat-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.civ-seat-meta strong {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.civ-seat-meta span {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+@media (max-width: 560px) {
+  .civ-rail,
+  .civ-bridge-seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .civ-landmark-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .civ-landmark-arrow {
+    display: none;
+  }
 }
 
 /* ============================================================================
