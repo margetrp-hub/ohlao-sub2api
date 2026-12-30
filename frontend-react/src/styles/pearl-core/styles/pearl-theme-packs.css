@@ -293,6 +293,9 @@
   isolation: isolate;
   background-color: transparent;
 }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-liquid-bg='none'] .pearl-shell {
+  background: var(--ios-aurora);
+}
 /* Full-bleed HD photographic/fluid backdrop replaces flat CSS aurora in Liquid Glass */
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell::before {
   display: none;

@@ -21,7 +21,9 @@ import pastelUrl from '@/assets/wallpapers/pastel.webp'
 import natureUrl from '@/assets/wallpapers/nature.webp'
 import { useAppearanceStore, type LiquidBackdrop } from '@/stores/appearance'
 
-const BACKDROP_SRC: Record<LiquidBackdrop, string> = {
+type ImageLiquidBackdrop = Exclude<LiquidBackdrop, 'none'>
+
+const BACKDROP_SRC: Record<ImageLiquidBackdrop, string> = {
   fluid: fluidUrl,
   obsidian: obsidianUrl,
   pastel: pastelUrl,
@@ -40,7 +42,7 @@ interface DriftProfile {
   ampScale: number
 }
 
-const DRIFT_PROFILES: Record<LiquidBackdrop, DriftProfile> = {
+const DRIFT_PROFILES: Record<ImageLiquidBackdrop, DriftProfile> = {
   fluid: { periodX: 21000, periodY: 27000, periodS: 19000, ampX: 2.1, ampY: 1.7, baseScale: 1.045, ampScale: 0.024 },
   obsidian: { periodX: 26000, periodY: 32000, periodS: 23000, ampX: 1.8, ampY: 1.5, baseScale: 1.04, ampScale: 0.022 },
   pastel: { periodX: 24000, periodY: 29000, periodS: 21000, ampX: 2.0, ampY: 1.6, baseScale: 1.042, ampScale: 0.022 },
@@ -55,8 +57,10 @@ export function PearlLiquidBackdrop({ hidden = false }: { hidden?: boolean }) {
 
   const imgRef = useRef<HTMLImageElement | null>(null)
   const isLiquid = design === 'ios' || palette === 'liquid-glass'
-  const activeKey: LiquidBackdrop = BACKDROP_SRC[liquidBackdrop] ? liquidBackdrop : 'fluid'
-  const shouldFlow = isLiquid && !hidden && ambientBreath !== 'off'
+  const isNone = liquidBackdrop === 'none'
+  const activeKey: ImageLiquidBackdrop =
+    !isNone && BACKDROP_SRC[liquidBackdrop] ? liquidBackdrop : 'fluid'
+  const shouldFlow = isLiquid && !hidden && !isNone && ambientBreath !== 'off'
 
   useEffect(() => {
     const img = imgRef.current
@@ -150,7 +154,7 @@ export function PearlLiquidBackdrop({ hidden = false }: { hidden?: boolean }) {
     }
   }, [activeKey, shouldFlow])
 
-  if (!isLiquid || hidden) return null
+  if (!isLiquid || hidden || isNone) return null
 
   return (
     <div

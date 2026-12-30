@@ -217,14 +217,82 @@
 }
 @media (max-width: 640px) {
   .ui-portal > div:has(> .pearl-appearance-popover) {
-    left: 12px !important;
-    right: 12px !important;
-    top: 56px !important;
+    left: auto !important;
+    right: 10px !important;
+    top: 52px !important;
+    width: min(286px, calc(100vw - 20px)) !important;
     transform: none !important;
   }
   :root[data-ui-theme='pearl'] .pearl-popover.pearl-appearance-popover {
     width: 100% !important;
     max-width: none !important;
+  }
+  :root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell,
+  :root[data-ui-theme='pearl'] .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell {
+    max-height: min(60dvh, 460px);
+    border-radius: 18px;
+  }
+  /* Mobile readability floor: prevent KPI/table text behind the popover from bleeding
+     through Clear 14% controls while keeping authentic translucent frosted glass */
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell {
+    --_ap-tile-fill: 78%;
+    --_ap-bar-fill: 86%;
+    --_ap-pill-fill: 88%;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell > .ui-lens.pearl-liquid-lens {
+    --ios-lens-fill: rgba(248, 251, 255, 0.86);
+    --ios-blur: 18px;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell > .ui-lens.pearl-liquid-lens {
+    --ios-lens-fill: rgba(11, 16, 28, 0.88);
+    --ios-blur: 18px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-head {
+    padding: 7px 10px;
+    min-height: 38px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-body {
+    padding: 8px 10px 6px;
+    gap: 8px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-section {
+    gap: 6px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-bundle-grid {
+    gap: 6px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-card {
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-mini-win {
+    height: 36px;
+    padding: 4px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-mini-cols {
+    height: 18px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-card-caption {
+    font-size: 11px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-glass-strip,
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-compact-controls {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .pearl-ap-extension {
+    margin: 2px 8px 6px;
+    padding: 7px 9px;
+    gap: 7px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-seg-btn {
+    min-height: 26px;
+    font-size: 11.5px;
+    padding-block: 3px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-ap-shell .ui-ap-foot {
+    padding: 6px 10px;
+    font-size: 11.5px;
   }
 }
 :root[data-ui-theme='pearl'] .pearl-ap-scroll {
@@ -275,7 +343,7 @@
 }
 :root[data-ui-theme='pearl'] .pearl-ap-extension .ui-ap-seg-group.pearl-ap-backdrop-seg {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   width: 100%;
   max-width: none;
   box-sizing: border-box;

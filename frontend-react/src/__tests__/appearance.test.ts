@@ -98,6 +98,10 @@ describe('React appearance store — Liquid Glass Pastel Ribbon default & one-ti
     store.setModePreference('dark')
     store.setPalette('black-gold')
     store.setSidebarVariant('floating-islands')
+    store.setLiquidBackdrop('none')
+    rehydrateAppearanceFromStorage()
+    expect(useAppearanceStore.getState().liquidBackdrop).toBe('none')
+
     store.setLiquidBackdrop('nature')
 
     rehydrateAppearanceFromStorage()

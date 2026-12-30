@@ -23,7 +23,7 @@ export type SidebarVariant =
   | 'spatial-capsule'
   | 'fluid-ribbon'
 export type AmbientBreath = 'off' | 'soft'
-export type LiquidBackdrop = 'fluid' | 'obsidian' | 'pastel' | 'nature'
+export type LiquidBackdrop = 'none' | 'fluid' | 'obsidian' | 'pastel' | 'nature'
 
 const SIDEBAR_VARIANT_KEY = 'ohlao:pearl:sidebar-variant'
 const AMBIENT_BREATH_KEY = 'ohlao:pearl:ambient-breath'
@@ -36,6 +36,7 @@ const VALID_SIDEBAR_VARIANTS = new Set<SidebarVariant>([
   'fluid-ribbon',
 ])
 const VALID_LIQUID_BACKDROPS = new Set<LiquidBackdrop>([
+  'none',
   'fluid',
   'obsidian',
   'pastel',
