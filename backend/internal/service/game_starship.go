@@ -22,21 +22,21 @@ const (
 )
 
 type StarshipDeckDef struct {
-	ID            string  `json:"id"`
-	Code          string  `json:"code"`
-	Name          string  `json:"name"`
-	NameEn        string  `json:"nameEn"`
-	Subtitle      string  `json:"subtitle"`
-	SubtitleEn    string  `json:"subtitleEn"`
-	Section       string  `json:"section"` // "upper" | "lower"
-	BayIndex      int     `json:"bayIndex"`
-	ArtBase       string  `json:"artBase"` // reuses verified 3A bunker-aaa/room-*.webp
-	UnlockCost    int64   `json:"unlockCost"`
-	BaseUpgrade   int64   `json:"baseUpgrade"`
-	YieldPerLevel int64   `json:"yieldPerLevel"`
-	MaxLevel      int     `json:"maxLevel"`
-	EffectTag     string  `json:"effectTag"`
-	EffectTagEn   string  `json:"effectTagEn"`
+	ID            string `json:"id"`
+	Code          string `json:"code"`
+	Name          string `json:"name"`
+	NameEn        string `json:"nameEn"`
+	Subtitle      string `json:"subtitle"`
+	SubtitleEn    string `json:"subtitleEn"`
+	Section       string `json:"section"` // "upper" | "lower"
+	BayIndex      int    `json:"bayIndex"`
+	ArtBase       string `json:"artBase"` // reuses verified 3A bunker-aaa/room-*.webp
+	UnlockCost    int64  `json:"unlockCost"`
+	BaseUpgrade   int64  `json:"baseUpgrade"`
+	YieldPerLevel int64  `json:"yieldPerLevel"`
+	MaxLevel      int    `json:"maxLevel"`
+	EffectTag     string `json:"effectTag"`
+	EffectTagEn   string `json:"effectTagEn"`
 }
 
 type StarshipSeatDef struct {
@@ -50,18 +50,18 @@ type StarshipSeatDef struct {
 }
 
 type StarshipRouteDef struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	NameEn          string  `json:"nameEn"`
-	Subtitle        string  `json:"subtitle"`
-	SubtitleEn      string  `json:"subtitleEn"`
-	DurationSec     int     `json:"durationSec"`
-	BasePoints      int64   `json:"basePoints"`
-	TicketChance    float64 `json:"ticketChance"`
-	ShardChance     float64 `json:"shardChance"`
-	StarCoreChance  float64 `json:"starCoreChance"`
-	RequiredDeckID  string  `json:"requiredDeckId"`
-	RequiredSeats   int     `json:"requiredSeats"`
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	NameEn         string  `json:"nameEn"`
+	Subtitle       string  `json:"subtitle"`
+	SubtitleEn     string  `json:"subtitleEn"`
+	DurationSec    int     `json:"durationSec"`
+	BasePoints     int64   `json:"basePoints"`
+	TicketChance   float64 `json:"ticketChance"`
+	ShardChance    float64 `json:"shardChance"`
+	StarCoreChance float64 `json:"starCoreChance"`
+	RequiredDeckID string  `json:"requiredDeckId"`
+	RequiredSeats  int     `json:"requiredSeats"`
 }
 
 var StarshipDeckCatalog = []StarshipDeckDef{
