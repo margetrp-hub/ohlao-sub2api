@@ -19,7 +19,9 @@ describe('React dual-plane navigation helper', () => {
     expect(isTargetOnReactPlane('/', ['/'], false)).toBe(true)
     expect(isTargetOnReactPlane('/dashboard', ['/'], false)).toBe(false)
     expect(isTargetOnReactPlane('/admin/settings', ['/admin'], false)).toBe(false)
-    expect(isBlockedReactPath('/subsite-admin/overview')).toBe(true)
+    expect(isBlockedReactPath('/subsite-admin/overview')).toBe(false)
+    expect(isTargetOnReactPlane('/subsite-admin/overview', ['/subsite-admin'], false)).toBe(true)
+    expect(isTargetOnReactPlane('/subsite-admin/overview', ['/dashboard'], false)).toBe(false)
     expect(isBlockedReactPath('/setup')).toBe(true)
   })
 

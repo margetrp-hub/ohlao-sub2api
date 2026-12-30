@@ -97,7 +97,7 @@ export function LoginPage() {
   function finishSignIn() {
     refreshFromStorage()
     toast.notify({ title: t('auth.loginSuccess'), tone: 'success' })
-    if (safeRedirect.startsWith('/admin') || safeRedirect.startsWith('/subsite-admin')) {
+    if (safeRedirect.startsWith('/admin')) {
       window.location.assign(safeRedirect)
     } else {
       void navigate(safeRedirect, { replace: true })

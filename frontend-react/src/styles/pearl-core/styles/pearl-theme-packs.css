@@ -48,9 +48,14 @@
   --ios-bri: calc(1.01 + var(--_ios-f) * 0.03);
   --ios-base: #ffffff;
   --ios-gt: clamp(8%, calc((14 + var(--_ios-f) * 32 + var(--_ios-f2) * 34) * 1%), 80%);
-  --ios-content-surface: rgba(255, 255, 255, 0.92);
-  --ios-content-border: rgba(255, 255, 255, 0.78);
-  --ios-content-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --ios-content-surface: rgba(248, 251, 255, 0.80);
+  --ios-content-sheen: linear-gradient(158deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 44%, rgba(238, 244, 255, 0.28) 100%);
+  --ios-content-blur: 16px;
+  --ios-content-border: rgba(255, 255, 255, 0.68);
+  --ios-content-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 14px 36px -14px rgba(10, 18, 42, 0.24),
+    0 2px 6px rgba(10, 18, 42, 0.06);
   --ios-aurora:
     radial-gradient(ellipse 62% 52% at 12% 8%, color-mix(in srgb, var(--accent, #0a4ec2) 16%, transparent), transparent 64%),
     radial-gradient(ellipse 58% 48% at 88% 18%, rgba(125, 186, 255, 0.24), transparent 64%),
@@ -97,9 +102,14 @@
   --ios-bri: calc(1.02 + var(--_ios-f) * 0.04);
   --ios-base: #0b101c;
   --ios-gt: clamp(22%, calc((30 + var(--_ios-f) * 32 + var(--_ios-f2) * 24) * 1%), 84%);
-  --ios-content-surface: rgba(14, 19, 30, 0.88);
-  --ios-content-border: rgba(255, 255, 255, 0.11);
-  --ios-content-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.56), 0 2px 8px -2px rgba(0, 0, 0, 0.28);
+  --ios-content-surface: rgba(13, 18, 30, 0.74);
+  --ios-content-sheen: linear-gradient(158deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.015) 44%, rgba(255, 255, 255, 0.03) 100%);
+  --ios-content-blur: 16px;
+  --ios-content-border: rgba(255, 255, 255, 0.14);
+  --ios-content-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 42px -14px rgba(0, 0, 0, 0.54),
+    0 2px 8px -2px rgba(0, 0, 0, 0.28);
   --ios-aurora:
     radial-gradient(ellipse 56% 48% at 12% 8%, color-mix(in srgb, var(--accent, #38a3ff) 20%, transparent), transparent 62%),
     linear-gradient(155deg, #060b16 0%, #0a1324 52%, #070d1a 100%);
@@ -199,16 +209,17 @@
 .ui-lens.pearl-liquid-lens,
 .ui-lens.pearl-liquid-lens[data-refraction='true'] {
   position: absolute;
-  inset: -1px;
+  inset: var(--ui-lg-lens-bleed, -1px);
   z-index: 0;
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
   background-image: var(--ios-glass-sheen);
   background-color: var(--ios-lens-fill, rgba(255, 255, 255, 0.12));
-  -webkit-backdrop-filter: blur(var(--ios-blur, 0.5px)) var(--ui-refraction, blur(0)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03)) !important;
-  backdrop-filter: blur(var(--ios-blur, 0.5px)) var(--ui-refraction, blur(0)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03)) !important;
-  box-shadow: var(--ios-inner-bevel);
+  -webkit-backdrop-filter: blur(var(--ios-blur, 0.5px)) var(--ui-refraction, blur(0)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
+  backdrop-filter: blur(var(--ios-blur, 0.5px)) var(--ui-refraction, blur(0)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
+  /* Single soft optical caustic depth — no duplicate hard inset 1px white border */
+  box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.05);
 }
 .pearl-liquid-lens::before {
   content: '';
@@ -217,14 +228,15 @@
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.22) 24%, transparent 48%, transparent 72%, rgba(255, 255, 255, 0.46) 100%);
+  /* Delicate asymmetric Apple Fresnel specular rim: luminous diagonal arcs, whisper-soft straight edges */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.16) 22%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.12) 76%, rgba(255, 255, 255, 0.34) 100%);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
 }
 :root[data-ui-theme='pearl'][data-theme='dark'] .pearl-liquid-lens::before {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0.12) 24%, transparent 48%, transparent 72%, rgba(255, 255, 255, 0.22) 100%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.10) 24%, rgba(255, 255, 255, 0.03) 52%, rgba(255, 255, 255, 0.08) 78%, rgba(255, 255, 255, 0.20) 100%);
 }
 .pearl-liquid-lens[data-rim='true']::after {
   content: '';
@@ -235,7 +247,7 @@
   background: var(--ui-lens-rim, none) 0 0 / 100% 100% no-repeat;
   mask: none;
   -webkit-mask: none;
-  opacity: 0.96;
+  opacity: 0.44;
 }
 :root[data-ui-glass-dragging='true'] .pearl-liquid-lens[data-refraction='true'] {
   -webkit-backdrop-filter: blur(var(--ios-blur, 0.5px)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
@@ -263,9 +275,8 @@
   background-color: transparent;
 }
 /* Full-bleed HD photographic/fluid backdrop replaces flat CSS aurora in Liquid Glass */
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell::before,
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header::before {
-  display: none !important;
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell::before {
+  display: none;
 }
 .pearl-liquid-backdrop {
   position: fixed;
@@ -358,7 +369,18 @@
   color: var(--text);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) .pearl-liquid-lens::before {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.14) 24%, transparent 48%, transparent 72%, rgba(255, 255, 255, 0.24) 100%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.12) 24%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.09) 78%, rgba(255, 255, 255, 0.24) 100%);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):not([data-theme='dark']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) {
+  /* Luminous frosted pearl acrylic over rich/dark wallpapers — lets wallpaper glow
+     gently tint card edges while keeping black ink, blue charts & dense tables 100% crisp. */
+  --ios-content-surface: rgba(244, 248, 255, 0.78);
+  --ios-content-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.10) 45%, rgba(232, 240, 255, 0.24) 100%);
+  --ios-content-border: rgba(255, 255, 255, 0.58);
+  --ios-content-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 16px 40px -16px rgba(8, 16, 42, 0.34),
+    0 2px 8px rgba(8, 16, 42, 0.08);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) :is(.pearl-sidebar, .pearl-header) :is(.btn-primary, .connect-action, [data-pearl-action='primary'], .pearl-sb-glance-btn.is-primary) {
   background: linear-gradient(180deg, #2b70f5 0%, #1b54cc 100%);
@@ -472,24 +494,24 @@
     min-height: 0;
     overflow: hidden;
   }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main {
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-content > .pearl-main {
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
     overflow-y: auto;
     overflow-x: clip;
     overscroll-behavior: contain;
-    scrollbar-width: none !important;
+    scrollbar-width: none;
     -ms-overflow-style: none;
   }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main::-webkit-scrollbar {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-content > .pearl-main::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main[data-scrolled='true'] {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 14px, #000 100%);
-    mask-image: linear-gradient(to bottom, transparent 0px, #000 14px, #000 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 22px, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0px, #000 22px, #000 100%);
   }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sidebar {
     position: relative;
@@ -508,26 +530,22 @@
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header {
     position: relative;
     flex: none;
-    margin: 10px var(--content-inset) 6px;
+    margin: 10px var(--content-inset) 10px;
     border: 1px solid var(--ios-border);
     border-radius: var(--ui-radius-inset, 16px);
     padding-inline: 16px;
     top: 0;
     box-shadow: var(--panel-shadow);
   }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header::before {
-    content: '';
-    position: absolute;
-    left: calc(-1 * var(--content-inset) - 4px);
-    right: calc(-1 * var(--content-inset) - 4px);
-    top: -12px;
-    height: 12px;
-    background-image: var(--ios-aurora);
-    background-size: var(--ios-aurora-size, cover);
-    background-position: var(--ios-aurora-pos, center center);
-    background-attachment: fixed;
-    background-repeat: no-repeat;
-    pointer-events: none;
+  /* Align embedded /studio & /activities/game stage flush with the floating glass header edges & corner radius */
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:is([data-pearl-surface='studio'], [data-pearl-surface='game']) > .pearl-content > .pearl-main {
+    padding: 0 var(--content-inset) 12px;
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:is([data-pearl-surface='studio'], [data-pearl-surface='game']) > .pearl-content > .pearl-main > :is(.ohlao-studio-host, .ohlao-bunker-root, .pearl-route-stage) {
+    border-radius: var(--ui-radius-inset, 16px);
+    border: 1px solid color-mix(in srgb, var(--ios-border, var(--border)) 72%, transparent);
+    box-shadow: var(--panel-shadow);
+    overflow: hidden;
   }
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-nav-scroll {
@@ -546,18 +564,32 @@
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-nav-item[aria-current='page']::after {
   display: none;
 }
-/* Apple HIG Materials: Content cards (charts, lists, KPIs, tables) remain clean, matte,
-   and crisp — reserving true Liquid Glass lensing exclusively for floating navigation,
-   header bars, controls, and popovers to prevent glass-on-glass visual fatigue. */
+/* Apple HIG Materials: Floating chrome uses clear optical SVG Liquid Glass lensing,
+   while main content cards use calm frosted acrylic (<=16px blur, zero distortion) so
+   vivid wallpapers harmonize gently behind cards while keeping charts & tables razor-sharp. */
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid section, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .workspace-quickbar, .workspace-metrics, .workspace-intent-banner, .workspace-models, .keys-surface, .pearl-user-charts, .pearl-recent-usage, .channel-card, .platform-card, .platform-description, .plaza-inline-notice, .pearl-model-comparison, .quick-match-section, .quick-match-card, .usage-stats-grid, .instrument-filter-panel, .pearl-ann-card, .monitor-overview-ribbon, .pearl-telemetry-panel, .pearl-detail-panel, .pearl-backup-panel, .pearl-shell-card, .pearl-shell-chart, .pearl-kpi-card, .po-surface, .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section, .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card, .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card, .ui-skel-card, .pearl-finance-support:not(.pearl-finance-card-inner), .pearl-finance-pie-card:not(.pearl-finance-card-inner), .pearl-checkout-entry, .pearl-checkout-cashier, .pearl-checkout-empty, .pearl-checkout-loading, .pearl-checkout-error, .pearl-purchase-active, .pearl-purchase-plan, .pearl-payment-receipt, .connection-route, .connection-section) {
-  background-image: none;
+  background-image: var(--ios-content-sheen, none);
   background-color: var(--ios-content-surface);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: blur(var(--ios-content-blur, 16px)) saturate(1.22);
+  backdrop-filter: blur(var(--ios-content-blur, 16px)) saturate(1.22);
   contain: style;
   border-color: var(--ios-content-border);
   border-radius: var(--radius-panel);
   box-shadow: var(--ios-content-shadow);
+}
+/* Nested sub-cards inside frosted content cards avoid double backdrop-filter stacking */
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.workspace-models .session-card, .quick-ecosystem-card .ecosystem-link) {
+  background-image: none;
+  background-color: color-mix(in srgb, var(--ios-base, #ffffff) 64%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: color-mix(in srgb, var(--ios-content-border) 78%, var(--border));
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-main :is(.workspace-models .session-card, .quick-ecosystem-card .ecosystem-link) {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: none;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.points-panel, .points-redeem-box, .points-history-section, .points-redeem-item, .b3-soft-box) {
   background: var(--ios-glass-well);
@@ -599,8 +631,8 @@
     var(--ios-frost-noise),
     linear-gradient(150deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.14) 38%, rgba(255, 255, 255, 0.02) 68%, rgba(255, 255, 255, 0.22) 100%);
   background-color: color-mix(in srgb, var(--ios-base) max(78%, var(--ios-gt)), transparent);
-  -webkit-backdrop-filter: blur(max(30px, var(--ios-blur))) saturate(1.88) brightness(1.05);
-  backdrop-filter: blur(max(30px, var(--ios-blur))) saturate(1.88) brightness(1.05);
+  -webkit-backdrop-filter: blur(max(16px, var(--ios-blur))) saturate(var(--ios-sat, 1.28)) brightness(1.03);
+  backdrop-filter: blur(max(16px, var(--ios-blur))) saturate(var(--ios-sat, 1.28)) brightness(1.03);
   border: 1px solid color-mix(in srgb, rgba(255, 255, 255, 0.85) 62%, var(--border));
   border-radius: var(--radius-panel, 20px);
   box-shadow:
@@ -615,8 +647,8 @@
     var(--ios-frost-noise),
     linear-gradient(152deg, rgba(255, 255, 255, 0.14) 0%, rgba(186, 230, 253, 0.04) 36%, transparent 66%, rgba(147, 197, 253, 0.06) 100%);
   background-color: color-mix(in srgb, var(--ios-base) max(76%, var(--ios-gt)), transparent);
-  -webkit-backdrop-filter: blur(max(32px, var(--ios-blur))) saturate(1.80) brightness(1.04);
-  backdrop-filter: blur(max(32px, var(--ios-blur))) saturate(1.80) brightness(1.04);
+  -webkit-backdrop-filter: blur(max(16px, var(--ios-blur))) saturate(var(--ios-sat, 1.28)) brightness(1.03);
+  backdrop-filter: blur(max(16px, var(--ios-blur))) saturate(var(--ios-sat, 1.28)) brightness(1.03);
   border-color: color-mix(in srgb, rgba(186, 230, 253, 0.26) 64%, var(--ios-border));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),

@@ -28,5 +28,6 @@
 .pearl-empty-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:42px 20px;text-align:center}
 .pearl-empty-cta-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:6px}
 .pearl-split-desk{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:var(--section-gap,14px);min-width:0}
-@container pearl-account-page (max-width:900px){.pearl-workspace-kpis, .pearl-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.pearl-split-desk{grid-template-columns:minmax(0,1fr)}}
-@container pearl-account-page (max-width:520px){.pearl-workspace-kpis, .pearl-kpi-strip{grid-template-columns:minmax(0,1fr)}}
+@container pearl-account-page (max-width:900px){.pearl-workspace-kpis, .pearl-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pearl-split-desk{grid-template-columns:minmax(0,1fr)}}
+@container pearl-account-page (max-width:520px){.pearl-workspace-kpis, .pearl-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pearl-kpi-card{padding:12px 13px;gap:4px}.pearl-kpi-card>strong{font-size:19px}}
+@container pearl-account-page (max-width:340px){.pearl-workspace-kpis, .pearl-kpi-strip{grid-template-columns:minmax(0,1fr)}}

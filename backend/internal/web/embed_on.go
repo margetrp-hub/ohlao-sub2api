@@ -197,6 +197,21 @@ func (s *FrontendServer) SetEmbeddedAppGates(studioEnabled, gameEnabled func(con
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
+		// Exact /studio serves the zero-iframe React 19 native Studio mount when
+		// /studio is enabled on the React plane (preserving studioEnabledGate and
+		// keeping /studio/* embedded static assets & studio.html untouched).
+		if path == "/studio" {
+			planeOverride := strings.ToLower(strings.TrimSpace(c.Query("__plane")))
+			if s.shouldServeReact(c.Request.Context(), "/studio", planeOverride) {
+				if s.studioEnabledGate != nil && !s.studioEnabledGate(c.Request.Context()) {
+					c.Header("Cache-Control", "no-store")
+					c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "studio_disabled", "message": "Studio is currently unavailable"})
+					return
+				}
+				s.serveIndexHTML(c)
+				return
+			}
+		}
 		if serveEmbeddedGameWithGates(c, s.distFS, s.studioEnabledGate, s.gameEnabledGate) {
 			return
 		}

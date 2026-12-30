@@ -338,6 +338,55 @@
         </div>
       </div>
 
+      <!-- Batch 7: Subsite Owner Workspace -->
+      <div class="rounded-xl border border-ui-border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-ui-text">
+              Batch 7 · {{ t('subsite.nav.subsiteWorkspace') }} (/subsite-admin)
+            </p>
+            <p class="mt-0.5 text-xs text-ui-muted">
+              {{ t('admin.settings.features.reactRoutes.batch1Hint') }}
+            </p>
+          </div>
+          <Toggle
+            :model-value="isBatch7AllEnabled"
+            aria-label="Toggle Batch 7 React routes"
+            data-testid="react-routes-batch7-toggle"
+            @update:model-value="toggleBatch7All"
+          />
+        </div>
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="item in BATCH_7_REACT_ROUTES"
+            :key="item.path"
+            class="flex items-center justify-between gap-2 rounded-lg border border-ui-border px-3 py-2"
+          >
+            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500"
+                :checked="isRouteEnabled(item.path)"
+                :data-testid="`react-route-check-${item.path}`"
+                @change="toggleRoute(item.path)"
+              />
+              <span class="min-w-0 truncate text-sm text-ui-text">
+                {{ t(item.labelKey) }}
+                <code class="ml-1 font-mono text-xs text-ui-muted">{{ item.path }}</code>
+              </span>
+            </label>
+            <a
+              :href="item.previewPath"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 text-xs text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.settings.features.reactRoutes.previewLink') }}
+            </a>
+          </div>
+        </div>
+      </div>
+
       <!-- Custom C-side prefix input -->
       <div class="space-y-2">
         <label class="text-sm font-medium text-ui-text">
@@ -413,6 +462,7 @@ import {
   BATCH_4_REACT_ROUTES,
   BATCH_5_REACT_ROUTES,
   BATCH_6_REACT_ROUTES,
+  BATCH_7_REACT_ROUTES,
   normalizeFrontendReactRoutes,
   validateFrontendReactRoute,
 } from '@/utils/frontendPlane'
@@ -437,7 +487,8 @@ const batch3PathSet = new Set<string>(BATCH_3_REACT_ROUTES.map((r) => r.path))
 const batch4PathSet = new Set<string>(BATCH_4_REACT_ROUTES.map((r) => r.path))
 const batch5PathSet = new Set<string>(BATCH_5_REACT_ROUTES.map((r) => r.path))
 const batch6PathSet = new Set<string>(BATCH_6_REACT_ROUTES.map((r) => r.path))
-const presetPathSet = new Set<string>([...batch1PathSet, ...batch2PathSet, ...batch3PathSet, ...batch4PathSet, ...batch5PathSet, ...batch6PathSet])
+const batch7PathSet = new Set<string>(BATCH_7_REACT_ROUTES.map((r) => r.path))
+const presetPathSet = new Set<string>([...batch1PathSet, ...batch2PathSet, ...batch3PathSet, ...batch4PathSet, ...batch5PathSet, ...batch6PathSet, ...batch7PathSet])
 
 const activeRoutes = computed(() =>
   Array.isArray(props.modelValue) ? props.modelValue : [],
@@ -465,6 +516,10 @@ const isBatch5AllEnabled = computed(() =>
 
 const isBatch6AllEnabled = computed(() =>
   BATCH_6_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
+)
+
+const isBatch7AllEnabled = computed(() =>
+  BATCH_7_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
 )
 
 const customRoutes = computed(() =>
@@ -536,6 +591,15 @@ function toggleBatch6All(enabled: boolean) {
   const rest = activeRoutes.value.filter((item) => !batch6PathSet.has(item))
   if (enabled) {
     setRoutes([...rest, ...BATCH_6_REACT_ROUTES.map((r) => r.path)])
+  } else {
+    setRoutes(rest)
+  }
+}
+
+function toggleBatch7All(enabled: boolean) {
+  const rest = activeRoutes.value.filter((item) => !batch7PathSet.has(item))
+  if (enabled) {
+    setRoutes([...rest, ...BATCH_7_REACT_ROUTES.map((r) => r.path)])
   } else {
     setRoutes(rest)
   }

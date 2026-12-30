@@ -12,7 +12,6 @@ const maxFrontendReactRoutes = 64
 // apps/static assets stay handled by their own handlers).
 var blockedFrontendReactRoutePrefixes = []string{
 	"/admin",
-	"/subsite-admin",
 	"/setup",
 	"/api",
 	"/v1",
@@ -21,7 +20,6 @@ var blockedFrontendReactRoutePrefixes = []string{
 	"/antigravity",
 	"/internal",
 	"/.well-known",
-	"/studio",
 	"/studio-api",
 	"/game",
 	"/react",
@@ -63,6 +61,11 @@ func IsBlockedFrontendReactRoute(rawPath string) bool {
 		return false
 	}
 	lower := strings.ToLower(cleaned)
+	// Exact "/studio" is served natively by React 19 when enabled, while
+	// "/studio/*" static assets (studio.html, studio-assets/*) stay embedded.
+	if strings.HasPrefix(lower, "/studio/") {
+		return true
+	}
 	for _, blocked := range blockedFrontendReactRoutePrefixes {
 		if matchesPathSegmentPrefix(lower, blocked) {
 			return true

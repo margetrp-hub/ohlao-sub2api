@@ -22,7 +22,8 @@ describe('frontendPlane', () => {
 
   it('rejects blocked and malformed route prefixes', () => {
     expect(isBlockedFrontendReactRoute('/admin/settings')).toBe(true)
-    expect(isBlockedFrontendReactRoute('/subsite-admin')).toBe(true)
+    expect(isBlockedFrontendReactRoute('/subsite-admin')).toBe(false)
+    expect(matchesFrontendReactRoute('/subsite-admin/overview', ['/subsite-admin'])).toBe(true)
     expect(validateFrontendReactRoute('/admin').valid).toBe(false)
     expect(validateFrontendReactRoute('docs').valid).toBe(false)
     expect(validateFrontendReactRoute('/docs?page=1').valid).toBe(false)

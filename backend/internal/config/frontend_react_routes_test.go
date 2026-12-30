@@ -23,11 +23,11 @@ func TestNormalizeFrontendReactRoutes(t *testing.T) {
 	for _, bad := range [][]string{
 		{"/admin"},
 		{"/admin/settings"},
-		{"/subsite-admin/overview"},
 		{"/setup"},
 		{"/api/v1/settings"},
 		{"/v1/usage"},
-		{"/studio"},
+		{"/studio/studio.html"},
+		{"/studio/assets/app.js"},
 		{"/game"},
 		{"/models"},
 		{"model-plaza"},
@@ -60,4 +60,8 @@ func TestMatchesFrontendReactRoute(t *testing.T) {
 
 	// Defense in depth even if a blocked route somehow enters the slice:
 	require.False(t, MatchesFrontendReactRoute("/admin/settings", []string{"/admin"}))
+	require.True(t, MatchesFrontendReactRoute("/studio", []string{"/studio"}))
+	require.False(t, MatchesFrontendReactRoute("/studio/studio.html", []string{"/studio"}))
+	require.True(t, MatchesFrontendReactRoute("/subsite-admin", []string{"/subsite-admin"}))
+	require.True(t, MatchesFrontendReactRoute("/subsite-admin/overview", []string{"/subsite-admin"}))
 }

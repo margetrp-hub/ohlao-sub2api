@@ -564,16 +564,16 @@ function DashboardContent() {
                     <tbody>
                       {recentUsage.map((row) => (
                         <tr key={row.id}>
-                          <td className="font-mono">{row.model}</td>
-                          <td>
+                          <td className="font-mono" data-cell="primary" data-label={isZh ? '模型' : 'Model'}>{row.model}</td>
+                          <td data-label={isZh ? '分组' : 'Group'}>
                             <PearlGroupBadge
                               name={row.group?.name}
                               platform={row.group?.platform}
                             />
                           </td>
-                          <td className="font-mono">{(row.total_tokens ?? 0).toLocaleString()}</td>
-                          <td className="font-mono">${(row.actual_cost ?? 0).toFixed(5)}</td>
-                          <td style={{ color: 'var(--muted)', fontSize: 'var(--fs-sm)' }}>
+                          <td className="font-mono" data-label={isZh ? 'Token 用量' : 'Tokens'}>{(row.total_tokens ?? 0).toLocaleString()}</td>
+                          <td className="font-mono" data-label={isZh ? '扣费' : 'Cost'}>${(row.actual_cost ?? 0).toFixed(5)}</td>
+                          <td data-label={isZh ? '时间' : 'Time'} style={{ color: 'var(--muted)', fontSize: 'var(--fs-sm)' }}>
                             {formatDateTime(row.created_at)}
                           </td>
                         </tr>

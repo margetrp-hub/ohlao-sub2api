@@ -708,7 +708,7 @@ function KeysContent() {
                     const maxConc = row.max_concurrency ?? 0
                     return (
                       <tr key={row.id}>
-                        <td>
+                        <td data-cell="select">
                           <input
                             type="checkbox"
                             aria-label={row.name}
@@ -722,7 +722,7 @@ function KeysContent() {
                             }
                           />
                         </td>
-                        <td className="keys-name-col">
+                        <td className="keys-name-col" data-cell="primary" data-label={t('keys.nameLabel')}>
                           <div className="keys-name-title" title={row.name}>
                             {row.name}
                           </div>
@@ -754,7 +754,7 @@ function KeysContent() {
                             </div>
                           ) : null}
                         </td>
-                        <td>
+                        <td data-label={t('keys.group')}>
                           <button
                             type="button"
                             className="keys-group-trigger"
@@ -799,7 +799,7 @@ function KeysContent() {
                             )}
                           </button>
                         </td>
-                        <td className="keys-nowrap keys-conc-col">
+                        <td className="keys-nowrap keys-conc-col" data-label={t('keys.concurrencyAndQuota')}>
                           <div className="keys-conc-cell">
                             <span className="keys-conc-line">
                               <span className="keys-conc-k">{isZh ? '并发' : 'Conc'}</span>
@@ -820,7 +820,7 @@ function KeysContent() {
                             </span>
                           </div>
                         </td>
-                        <td className="keys-nowrap">
+                        <td className="keys-nowrap" data-label={t('keys.ipWhitelist')}>
                           <div className="keys-whitelist-cell">
                             {wlCount > 0 ? (
                               <button
@@ -868,7 +868,7 @@ function KeysContent() {
                             ) : null}
                           </div>
                         </td>
-                        <td className="font-mono keys-nowrap" style={{ fontSize: 'var(--fs-sm)' }}>
+                        <td className="font-mono keys-nowrap" data-label={isZh ? '用量' : 'Usage'} style={{ fontSize: 'var(--fs-sm)' }}>
                           <div>
                             {isZh ? '今日 ' : 'Today '}${(st?.today_actual_cost ?? 0).toFixed(4)}
                           </div>
@@ -881,12 +881,12 @@ function KeysContent() {
                             </div>
                           ) : null}
                         </td>
-                        <td className="keys-nowrap">
+                        <td className="keys-nowrap" data-cell="status" data-label={t('common.status')}>
                           <UiBadge variant="dot" tone={isActive ? 'success' : 'neutral'}>
                             {isActive ? t('common.active') : t('common.inactive')}
                           </UiBadge>
                         </td>
-                        <td className="keys-nowrap" style={{ textAlign: 'right' }}>
+                        <td className="keys-nowrap" data-cell="actions" data-label={t('common.actions')} style={{ textAlign: 'right' }}>
                           <div
                             className="b3-key-actions"
                             onClick={(e) => e.stopPropagation()}

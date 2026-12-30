@@ -94,9 +94,9 @@ function SubsiteApplyContent() {
           <h2>{t('subsite.apply.alreadyOwnerTitle')}</h2>
           <p style={{ color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>{t('subsite.apply.alreadyOwnerDesc')}</p>
           <div style={{ marginTop: 18 }}>
-            <a href="/subsite-admin" className="btn btn-primary">
+            <PlaneLink to="/subsite-admin/overview" className="btn btn-primary">
               {t('subsite.apply.goWorkspace')}
-            </a>
+            </PlaneLink>
           </div>
         </section>
       ) : statusView ? (

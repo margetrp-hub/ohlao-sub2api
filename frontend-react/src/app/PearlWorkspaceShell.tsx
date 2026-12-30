@@ -18,19 +18,26 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowUpRight,
+  Award,
   BarChart3,
   ChevronDown,
   ChevronRight,
+  Crown,
   Gamepad2,
+  Gem,
+  Globe,
   KeyRound,
   Languages,
   LogOut,
+  Medal,
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
   PinOff,
   RefreshCw,
   Search,
+  Shield,
+  Sparkles,
   UserRound,
   Wallet,
   X,
@@ -61,6 +68,8 @@ import { useAppearanceStore } from '@/stores/appearance'
 import { usePearlCraftEffects } from '@/hooks/usePearlCraftEffects'
 import { sanitizeUrl } from '@/lib/url'
 import { dashboardDomain } from '@/api/domains/dashboard'
+import { membershipDomain } from '@/api/domains/membership'
+import { subsiteApplyDomain } from '@/api/domains/subsiteApply'
 import { RouteProgressFallback } from '@/components/StateViews'
 import {
   InsideWorkspaceShellContext,
@@ -85,7 +94,7 @@ interface NavEntry {
   path: string
   label: string
   icon: UiIconName
-  customIcon?: 'gamepad'
+  customIcon?: 'gamepad' | 'globe'
 }
 
 interface NavGroup {
@@ -198,6 +207,7 @@ function PearlWorkspaceShellChrome({
   const siteLogo = useAppStore((s) => s.siteLogo)
   const docUrl = useAppStore((s) => s.docUrl)
   const isSubsite = useAppStore((s) => s.isSubsite)
+  const publicSettings = useAppStore((s) => s.publicSettings)
   const subscriptionEnabled = useAppStore((s) => s.subscriptionEnabled)
   const paymentEnabled = useAppStore((s) => s.paymentEnabled)
   const frontendReactRoutes = useAppStore((s) => s.frontendReactRoutes)
@@ -218,6 +228,58 @@ function PearlWorkspaceShellChrome({
     staleTime: 60_000,
     retry: false,
   })
+
+  const membershipQuery = useQuery({
+    queryKey: ['user', 'membership', user?.id ?? 0],
+    queryFn: ({ signal }) => membershipDomain.getMembership(signal),
+    enabled: Boolean(user?.id && user.id > 0),
+    staleTime: 60_000,
+    retry: false,
+  })
+
+  const subsiteAccessQuery = useQuery({
+    queryKey: ['subsite-application-status'],
+    queryFn: ({ signal }) => subsiteApplyDomain.getStatus(signal),
+    enabled: Boolean(user?.id && !isSubsite && publicSettings?.subsite_enabled !== false),
+    staleTime: 60_000,
+    retry: false,
+  })
+
+  const ownsSubsite = Boolean(
+    !isSubsite &&
+      subsiteAccessQuery.data?.owned_subsite &&
+      subsiteAccessQuery.data.owned_subsite.status !== 'closed',
+  )
+
+  const memberBadge = useMemo(() => {
+    const TIER_ICONS = [Award, Medal, Shield, Crown, Gem, Sparkles] as const
+    const TIER_TONES = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'] as const
+    const m = membershipQuery.data
+    if (m?.tier) {
+      const tier = m.tier
+      const isDedicated = (m.tiers?.length ?? 0) === 1
+      if (isDedicated) {
+        if (tier.name.includes('站长')) {
+          return { label: tier.name, code: 'PRO', tone: 'owner', icon: Crown }
+        }
+        if (tier.name.includes('团队')) {
+          return { label: tier.name, code: 'TEAM', tone: 'team', icon: Gem }
+        }
+        return { label: isZh ? tier.name : 'Standard', code: 'STD', tone: 'v1', icon: UserRound }
+      }
+      const idx = Math.max(0, Math.min(TIER_ICONS.length - 1, tier.level ?? 0))
+      return {
+        label: tier.name,
+        code: `V${(tier.level ?? 0) + 1}`,
+        tone: TIER_TONES[idx],
+        icon: TIER_ICONS[idx],
+      }
+    }
+    if (isAdmin) {
+      return { label: isZh ? '管理员' : 'Admin', code: 'ADMIN', tone: 'v5', icon: Crown }
+    }
+    return { label: isZh ? '普通会员' : 'Member', code: 'V1', tone: 'v1', icon: Award }
+  }, [isAdmin, isZh, membershipQuery.data])
 
   const palette = useAppearanceStore((s) => s.palette)
   const pack = useAppearanceStore((s) => s.pack)
@@ -483,6 +545,19 @@ function PearlWorkspaceShellChrome({
       list.push({ id: 'billing', items: billingItems })
     }
     list.push({ id: 'tickets', items: [{ path: '/tickets', label: t('nav.tickets'), icon: 'message' }] })
+    if (ownsSubsite) {
+      list.push({
+        id: 'subsite-workspace',
+        items: [
+          {
+            path: '/subsite-admin/overview',
+            label: t('subsite.nav.subsiteWorkspace'),
+            icon: 'layers',
+            customIcon: 'globe',
+          },
+        ],
+      })
+    }
     if (isAdmin) {
       list.push({
         id: 'admin-jump',
@@ -490,7 +565,7 @@ function PearlWorkspaceShellChrome({
       })
     }
     return list
-  }, [isAdmin, isSubsite, isZh, paymentEnabled, subscriptionEnabled, t])
+  }, [isAdmin, isSubsite, isZh, ownsSubsite, paymentEnabled, subscriptionEnabled, t])
 
   const allNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups])
 
@@ -572,6 +647,9 @@ function PearlWorkspaceShellChrome({
         )
       }
       if (path === '/activities/game') return isGamePath
+      if (path === '/subsite-admin/overview') {
+        return location.pathname === '/subsite-admin' || location.pathname.startsWith('/subsite-admin/')
+      }
       return location.pathname === path || location.pathname.startsWith(`${path}/`)
     },
     [location.pathname],
@@ -580,6 +658,9 @@ function PearlWorkspaceShellChrome({
   const renderEntryIcon = useCallback((item: NavEntry, size = 17) => {
     if (item.customIcon === 'gamepad') {
       return <Gamepad2 size={size} className="pearl-nav-icon" />
+    }
+    if (item.customIcon === 'globe') {
+      return <Globe size={size} className="pearl-nav-icon" />
     }
     return <UiIcon name={item.icon} size={size} className="pearl-nav-icon" />
   }, [])
@@ -717,6 +798,15 @@ function PearlWorkspaceShellChrome({
         items: billing,
       })
     }
+    const subsiteItems = allNavItems.filter((i) => i.path.startsWith('/subsite-admin'))
+    if (subsiteItems.length > 0) {
+      domains.push({
+        id: 'subsite',
+        label: t('subsite.nav.subsiteWorkspace'),
+        icon: 'layers',
+        items: subsiteItems,
+      })
+    }
     if (isAdmin) {
       const adminItems = allNavItems.filter((i) => i.path.startsWith('/admin'))
       if (adminItems.length > 0) {
@@ -729,7 +819,7 @@ function PearlWorkspaceShellChrome({
       }
     }
     return domains.filter((d) => d.items.length > 0)
-  }, [allNavItems, isAdmin, isZh])
+  }, [allNavItems, isAdmin, isZh, t])
 
   const activeSpatialDomain = useMemo(() => {
     const matched = spatialDomains.find((d) => d.items.some((it) => isNavActive(it.path)))
@@ -802,9 +892,13 @@ function PearlWorkspaceShellChrome({
               </span>
               <span className={`${labelCls} pearl-profile-meta`}>
                 <strong>{profileName}</strong>
-                <small>{user.email || (isAdmin ? 'Admin' : 'Member')}</small>
+                <span className="pearl-member-pill" data-tier={memberBadge.tone}>
+                  <memberBadge.icon size={11} aria-hidden="true" />
+                  <span>{memberBadge.label}</span>
+                  {memberBadge.code ? <em>{memberBadge.code}</em> : null}
+                </span>
               </span>
-              <ChevronDown size={13} className={labelCls} />
+              <ChevronDown size={13} className={`pearl-profile-chevron ${labelCls}`} />
             </button>
           )
         }
@@ -932,7 +1026,7 @@ function PearlWorkspaceShellChrome({
       <div className={`pearl-sb-glance${variantClass ? ` ${variantClass}` : ''}`}>
         {variantClass.includes('pearl-sb-island') ||
         (variantClass.includes('pearl-sb-glance--inline') && sidebarVariant === 'frameless') ? (
-          <PearlLiquidLens depth={0.52} bend={1.12} zoom={1.16} />
+          <PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />
         ) : null}
         <div className="pearl-sb-glance-metrics">
           <div className="pearl-sb-glance-row">
@@ -970,7 +1064,7 @@ function PearlWorkspaceShellChrome({
         <div className="pearl-sidebar-sticky">
           {/* Island 1: Brand + Quick Jump Orb */}
           <div className="pearl-sb-island pearl-sb-island--brand">
-            <PearlLiquidLens depth={0.54} bend={1.14} zoom={1.16} />
+            <PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />
             <PlaneLink className="pearl-brand" to="/dashboard" aria-label={siteName}>
               {logoSrc ? (
                 <img src={logoSrc} alt={siteName} />
@@ -999,7 +1093,7 @@ function PearlWorkspaceShellChrome({
           <PearlHairlineScroll
             as="nav"
             className="pearl-sb-island pearl-sb-island--core"
-            backdrop={<PearlLiquidLens depth={0.54} bend={1.14} zoom={1.16} />}
+            backdrop={<PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />}
             shellProps={{ 'aria-label': isZh ? '核心工作台' : 'Core workspace' }}
           >
             {!sidebarCollapsed ? (
@@ -1028,7 +1122,7 @@ function PearlWorkspaceShellChrome({
           {/* Island 3: Expandable Channels & Ecosystem Micro-Island */}
           <PearlHairlineScroll
             className="pearl-sb-island pearl-sb-island--eco"
-            backdrop={<PearlLiquidLens depth={0.54} bend={1.14} zoom={1.16} />}
+            backdrop={<PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />}
           >
             {!sidebarCollapsed ? (
               <button
@@ -1059,7 +1153,7 @@ function PearlWorkspaceShellChrome({
 
           {/* Island 4: Account Profile Island */}
           <div className="pearl-sb-island pearl-sb-island--footer">
-            <PearlLiquidLens depth={0.52} bend={1.12} zoom={1.15} />
+            <PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />
             {renderProfileMenu(false)}
           </div>
         </div>
@@ -1069,7 +1163,7 @@ function PearlWorkspaceShellChrome({
     if (sidebarVariant === 'magnetic-rail') {
       return (
         <div className="pearl-magnetic-drawer">
-          <PearlLiquidLens depth={0.54} bend={1.15} zoom={1.16} />
+          <PearlLiquidLens depth={0.36} bend={0.80} zoom={1.12} />
           <div className="pearl-magnetic-head">
             <PlaneLink className="pearl-brand" to="/dashboard" aria-label={siteName}>
               {logoSrc ? (
@@ -1133,7 +1227,7 @@ function PearlWorkspaceShellChrome({
           </PlaneLink>
 
           <nav className="pearl-spatial-dock" aria-label={isZh ? '主导航域' : 'Primary domains'}>
-            <PearlLiquidLens depth={0.62} bend={1.22} zoom={1.22} />
+            <PearlLiquidLens depth={0.38} bend={0.84} zoom={1.14} />
             {user ? (
               <button
                 type="button"
@@ -1307,7 +1401,7 @@ function PearlWorkspaceShellChrome({
         data-magnetic-pinned={sidebarVariant === 'magnetic-rail' && magneticPinned ? 'true' : undefined}
         data-pearl-surface={surfaceKind}
       >
-        <PearlLiquidBackdrop hidden={Boolean(surfaceKind)} />
+        <PearlLiquidBackdrop />
         {!surfaceKind && ambientBreath === 'soft' ? (
           <div className="pearl-ambient-field" aria-hidden="true">
             <canvas
@@ -1333,7 +1427,7 @@ function PearlWorkspaceShellChrome({
 
         <aside className="pearl-sidebar" aria-label={isZh ? '主导航' : 'Sidebar'}>
           {sidebarVariant === 'fluid-ribbon' ? (
-            <PearlLiquidLens depth={0.54} bend={1.15} zoom={1.16} />
+            <PearlLiquidLens depth={0.36} bend={0.80} zoom={1.12} />
           ) : null}
           {renderDesktopSidebar()}
         </aside>
@@ -1344,7 +1438,7 @@ function PearlWorkspaceShellChrome({
             data-scrolled={headerScrolled ? 'true' : undefined}
           >
             {sidebarVariant !== 'frameless' || headerScrolled ? (
-              <PearlLiquidLens depth={0.54} bend={1.15} zoom={1.18} />
+              <PearlLiquidLens depth={0.30} bend={0.70} zoom={1.10} />
             ) : null}
             <div className="pearl-header-context">
               <button

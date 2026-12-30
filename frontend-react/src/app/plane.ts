@@ -6,7 +6,6 @@
  */
 const BLOCKED_REACT_PREFIXES = [
   '/admin',
-  '/subsite-admin',
   '/setup',
   '/api',
   '/v1',
@@ -15,7 +14,6 @@ const BLOCKED_REACT_PREFIXES = [
   '/antigravity',
   '/internal',
   '/.well-known',
-  '/studio',
   '/studio-api',
   '/game',
   '/react',
@@ -49,7 +47,9 @@ export const IMPLEMENTED_REACT_PREFIXES = [
   '/activities',
   '/settings/mcp',
   '/subsite-apply',
+  '/subsite-admin',
   '/batch-image',
+  '/studio',
   '/custom',
   '/image',
   '/video',
@@ -104,6 +104,7 @@ function matchesSegmentPrefix(path: string, prefix: string): boolean {
 
 export function isBlockedReactPath(rawPath: string): boolean {
   const lower = cleanPath(rawPath).toLowerCase()
+  if (lower.startsWith('/studio/')) return true
   return BLOCKED_REACT_PREFIXES.some((blocked) => matchesSegmentPrefix(lower, blocked))
 }
 

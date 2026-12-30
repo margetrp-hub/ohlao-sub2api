@@ -1478,15 +1478,15 @@ function UsageContent(props: {
                         style={{ cursor: 'pointer' }}
                         onClick={() => props.setSelectedError(row)}
                       >
-                        <td>{row.api_key_name || '—'}</td>
-                        <td style={{ fontFamily: 'var(--font-mono)' }}>{row.model || '—'}</td>
-                        <td>
+                        <td data-label={t('usage.errors.keyName')}>{row.api_key_name || '—'}</td>
+                        <td data-cell="primary" data-label={t('usage.errors.model')} style={{ fontFamily: 'var(--font-mono)' }}>{row.model || '—'}</td>
+                        <td data-label={t('usage.errors.category')}>
                           <span className="badge badge-warning">{row.category || '—'}</span>
                         </td>
-                        <td>
+                        <td data-label={t('usage.errors.status')}>
                           <span className="badge badge-danger">{row.status_code || '—'}</span>
                         </td>
-                        <td style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                        <td data-label={t('usage.time')} style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                           {new Date(row.created_at).toLocaleString()}
                         </td>
                       </tr>

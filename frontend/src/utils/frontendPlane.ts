@@ -4,7 +4,6 @@
  */
 export const BLOCKED_REACT_ROUTE_PREFIXES = [
   '/admin',
-  '/subsite-admin',
   '/setup',
   '/api',
   '/v1',
@@ -13,7 +12,6 @@ export const BLOCKED_REACT_ROUTE_PREFIXES = [
   '/antigravity',
   '/internal',
   '/.well-known',
-  '/studio',
   '/studio-api',
   '/game',
   '/react',
@@ -57,6 +55,7 @@ export const BATCH_3_REACT_ROUTES: readonly ReactRouteOption[] = [
   { path: '/settings/mcp', labelKey: 'mcp.title', previewPath: '/settings/mcp?__plane=react' },
   { path: '/subsite-apply', labelKey: 'nav.subsiteApply', previewPath: '/subsite-apply?__plane=react' },
   { path: '/batch-image', labelKey: 'batchImageGuide.title', previewPath: '/batch-image?__plane=react' },
+  { path: '/studio', labelKey: 'nav.creativeStudio', previewPath: '/studio?__plane=react' },
   { path: '/custom', labelKey: 'customPage.title', previewPath: '/custom?__plane=react' },
   { path: '/image', labelKey: 'nav.creativeStudio', previewPath: '/image?__plane=react' },
   { path: '/video', labelKey: 'nav.creativeStudio', previewPath: '/video?__plane=react' },
@@ -82,6 +81,10 @@ export const BATCH_6_REACT_ROUTES: readonly ReactRouteOption[] = [
   { path: '/home', labelKey: 'admin.settings.features.reactRoutes.routeHome', previewPath: '/home?__plane=react' },
 ] as const
 
+export const BATCH_7_REACT_ROUTES: readonly ReactRouteOption[] = [
+  { path: '/subsite-admin', labelKey: 'subsite.nav.subsiteWorkspace', previewPath: '/subsite-admin/overview?__plane=react' },
+] as const
+
 export function cleanFrontendRoutePath(raw: string): string {
   let cleaned = raw.trim().replace(/\/{2,}/g, '/')
   if (cleaned.length > 1) {
@@ -99,6 +102,7 @@ function matchesPathSegmentPrefix(path: string, prefix: string): boolean {
 export function isBlockedFrontendReactRoute(rawPath: string): boolean {
   const cleaned = cleanFrontendRoutePath(rawPath).toLowerCase()
   if (!cleaned) return false
+  if (cleaned.startsWith('/studio/')) return true
   return BLOCKED_REACT_ROUTE_PREFIXES.some((blocked) =>
     matchesPathSegmentPrefix(cleaned, blocked),
   )

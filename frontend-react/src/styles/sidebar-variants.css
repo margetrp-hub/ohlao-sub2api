@@ -234,17 +234,17 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-:root[data-ui-theme='pearl'] .pearl-ap-inner {
-  width: 100% !important;
-  max-width: none !important;
-  max-height: none !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  overflow: visible !important;
+:root[data-ui-theme='pearl'] .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell .ui-ap-panel.pearl-ap-inner {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
 }
 :root[data-ui-theme='pearl'] .pearl-ap-inner > .ui-ap-body {
   overflow: visible;
@@ -386,12 +386,21 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  overflow: hidden !important;
+  overflow: hidden;
 }
-.pearl-hs-shell.pearl-nav-scroll {
-  padding: 0 !important;
-  -webkit-mask-image: none !important;
-  mask-image: none !important;
+/* Keep scrollable glass islands (core / eco) visually 100% identical to non-scrolling
+   islands (brand / glance / footer): let the -1px optical lens rim sit unclipped on the
+   outer shell while .pearl-hs-viewport clips inner scrolling items to border-radius. */
+.pearl-hs-shell:has(> .pearl-liquid-lens) {
+  overflow: visible;
+}
+.pearl-hs-shell:has(> .pearl-liquid-lens) > .pearl-hs-viewport {
+  border-radius: inherit;
+}
+:root[data-ui-theme='pearl'] .pearl-hs-shell.pearl-nav-scroll {
+  padding: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 .pearl-hs-shell.pearl-nav-scroll > .pearl-hs-viewport {
   padding: 6px 2px 14px;
@@ -406,13 +415,13 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: none !important;
+  scrollbar-width: none;
   -ms-overflow-style: none;
 }
 .pearl-hs-viewport::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+  display: none;
+  width: 0;
+  height: 0;
 }
 .pearl-hs-track {
   position: absolute;
@@ -476,16 +485,16 @@ html[data-ui-theme='pearl'],
 html[data-ui-theme='pearl'][data-palette],
 html[data-ui-theme='pearl'] body,
 html[data-ui-theme='pearl'][data-palette] body {
-  scrollbar-width: none !important;
+  scrollbar-width: none;
   -ms-overflow-style: none;
 }
 html[data-ui-theme='pearl']::-webkit-scrollbar,
 html[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar,
 html[data-ui-theme='pearl'] body::-webkit-scrollbar,
 html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+  display: none;
+  width: 0;
+  height: 0;
 }
 .pearl-vp-hs-track {
   position: fixed;
@@ -528,13 +537,13 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
 }
 :root[data-ui-theme='pearl'][data-palette] .ui-command-list,
 :root[data-ui-theme='pearl'] .ui-command-list {
-  scrollbar-width: none !important;
+  scrollbar-width: none;
 }
 :root[data-ui-theme='pearl'][data-palette] .ui-command-list::-webkit-scrollbar,
 :root[data-ui-theme='pearl'] .ui-command-list::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* ==================== 3. Shared Persistent Spring Sliding Indicators ==================== */
@@ -570,22 +579,23 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   position: relative;
   z-index: 1;
 }
-.pearl-sb-glide-list .pearl-nav-item[aria-current='page'] {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  color: var(--accent) !important;
+:root[data-ui-theme='pearl'] .pearl-sidebar .pearl-sb-glide-list .pearl-nav-item[aria-current='page'],
+:root[data-ui-theme='pearl'][data-palette] .pearl-sidebar .pearl-sb-glide-list .pearl-nav-item[aria-current='page'] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--accent);
   font-weight: 600;
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sb-glide-list .pearl-nav-item[aria-current='page'] {
-  color: var(--text) !important;
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sidebar .pearl-sb-glide-list .pearl-nav-item[aria-current='page'] {
+  color: var(--text);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sb-glide-pill {
   background: color-mix(in srgb, var(--text) 9%, var(--surface));
 }
-.pearl-sb-glide-list .pearl-nav-item[aria-current='page']::before,
-.pearl-sb-glide-list .pearl-nav-item[aria-current='page']::after {
-  display: none !important;
+:root[data-ui-theme='pearl'] .pearl-sidebar .pearl-sb-glide-list .pearl-nav-item[aria-current='page']::before,
+:root[data-ui-theme='pearl'] .pearl-sidebar .pearl-sb-glide-list .pearl-nav-item[aria-current='page']::after {
+  display: none;
 }
 
 /* ==================== 4. Desktop Sidebar Morphologies (>= 1024px) ==================== */
@@ -597,6 +607,7 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
     grid-template-columns: 82px minmax(0, 1fr);
   }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'][data-palette] .pearl-sidebar,
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sidebar {
     position: relative;
     top: 0;
@@ -606,10 +617,10 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: transparent !important;
-    box-shadow: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sidebar-sticky {
     top: 0;
@@ -794,7 +805,7 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--core {
     padding: 0;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--core > .pearl-hs-viewport {
@@ -934,18 +945,19 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     height: 100dvh;
     overflow: hidden;
   }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'][data-palette] .pearl-sidebar,
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sidebar {
     position: relative;
     top: 0;
     height: 100dvh;
     overflow: hidden;
     margin: 0;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sidebar-sticky {
     top: 0;
@@ -984,13 +996,13 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     overflow-y: auto;
     overflow-x: clip;
     overscroll-behavior: contain;
-    scrollbar-width: none !important;
+    scrollbar-width: none;
     -ms-overflow-style: none;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content > .pearl-main::-webkit-scrollbar {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
+    display: none;
+    width: 0;
+    height: 0;
   }
   /* Unified Apple Liquid Glass Frameless Canvas ("上层就是玻璃，放在背景上面"):
      Retire the extra rounded wrapper box around .pearl-content while scrolling ONLY
@@ -1018,31 +1030,32 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     color: rgba(232, 242, 255, 0.88);
     text-shadow: 0 1px 8px rgba(3, 8, 22, 0.65);
   }
-  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-header {
-    position: relative !important;
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'][data-palette] .pearl-content > .pearl-header,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-content > .pearl-header {
+    position: relative;
     flex: none;
-    margin: 0 !important;
-    top: 0 !important;
-    border: 0 !important;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 42%, transparent) !important;
-    border-radius: calc(var(--radius-panel, 18px) + 4px) calc(var(--radius-panel, 18px) + 4px) 0 0 !important;
-    box-shadow: none !important;
-    background: transparent !important;
+    margin: 0;
+    top: 0;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+    border-radius: calc(var(--radius-panel, 18px) + 4px) calc(var(--radius-panel, 18px) + 4px) 0 0;
+    box-shadow: none;
+    background: transparent;
   }
-  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header {
-    position: relative !important;
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-content > .pearl-header {
+    position: relative;
     flex: none;
-    margin: 0 !important;
-    top: 0 !important;
+    margin: 0;
+    top: 0;
     min-height: 58px;
-    padding: 12px var(--content-inset) 6px !important;
-    border: 1px solid transparent !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    box-shadow: none !important;
+    padding: 12px var(--content-inset) 6px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
     transition:
       margin 220ms cubic-bezier(0.22, 1, 0.36, 1),
       border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1050,18 +1063,18 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
       border-color 220ms ease,
       box-shadow 220ms ease;
   }
-  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header[data-scrolled='true'] {
-    margin: 10px var(--content-inset) 4px !important;
-    top: 0 !important;
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-content > .pearl-header[data-scrolled='true'] {
+    margin: 10px var(--content-inset) 4px;
+    top: 0;
     min-height: 48px;
-    padding: 6px 14px !important;
-    border-radius: var(--ui-radius-inset, 16px) !important;
-    border-color: var(--ios-border) !important;
-    background-image: var(--ios-frost-grain), var(--ios-glass-sheen) !important;
-    background-color: var(--ios-glass-strong) !important;
-    -webkit-backdrop-filter: blur(max(12px, var(--ios-blur))) saturate(var(--ios-sat)) brightness(var(--ios-bri)) !important;
-    backdrop-filter: blur(max(12px, var(--ios-blur))) saturate(var(--ios-sat)) brightness(var(--ios-bri)) !important;
-    box-shadow: var(--panel-shadow) !important;
+    padding: 6px 14px;
+    border-radius: var(--ui-radius-inset, 16px);
+    border-color: var(--ios-border);
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(max(12px, var(--ios-blur))) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(max(12px, var(--ios-blur))) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    box-shadow: var(--panel-shadow);
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-header::before {
     display: none;
@@ -1075,17 +1088,18 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell[data-magnetic-pinned='true']:not(.pearl-shell-fullscreen) {
     grid-template-columns: 248px minmax(0, 1fr);
   }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'][data-palette] .pearl-sidebar,
   :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-sidebar {
     position: relative;
     top: 0;
     height: auto;
     z-index: 60;
     margin: 0;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     overflow: visible;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer {
@@ -1241,17 +1255,18 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-shell:not(.pearl-shell-fullscreen) {
     grid-template-columns: 78px minmax(0, 1fr);
   }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'][data-palette] .pearl-sidebar,
   :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-sidebar {
     position: relative;
     top: 0;
     height: auto;
     overflow: visible;
     margin: 0;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-rail {
     position: sticky;
@@ -1407,18 +1422,19 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-drop[data-ready='true'] {
     opacity: 1;
   }
-  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page'] {
-    background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-sidebar .pearl-ribbon-track .pearl-nav-item[aria-current='page'],
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'][data-palette] .pearl-sidebar .pearl-ribbon-track .pearl-nav-item[aria-current='page'] {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-color: transparent;
+    box-shadow: none;
     color: var(--text);
   }
-  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page'] .pearl-nav-icon {
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-sidebar .pearl-ribbon-track .pearl-nav-item[aria-current='page'] .pearl-nav-icon {
     color: var(--accent);
   }
-  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page']::before,
-  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page']::after {
-    display: none !important;
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-sidebar .pearl-ribbon-track .pearl-nav-item[aria-current='page']::before,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-sidebar .pearl-ribbon-track .pearl-nav-item[aria-current='page']::after {
+    display: none;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-nav-collapsed .pearl-ribbon-track {
     padding-left: 0;

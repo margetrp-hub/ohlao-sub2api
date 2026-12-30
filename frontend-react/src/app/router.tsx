@@ -87,6 +87,36 @@ const SubsiteApplyPage = lazy(() =>
     default: m.SubsiteApplyPage,
   })),
 )
+const SubsiteOverviewPage = lazy(() =>
+  import('@/features/subsite-admin/SubsiteOverviewPage').then((m) => ({
+    default: m.SubsiteOverviewPage,
+  })),
+)
+const SubsiteSitePage = lazy(() =>
+  import('@/features/subsite-admin/SubsiteSitePage').then((m) => ({
+    default: m.SubsiteSitePage,
+  })),
+)
+const SubsiteChannelsPage = lazy(() =>
+  import('@/features/subsite-admin/SubsiteChannelsPage').then((m) => ({
+    default: m.SubsiteChannelsPage,
+  })),
+)
+const SubsiteUsersPage = lazy(() =>
+  import('@/features/subsite-admin/SubsiteUsersPage').then((m) => ({
+    default: m.SubsiteUsersPage,
+  })),
+)
+const SubsiteFinancePage = lazy(() =>
+  import('@/features/subsite-admin/SubsiteFinancePage').then((m) => ({
+    default: m.SubsiteFinancePage,
+  })),
+)
+const SubsiteSupportPage = lazy(() =>
+  import('@/features/subsite-admin/SubsiteSupportPage').then((m) => ({
+    default: m.SubsiteSupportPage,
+  })),
+)
 const BatchImagePage = lazy(() =>
   import('@/features/batch-image/BatchImagePage').then((m) => ({ default: m.BatchImagePage })),
 )
@@ -212,6 +242,13 @@ export const router = createBrowserRouter([
           { path: '/team', element: <Page auth><TeamWorkspacePage /></Page> },
           { path: '/settings/mcp', element: <Page auth><McpPage /></Page> },
           { path: '/subsite-apply', element: <Page auth><SubsiteApplyPage /></Page> },
+          { path: '/subsite-admin', element: <Navigate to="/subsite-admin/overview" replace /> },
+          { path: '/subsite-admin/overview', element: <Page auth><SubsiteOverviewPage /></Page> },
+          { path: '/subsite-admin/site', element: <Page auth><SubsiteSitePage /></Page> },
+          { path: '/subsite-admin/channels', element: <Page auth><SubsiteChannelsPage /></Page> },
+          { path: '/subsite-admin/users', element: <Page auth><SubsiteUsersPage /></Page> },
+          { path: '/subsite-admin/finance', element: <Page auth><SubsiteFinancePage /></Page> },
+          { path: '/subsite-admin/support', element: <Page auth><SubsiteSupportPage /></Page> },
           { path: '/batch-image', element: <Page auth><BatchImagePage /></Page> },
           { path: '/docs/batch-image', element: <Page auth><BatchImagePage /></Page> },
           { path: '/custom/:id', element: <Page auth><CustomAppPage /></Page> },

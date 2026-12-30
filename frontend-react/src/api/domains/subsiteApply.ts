@@ -18,7 +18,7 @@ export interface SubsiteApplicationItem {
 
 export interface SubsiteApplicationStatusView {
   config: SubsiteSelfApplyConfig
-  owned_subsite?: { id: number; site_name?: string; slug?: string } | null
+  owned_subsite?: { id: number; site_name?: string; slug?: string; status?: string } | null
   latest_application?: SubsiteApplicationItem | null
   user_total_recharged: number
   user_balance: number

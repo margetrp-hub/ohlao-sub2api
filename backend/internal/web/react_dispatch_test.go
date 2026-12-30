@@ -224,17 +224,19 @@ func TestFrontendServer_ReactPreviewQueryOverride(t *testing.T) {
 	router := gin.New()
 	router.Use(srv.Middleware())
 
-	// Preview C-side React route even when frontend_react_routes is empty.
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs?__plane=react", nil))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`)
-	require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
-	require.Empty(t, w.Header().Get("ETag"))
+	// Preview C-side React routes (including /subsite-admin/*) even when frontend_react_routes is empty.
+	for _, previewPath := range []string{"/docs?__plane=react", "/subsite-admin/overview?__plane=react"} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, previewPath, nil))
+		require.Equal(t, http.StatusOK, w.Code, previewPath)
+		require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`, previewPath)
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		require.Empty(t, w.Header().Get("ETag"))
+	}
 
 	// Blocked Vue Admin/Setup routes must NEVER switch to React even with ?__plane=react.
-	for _, blockedPath := range []string{"/admin/settings?__plane=react", "/subsite-admin/overview?__plane=react", "/setup?__plane=react"} {
-		w = httptest.NewRecorder()
+	for _, blockedPath := range []string{"/admin/settings?__plane=react", "/setup?__plane=react"} {
+		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, blockedPath, nil))
 		require.Equal(t, http.StatusOK, w.Code, blockedPath)
 		require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`, blockedPath)
@@ -243,9 +245,57 @@ func TestFrontendServer_ReactPreviewQueryOverride(t *testing.T) {
 	// Explicit ?__plane=vue forces Vue even when the route is enabled on React.
 	activeRoutes = []string{"/docs"}
 	srv.InvalidateCache()
-	w = httptest.NewRecorder()
+	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs?__plane=vue", nil))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`)
 	require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+}
+
+func TestFrontendServer_NativeReactStudioRefreshAndAssetPreservation(t *testing.T) {
+	mockFS := fstest.MapFS{
+		"index.html":                     {Data: []byte(`<!doctype html><html><head><title>Vue</title></head><body><div id="app">VUE</div></body></html>`)},
+		"react/index.html":               {Data: []byte(`<!doctype html><html><head><title>React</title></head><body><div id="root">REACT19</div></body></html>`)},
+		"studio/studio.html":             {Data: []byte(`<html><script>window.studio=true</script></html>`)},
+		"studio/studio-assets/model.svg": {Data: []byte(`<svg></svg>`)},
+	}
+	provider := &stubPublicSettingsProvider{payload: map[string]any{"site_name": "OHLao"}}
+	srv, err := newFrontendServerFromFS(mockFS, provider)
+	require.NoError(t, err)
+	srv.overrideDir = ""
+	studioOpen := true
+	srv.SetEmbeddedAppGates(func(context.Context) bool { return studioOpen }, nil)
+	activeRoutes := []string{"/studio"}
+	srv.SetReactRoutesProvider(func(context.Context) []string { return activeRoutes })
+
+	router := gin.New()
+	router.Use(srv.Middleware())
+
+	// Direct browser refresh on /studio serves React 19 native host (no 307 redirect to /studio/).
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`)
+
+	// Embedded /studio/* assets and studio.html stay served from dist/studio for native asset base & Vue fallback.
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio/studio-assets/model.svg", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), `<svg></svg>`)
+
+	// When studioEnabledGate is false, /studio still returns 404 studio_disabled.
+	studioOpen = false
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio", nil))
+	require.Equal(t, http.StatusNotFound, w.Code)
+	require.Contains(t, w.Body.String(), "studio_disabled")
+
+	// When /studio is NOT enabled on React routes, legacy 307 -> /studio/ behavior is preserved.
+	studioOpen = true
+	activeRoutes = []string{}
+	srv.InvalidateCache()
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio", nil))
+	require.Equal(t, http.StatusTemporaryRedirect, w.Code)
+	require.Equal(t, "/studio/", w.Header().Get("Location"))
 }

@@ -36,13 +36,24 @@ export interface TicketMessage {
 export interface SupportTicket {
   id: number
   ticket_no: string
+  user_id?: number
+  user_email?: string
+  user_username?: string
+  subsite_id?: number | null
+  subsite_name?: string
+  handler_scope?: 'admin' | 'subsite_owner'
+  escalated_at?: string | null
+  escalation_note?: string
   category: TicketCategory
   priority: TicketPriority
   status: TicketStatus
   subject: string
   related_order_no?: string
   related_request_id?: string
+  last_reply_at?: string | null
+  last_reply_role?: 'user' | 'subsite_owner' | 'admin' | 'system'
   user_unread: boolean
+  staff_unread?: boolean
   message_count?: number
   created_at: string
   updated_at: string

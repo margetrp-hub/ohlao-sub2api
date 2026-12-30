@@ -1179,7 +1179,14 @@ export function PearlUsageTable({
             logs.map((row) => (
               <tr key={row.id}>
                 {columns.map((col) => (
-                  <td key={col.key}>{renderCell(col, row)}</td>
+                  <td
+                    key={col.key}
+                    data-label={col.label}
+                    data-col={col.key}
+                    data-cell={col.key === 'model' ? 'primary' : undefined}
+                  >
+                    {renderCell(col, row)}
+                  </td>
                 ))}
               </tr>
             ))

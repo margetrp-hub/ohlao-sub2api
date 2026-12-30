@@ -330,7 +330,7 @@ export function OrdersPage() {
                 }}
               />
 
-              <div className="channel-search-wrap" style={{ maxWidth: 230 }}>
+              <div className="channel-search-wrap pearl-order-search">
                 <Search size={14} className="channel-search-icon" aria-hidden="true" />
                 <input
                   type="search"
@@ -429,7 +429,7 @@ export function OrdersPage() {
                     return (
                       <Fragment key={row.id}>
                         <tr>
-                          <td>
+                          <td data-cell="primary" data-label={t('payment.orders.orderNo')}>
                             <div className="order-identity">
                               <ReceiptText size={16} />
                               <div>
@@ -438,7 +438,7 @@ export function OrdersPage() {
                               </div>
                             </div>
                           </td>
-                          <td>
+                          <td data-label={t('payment.orders.payAmount')}>
                             <div className="order-amount">
                               <strong>
                                 {fmtMoney(row.pay_amount, cur)} <small>{cur}</small>
@@ -460,7 +460,7 @@ export function OrdersPage() {
                               ) : null}
                             </div>
                           </td>
-                          <td>
+                          <td data-label={t('payment.orders.paymentMethod')}>
                             {(() => {
                               const methodKey =
                                 row.payment_type ||
@@ -471,7 +471,7 @@ export function OrdersPage() {
                               return label === k ? methodKey : label
                             })()}
                           </td>
-                          <td>
+                          <td data-cell="status" data-label={t('payment.orders.status')}>
                             <div className="order-status-cell">
                               <span className="order-state" data-status={row.status.toUpperCase()}>
                                 {t(`payment.status.${row.status.toLowerCase()}`)}
@@ -481,10 +481,10 @@ export function OrdersPage() {
                               ) : null}
                             </div>
                           </td>
-                          <td style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                          <td data-label={t('payment.orders.createdAt')} style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                             {fmtOrderDate(row.created_at)}
                           </td>
-                          <td>
+                          <td data-cell="actions" data-label={t('common.actions')}>
                             <div className="order-actions">
                               <button
                                 type="button"

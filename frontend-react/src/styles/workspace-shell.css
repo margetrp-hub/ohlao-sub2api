@@ -426,6 +426,14 @@ html:is(.dark, [data-theme='dark']) .pearl-mode-segment .pearl-mode-segment-btn.
 
 /* Sidebar Account Popover (1:1 Vue PearlNavigation profile menu) */
 .pearl-sidebar-account-popover,
+:is(.pearl-sb-island--footer, .pearl-sidebar-bottom) > :has(.pearl-profile) {
+  display: block;
+  width: 100%;
+}
+.pearl-nav-collapsed :is(.pearl-sb-island--footer, .pearl-sidebar-bottom) > :has(.pearl-profile) {
+  width: auto;
+}
+
 .pearl-profile-menu {
   width: 248px;
   max-width: calc(100vw - 24px);

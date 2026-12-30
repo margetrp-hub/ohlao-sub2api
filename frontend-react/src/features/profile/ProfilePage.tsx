@@ -8,6 +8,7 @@ import { UiBadge, UiDialog, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { useLocale } from '@/app/useLocale'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
+import { PearlMembershipSummary } from '@/components/PearlMembershipSummary'
 import { profileDomain, type TotpSetupResponse } from '@/api/domains/profile'
 import type { UserAuthProvider } from '@/api/contracts/auth'
 import { useAppStore } from '@/stores/app'
@@ -347,17 +348,19 @@ function ProfileContent() {
   return (
     <PearlAccountPage title={t('nav.profile')}>
       <div className="b3-stack" data-testid="profile-shell">
-        {/* Account Overview Card */}
-        <section className="pearl-account-surface b3-pad b3-stack">
-          <div className="b3-between">
+        {/* Membership Tier & Consumption Overview Hero (1:1 parity with Vue PearlMembershipSummary) */}
+        <PearlMembershipSummary
+          userId={user?.id}
+          identity={
             <div className="b3-row" style={{ gap: 14 }}>
               <span
                 style={{
-                  width: 48,
-                  height: 48,
+                  width: 46,
+                  height: 46,
                   borderRadius: '50%',
-                  background: 'var(--accent-soft)',
-                  color: 'var(--accent)',
+                  background: 'color-mix(in srgb, var(--wallet-text, var(--accent)) 14%, transparent)',
+                  color: 'var(--wallet-text, var(--accent))',
+                  border: '1px solid var(--wallet-border, var(--border))',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -368,33 +371,39 @@ function ProfileContent() {
               >
                 {(user?.username || user?.email || 'U').slice(0, 1).toUpperCase()}
               </span>
-              <div>
-                <h2 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>{user?.username || user?.email || '—'}</h2>
-                <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-body)', color: 'var(--muted)' }}>
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: 'var(--fs-lg)', color: 'inherit' }}>
+                  {user?.username || user?.email || '—'}
+                </h2>
+                <p
+                  style={{
+                    margin: '2px 0 0',
+                    fontSize: 'var(--fs-sm)',
+                    color: 'var(--wallet-muted, var(--muted))',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
                   {user?.email || '—'} · ID #{user?.id ?? '—'}
                 </p>
               </div>
             </div>
-            <div className="b3-row">
-              <div className="b3-soft-box">
-                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted)', display: 'block' }}>
-                  {t('dashboard.balance')}
-                </span>
-                <strong className="font-mono" style={{ fontSize: 'var(--fs-subtitle)' }}>
-                  {formatUsd(typeof user?.balance === 'number' ? user.balance : 0)}
-                </strong>
+          }
+          accountFacts={
+            <>
+              <div className="pmc-account-fact-item">
+                <span>{t('dashboard.balance')}</span>
+                <strong>{formatUsd(typeof user?.balance === 'number' ? user.balance : 0)}</strong>
               </div>
-              <div className="b3-soft-box">
-                <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted)', display: 'block' }}>
-                  {t('workbench.concurrency')}
-                </span>
-                <strong className="font-mono" style={{ fontSize: 'var(--fs-subtitle)' }}>
-                  {user?.concurrency ?? '—'}
-                </strong>
+              <div className="pmc-account-fact-item">
+                <span>{t('workbench.concurrency')}</span>
+                <strong>{user?.concurrency ?? '—'}</strong>
               </div>
-            </div>
-          </div>
+            </>
+          }
+        />
 
+        {/* Profile Basics & Support Card */}
+        <section className="pearl-account-surface b3-pad b3-stack">
           <form onSubmit={(e) => void saveUsername(e)} className="b3-row" style={{ alignItems: 'flex-end' }}>
             <div className="b3-field" style={{ flex: '1 1 220px', maxWidth: 320 }}>
               <label>{isZh ? '昵称' : 'Username'}</label>
