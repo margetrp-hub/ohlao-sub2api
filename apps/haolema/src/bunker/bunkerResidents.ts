@@ -21,6 +21,24 @@ const VIP_FOOT_RATIO = 191 / 200;
 const VIP_DRAW_W = 144;
 const VIP_DRAW_H = 160;
 
+/** ASF Phase 1: 4x2 (512x368) animated AI Squad atlases (Row 0 = 4-frame walk, Row 1 = idle/codeA/codeB/wave). */
+export const ANIMATED_SQUAD_IDS = [
+  "hajimi",
+  "cmei",
+  "gmei",
+  "dafeiyu",
+  "luna-lab",
+  "xiaoman",
+  "doubao",
+] as const;
+const SQUAD_ANIM_CELL_W = 128;
+const SQUAD_ANIM_CELL_H = 184;
+const SQUAD_ANIM_FOOT_RATIO = 180 / 184;
+const SQUAD_ANIM_DRAW_W = 108;
+const SQUAD_ANIM_DRAW_H = 156;
+
+export type SquadAnimAction = "walk" | "idle" | "coding" | "coffee" | "wave";
+
 export type ResidentPhase = "patrol" | "to_elevator" | "waiting_elevator" | "riding" | "exiting";
 
 export interface BunkerResident {
@@ -278,6 +296,7 @@ export class BunkerResidentManager {
   advisor: AdvisorActor | null = null;
   private crewSet: BakedAtlasSet | null = null;
   private vipSet: BakedAtlasSet | null = null;
+  private squadAnimSets = new Map<string, BakedAtlasSet>();
   private locale: BunkerLocale = "zh-CN";
 
   setLocale(locale: BunkerLocale): void {
@@ -290,6 +309,14 @@ export class BunkerResidentManager {
 
   setVipAtlas(img: HTMLImageElement): void {
     this.vipSet = buildAtlasSet(img, VIP_CELL_H);
+  }
+
+  setSquadAnimAtlas(vipId: string, img: HTMLImageElement): void {
+    this.squadAnimSets.set(vipId, buildAtlasSet(img, SQUAD_ANIM_CELL_H));
+  }
+
+  getAnimatedSquadCount(): number {
+    return this.squadAnimSets.size;
   }
 
   hasAtlases(): boolean {
@@ -767,6 +794,127 @@ export class BunkerResidentManager {
     ctx.restore();
   }
 
+  private drawSquadCharacter(
+    ctx: CanvasRenderingContext2D,
+    vipId: string,
+    spriteIndex: number,
+    mood: RoomMood,
+    action: SquadAnimAction,
+    walkCycle: number,
+    tick: number,
+    seed: number,
+    facing: 1 | -1,
+    scale: number,
+    onFloor: boolean,
+    emoteTimer = 0,
+    isLive = false,
+  ): { drawH: number; hopY: number } {
+    const animSet = this.squadAnimSets.get(vipId);
+    if (animSet) {
+      const dw = SQUAD_ANIM_DRAW_W * scale;
+      const dh = SQUAD_ANIM_DRAW_H * scale;
+      let row = 1;
+      let col = 0;
+      let hopY = 0;
+      let tilt = 0;
+      let scaleX = 1.0;
+      let scaleY = 1.0;
+      let flipX: 1 | -1 = facing;
+
+      if (action === "walk") {
+        row = 0;
+        col = ((Math.floor(walkCycle * 0.85) % 4) + 4) % 4;
+        hopY = col % 2 === 1 ? -2.2 * scale : 0;
+      } else if (action === "coding") {
+        row = 1;
+        col = Math.floor(tick * (isLive ? 5.4 : 3.2) + seed) % 2 === 0 ? 1 : 2;
+        const br = Math.sin(tick * (isLive ? 5.4 : 3.0) + seed);
+        scaleX = 1 - br * 0.01;
+        scaleY = 1 + br * 0.014;
+      } else if (action === "coffee" || action === "wave") {
+        row = 1;
+        col = 3;
+        // Front-facing celebratory/drink emote stays unflipped so asymmetric clips/mugs keep canonical side
+        flipX = 1;
+        if (emoteTimer > 0) {
+          const p = 1 - Math.min(1, emoteTimer / 0.85);
+          hopY = -Math.sin(p * Math.PI) * 16 * scale;
+          const st = Math.sin(p * Math.PI * 2) * 0.06;
+          scaleX = 1 - st;
+          scaleY = 1 + st;
+        } else {
+          const br = Math.sin(tick * 3.0 + seed);
+          scaleX = 1 - br * 0.014;
+          scaleY = 1 + br * 0.018;
+        }
+      } else {
+        row = 1;
+        col = 0;
+        const br = Math.sin(tick * 2.8 + seed);
+        scaleX = 1 - br * 0.014;
+        scaleY = 1 + br * 0.018;
+      }
+
+      this.drawGroundedSprite(
+        ctx,
+        animSet,
+        mood,
+        col * SQUAD_ANIM_CELL_W,
+        row * SQUAD_ANIM_CELL_H,
+        SQUAD_ANIM_CELL_W,
+        SQUAD_ANIM_CELL_H,
+        dw,
+        dh,
+        SQUAD_ANIM_FOOT_RATIO,
+        flipX,
+        scaleY,
+        hopY,
+        onFloor,
+        tilt,
+        scaleX,
+      );
+      return { drawH: dh, hopY };
+    }
+
+    if (!this.vipSet) return { drawH: VIP_DRAW_H * scale, hopY: 0 };
+    const moving = action === "walk";
+    const motion =
+      action === "coding"
+        ? (() => {
+            const speed = isLive ? 10.2 : 5.0;
+            const beat = Math.sin(tick * speed + seed);
+            return {
+              hopY: -Math.abs(beat) * (isLive ? 3.8 : 1.8),
+              tilt: Math.sin(tick * (isLive ? 4.8 : 2.4) + seed) * (isLive ? 0.05 : 0.025),
+              scaleX: 1 - beat * (isLive ? 0.016 : 0.008),
+              scaleY: 1 + beat * (isLive ? 0.022 : 0.012),
+            };
+          })()
+        : computeChibiMotion(moving, walkCycle, tick, seed, emoteTimer);
+    const sx = Math.max(0, Math.min(7, spriteIndex)) * VIP_CELL_W;
+    const dw = VIP_DRAW_W * scale;
+    const dh = VIP_DRAW_H * scale;
+    this.drawGroundedSprite(
+      ctx,
+      this.vipSet,
+      mood,
+      sx,
+      0,
+      VIP_CELL_W,
+      VIP_CELL_H,
+      dw,
+      dh,
+      VIP_FOOT_RATIO,
+      facing,
+      motion.scaleY,
+      onFloor ? motion.hopY : Math.sin(tick * 3.2) * 1.2,
+      onFloor,
+      onFloor ? motion.tilt : Math.sin(tick * 2.2) * 0.03,
+      motion.scaleX,
+    );
+    return { drawH: dh, hopY: motion.hopY };
+  }
+
   private drawSparkleAura(
     ctx: CanvasRenderingContext2D,
     accentColor: string,
@@ -788,7 +936,7 @@ export class BunkerResidentManager {
     ctx.restore();
   }
 
-  drawResident(ctx: CanvasRenderingContext2D, r: BunkerResident, tick: number): void {
+  drawResident(ctx: CanvasRenderingContext2D, r: BunkerResident, tick: number, hideTag = false): void {
     if (!this.crewSet) return;
     const walking = (r.phase === "patrol" && r.pauseTimer <= 0) || r.phase === "to_elevator" || r.phase === "exiting";
     const frameCol = walking ? Math.floor(r.walkCycle) % 4 : 1;
@@ -829,7 +977,7 @@ export class BunkerResidentManager {
       r.phase !== "riding",
     );
 
-    if (r.phase !== "riding" && r.homeFloor) {
+    if (!hideTag && r.phase !== "riding" && r.homeFloor) {
       const tag = `${r.name} ${r.stars}星`;
       ctx.font = "500 11px 'PingFang SC', 'Microsoft YaHei UI', sans-serif";
       const tw = ctx.measureText(tag).width + 14;
@@ -854,21 +1002,18 @@ export class BunkerResidentManager {
     if (!v || !this.vipSet) return;
 
     const moving = v.phase !== "visiting" || v.patrolPause <= 0;
-    const motion = computeChibiMotion(moving, v.walkCycle, tick, v.vip.spriteIndex * 1.7);
-    const sx = v.vip.spriteIndex * VIP_CELL_W;
     const mood = moodForFloor(v.floorId);
 
     ctx.save();
     ctx.translate(v.x, v.y);
 
     // Pulsing VIP spotlight ring on floor (double golden halo when matched with player's top API model!)
-    const airRatio = Math.min(1, Math.max(0, -motion.hopY) / 22);
     const pulse = 0.35 + 0.25 * Math.sin(tick * 4.5);
     ctx.strokeStyle = isFavoriteModel ? "#ffd866" : v.vip.accentColor;
     ctx.globalAlpha = pulse;
     ctx.lineWidth = isFavoriteModel ? 2.8 : 2.2;
     ctx.beginPath();
-    ctx.ellipse(0, 1, 42 * (1 - airRatio * 0.1), 10 * (1 - airRatio * 0.1), 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, 42, 10, 0, 0, Math.PI * 2);
     ctx.stroke();
     if (isFavoriteModel) {
       ctx.strokeStyle = v.vip.accentColor;
@@ -880,31 +1025,26 @@ export class BunkerResidentManager {
     }
     ctx.globalAlpha = 1;
 
-    const flipX: 1 | -1 = v.facing;
-    this.drawGroundedSprite(
+    const vipAction: SquadAnimAction = moving ? "walk" : "wave";
+    const { drawH, hopY } = this.drawSquadCharacter(
       ctx,
-      this.vipSet,
+      v.vip.id,
+      v.vip.spriteIndex,
       mood,
-      sx,
-      0,
-      VIP_CELL_W,
-      VIP_CELL_H,
-      VIP_DRAW_W,
-      VIP_DRAW_H,
-      VIP_FOOT_RATIO,
-      flipX,
-      motion.scaleY,
-      motion.hopY,
+      vipAction,
+      v.walkCycle,
+      tick,
+      v.vip.spriteIndex * 1.7,
+      v.facing,
+      1.0,
       true,
-      motion.tilt,
-      motion.scaleX,
     );
 
-    this.drawSparkleAura(ctx, isFavoriteModel ? "#ffd866" : v.vip.accentColor, VIP_DRAW_H, tick, v.vip.spriteIndex * 2.3);
+    this.drawSparkleAura(ctx, isFavoriteModel ? "#ffd866" : v.vip.accentColor, drawH, tick, v.vip.spriteIndex * 2.3);
 
     if (v.phase !== "leaving") {
       const isEn = this.locale === "en";
-      const topY = -VIP_DRAW_H - 46 + motion.hopY * 0.35 + Math.sin(tick * 3.2) * 2.2;
+      const topY = -drawH - 46 + hopY * 0.35 + Math.sin(tick * 3.2) * 2.2;
       const line1 = isEn
         ? isFavoriteModel
           ? `Top Model Sync · ${v.vip.name}`
@@ -963,11 +1103,7 @@ export class BunkerResidentManager {
       ((adv.phase === "patrol" && adv.pauseTimer <= 0) ||
         adv.phase === "to_elevator" ||
         adv.phase === "exiting");
-    const motion = computeChibiMotion(moving, adv.walkCycle, tick, adv.vip.spriteIndex * 1.9 + 0.7, adv.emoteTimer);
     const scale = riding ? 0.74 : 0.94;
-    const dw = VIP_DRAW_W * scale;
-    const dh = VIP_DRAW_H * scale;
-    const sx = adv.vip.spriteIndex * VIP_CELL_W;
     const mood = riding ? "warm" : moodForFloor(adv.floorId);
     const px = overridePos ? overridePos.x : adv.x;
     const py = overridePos ? overridePos.y : adv.y;
@@ -976,34 +1112,36 @@ export class BunkerResidentManager {
     ctx.translate(px, py);
 
     if (!riding) {
-      const airRatio = Math.min(1, Math.max(0, -motion.hopY) / 22);
       const pulse = 0.42 + 0.18 * Math.sin(tick * 3.8);
       ctx.strokeStyle = isFavoriteModel ? "#ffd866" : "rgba(245, 206, 125, 0.72)";
       ctx.globalAlpha = pulse;
       ctx.lineWidth = isFavoriteModel ? 2.2 : 1.8;
       ctx.beginPath();
-      ctx.ellipse(0, 1, 38 * (1 - airRatio * 0.12), 9 * (1 - airRatio * 0.12), 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 1, 38, 9, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
-    this.drawGroundedSprite(
+    const advAction: SquadAnimAction = riding
+      ? "idle"
+      : moving
+        ? "walk"
+        : adv.emoteTimer > 0 || adv.speechTimer > 0
+          ? "wave"
+          : "idle";
+    const { drawH: dh, hopY } = this.drawSquadCharacter(
       ctx,
-      this.vipSet,
+      adv.vip.id,
+      adv.vip.spriteIndex,
       mood,
-      sx,
-      0,
-      VIP_CELL_W,
-      VIP_CELL_H,
-      dw,
-      dh,
-      VIP_FOOT_RATIO,
+      advAction,
+      adv.walkCycle,
+      tick,
+      adv.vip.spriteIndex * 1.9 + 0.7,
       riding ? 1 : adv.facing,
-      motion.scaleY,
-      riding ? Math.sin(tick * 3.2) * 1.2 : motion.hopY,
+      scale,
       !riding,
-      riding ? Math.sin(tick * 2.2) * 0.03 : motion.tilt,
-      motion.scaleX,
+      adv.emoteTimer,
     );
 
     if (!riding) {
@@ -1012,7 +1150,7 @@ export class BunkerResidentManager {
       const tag = this.locale === "en" ? `Chief Advisor · ${adv.vip.name}` : `首席顾问 ${adv.vip.name}`;
       ctx.font = "600 11px 'PingFang SC', 'Microsoft YaHei UI', sans-serif";
       const tw = ctx.measureText(tag).width + 16;
-      const ty = -dh - 20 + motion.hopY * 0.42;
+      const ty = -dh - 20 + hopY * 0.42;
       ctx.fillStyle = "rgba(28, 19, 12, 0.92)";
       ctx.beginPath();
       ctx.roundRect(-tw / 2, ty, tw, 19, 5);
@@ -1190,23 +1328,6 @@ export class BunkerResidentManager {
       const isWalking = actor.state === "walking";
       const isCoffee = actor.state === "coffee";
       const isCoding = actor.state === "coding";
-      const dw = 118;
-      const dh = 132;
-
-      const motion = isWalking
-        ? computeChibiMotion(true, actor.walkCycle, tick, actor.seed)
-        : isCoding
-          ? (() => {
-              const speed = isLive ? 10.2 : 5.0;
-              const beat = Math.sin(tick * speed + actor.seed);
-              return {
-                hopY: -Math.abs(beat) * (isLive ? 3.8 : 1.8),
-                tilt: Math.sin(tick * (isLive ? 4.8 : 2.4) + actor.seed) * (isLive ? 0.05 : 0.025),
-                scaleX: 1 - beat * (isLive ? 0.016 : 0.008),
-                scaleY: 1 + beat * (isLive ? 0.022 : 0.012),
-              };
-            })()
-          : computeChibiMotion(false, 0, tick, actor.seed);
 
       ctx.save();
 
@@ -1230,8 +1351,8 @@ export class BunkerResidentManager {
         ctx.textBaseline = "middle";
         for (let k = 0; k < tokenCount; k += 1) {
           const phase = ((tick * (isLive ? 0.54 : 0.28) + idx * 0.29 + k * 0.45) % 1 + 1) % 1;
-          const gx = actor.x + Math.sin(tick * 2.0 + idx + k * 2.4) * 18 + (k - 0.5) * 16;
-          const gy = monitorY - 8 - phase * 54;
+          const gx = actor.x + actor.facing * 24 + Math.sin(tick * 2.0 + idx + k * 2.4) * 12 + (k - 0.5) * 14;
+          const gy = floorY - 52 - phase * 26;
           ctx.save();
           ctx.globalAlpha = Math.sin(phase * Math.PI) * (isLive ? 0.8 : 0.42);
           ctx.fillStyle = k === 0 ? "#ffffff" : accent;
@@ -1252,30 +1373,25 @@ export class BunkerResidentManager {
       }
 
       ctx.translate(actor.x, floorY);
-      if (this.vipSet) {
-        const sx = Math.max(0, Math.min(7, m.spriteIndex)) * VIP_CELL_W;
-        this.drawGroundedSprite(
-          ctx,
-          this.vipSet,
-          "warm",
-          sx,
-          0,
-          VIP_CELL_W,
-          VIP_CELL_H,
-          dw,
-          dh,
-          VIP_FOOT_RATIO,
-          actor.facing,
-          motion.scaleY,
-          motion.hopY,
-          true,
-          motion.tilt,
-          motion.scaleX,
-        );
-      }
+      const m1Action: SquadAnimAction = isWalking ? "walk" : isCoffee ? "coffee" : "coding";
+      const { drawH: dh, hopY } = this.drawSquadCharacter(
+        ctx,
+        m.vipId,
+        m.spriteIndex,
+        "warm",
+        m1Action,
+        actor.walkCycle,
+        tick,
+        actor.seed,
+        actor.facing,
+        0.84,
+        true,
+        0,
+        isLive,
+      );
 
       const staggerY = idx % 2 === 1 && sorted.length >= 4 ? -32 : 0;
-      const topY = -dh - 40 + staggerY + motion.hopY * 0.28;
+      const topY = -dh - 42 + staggerY + hopY * 0.28;
       const shortModel = m.displayName.length > 17 ? `${m.displayName.slice(0, 15)}..` : m.displayName;
       const actLabel = isCoffee
         ? this.locale === "en"
