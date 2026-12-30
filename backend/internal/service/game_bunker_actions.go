@@ -312,7 +312,7 @@ func (s *UsageService) BunkerCheckin(ctx context.Context, actor BunkerActor) (ma
 
 			socialMult := 1.0
 			if rec.Blob.Bunker.AdvisorVIPID == "doubao" {
-				socialMult = 1.5
+				socialMult = 1.25
 			}
 			basePts := 15 + min(30, (st.Current-1)*3)
 			awardedPoints = int64(math.Round(float64(basePts) * socialMult))
@@ -1093,7 +1093,7 @@ func (s *UsageService) BunkerClaimAchievement(ctx context.Context, actor BunkerA
 		if def.StarCores > 0 {
 			summary += fmt.Sprintf(" + %d 星核", def.StarCores)
 		}
-		summary += " + 永久产速 +2%"
+		summary += " + 永久产速 +1%"
 		out = map[string]any{"claimed": true, "achievementId": def.ID, "rewardSummary": summary, "engagement": view}
 		return nil
 	})
@@ -1498,7 +1498,7 @@ func (s *UsageService) BunkerStarUpCrew(ctx context.Context, actor BunkerActor, 
 			return bunkerBadRequest("crew_not_owned", "尚未拥有该小马")
 		}
 		if crewRec.Stars >= 5 {
-			return bunkerBadRequest("crew_max_star", fmt.Sprintf("%s 已达满星 ★5", def.Name))
+			return bunkerBadRequest("crew_max_star", fmt.Sprintf("%s 已达满星（5 星）", def.Name))
 		}
 		need := bunkerStarShards[crewRec.Stars]
 		if crewRec.Shards < need {
@@ -2998,7 +2998,7 @@ func (s *UsageService) BunkerHelpNeighbor(ctx context.Context, actor BunkerActor
 		daily.NeighborHelps = append(daily.NeighborHelps, rawTarget)
 		mult := 1.0
 		if visitor.Blob.Bunker.AdvisorVIPID == "doubao" {
-			mult = 1.5
+			mult = 1.25
 		}
 		pts := int64(math.Round(18.0 * mult))
 		gotTicket := false

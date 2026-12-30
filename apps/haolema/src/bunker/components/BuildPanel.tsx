@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { ALCHEMY_RECIPES, STRESS_GRADE_TABLE } from "../catalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, FloorId } from "../types";
@@ -9,7 +9,7 @@ import {
   type BuildTab,
   type BunkerRulesResolved,
 } from "../utils";
-import { BunkerIcon } from "./BunkerIcon";
+import { BunkerIcon, ItemArt } from "./BunkerIcon";
 import { SpringSegmentedControl } from "./KineticWidgets";
 
 export interface AlchemyParams {
@@ -60,6 +60,7 @@ export function BuildPanel({
   onUpgradeRelic: (relicId: string, anchor: HTMLElement) => void;
 }) {
   const { t, isEn, fmtDur, floorText, techText, relicText, recipeText, eraTitle } = useBunkerI18n();
+  const [ascendConfirm, setAscendConfirm] = useState(false);
 
   const pr = data.bunker.prestige;
   const fv = data.bunker.fever;
@@ -292,6 +293,7 @@ export function BuildPanel({
               >
                 <div style={{ minWidth: 0 }}>
                   <div className="row-title">
+                    <ItemArt rel={`bunker-aaa/items/tech-${tc.id}.webp`} dim={tc.level === 0} />
                     <span>{tt.name}</span>
                     <span className="floor-code">Lv.{tc.level}/{tc.maxLevel}</span>
                   </div>
@@ -559,7 +561,7 @@ export function BuildPanel({
                 <div className="ascend-checklist">
                   {reqChecks.map((ck) => (
                     <div key={ck.label} className={`ascend-check-item${ck.ok ? " is-done" : ""}`}>
-                      <span>{ck.ok ? "✓" : "○"} {ck.label}</span>
+                      <span>{ck.ok ? <span className="ascend-check-ok" aria-hidden="true" /> : <span className="ascend-check-pending" aria-hidden="true" />} {ck.label}</span>
                       <strong>{ck.val}</strong>
                     </div>
                   ))}
@@ -576,20 +578,32 @@ export function BuildPanel({
                 <div className="row-meta" style={{ marginTop: 6 }}>
                   {t("保留全部小马、芯片、天团、科技、圣物与奇点炉心 · 单层上限 +5 级", "Keeps Crew, Chips, Squad, Tech, Relics & Core · Floor cap +5")}
                 </div>
+                {ascendConfirm && pr.canAscend && (
+                  <div className="ascend-confirm" role="alert">
+                    <strong>{t("确认飞升？此操作不可撤销", "Confirm ascension? This cannot be undone")}</strong>
+                    <span>{t("重置：全部楼层等级、当前积分（重置为启动资金）、小马派驻。保留：小马与星级、芯片库存、科技、圣物、星核、天团羁绊、赛季与成就。", "Resets: all floor levels, current points (to starting funds), crew assignments. Keeps: crew & stars, chip inventory, tech, relics, star cores, squad bonds, season & achievements.")}</span>
+                    <span>
+                      <button type="button" className="action-btn is-ghost" onClick={() => setAscendConfirm(false)}>{t("再想想", "Cancel")}</button>{" "}
+                      <button type="button" className="action-btn is-gold" data-do-ascend-confirm onClick={(e: MouseEvent<HTMLButtonElement>) => { setAscendConfirm(false); onAscend(e.currentTarget); }}>{t(`确认飞升 +${pr.ascendRewardCores} 星核`, `Confirm +${pr.ascendRewardCores} Cores`)}</button>
+                    </span>
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                className="action-btn is-gold"
-                data-do-ascend
-                disabled={!pr.canAscend}
-                onClick={(e: MouseEvent<HTMLButtonElement>) => onAscend(e.currentTarget)}
-              >
-                {pr.canAscend
-                  ? isEn
-                    ? `Ascend +${pr.ascendRewardCores}`
-                    : `飞升 +${pr.ascendRewardCores}`
-                  : t("未达门槛", "Locked")}
-              </button>
+              {!ascendConfirm && (
+                <button
+                  type="button"
+                  className="action-btn is-gold"
+                  data-do-ascend
+                  disabled={!pr.canAscend}
+                  onClick={() => setAscendConfirm(true)}
+                >
+                  {pr.canAscend
+                    ? isEn
+                      ? `Ascend +${pr.ascendRewardCores}`
+                      : `飞升 +${pr.ascendRewardCores}`
+                    : t("未达门槛", "Locked")}
+                </button>
+              )}
             </div>
 
             {pr.relics.map((r) => {
@@ -603,6 +617,7 @@ export function BuildPanel({
                 >
                   <div style={{ minWidth: 0 }}>
                     <div className="row-title">
+                      <ItemArt rel={`bunker-aaa/items/relic-${r.id.replace("relic_", "")}.webp`} dim={r.level === 0} />
                       <span>{rt.name}</span>
                       <span className="floor-code">Lv.{r.level}/{r.maxLevel}</span>
                     </div>

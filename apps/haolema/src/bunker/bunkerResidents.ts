@@ -830,7 +830,7 @@ export class BunkerResidentManager {
     );
 
     if (r.phase !== "riding" && r.homeFloor) {
-      const tag = `${r.name} ★${r.stars}`;
+      const tag = `${r.name} ${r.stars}星`;
       ctx.font = "500 11px 'PingFang SC', 'Microsoft YaHei UI', sans-serif";
       const tw = ctx.measureText(tag).width + 14;
       ctx.fillStyle = "rgba(22, 15, 10, 0.80)";

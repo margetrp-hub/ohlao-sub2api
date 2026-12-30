@@ -251,10 +251,11 @@ export function KineticRing({
   const circumference = 2 * Math.PI * radius;
 
   const arcMeta = useMemo(() => {
-    const totalMax = Math.max(1, slices.reduce((s, x) => s + Math.max(1, x.maxValue), 0));
-    const gap = slices.length > 1 ? 5 : 0;
+    const ordered = [...slices].sort((a, b) => Number(b.value > 0) - Number(a.value > 0));
+    const totalMax = Math.max(1, ordered.reduce((s, x) => s + Math.max(1, x.maxValue), 0));
+    const gap = ordered.length > 1 ? 5 : 0;
     let offset = 0;
-    return slices.map((sl) => {
+    return ordered.map((sl) => {
       const share = Math.max(1, sl.maxValue) / totalMax;
       const segLen = share * circumference;
       const trackLen = Math.max(4, segLen - gap);
@@ -278,50 +279,33 @@ export function KineticRing({
     <div className="craft-viz-card craft-surface" data-kinetic-ring>
       <div className="ui-kring">
         <div className="ui-kring-visual">
-          <svg className="ui-kring-svg" viewBox="0 0 152 152" role="img" aria-label={t("图鉴收藏进度环图", "Codex collection ring")}>
-            <g transform={`rotate(-90 ${cx} ${cy})`}>
-              {arcMeta.map((a) => {
-                const hot = activeId === a.sl.id;
-                const dimmed = Boolean(activeId) && !hot;
-                return (
-                  <g key={a.sl.id}>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={radius}
-                      fill="none"
-                      stroke="rgba(217, 164, 78, 0.14)"
-                      strokeWidth={10}
-                      strokeLinecap="round"
-                      strokeDasharray={`${a.trackLen.toFixed(2)} ${(circumference - a.trackLen).toFixed(2)}`}
-                      strokeDashoffset={a.dashOffset.toFixed(2)}
+          <div className="ui-kring-ring" role="img" aria-label={t("图鉴收藏进度环图", "Codex collection ring")}>
+            {arcMeta.map((a) => {
+              const hot = activeId === a.sl.id;
+              const dimmed = Boolean(activeId) && !hot;
+              const startDeg = (-a.dashOffset / circumference) * 360;
+              const trackDeg = (a.trackLen / circumference) * 360;
+              const fillDeg = (a.fillLen / circumference) * 360;
+              return (
+                <span key={a.sl.id}>
+                  <i className="ui-kring-seg" style={{ background: `conic-gradient(from ${startDeg}deg, rgba(217,164,78,.16) 0deg ${trackDeg}deg, transparent ${trackDeg}deg 360deg)` }} />
+                  {a.fillLen > 0 && (
+                    <i
+                      className="ui-kring-seg is-fill"
+                      style={{
+                        background: `conic-gradient(from ${startDeg}deg, ${a.sl.color} 0deg ${fillDeg}deg, transparent ${fillDeg}deg 360deg)`,
+                        opacity: dimmed ? 0.34 : 1,
+                        transform: hot ? "scale(1.045)" : undefined,
+                      }}
+                      onPointerEnter={() => setHoveredId(a.sl.id)}
+                      onPointerLeave={() => setHoveredId("")}
+                      onClick={() => togglePin(a.sl.id)}
                     />
-                    {a.fillLen > 0 && (
-                      <circle
-                        className="ui-kring-arc"
-                        cx={cx}
-                        cy={cy}
-                        r={radius}
-                        fill="none"
-                        stroke={a.sl.color}
-                        strokeWidth={hot ? 14 : dimmed ? 9 : 10}
-                        strokeLinecap="round"
-                        strokeDasharray={`${a.fillLen.toFixed(2)} ${(circumference - a.fillLen).toFixed(2)}`}
-                        strokeDashoffset={a.dashOffset.toFixed(2)}
-                        style={{
-                          opacity: dimmed ? 0.34 : 1,
-                          filter: hot ? "drop-shadow(0 0 8px currentColor)" : undefined,
-                        }}
-                        onPointerEnter={() => setHoveredId(a.sl.id)}
-                        onPointerLeave={() => setHoveredId("")}
-                        onClick={() => togglePin(a.sl.id)}
-                      />
-                    )}
-                  </g>
-                );
-              })}
-            </g>
-          </svg>
+                  )}
+                </span>
+              );
+            })}
+          </div>
           <div className="ui-kring-center">
             <span className="ui-kring-center-lbl">{displayTitle}</span>
             <span className="ui-kring-center-val">{displayVal}</span>
@@ -499,7 +483,7 @@ export function YieldWaterfall({
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const { bars, connectors } = useMemo(() => {
+  const bars = useMemo(() => {
     let running = 0;
     const computed = steps.map((st) => {
       const start = st.isTotal ? 0 : running;
@@ -513,21 +497,13 @@ export function YieldWaterfall({
     const colW = plotW / Math.max(1, computed.length);
     const barW = Math.min(52, colW * 0.56);
 
-    const nextBars = computed.map((item, idx) => {
+    return computed.map((item, idx) => {
       const cx = pad.left + idx * colW + colW / 2;
       const yTop = sy(Math.max(item.start, item.end));
       const yBot = sy(Math.min(item.start, item.end));
       const h = Math.max(item.value === 0 ? 3 : 6, yBot - yTop);
       return { ...item, cx, x: cx - barW / 2, y: yTop, width: barW, height: h, colW };
     });
-
-    const nextConnectors = nextBars.slice(0, -1).map((b, i) => ({
-      id: `${b.id}-${nextBars[i + 1].id}`,
-      x1: b.x + b.width,
-      x2: nextBars[i + 1].x,
-      y: sy(b.end),
-    }));
-    return { bars: nextBars, connectors: nextConnectors };
   }, [steps, pad.left, pad.top, plotH, plotW]);
 
   const activeBar = hoveredId ? bars.find((b) => b.id === hoveredId) : undefined;
@@ -539,73 +515,37 @@ export function YieldWaterfall({
         <span className="ui-wf-title">{title}</span>
         <span className="ui-wf-note">{note}</span>
       </div>
-      <svg className="ui-waterfall-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
-        <line
-          x1={pad.left}
-          y1={pad.top + plotH}
-          x2={width - pad.right}
-          y2={pad.top + plotH}
-          stroke="rgba(217, 164, 78, 0.24)"
-          strokeWidth={1}
-        />
-        {connectors.map((cn) => (
-          <line
-            key={cn.id}
-            x1={cn.x1}
-            y1={cn.y}
-            x2={cn.x2}
-            y2={cn.y}
-            stroke="rgba(217, 164, 78, 0.3)"
-            strokeWidth={1}
-            strokeDasharray="3 3"
-          />
-        ))}
+      <div className="ui-waterfall" role="img" aria-label={title} style={{ height }}>
         {bars.map((b) => {
           const hot = hoveredId === b.id;
           const dim = Boolean(hoveredId) && !hot;
+          const leftPct = ((b.cx - b.colW / 2) / width) * 100;
+          const colPct = (b.colW / width) * 100;
           return (
-            <g
+            <div
               key={b.id}
-              className="ui-waterfall-bar"
-              style={{ opacity: dim ? 0.78 : 1 }}
+              className="ui-wf-col"
+              style={{ left: `${leftPct}%`, width: `${colPct}%`, opacity: dim ? 0.78 : 1 }}
               onPointerEnter={() => setHoveredId(b.id)}
               onPointerLeave={() => setHoveredId("")}
             >
-              <rect
-                x={b.cx - b.colW / 2}
-                y={pad.top}
-                width={b.colW}
-                height={plotH + pad.bottom}
-                fill="transparent"
+              <span className="ui-wf-val" style={{ top: Math.max(0, b.y - 20) }}>{b.formattedValue}</span>
+              <i
+                className="ui-wf-bar"
+                style={{
+                  left: `${((b.x - (b.cx - b.colW / 2)) / b.colW) * 100}%`,
+                  width: `${(b.width / b.colW) * 100}%`,
+                  top: b.y,
+                  height: b.height,
+                  background: b.color,
+                  opacity: dim ? 0.45 : b.isTotal ? 0.92 : 0.82,
+                }}
               />
-              <rect
-                className="ui-wf-bar-rect"
-                x={b.x}
-                y={b.y}
-                width={b.width}
-                height={b.height}
-                rx={5}
-                fill={b.color}
-                fillOpacity={b.isTotal ? 0.92 : 0.82}
-                style={{ opacity: dim ? 0.45 : 1 }}
-              />
-              <text
-                x={b.cx}
-                y={Math.max(12, b.y - 6)}
-                textAnchor="middle"
-                fontSize={11}
-                fontWeight={600}
-                fill="#f8ecd4"
-              >
-                {b.formattedValue}
-              </text>
-              <text x={b.cx} y={height - 7} textAnchor="middle" fontSize={11} fill="#d8c3a2">
-                {b.label}
-              </text>
-            </g>
+              <span className="ui-wf-label">{b.label}</span>
+            </div>
           );
         })}
-      </svg>
+      </div>
     </div>
   );
 }

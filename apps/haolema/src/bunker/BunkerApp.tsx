@@ -1,5 +1,5 @@
 import "./bunker.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BunkerCanvas,
   getFloorVisualTier,
@@ -18,16 +18,16 @@ import {
   computeOverclock,
   stressGradeForScore,
 } from "./catalog";
-import { BuildPanel, type AlchemyParams } from "./components/BuildPanel";
+import type { AlchemyParams } from "./components/BuildPanel";
 import { BunkerErrorBoundary } from "./components/BunkerErrorBoundary";
 import { BunkerHud, DrillHud, ToastBanner, TutorialOverlay, VisitBanner, WelcomeReportModal } from "./components/BunkerHud";
-import { BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
-import { CodexPanel } from "./components/CodexPanel";
-import { CrewPanel } from "./components/CrewPanel";
+import { BunkerAssetProvider, BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
+
+
 import { FloorInspector } from "./components/FloorInspector";
-import { GachaPanel } from "./components/GachaPanel";
-import { QuestsPanel } from "./components/QuestsPanel";
-import { RankingPanel } from "./components/RankingPanel";
+
+
+
 import {
   installButtonRippleSystem,
   installCraftSpotlightTracker,
@@ -43,8 +43,8 @@ import {
   resolveInitialBunkerLocale,
   type BunkerLocale,
 } from "./i18n";
-import { renderBunkerPosterDataUrl } from "./posterExport";
-import { BunkerSoundEngine } from "./sound";
+
+import { BunkerSoundEngine, vibrate } from "./sound";
 import type {
   BunkerAppData,
   BunkerEventKind,
@@ -74,6 +74,13 @@ import {
   type QuestTab,
   type RankTab,
 } from "./utils";
+
+const BuildPanel = lazy(() => import("./components/BuildPanel").then((m) => ({ default: m.BuildPanel })));
+const CodexPanel = lazy(() => import("./components/CodexPanel").then((m) => ({ default: m.CodexPanel })));
+const CrewPanel = lazy(() => import("./components/CrewPanel").then((m) => ({ default: m.CrewPanel })));
+const GachaPanel = lazy(() => import("./components/GachaPanel").then((m) => ({ default: m.GachaPanel })));
+const QuestsPanel = lazy(() => import("./components/QuestsPanel").then((m) => ({ default: m.QuestsPanel })));
+const RankingPanel = lazy(() => import("./components/RankingPanel").then((m) => ({ default: m.RankingPanel })));
 
 export { BunkerErrorBoundary };
 export type { BunkerNativeHostProps };
@@ -130,7 +137,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const [inspectorPulse, setInspectorPulse] = useState(false);
   const [justEvolvedTier, setJustEvolvedTier] = useState(false);
 
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(() => sound.isMuted());
   const [lastFlashKey, setLastFlashKey] = useState("");
   const [gachaSpinning, setGachaSpinning] = useState(false);
   const [gachaRollGen, setGachaRollGen] = useState(0);
@@ -161,6 +168,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     busyAction,
     tutorialStep,
     welcomeVisible,
+    drillSnapshot,
     nativeHost,
     locale,
     i18n,
@@ -176,6 +184,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     busyAction,
     tutorialStep,
     welcomeVisible,
+    drillSnapshot,
     nativeHost,
     locale,
     i18n,
@@ -342,6 +351,10 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
   const openPanel = useCallback(
     (panel: ActivePanel) => {
+      if (stateRef.current.drillSnapshot?.active) {
+        showToast(stateRef.current.i18n.t("压测抢修中，先完成本局再打开面板", "Drill in progress — finish it before opening panels"));
+        return;
+      }
       const t = timersRef.current;
       if (t.modalClose) {
         window.clearTimeout(t.modalClose);
@@ -363,7 +376,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       setModalClosing(false);
       setActivePanel(panel);
     },
-    [],
+    [showToast],
   );
 
   const closePanel = useCallback(() => {
@@ -447,15 +460,14 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       const p = targetPeriod ?? stateRef.current.period;
       setLoadError("");
       try {
-        const nextRanking = await gateway.fetchRanking(p);
-        let wkTokens = stateRef.current.weeklyStationTokens;
-        if (p === "week") {
-          wkTokens = nextRanking.totalTokens;
-        } else if (wkTokens <= 0) {
-          const wkRank = await gateway.fetchRanking("week");
-          wkTokens = wkRank.totalTokens;
-        }
-        const bunkerData = await gateway.fetchBunker(wkTokens);
+        const cachedWk = stateRef.current.weeklyStationTokens;
+        const [nextRanking, bunkerData] = await Promise.all([
+          gateway.fetchRanking(p),
+          gateway.fetchBunker(cachedWk),
+        ]);
+        let wkTokens = cachedWk;
+        if (p === "week") wkTokens = nextRanking.totalTokens;
+        else if (wkTokens <= 0) wkTokens = (await gateway.fetchRanking("week")).totalTokens;
         setWeeklyStationTokens(wkTokens);
         setRanking(nextRanking);
         setAppData(bunkerData);
@@ -721,17 +733,19 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   // Generate high-res PNG poster whenever Codex -> Poster tab is active
   useEffect(() => {
     if (activePanel !== "codex" || codexTab !== "poster" || !appData || !canvasRef.current) return;
-    const url = renderBunkerPosterDataUrl(
-      canvasRef.current.getCanvasElement(),
-      appData,
-      overclock,
-      fmtTokens(ranking?.totalTokens ?? 0),
-      brand,
-      capabilities.siteName,
-      locale,
-    );
-    setPosterDataUrl(url);
+    let alive = true;
+    const canvasEl = canvasRef.current.getCanvasElement();
+    void import("./posterExport").then((m) => {
+      if (!alive) return;
+      setPosterDataUrl(m.renderBunkerPosterDataUrl(canvasEl, appData, overclock, fmtTokens(ranking?.totalTokens ?? 0), brand, capabilities.siteName, locale));
+    });
+    return () => { alive = false; };
   }, [activePanel, appData, brand, capabilities.siteName, codexTab, locale, overclock, ranking?.totalTokens]);
+
+  // Pause canvas rendering while a modal panel covers it (saves GPU/battery on mobile)
+  useEffect(() => {
+    canvasRef.current?.setPaused(activePanel !== "none" || welcomeVisible);
+  }, [activePanel, welcomeVisible]);
 
   // Reset modal scroll position when switching tabs/panels
   useEffect(() => {
@@ -773,7 +787,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             welcomeSeen = true;
           }
           const b = initialData.bunker;
-          if (!welcomeSeen && (b.pendingCollect >= 15 || b.expeditions.readyCount > 0)) {
+          if (!welcomeSeen && (b.pendingCollect >= 15 || b.expeditions.readyCount > 0 || getQuestClaimCounts(initialData).total > 0)) {
             welcomeTimer = window.setTimeout(() => {
               if (!cancelled && stateRef.current.activePanel === "none" && stateRef.current.tutorialStep < 0) {
                 openWelcomeReport();
@@ -808,9 +822,12 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         stateRef.current.crewTab === "expeditions" &&
         cur.bunker.expeditions.active.length > 0
       ) {
-        void gateway.fetchBunker().then((d) => {
-          if (!cancelled) setAppData(d);
-        });
+        const anyReady = cur.bunker.expeditions.active.some((a) => a.ready);
+        if (anyReady || Math.floor(Date.now() / 1000) % 5 === 0) {
+          void gateway.fetchBunker().then((d) => {
+            if (!cancelled) setAppData(d);
+          });
+        }
       }
     }, 1000);
 
@@ -1435,11 +1452,20 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const panelHeader = activePanel !== "none" ? PANEL_META[activePanel] : null;
   const panelHeaderTitle = panelHeader ? (i18n.isEn ? panelHeader.titleEn : panelHeader.titleZh) : i18n.t("地堡蓝图", "Blueprints");
 
+  const hideNextGoal =
+    activePanel !== "none" ||
+    Boolean(visitingNeighbor) ||
+    Boolean(drillSnapshot?.active) ||
+    tutorialStep >= 0 ||
+    welcomeVisible ||
+    selectedFloor !== null;
+
   return (
     <BunkerI18nProvider locale={locale}>
+      <BunkerAssetProvider resolveAssetUrl={resolveAssetUrl}>
       <div
         ref={viewportRef}
-        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}`}
+        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}${activePanel !== "none" || welcomeVisible ? " has-modal" : ""}`}
         data-bunker-theme={nativeHost.theme ?? "dark"}
         data-bunker-locale={locale}
       >
@@ -1458,6 +1484,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         isEmbedded={isEmbedded}
         nativeEmbedded={Boolean(nativeHost.nativeEmbedded)}
         tutorialStep={tutorialStep}
+        hideNextGoal={hideNextGoal}
         onOpenPanel={(panel) => {
           sound.playClick();
           openPanel(panel);
@@ -1585,7 +1612,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           if (e.target === e.currentTarget) closePanel();
         }}
       >
-        <div className="brass-panel craft-surface brass-modal" role="dialog" aria-modal="true">
+        <div className="brass-panel craft-surface brass-modal" role="dialog" aria-modal="true" aria-label={panelHeaderTitle}>
           <div className="modal-header">
             <h2 data-modal-title>
               {panelHeader ? (
@@ -1603,7 +1630,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
               <BunkerIcon name="close" size={14} />
             </button>
           </div>
-          <div ref={modalBodyRef} className="modal-body" data-modal-body>
+          <div ref={modalBodyRef} className={`modal-body${busyAction ? " is-busy" : ""}`} data-modal-body>
+            <Suspense fallback={<div className="row-meta" style={{ padding: 24, textAlign: "center" }}>{i18n.t("载入中…", "Loading…")}</div>}>
             {appData && activePanel === "build" && (
               <BuildPanel
                 data={appData}
@@ -1914,6 +1942,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                   if (gachaSpinning) return;
                   setGachaSpinning(true);
                   sound.playUpgrade();
+                  vibrate(count >= 10 ? [15, 40, 15] : 15);
                   void gateway.rollGacha(count).then((res) => {
                     window.setTimeout(() => {
                       setGachaSpinning(false);
@@ -1939,7 +1968,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                         showToast(res.message);
                       }
                     }, 420);
-                  });
+                  }).catch(() => { setGachaSpinning(false); showToast(i18n.t("网络异常，扭蛋未生效，请重试", "Network error — roll not applied, retry")); });
                 }}
               />
             )}
@@ -2126,7 +2155,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                         spawnFloatingDelta(
                           viewportRef.current,
                           origin,
-                          stateRef.current.i18n.t("永久产速 +2%", "+2% Permanent Yield"),
+                          stateRef.current.i18n.t("永久产速 +1%", "+1% Permanent Yield"),
                           "ok",
                         );
                         spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 7, "ok");
@@ -2184,6 +2213,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                 }}
               />
             )}
+            </Suspense>
           </div>
         </div>
       </div>
@@ -2204,6 +2234,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
       <ToastBanner toast={toast} />
       </div>
+      </BunkerAssetProvider>
     </BunkerI18nProvider>
   );
 }

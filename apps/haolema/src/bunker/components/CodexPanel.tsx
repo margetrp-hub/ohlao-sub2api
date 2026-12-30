@@ -3,7 +3,7 @@ import { OVERCLOCK_TIERS } from "../catalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, ChipSetId, OverclockState } from "../types";
 import { chipRankForItem, fmtTokens, type CodexTab } from "../utils";
-import { BunkerIcon } from "./BunkerIcon";
+import { BunkerIcon, ItemArt } from "./BunkerIcon";
 import { KineticRing, MilestoneRail, SpringSegmentedControl, YieldWaterfall } from "./KineticWidgets";
 
 export function CodexPanel({
@@ -94,7 +94,7 @@ export function CodexPanel({
       { id: "infra", label: t("船员科技", "Crew & Tech"), value: Math.round(infraBonus), formattedValue: `+${Math.round(infraBonus)}`, detail: t("小马派驻、楼层芯片、科技与奇观增幅", "Crew, floor chips, tech & wonder bonuses"), color: "#57d68d" },
       { id: "codex", label: t("图鉴星核", "Codex & Cores"), value: Math.round(codexShare), formattedValue: `+${Math.round(codexShare)}`, detail: isEn ? `Permanent Codex +${b.codex.permanentBonusPct}% & Star Cores` : `永久图鉴 +${b.codex.permanentBonusPct}% 与星核加成`, color: "#c792ff" },
       { id: "oc", label: t("Token超频", "Overclock"), value: Math.round(ocBonusDelta), formattedValue: `+${Math.round(ocBonusDelta)}`, detail: isEn ? `${overclock.totalMultiplier}x live API Token multiplier` : `${overclock.totalMultiplier}x 纯正向算力倍增`, color: "#5ce6ff" },
-      { id: "final", label: t("最终时产", "Final /h"), value: finalHourly, formattedValue: `+${finalHourly}/${t("时", "h")}`, detail: t("全堡每小时实时产出积分", "Total live bunker yield per hour"), isTotal: true, color: "#f5ce7d" },
+      { id: "final", label: t("最终时产", "Final /h"), value: finalHourly, formattedValue: `+${finalHourly}/${t("时", "h")}`, detail: t("全堡每小时实时产出积分", "Total live bunker yield per hour"), isTotal: true, color: "#e0a334" },
     ],
     [baseFloorYield, infraBonus, codexShare, b.codex.permanentBonusPct, ocBonusDelta, overclock.totalMultiplier, finalHourly, t, isEn],
   );
@@ -163,8 +163,8 @@ export function CodexPanel({
                       ? `Ready Crates ×${ad.claimableCrates} (Est. +${ad.claimableCrates * ad.pointsPerCrate} pts)`
                       : `待拆补给箱 ×${ad.claimableCrates}（预计 +${ad.claimableCrates * ad.pointsPerCrate} 积分）`
                     : isEn
-                      ? `Next crate ${ad.nextCratePct}% (1 crate per ${fmtTokens(ad.tokensPerCrate)} Tokens)`
-                      : `距下一箱还差 ${ad.nextCratePct}%（每消耗 ${fmtTokens(ad.tokensPerCrate)} Token 得 1 箱）`}
+                      ? `Crate charge ${ad.nextCratePct}% (1 crate per ${fmtTokens(ad.tokensPerCrate)} Tokens)`
+                      : `当前充能 ${ad.nextCratePct}%（每消耗 ${fmtTokens(ad.tokensPerCrate)} Token 得 1 箱）`}
                 </strong>
                 <span className="row-meta">
                   {isEn
@@ -336,6 +336,7 @@ export function CodexPanel({
                 >
                   <div>
                     <div className="row-title">
+                      <ItemArt rel={`bunker-aaa/items/chip-${ch.id}.webp`} dim={!ch.owned} />
                       <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
                       <span>{cht.name}</span>
                       <span className="row-lv-tag">
@@ -362,7 +363,7 @@ export function CodexPanel({
                       </button>
                     )}
                     {!ch.owned ? (
-                      <span className="row-lv-tag">{t("扭蛋", "Gacha")}</span>
+                      <span className="row-locked-pill">{t("扭蛋获取", "Gacha")}</span>
                     ) : ch.upgradeCost !== null ? (
                       <button
                         type="button"
