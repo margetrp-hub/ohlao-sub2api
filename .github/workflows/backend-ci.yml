@@ -77,6 +77,10 @@ jobs:
           node-version: '24'
           cache: 'pnpm'
           cache-dependency-path: frontend-react/pnpm-lock.yaml
+      - name: Install embedded app dependencies for React direct imports
+        run: |
+          npm --prefix apps/studio ci
+          npm --prefix apps/haolema ci
       - name: Install React frontend dependencies
         working-directory: frontend-react
         run: pnpm install --frozen-lockfile
