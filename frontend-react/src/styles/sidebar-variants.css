@@ -345,9 +345,9 @@
   left: 52%;
   top: 46%;
   pointer-events: none;
-  will-change: transform, opacity;
-  transform: translate3d(-50%, -50%, 0) scale(3);
+  transform: translate3d(-50%, -50%, 0);
   opacity: 0;
+  visibility: hidden;
 }
 /* 256x256 GPU TextureLayer (<canvas>): 256 KB single GPU texture scaled cleanly via
    hardware bilinear filtering — zero SkPicture tile rasterization, zero scale hitch,

@@ -300,7 +300,6 @@ function PearlWorkspaceShellChrome({
     return { label: isZh ? '普通会员' : 'Member', code: 'V1', tone: 'v1', icon: Award }
   }, [isAdmin, isZh, membershipQuery.data])
 
-  const design = useAppearanceStore((s) => s.design)
   const palette = useAppearanceStore((s) => s.palette)
   const pack = useAppearanceStore((s) => s.pack)
   const mode = useAppearanceStore((s) => s.mode)
@@ -378,9 +377,7 @@ function PearlWorkspaceShellChrome({
   // rasterization, zero scale re-raster hitches, zero main-thread draw on route switch.
   useEffect(() => {
     if (ambientBreath !== 'soft') return
-    if (design === 'ios' || palette === 'liquid-glass') return
     if (typeof window === 'undefined' || import.meta.env.VITEST) return
-    if (window.innerWidth < 1024) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     let raf = 0
     let anim: Animation | undefined
@@ -446,6 +443,7 @@ function PearlWorkspaceShellChrome({
         const endScale = Math.max(4.6, (maxDim * 1.95) / 256)
         const startScale = endScale * 0.28
         const span = endScale - startScale
+        el.style.visibility = 'visible'
         anim = el.animate(
           [
             { transform: `translate3d(-50%, -50%, 0) scale(${startScale.toFixed(3)})`, opacity: 0 },
@@ -469,17 +467,23 @@ function PearlWorkspaceShellChrome({
           {
             duration: 1850,
             easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-            fill: 'forwards',
+            fill: 'none',
           },
         )
+        const hideAfter = () => {
+          el.style.visibility = 'hidden'
+        }
+        anim.onfinish = hideAfter
+        anim.oncancel = hideAfter
       })
     }, 160)
     return () => {
       window.clearTimeout(timer)
       cancelAnimationFrame(raf)
       anim?.cancel()
+      if (ambientVeilRef.current) ambientVeilRef.current.style.visibility = 'hidden'
     }
-  }, [location.pathname, design, pack, palette, mode, sidebarVariant, ambientBreath])
+  }, [location.pathname, pack, palette, mode, sidebarVariant, ambientBreath])
 
   const goToPath = useCallback(
     (path: string) => {

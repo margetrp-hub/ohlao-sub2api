@@ -184,6 +184,35 @@ export function usePearlCraftEffects(rootRef: RefObject<HTMLElement | null>) {
       : () => {}
     const stopScrollPause = observeScrollPause()
 
+    // Also catch internal scroll containers (.pearl-main / sidebar) AND mobile touch-drag
+    // so scroll-pause fires immediately on mobile finger drag and desktop inner scroll.
+    let innerScrollTimer: number | null = null
+    const markScrolling = (holdMs = 160) => {
+      document.documentElement.setAttribute('data-ui-scrolling', 'true')
+      if (innerScrollTimer !== null) window.clearTimeout(innerScrollTimer)
+      innerScrollTimer = window.setTimeout(() => {
+        innerScrollTimer = null
+        document.documentElement.removeAttribute('data-ui-scrolling')
+      }, holdMs)
+    }
+    const onInnerScroll = () => markScrolling(160)
+    const onTouchMove = () => markScrolling(220)
+    root.addEventListener('scroll', onInnerScroll, { passive: true, capture: true })
+    if (!supportsFineHover) {
+      root.addEventListener('touchmove', onTouchMove, { passive: true })
+    }
+
+    // Pause CSS animations automatically when tab is hidden -> 0% background GPU
+    const syncVisibilityPause = () => {
+      if (document.visibilityState === 'hidden') {
+        document.documentElement.setAttribute('data-pearl-motion-paused', 'true')
+      } else {
+        document.documentElement.removeAttribute('data-pearl-motion-paused')
+      }
+    }
+    syncVisibilityPause()
+    document.addEventListener('visibilitychange', syncVisibilityPause)
+
     return () => {
       if (scanFrame) cancelAnimationFrame(scanFrame)
       pendingAddedNodes.clear()
@@ -192,7 +221,14 @@ export function usePearlCraftEffects(rootRef: RefObject<HTMLElement | null>) {
       attachedSegments.clear()
       if (supportsFineHover) {
         root.removeEventListener('pointermove', ensureOpticalSurface)
+      } else {
+        root.removeEventListener('touchmove', onTouchMove)
       }
+      root.removeEventListener('scroll', onInnerScroll, true)
+      if (innerScrollTimer !== null) window.clearTimeout(innerScrollTimer)
+      document.documentElement.removeAttribute('data-ui-scrolling')
+      document.removeEventListener('visibilitychange', syncVisibilityPause)
+      document.documentElement.removeAttribute('data-pearl-motion-paused')
       stopSpotlight()
       stopScrollPause()
     }

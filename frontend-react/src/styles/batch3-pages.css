@@ -581,7 +581,8 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   box-sizing: border-box;
 }
 
-/* 7. Mobile frosted-lens bottom dock obeys --ios-blur / --ui-glass-blur tokens */
+/* 7. Mobile frosted-lens bottom dock obeys --ios-blur / --ui-glass-blur tokens
+   (inner .ui-bn-lens omits redundant nested backdrop-filter to avoid recursive mobile GPU passes) */
 .ui-bottom-nav[data-variant='frosted-lens'] {
   -webkit-backdrop-filter: blur(var(--ios-blur, var(--ui-glass-blur, 14px))) saturate(var(--ios-sat, 1.5)) brightness(var(--ios-bri, 1.03));
   backdrop-filter: blur(var(--ios-blur, var(--ui-glass-blur, 14px))) saturate(var(--ios-sat, 1.5)) brightness(var(--ios-bri, 1.03));
@@ -591,8 +592,8 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
     transform 340ms cubic-bezier(0.22, 1.12, 0.36, 1),
     width 320ms cubic-bezier(0.22, 1.12, 0.36, 1),
     left 320ms cubic-bezier(0.22, 1.12, 0.36, 1);
-  -webkit-backdrop-filter: blur(var(--ios-blur, var(--ui-glass-blur, 12px))) saturate(var(--ios-sat, 1.6)) brightness(var(--ios-bri, 1.04));
-  backdrop-filter: blur(var(--ios-blur, var(--ui-glass-blur, 12px))) saturate(var(--ios-sat, 1.6)) brightness(var(--ios-bri, 1.04));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* 9. CraftUI PearlSelect themed portal dropdown */

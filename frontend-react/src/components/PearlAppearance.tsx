@@ -51,10 +51,10 @@ const LIQUID_BACKDROP_OPTIONS: ReadonlyArray<{
   kindZh: string
   kindEn: string
 }> = [
-  { value: 'fluid', zh: '大尺度流体', shortZh: '流体', en: 'Fluid', kindZh: '弥散渐变', kindEn: 'Mesh' },
-  { value: 'obsidian', zh: '深色光影', shortZh: '光影', en: 'Shadow', kindZh: '暗调纹理', kindEn: 'Dark' },
-  { value: 'pastel', zh: '低饱和粉彩', shortZh: '粉彩', en: 'Pastel', kindZh: '柔和粉彩', kindEn: 'Soft' },
-  { value: 'nature', zh: '自然风光', shortZh: '自然', en: 'Nature', kindZh: '摄影大图', kindEn: 'Photo' },
+  { value: 'fluid', zh: '大尺度流体', shortZh: '流体', en: 'Fluid', kindZh: '流动渐变', kindEn: 'Flow' },
+  { value: 'obsidian', zh: '深色光影', shortZh: '光影', en: 'Shadow', kindZh: '光影流动', kindEn: 'Drift' },
+  { value: 'pastel', zh: '低饱和粉彩', shortZh: '粉彩', en: 'Pastel', kindZh: '柔光流动', kindEn: 'Flow' },
+  { value: 'nature', zh: '自然风光', shortZh: '自然', en: 'Nature', kindZh: '缓移摄影', kindEn: 'Pan' },
 ]
 
 const BUNDLE_EN_LABELS: Record<string, string> = {
