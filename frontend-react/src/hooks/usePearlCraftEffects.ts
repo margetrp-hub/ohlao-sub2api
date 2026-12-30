@@ -164,6 +164,11 @@ export function usePearlCraftEffects(rootRef: RefObject<HTMLElement | null>) {
       typeof MutationObserver === 'function' ? new MutationObserver(scanSegments) : null
     observer?.observe(root, { childList: true, subtree: true })
 
+    const supportsFineHover =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(hover: hover) and (pointer: fine)').matches
+        : true
+
     const ensureOpticalSurface = (event: Event) => {
       const target = event.target as Element | null
       const card = target?.closest?.(SPOTLIGHT_SELECTOR) as HTMLElement | null
@@ -171,8 +176,12 @@ export function usePearlCraftEffects(rootRef: RefObject<HTMLElement | null>) {
         card.setAttribute('data-ui-spotlight', 'soft')
       }
     }
-    root.addEventListener('pointermove', ensureOpticalSurface, { passive: true })
-    const stopSpotlight = mountOpticalPointerGlow({ selector: SPOTLIGHT_SELECTOR, target: root })
+    if (supportsFineHover) {
+      root.addEventListener('pointermove', ensureOpticalSurface, { passive: true })
+    }
+    const stopSpotlight = supportsFineHover
+      ? mountOpticalPointerGlow({ selector: SPOTLIGHT_SELECTOR, target: root })
+      : () => {}
     const stopScrollPause = observeScrollPause()
 
     return () => {
@@ -181,7 +190,9 @@ export function usePearlCraftEffects(rootRef: RefObject<HTMLElement | null>) {
       observer?.disconnect()
       for (const stop of attachedSegments.values()) stop()
       attachedSegments.clear()
-      root.removeEventListener('pointermove', ensureOpticalSurface)
+      if (supportsFineHover) {
+        root.removeEventListener('pointermove', ensureOpticalSurface)
+      }
       stopSpotlight()
       stopScrollPause()
     }

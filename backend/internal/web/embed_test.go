@@ -547,7 +547,11 @@ func TestFrontendServerNonceConditionalRequests(t *testing.T) {
 			switch condition {
 			case "legacy-etag":
 				// Existing browsers may still send the template ETag issued before this fix.
-				req.Header.Set("If-None-Match", server.cache.Get().ETag)
+				if cached := server.reactCache.Get(); cached != nil {
+					req.Header.Set("If-None-Match", cached.ETag)
+				} else if cached := server.cache.Get(); cached != nil {
+					req.Header.Set("If-None-Match", cached.ETag)
+				}
 			case "wildcard":
 				req.Header.Set("If-None-Match", "*")
 			case "modified-since":

@@ -77,8 +77,7 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
-// The public homepage has its own entry. Auth pages can still discover their
-// exact route, locale and CSS from the HTML instead of waiting for three imports.
+// Preload the Admin workspace shell & locale chunks right from HTML.
 function preloadAuthEntry(): Plugin {
   return {
     name: 'preload-auth-entry',
@@ -88,13 +87,14 @@ function preloadAuthEntry(): Plugin {
       handler(html, { bundle }) {
         const chunks = Object.values(bundle!).filter(asset => asset.type === 'chunk')
         const collect = (suffix: string) => {
-          const entry = chunks.find(chunk => Object.keys(chunk.modules).some(id => id.replace(/\\/g, '/').endsWith(suffix)))!
+          const entry = chunks.find(chunk => Object.keys(chunk.modules).some(id => id.replace(/\\/g, '/').endsWith(suffix)))
+          if (!entry) return []
           const files = new Set<string>()
           const visit = (name: string) => {
             if (files.has(name)) return
             files.add(name)
             const chunk = bundle![name]
-            if (chunk.type === 'chunk') {
+            if (chunk?.type === 'chunk') {
               chunk.imports.forEach(visit)
               const css = (chunk as typeof chunk & { viteMetadata: { importedCss: Set<string> } }).viteMetadata.importedCss
               css.forEach(file => files.add(file))
@@ -103,32 +103,14 @@ function preloadAuthEntry(): Plugin {
           visit(entry.fileName)
           return Array.from(files).map(file => '/'+file)
         }
-        const authRoutes = Object.fromEntries(['Login', 'Register', 'ForgotPassword', 'ResetPassword'].map(name => [
-          '/'+name.replace(/[A-Z]/g, (letter, index) => (index ? '-' : '')+letter.toLowerCase()),
-          [...collect('/src/ui/pearl/components/header/PearlAuthLayout.vue'), ...collect('/src/views/auth/'+name+'View.vue')]
-        ]))
-        const publicRoutes: Record<string, string[]> = {
-          '/': collect('/src/views/HomeView.vue'),
-          '/home': collect('/src/views/HomeView.vue'),
-          '/docs': collect('/src/ui/public/PublicDocs.vue'),
-          '/catalog': collect('/src/views/ModelPlazaView.vue'),
-          '/model-plaza': collect('/src/views/ModelPlazaView.vue'),
-          '/image': collect('/src/ui/public/PublicImagePage.vue'),
-          '/video': collect('/src/ui/public/PublicVideoPage.vue'),
-          '/monitor': collect('/src/views/user/ChannelStatusView.vue'),
-          '/key-usage': collect('/src/views/KeyUsageView.vue'),
-        }
-        const routes = { ...authRoutes, ...publicRoutes }
         const assets = {
           main: collect('/src/main.ts'),
           workspace: collect('/src/components/layout/PearlWorkspaceShell.vue'),
-          routes,
           en: collect('/src/i18n/locales/en/common.ts'),
           zh: collect('/src/i18n/locales/zh/common.ts')
         }
         return html.replace('</head>', `<script nonce="__CSP_NONCE_VALUE__">
-{const assets=${JSON.stringify(assets)};const path=location.pathname.replace(/\\/+$/,'')||'/';const route=assets.routes[path];
-const list=route?(()=>{const saved=localStorage.getItem('sub2api_locale');const locale=saved==='zh'||saved==='en'?saved:navigator.language.toLowerCase().startsWith('zh')?'zh':'en';return [...assets.main,...route,...assets[locale]]})():[...assets.main,...assets.workspace];
+{const assets=${JSON.stringify(assets)};const saved=localStorage.getItem('sub2api_locale');const locale=saved==='zh'||saved==='en'?saved:navigator.language.toLowerCase().startsWith('zh')?'zh':'en';const list=[...assets.main,...assets.workspace,...assets[locale]];
 for(const href of new Set(list)){const link=document.createElement('link');link.href=href;link.rel=href.endsWith('.css')?'stylesheet':'modulepreload';link.crossOrigin='';document.head.append(link)}}
 </script></head>`)
       }

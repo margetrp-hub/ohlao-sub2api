@@ -1776,11 +1776,22 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   .usage-table thead,
   .order-table thead {
     position: absolute;
+    left: 0;
+    top: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    pointer-events: none;
+  }
+  .b3-table thead tr,
+  .usage-table thead tr,
+  .order-table thead tr {
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
 
   .b3-table tbody tr,

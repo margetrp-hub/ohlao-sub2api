@@ -1,13 +1,12 @@
 /**
- * PlaneLink — dual-plane aware anchor/SPA link.
- * Uses React Router <Link> when destination is on the React plane (preserving
- * ?__plane=react in preview mode), and native <a> full-page navigation when
- * crossing back to Vue 3 (e.g. /admin/* or unmigrated routes).
+ * PlaneLink — boundary-aware SPA link.
+ * All C-side routes navigate inside React Router <Link>; only external URLs
+ * and reserved non-React paths (/admin/*, /setup*, static /game/* & /studio/*)
+ * use native <a href> full-page navigation.
  */
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
-import { isReactPreviewSearch, isTargetOnReactPlane, withPreviewQuery } from './plane'
-import { useAppStore } from '@/stores/app'
+import { Link } from 'react-router'
+import { isTargetOnReactPlane } from './plane'
 
 export interface PlaneLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   to: string
@@ -15,11 +14,6 @@ export interface PlaneLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElem
 }
 
 export function PlaneLink({ to, children, ...rest }: PlaneLinkProps) {
-  const location = useLocation()
-  const enabledRoutes = useAppStore((s) => s.frontendReactRoutes)
-  const previewActive = isReactPreviewSearch(location.search)
-  const devStandalone = Boolean(import.meta.env.DEV && !import.meta.env.VITEST)
-
   if (!to.startsWith('/') || to.startsWith('//')) {
     return (
       <a href={to} {...rest}>
@@ -28,10 +22,9 @@ export function PlaneLink({ to, children, ...rest }: PlaneLinkProps) {
     )
   }
 
-  if (isTargetOnReactPlane(to, enabledRoutes, previewActive || devStandalone)) {
-    const dest = previewActive ? withPreviewQuery(to, true) : to
+  if (isTargetOnReactPlane(to)) {
     return (
-      <Link to={dest} {...rest}>
+      <Link to={to} {...rest}>
         {children}
       </Link>
     )

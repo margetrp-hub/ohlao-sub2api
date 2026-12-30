@@ -69,10 +69,13 @@ html[data-ui-theme='pearl'] {
   --ui-warning: var(--warning);
   --ui-danger: var(--danger);
 }
+html[data-ui-theme='pearl'] {
+  overflow-x: clip;
+}
 html[data-ui-theme='pearl'].dark { --glass-highlight: #ffffff12; }
-html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text); }
+html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text); overflow-x: clip; }
 .pearl-shell, .pearl-ui { color: var(--text); font-family: var(--font-sans); font-size: 13px; line-height: 1.55; font-variant-numeric: tabular-nums; }
-.pearl-shell { display: grid; grid-template-columns: 218px minmax(0, 1fr); min-height: 100dvh; }
+.pearl-shell { display: grid; grid-template-columns: 218px minmax(0, 1fr); min-height: 100dvh; overflow-x: clip; }
 .pearl-shell *, .pearl-ui * { box-sizing: border-box; }
 .pearl-shell .lucide, .pearl-ui .lucide { stroke-width: 1.65; flex-shrink: 0; }
 .pearl-shell :is(button, a, summary, [role='tab'], [role='button']), .pearl-ui :is(button, a, summary, [role='tab'], [role='button']) { touch-action: manipulation; }

@@ -435,7 +435,7 @@ export interface SystemSettings {
   password_reset_enabled: boolean;
   frontend_url: string;
   frontend_url_allowlist: string[];
-  frontend_react_routes: string[];
+  frontend_react_routes?: string[];
   invitation_code_enabled: boolean;
   totp_enabled: boolean; // TOTP 双因素认证
   totp_encryption_key_configured: boolean; // TOTP 加密密钥是否已配置

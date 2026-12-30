@@ -25,7 +25,6 @@ import {
 } from 'lucide-react'
 import { PublicSiteLayout } from '@/app/PublicSiteLayout'
 import { PlaneLink } from '@/app/PlaneLink'
-import { isReactPreviewSearch, withPreviewQuery } from '@/app/plane'
 import { PublicCopy } from '@/components/PublicCopy'
 import { DocCodeBlock } from '@/components/DocCodeBlock'
 import { ModelIcon } from '@/components/ModelIcon'
@@ -177,9 +176,7 @@ export function DocsPage() {
     if (!location.hash || !page) return
     const moved = MOVED_SECTIONS[requested + location.hash]
     if (moved) {
-      const preview = isReactPreviewSearch(location.search)
-      const dest = withPreviewQuery(`/docs/${moved[0]}${moved[1]}`, preview)
-      void navigate(dest, { replace: true })
+      void navigate(`/docs/${moved[0]}${moved[1]}`, { replace: true })
       return
     }
     const id = location.hash.slice(1)
@@ -250,8 +247,7 @@ export function DocsPage() {
   // Upgrade legacy /docs?page=<slug> to /docs/<slug>
   const legacySlug = searchParams.get('page')?.trim()
   if (!slug && legacySlug && catalog.byId.has(legacySlug)) {
-    const preview = isReactPreviewSearch(location.search)
-    return <Navigate to={withPreviewQuery(`/docs/${legacySlug}`, preview)} replace />
+    return <Navigate to={`/docs/${legacySlug}`} replace />
   }
 
   const index = orderedPages.findIndex((p) => p.id === page?.id)
@@ -341,8 +337,7 @@ export function DocsPage() {
           aria-label={isZh ? '选择文档' : 'Select doc'}
           value={requested}
           onChange={(e) => {
-            const preview = isReactPreviewSearch(location.search)
-            void navigate(withPreviewQuery(`/docs/${e.target.value}`, preview))
+            void navigate(`/docs/${e.target.value}`)
           }}
         >
           {orderedPages.map((p) => (

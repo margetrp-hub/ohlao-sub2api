@@ -1,11 +1,10 @@
 /**
- * PearlLiquidBackdrop — Full-bleed high-resolution studio backdrop layer for Liquid Glass mode.
+ * PearlLiquidBackdrop — Stationary full-bleed high-resolution studio backdrop
+ * layer for Liquid Glass mode.
  *
- * Follows Apple HIG Materials guidance (never a flat dead solid color):
- * - `fluid`    : Large-scale iridescent fluid silk & diffusion gradient
- * - `obsidian` : Dark architectural chiaroscuro light-and-shadow abstract texture
- * - `pastel`   : Low-saturation Morandi pastel silk with gentle GPU ambient flow
- * - `nature`   : Grand alpine mountain lake landscape photography
+ * Intentionally static (zero continuous GPU animation) so Chromium caches
+ * backdrop-filter glass surfaces at ~0% idle GPU/CPU cost while preserving crisp
+ * edge-to-edge coverage on both desktop and mobile viewports.
  */
 import fluidUrl from '@/assets/wallpapers/fluid.webp'
 import obsidianUrl from '@/assets/wallpapers/obsidian.webp'
@@ -24,17 +23,15 @@ export function PearlLiquidBackdrop({ hidden = false }: { hidden?: boolean }) {
   const design = useAppearanceStore((s) => s.design)
   const palette = useAppearanceStore((s) => s.palette)
   const liquidBackdrop = useAppearanceStore((s) => s.liquidBackdrop)
-  const ambientBreath = useAppearanceStore((s) => s.ambientBreath)
 
   const isLiquid = design === 'ios' || palette === 'liquid-glass'
   if (!isLiquid || hidden) return null
 
   const activeKey: LiquidBackdrop = BACKDROP_SRC[liquidBackdrop] ? liquidBackdrop : 'fluid'
-  const shouldFlow = activeKey === 'pastel' && ambientBreath !== 'off'
 
   return (
     <div
-      className={`pearl-liquid-backdrop${shouldFlow ? ' is-flowing' : ''}`}
+      className="pearl-liquid-backdrop"
       data-backdrop={activeKey}
       aria-hidden="true"
     >

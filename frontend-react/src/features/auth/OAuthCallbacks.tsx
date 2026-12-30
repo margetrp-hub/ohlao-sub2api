@@ -9,6 +9,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
+import { isTargetOnReactPlane } from '@/app/plane'
 import { authDomain, type PendingOAuthResponse } from '@/api/domains/auth'
 import { useAuthStore } from '@/stores/auth'
 import { PearlAuthLayout } from './PearlAuthLayout'
@@ -72,7 +73,11 @@ export function ProviderOAuthCallbackPage({
       authDomain.persistAuthBundle(res)
       await setToken(res.access_token)
       toast.notify({ title: t('auth.loginSuccess'), tone: 'success' })
-      void navigate(dest, { replace: true })
+      if (!isTargetOnReactPlane(dest)) {
+        window.location.assign(dest)
+      } else {
+        void navigate(dest, { replace: true })
+      }
       return
     }
     if (res.auth_result === 'bound') {
@@ -132,7 +137,13 @@ export function ProviderOAuthCallbackPage({
           expires_in: Number(read('expires_in')) || undefined,
         })
         await setToken(token)
-        if (active) void navigate(dest, { replace: true })
+        if (active) {
+          if (!isTargetOnReactPlane(dest)) {
+            window.location.assign(dest)
+          } else {
+            void navigate(dest, { replace: true })
+          }
+        }
         return
       }
 
@@ -229,7 +240,11 @@ export function ProviderOAuthCallbackPage({
     try {
       const res = await authDomain.login2FA({ temp_token: totpTempToken, totp_code: totpCode.trim() })
       await setToken(res.access_token)
-      void navigate(redirectTo, { replace: true })
+      if (!isTargetOnReactPlane(redirectTo)) {
+        window.location.assign(redirectTo)
+      } else {
+        void navigate(redirectTo, { replace: true })
+      }
     } catch (err) {
       setErrorMessage(
         err && typeof err === 'object' && 'message' in err
@@ -444,9 +459,12 @@ export function DingTalkEmailCompletionPage() {
       if (res.access_token) {
         authDomain.persistAuthBundle(res)
         await setToken(res.access_token)
-        void navigate(safeRedirect(res.redirect || searchParams.get('redirect'), '/dashboard'), {
-          replace: true,
-        })
+        const dest = safeRedirect(res.redirect || searchParams.get('redirect'), '/dashboard')
+        if (!isTargetOnReactPlane(dest)) {
+          window.location.assign(dest)
+        } else {
+          void navigate(dest, { replace: true })
+        }
         return
       }
       if (res.step === 'choose_account_action_required' || res.existing_account_bindable) {

@@ -255,6 +255,15 @@ export function PearlHairlineScroll<T extends ElementType = 'div'>({
       }
     }
 
+    let syncRaf = 0
+    const scheduleSync = () => {
+      if (syncRaf) return
+      syncRaf = requestAnimationFrame(() => {
+        syncRaf = 0
+        syncVisual(true)
+      })
+    }
+
     vp.addEventListener('scroll', onScroll, { passive: true })
     vp.addEventListener('wheel', onWheel, { passive: false })
     vp.addEventListener('pointerdown', stopWheelAnim, { passive: true })
@@ -262,7 +271,7 @@ export function PearlHairlineScroll<T extends ElementType = 'div'>({
 
     let ro: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => syncVisual(true))
+      ro = new ResizeObserver(scheduleSync)
       ro.observe(vp)
       if (vp.firstElementChild) ro.observe(vp.firstElementChild)
     }
@@ -270,13 +279,14 @@ export function PearlHairlineScroll<T extends ElementType = 'div'>({
     let mo: MutationObserver | null = null
     if (typeof MutationObserver !== 'undefined') {
       mo = new MutationObserver(() => {
-        syncVisual(true)
+        scheduleSync()
         if (ro && vp.firstElementChild) ro.observe(vp.firstElementChild)
       })
-      mo.observe(vp, { childList: true, subtree: true })
+      mo.observe(vp, { childList: true })
     }
 
     return () => {
+      if (syncRaf) cancelAnimationFrame(syncRaf)
       vp.removeEventListener('scroll', onScroll)
       vp.removeEventListener('wheel', onWheel)
       vp.removeEventListener('pointerdown', stopWheelAnim)
@@ -568,20 +578,28 @@ export function PearlViewportHairline({
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    if (window.matchMedia?.('(max-width: 767px), (pointer: coarse)').matches) return
     const targetEl = targetRef?.current ?? null
+    let syncRaf = 0
+    const scheduleSync = () => {
+      if (syncRaf) return
+      syncRaf = requestAnimationFrame(() => {
+        syncRaf = 0
+        syncViewport(true)
+      })
+    }
     const onScroll = () => {
       syncViewport(false)
       revealTemporarily()
     }
-    const onResize = () => syncViewport(true)
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onResize, { passive: true })
+    window.addEventListener('resize', scheduleSync, { passive: true })
     targetEl?.addEventListener('scroll', onScroll, { passive: true })
     syncViewport(true)
 
     let ro: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => syncViewport(true))
+      ro = new ResizeObserver(scheduleSync)
       ro.observe(document.documentElement)
       if (document.body) ro.observe(document.body)
       const rootEl = document.getElementById('root')
@@ -592,21 +610,12 @@ export function PearlViewportHairline({
       }
     }
 
-    let mo: MutationObserver | null = null
-    if (targetEl && typeof MutationObserver !== 'undefined') {
-      mo = new MutationObserver(() => {
-        syncViewport(true)
-        if (ro && targetEl.firstElementChild) ro.observe(targetEl.firstElementChild)
-      })
-      mo.observe(targetEl, { childList: true, subtree: true })
-    }
-
     return () => {
+      if (syncRaf) cancelAnimationFrame(syncRaf)
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', scheduleSync)
       targetEl?.removeEventListener('scroll', onScroll)
       ro?.disconnect()
-      mo?.disconnect()
       if (thumbSpringRef.current.rafId) {
         cancelAnimationFrame(thumbSpringRef.current.rafId)
         thumbSpringRef.current.rafId = 0

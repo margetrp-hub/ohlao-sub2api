@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Eye, EyeOff, Fingerprint, LockKeyhole, Mail } from 'lucide-react'
 import { UiDialog, useToast } from '@ai-design-system/react/primitives'
 import { PlaneLink } from '@/app/PlaneLink'
+import { isTargetOnReactPlane } from '@/app/plane'
 import { useLocale } from '@/app/useLocale'
 import { authDomain, isTotp2FARequired, type OAuthLoginProvider } from '@/api/domains/auth'
 import { useAppStore } from '@/stores/app'
@@ -97,7 +98,7 @@ export function LoginPage() {
   function finishSignIn() {
     refreshFromStorage()
     toast.notify({ title: t('auth.loginSuccess'), tone: 'success' })
-    if (safeRedirect.startsWith('/admin')) {
+    if (!isTargetOnReactPlane(safeRedirect)) {
       window.location.assign(safeRedirect)
     } else {
       void navigate(safeRedirect, { replace: true })

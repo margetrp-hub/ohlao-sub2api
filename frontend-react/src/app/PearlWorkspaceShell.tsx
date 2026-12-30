@@ -64,7 +64,7 @@ import { PearlLiquidLens } from '@/components/PearlLiquidLens'
 import { setLocale } from '@/i18n'
 import { useLocale } from './useLocale'
 import { PlaneLink } from './PlaneLink'
-import { isReactPreviewSearch, isTargetOnReactPlane, withPreviewQuery } from './plane'
+import { isTargetOnReactPlane } from './plane'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useAppearanceStore } from '@/stores/appearance'
@@ -213,7 +213,6 @@ function PearlWorkspaceShellChrome({
   const publicSettings = useAppStore((s) => s.publicSettings)
   const subscriptionEnabled = useAppStore((s) => s.subscriptionEnabled)
   const paymentEnabled = useAppStore((s) => s.paymentEnabled)
-  const frontendReactRoutes = useAppStore((s) => s.frontendReactRoutes)
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
   const mobileOpen = useAppStore((s) => s.mobileOpen)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
@@ -301,6 +300,7 @@ function PearlWorkspaceShellChrome({
     return { label: isZh ? '普通会员' : 'Member', code: 'V1', tone: 'v1', icon: Award }
   }, [isAdmin, isZh, membershipQuery.data])
 
+  const design = useAppearanceStore((s) => s.design)
   const palette = useAppearanceStore((s) => s.palette)
   const pack = useAppearanceStore((s) => s.pack)
   const mode = useAppearanceStore((s) => s.mode)
@@ -368,8 +368,6 @@ function PearlWorkspaceShellChrome({
     /(Mac|iPhone|iPad|iPod)/i.test(navigator.platform || navigator.userAgent || '')
   const cmdShortcut = isApple ? '⌘K' : 'Ctrl+K'
 
-  const previewActive = isReactPreviewSearch(location.search)
-  const devStandalone = Boolean(import.meta.env.DEV && !import.meta.env.VITEST)
   const shellRef = useRef<HTMLDivElement | null>(null)
   const ambientVeilRef = useRef<HTMLCanvasElement | null>(null)
   const ambientPaintSigRef = useRef<string>('')
@@ -380,7 +378,9 @@ function PearlWorkspaceShellChrome({
   // rasterization, zero scale re-raster hitches, zero main-thread draw on route switch.
   useEffect(() => {
     if (ambientBreath !== 'soft') return
+    if (design === 'ios' || palette === 'liquid-glass') return
     if (typeof window === 'undefined' || import.meta.env.VITEST) return
+    if (window.innerWidth < 1024) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     let raf = 0
     let anim: Animation | undefined
@@ -479,26 +479,18 @@ function PearlWorkspaceShellChrome({
       cancelAnimationFrame(raf)
       anim?.cancel()
     }
-  }, [location.pathname, pack, palette, mode, sidebarVariant, ambientBreath])
+  }, [location.pathname, design, pack, palette, mode, sidebarVariant, ambientBreath])
 
   const goToPath = useCallback(
     (path: string) => {
       setMobileOpen(false)
-      if (
-        path === '/studio' ||
-        path === '/activities/game' ||
-        isTargetOnReactPlane(path, frontendReactRoutes, previewActive || devStandalone)
-      ) {
-        void navigate(
-          previewActive && path !== '/studio' && path !== '/activities/game'
-            ? withPreviewQuery(path, true)
-            : path,
-        )
+      if (isTargetOnReactPlane(path)) {
+        void navigate(path)
       } else {
         window.location.assign(path)
       }
     },
-    [devStandalone, frontendReactRoutes, navigate, previewActive, setMobileOpen],
+    [navigate, setMobileOpen],
   )
 
   useEffect(() => {

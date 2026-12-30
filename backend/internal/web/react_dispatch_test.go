@@ -24,7 +24,7 @@ func (p *stubPublicSettingsProvider) GetPublicSettingsForInjection(ctx context.C
 	return p.payload, nil
 }
 
-func TestFrontendServer_DualPlaneReactRouteDispatch(t *testing.T) {
+func TestFrontendServer_SinglePlaneReactCSideAndVueAdmin(t *testing.T) {
 	mockFS := fstest.MapFS{
 		"index.html": {
 			Data: []byte(`<!doctype html><html><head><title>Sub2API</title></head><body><div id="app">VUE</div></body></html>`),
@@ -40,54 +40,60 @@ func TestFrontendServer_DualPlaneReactRouteDispatch(t *testing.T) {
 	provider := &stubPublicSettingsProvider{
 		payload: map[string]any{
 			"site_name":             "OHLao",
-			"frontend_react_routes": []string{"/model-plaza", "/docs"},
+			"frontend_react_routes": []string{},
 		},
 	}
 
 	srv, err := newFrontendServerFromFS(mockFS, provider)
 	require.NoError(t, err)
 	srv.overrideDir = ""
-
-	activeRoutes := []string{}
 	srv.SetReactRoutesProvider(func(ctx context.Context) []string {
-		return activeRoutes
+		return []string{}
 	})
 
 	router := gin.New()
 	router.Use(srv.Middleware())
 
-	// 1. Default empty routes -> 100% Vue.
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/model-plaza", nil))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`)
-	require.Contains(t, w.Body.String(), `window.__APP_CONFIG__=`)
+	// 1. ALL C-side routes permanently serve React 19 by default without any gray switch config.
+	for _, reactPath := range []string{
+		"/",
+		"/home",
+		"/dashboard",
+		"/keys",
+		"/usage",
+		"/model-plaza",
+		"/docs/quick-start",
+		"/subsite-admin/overview",
+		"/subsite-apply",
+		"/team",
+		"/login",
+		"/purchase",
+		"/keys?__plane=vue",
+	} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, reactPath, nil))
+		require.Equal(t, http.StatusOK, w.Code, reactPath)
+		require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`, reactPath)
+		require.Contains(t, w.Body.String(), `window.__APP_CONFIG__=`, reactPath)
+	}
 
-	// 2. Enable /model-plaza & /docs + InvalidateCache() -> hot switch with zero restart.
-	activeRoutes = []string{"/model-plaza", "/docs"}
-	srv.InvalidateCache()
-
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/model-plaza", nil))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`)
-	require.Contains(t, w.Body.String(), `window.__APP_CONFIG__=`)
-
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs/quick-start", nil))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`)
-
-	// 3. Unmigrated C-side & Admin routes stay on Vue even when React routes are active.
-	for _, vuePath := range []string{"/dashboard", "/admin/settings", "/subsite-admin", "/setup"} {
-		w = httptest.NewRecorder()
+	// 2. Admin & Setup ALWAYS stay on Vue 3 (even if ?__plane=react is passed).
+	for _, vuePath := range []string{
+		"/admin",
+		"/admin/dashboard",
+		"/admin/settings",
+		"/admin/settings?__plane=react",
+		"/setup",
+		"/setup?__plane=react",
+	} {
+		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, vuePath, nil))
 		require.Equal(t, http.StatusOK, w.Code, vuePath)
 		require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`, vuePath)
 	}
 
-	// 4. React fingerprinted asset gets immutable cache; missing React asset returns 404 + no-store.
-	w = httptest.NewRecorder()
+	// 3. React fingerprinted asset gets immutable cache; missing React asset returns 404 + no-store.
+	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/react/assets/index-Ab12Cd34.js", nil))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Equal(t, staticAssetsCacheControl, w.Header().Get("Cache-Control"))
@@ -97,15 +103,6 @@ func TestFrontendServer_DualPlaneReactRouteDispatch(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/react/assets/missing-12345678.js", nil))
 	require.Equal(t, http.StatusNotFound, w.Code)
 	require.Equal(t, missingAssetCacheControl, w.Header().Get("Cache-Control"))
-
-	// 5. One-click rollback to empty [] + InvalidateCache() immediately returns to Vue.
-	activeRoutes = []string{}
-	srv.InvalidateCache()
-
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/model-plaza", nil))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`)
 }
 
 func TestFrontendServer_GracefulVueFallbackWithoutReactBundle(t *testing.T) {
@@ -118,9 +115,6 @@ func TestFrontendServer_GracefulVueFallbackWithoutReactBundle(t *testing.T) {
 	srv, err := newFrontendServerFromFS(mockFS, provider)
 	require.NoError(t, err)
 	srv.overrideDir = ""
-	srv.SetReactRoutesProvider(func(ctx context.Context) []string {
-		return []string{"/model-plaza"}
-	})
 
 	router := gin.New()
 	router.Use(srv.Middleware())
@@ -162,17 +156,13 @@ func TestFrontendServer_ReactIndexHTMLCommentsDoNotSwallowBody(t *testing.T) {
 			}
 			provider := &stubPublicSettingsProvider{
 				payload: map[string]any{
-					"site_name":             "OHLAO AI",
-					"site_logo":             "https://ohlaoai.com/ohlaoo-assets/site-logo.png",
-					"frontend_react_routes": []string{"/docs"},
+					"site_name": "OHLAO AI",
+					"site_logo": "https://ohlaoai.com/ohlaoo-assets/site-logo.png",
 				},
 			}
 			srv, srvErr := newFrontendServerFromFS(mockFS, provider)
 			require.NoError(t, srvErr)
 			srv.overrideDir = ""
-			srv.SetReactRoutesProvider(func(ctx context.Context) []string {
-				return []string{"/docs"}
-			})
 
 			router := gin.New()
 			router.Use(srv.Middleware())
@@ -195,63 +185,6 @@ func TestFrontendServer_ReactIndexHTMLCommentsDoNotSwallowBody(t *testing.T) {
 	}
 }
 
-func TestFrontendServer_ReactPreviewQueryOverride(t *testing.T) {
-	mockFS := fstest.MapFS{
-		"index.html": {
-			Data: []byte(`<!doctype html><html><head><title>Sub2API</title></head><body><div id="app">VUE</div></body></html>`),
-		},
-		"react/index.html": {
-			Data: []byte(`<!doctype html><html><head><title>Sub2API</title></head><body><div id="root">REACT19</div></body></html>`),
-		},
-	}
-
-	provider := &stubPublicSettingsProvider{
-		payload: map[string]any{
-			"site_name":             "OHLao",
-			"frontend_react_routes": []string{},
-		},
-	}
-
-	srv, err := newFrontendServerFromFS(mockFS, provider)
-	require.NoError(t, err)
-	srv.overrideDir = ""
-
-	activeRoutes := []string{}
-	srv.SetReactRoutesProvider(func(ctx context.Context) []string {
-		return activeRoutes
-	})
-
-	router := gin.New()
-	router.Use(srv.Middleware())
-
-	// Preview C-side React routes (including /subsite-admin/*) even when frontend_react_routes is empty.
-	for _, previewPath := range []string{"/docs?__plane=react", "/subsite-admin/overview?__plane=react"} {
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, previewPath, nil))
-		require.Equal(t, http.StatusOK, w.Code, previewPath)
-		require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`, previewPath)
-		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
-		require.Empty(t, w.Header().Get("ETag"))
-	}
-
-	// Blocked Vue Admin/Setup routes must NEVER switch to React even with ?__plane=react.
-	for _, blockedPath := range []string{"/admin/settings?__plane=react", "/setup?__plane=react"} {
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, blockedPath, nil))
-		require.Equal(t, http.StatusOK, w.Code, blockedPath)
-		require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`, blockedPath)
-	}
-
-	// Explicit ?__plane=vue forces Vue even when the route is enabled on React.
-	activeRoutes = []string{"/docs"}
-	srv.InvalidateCache()
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs?__plane=vue", nil))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`)
-	require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
-}
-
 func TestFrontendServer_NativeReactStudioRefreshAndAssetPreservation(t *testing.T) {
 	mockFS := fstest.MapFS{
 		"index.html":                     {Data: []byte(`<!doctype html><html><head><title>Vue</title></head><body><div id="app">VUE</div></body></html>`)},
@@ -265,19 +198,17 @@ func TestFrontendServer_NativeReactStudioRefreshAndAssetPreservation(t *testing.
 	srv.overrideDir = ""
 	studioOpen := true
 	srv.SetEmbeddedAppGates(func(context.Context) bool { return studioOpen }, nil)
-	activeRoutes := []string{"/studio"}
-	srv.SetReactRoutesProvider(func(context.Context) []string { return activeRoutes })
 
 	router := gin.New()
 	router.Use(srv.Middleware())
 
-	// Direct browser refresh on /studio serves React 19 native host (no 307 redirect to /studio/).
+	// Direct browser refresh on /studio serves React 19 native host by default (no 307 redirect to /studio/).
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio", nil))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`)
 
-	// Embedded /studio/* assets and studio.html stay served from dist/studio for native asset base & Vue fallback.
+	// Embedded /studio/* assets and studio.html stay served from dist/studio for native asset base.
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio/studio-assets/model.svg", nil))
 	require.Equal(t, http.StatusOK, w.Code)
@@ -289,13 +220,4 @@ func TestFrontendServer_NativeReactStudioRefreshAndAssetPreservation(t *testing.
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio", nil))
 	require.Equal(t, http.StatusNotFound, w.Code)
 	require.Contains(t, w.Body.String(), "studio_disabled")
-
-	// When /studio is NOT enabled on React routes, legacy 307 -> /studio/ behavior is preserved.
-	studioOpen = true
-	activeRoutes = []string{}
-	srv.InvalidateCache()
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio", nil))
-	require.Equal(t, http.StatusTemporaryRedirect, w.Code)
-	require.Equal(t, "/studio/", w.Header().Get("Location"))
 }

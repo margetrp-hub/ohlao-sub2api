@@ -1,39 +1,43 @@
 import { describe, expect, it } from 'vitest'
-import { isBlockedReactPath, isReactPreviewSearch, isTargetOnReactPlane, withPreviewQuery } from '@/app/plane'
+import { isBlockedReactPath, isTargetOnReactPlane } from '@/app/plane'
 
-describe('React dual-plane navigation helper', () => {
-  it('defaults to implemented React routes in standalone preview when enabledRoutes is null', () => {
-    expect(isTargetOnReactPlane('/model-plaza', null, false)).toBe(true)
-    expect(isTargetOnReactPlane('/docs/quick-start', null, false)).toBe(true)
-    expect(isTargetOnReactPlane('/dashboard', null, false)).toBe(true)
-    expect(isTargetOnReactPlane('/purchase', null, false)).toBe(true)
-    expect(isTargetOnReactPlane('/', null, false)).toBe(true)
-    expect(isTargetOnReactPlane('/home', null, false)).toBe(true)
-    expect(isTargetOnReactPlane('/admin/settings', null, false)).toBe(false)
+describe('React C-side single-plane navigation helper', () => {
+  it('routes all C-side paths inside React 19 SPA by default', () => {
+    for (const path of [
+      '/',
+      '/home',
+      '/model-plaza',
+      '/catalog',
+      '/docs/quick-start',
+      '/dashboard',
+      '/keys',
+      '/usage',
+      '/purchase',
+      '/studio',
+      '/activities/game',
+      '/subsite-admin/overview',
+      '/subsite-apply',
+      '/team',
+      '/login',
+    ]) {
+      expect(isTargetOnReactPlane(path), path).toBe(true)
+    }
   })
 
-  it('strictly follows backend enabledRoutes and permanently blocks Admin/API paths', () => {
-    expect(isTargetOnReactPlane('/model-plaza', ['/docs'], false)).toBe(false)
-    expect(isTargetOnReactPlane('/docs/codex', ['/docs'], false)).toBe(true)
-    expect(isTargetOnReactPlane('/docs-extra', ['/docs'], false)).toBe(false)
-    expect(isTargetOnReactPlane('/', ['/'], false)).toBe(true)
-    expect(isTargetOnReactPlane('/dashboard', ['/'], false)).toBe(false)
-    expect(isTargetOnReactPlane('/admin/settings', ['/admin'], false)).toBe(false)
-    expect(isBlockedReactPath('/subsite-admin/overview')).toBe(false)
-    expect(isTargetOnReactPlane('/subsite-admin/overview', ['/subsite-admin'], false)).toBe(true)
-    expect(isTargetOnReactPlane('/subsite-admin/overview', ['/dashboard'], false)).toBe(false)
-    expect(isBlockedReactPath('/setup')).toBe(true)
-  })
-
-  it('keeps implemented routes on React SPA when ?__plane=react preview mode is active', () => {
-    expect(isReactPreviewSearch('?__plane=react')).toBe(true)
-    expect(isReactPreviewSearch('?__plane=vue')).toBe(false)
-    expect(isTargetOnReactPlane('/model-plaza', [], true)).toBe(true)
-    expect(isTargetOnReactPlane('/docs/codex', [], true)).toBe(true)
-    expect(isTargetOnReactPlane('/dashboard', [], true)).toBe(true)
-    expect(isTargetOnReactPlane('/purchase', [], true)).toBe(true)
-    expect(isTargetOnReactPlane('/admin/settings', [], true)).toBe(false)
-    expect(withPreviewQuery('/docs/codex#gateway', true)).toBe('/docs/codex?__plane=react#gateway')
-    expect(withPreviewQuery('/admin/settings', true)).toBe('/admin/settings')
+  it('keeps Admin, Setup, API, and static sub-app paths on full-page navigation', () => {
+    for (const blocked of [
+      '/admin',
+      '/admin/dashboard',
+      '/admin/settings',
+      '/setup',
+      '/api/v1/settings/public',
+      '/studio/studio.html',
+      '/studio/studio-assets/model.svg',
+      '/game/index.html',
+      '/react/assets/index.js',
+    ]) {
+      expect(isBlockedReactPath(blocked), blocked).toBe(true)
+      expect(isTargetOnReactPlane(blocked), blocked).toBe(false)
+    }
   })
 })

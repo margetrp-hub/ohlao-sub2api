@@ -339,15 +339,6 @@
   position: relative;
   z-index: 1;
 }
-/* Promote desktop .pearl-main and .pearl-sidebar-sticky to cached GPU layers so the
-   z-index:0 256x256 GPU canvas ambient wave composites at locked 60fps (0 dropped frames)
-   while keeping .pearl-header sticky and all document.body portals completely unaffected. */
-@media (min-width: 1024px) {
-  :root[data-ui-theme='pearl'][data-ui-ambient='soft'] .pearl-main,
-  :root[data-ui-theme='pearl'][data-ui-ambient='soft'] .pearl-sidebar-sticky {
-    will-change: transform;
-  }
-}
 
 .pearl-ambient-veil {
   position: absolute;
@@ -507,6 +498,11 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
   cursor: pointer;
   opacity: 0;
   transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .pearl-vp-hs-track {
+    display: none !important;
+  }
 }
 .pearl-vp-hs-track:not([data-overflow='true']) {
   display: none;

@@ -53,7 +53,7 @@ const LIQUID_BACKDROP_OPTIONS: ReadonlyArray<{
 }> = [
   { value: 'fluid', zh: '大尺度流体', shortZh: '流体', en: 'Fluid', kindZh: '弥散渐变', kindEn: 'Mesh' },
   { value: 'obsidian', zh: '深色光影', shortZh: '光影', en: 'Shadow', kindZh: '暗调纹理', kindEn: 'Dark' },
-  { value: 'pastel', zh: '低饱和粉彩', shortZh: '粉彩', en: 'Pastel', kindZh: '柔光流动', kindEn: 'Flow' },
+  { value: 'pastel', zh: '低饱和粉彩', shortZh: '粉彩', en: 'Pastel', kindZh: '柔和粉彩', kindEn: 'Soft' },
   { value: 'nature', zh: '自然风光', shortZh: '自然', en: 'Nature', kindZh: '摄影大图', kindEn: 'Photo' },
 ]
 

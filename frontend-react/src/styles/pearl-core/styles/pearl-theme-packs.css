@@ -48,10 +48,10 @@
   --ios-bri: calc(1.01 + var(--_ios-f) * 0.03);
   --ios-base: #ffffff;
   --ios-gt: clamp(8%, calc((14 + var(--_ios-f) * 32 + var(--_ios-f2) * 34) * 1%), 80%);
-  --ios-content-surface: rgba(248, 251, 255, 0.80);
-  --ios-content-sheen: linear-gradient(158deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 44%, rgba(238, 244, 255, 0.28) 100%);
-  --ios-content-blur: 16px;
-  --ios-content-border: rgba(255, 255, 255, 0.68);
+  --ios-content-surface: rgba(250, 252, 255, 0.90);
+  --ios-content-sheen: linear-gradient(158deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.16) 44%, rgba(238, 244, 255, 0.30) 100%);
+  --ios-content-blur: 0px;
+  --ios-content-border: rgba(255, 255, 255, 0.72);
   --ios-content-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.88),
     0 14px 36px -14px rgba(10, 18, 42, 0.24),
@@ -102,10 +102,10 @@
   --ios-bri: calc(1.02 + var(--_ios-f) * 0.04);
   --ios-base: #0b101c;
   --ios-gt: clamp(22%, calc((30 + var(--_ios-f) * 32 + var(--_ios-f2) * 24) * 1%), 84%);
-  --ios-content-surface: rgba(13, 18, 30, 0.74);
+  --ios-content-surface: rgba(14, 19, 32, 0.86);
   --ios-content-sheen: linear-gradient(158deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.015) 44%, rgba(255, 255, 255, 0.03) 100%);
-  --ios-content-blur: 16px;
-  --ios-content-border: rgba(255, 255, 255, 0.14);
+  --ios-content-blur: 0px;
+  --ios-content-border: rgba(255, 255, 255, 0.15);
   --ios-content-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 18px 42px -14px rgba(0, 0, 0, 0.54),
@@ -249,9 +249,14 @@
   -webkit-mask: none;
   opacity: 0.44;
 }
-:root[data-ui-glass-dragging='true'] .pearl-liquid-lens[data-refraction='true'] {
+:root:is([data-ui-glass-dragging='true'], [data-ui-scrolling='true']) .pearl-liquid-lens[data-refraction='true'] {
   -webkit-backdrop-filter: blur(var(--ios-blur, 0.5px)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
   backdrop-filter: blur(var(--ios-blur, 0.5px)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
+}
+@media (max-width: 1023px) {
+  .pearl-header > .pearl-liquid-lens {
+    inset: 0;
+  }
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='regular'] {
   --ios-frost-grain: var(--ios-frost-noise);
@@ -292,26 +297,19 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  max-width: none;
+  max-height: none;
   object-fit: cover;
   display: block;
   user-select: none;
   pointer-events: none;
-  animation: pearl-lb-fade 360ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-/* Gentle editorial silk flow on low-saturation Pastel backdrop */
-.pearl-liquid-backdrop.is-flowing .pearl-lb-img {
-  inset: -4%;
-  width: 108%;
-  height: 108%;
-  will-change: transform;
-  animation: pearl-pastel-flow 26s ease-in-out infinite alternate;
 }
 .pearl-lb-dimmer {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: transparent;
-  transition: background-color 320ms ease;
+  transition: background-color 240ms ease;
 }
 /* Apple HIG ~35% dimming scrim over bright backdrops in Dark mode */
 :root[data-ui-theme='pearl'][data-theme='dark'] .pearl-liquid-backdrop[data-backdrop='pastel'] .pearl-lb-dimmer {
@@ -322,23 +320,6 @@
 }
 :root[data-ui-theme='pearl'][data-theme='dark'] .pearl-liquid-backdrop[data-backdrop='fluid'] .pearl-lb-dimmer {
   background: rgba(6, 10, 20, 0.18);
-}
-@keyframes pearl-lb-fade {
-  from { opacity: 0.72; }
-  to { opacity: 1; }
-}
-@keyframes pearl-pastel-flow {
-  0% { transform: translate3d(-1.8%, -1.2%, 0) scale(1.02); }
-  50% { transform: translate3d(1.4%, 1.0%, 0) scale(1.05); }
-  100% { transform: translate3d(-0.8%, 1.6%, 0) scale(1.03); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pearl-liquid-backdrop.is-flowing .pearl-lb-img {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    animation: none;
-  }
 }
 /* Apple HIG Adaptive Dimming Layer (~35%) on Floating Glass Chrome over rich/dark photography
    (fluid / obsidian / nature): ensures crisp light icons & typography over both bright highlights
@@ -372,11 +353,11 @@
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.12) 24%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.09) 78%, rgba(255, 255, 255, 0.24) 100%);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):not([data-theme='dark']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) {
-  /* Luminous frosted pearl acrylic over rich/dark wallpapers — lets wallpaper glow
-     gently tint card edges while keeping black ink, blue charts & dense tables 100% crisp. */
-  --ios-content-surface: rgba(244, 248, 255, 0.78);
-  --ios-content-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.10) 45%, rgba(232, 240, 255, 0.24) 100%);
-  --ios-content-border: rgba(255, 255, 255, 0.58);
+  /* Luminous pearl acrylic over rich/dark wallpapers (zero per-card backdrop-filter
+     readback for 60/120fps scrolling) while keeping ink, charts & tables razor-sharp. */
+  --ios-content-surface: rgba(247, 250, 255, 0.89);
+  --ios-content-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(232, 240, 255, 0.24) 100%);
+  --ios-content-border: rgba(255, 255, 255, 0.62);
   --ios-content-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.86),
     0 16px 40px -16px rgba(8, 16, 42, 0.34),
@@ -564,14 +545,15 @@
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-nav-item[aria-current='page']::after {
   display: none;
 }
-/* Apple HIG Materials: Floating chrome uses clear optical SVG Liquid Glass lensing,
-   while main content cards use calm frosted acrylic (<=16px blur, zero distortion) so
-   vivid wallpapers harmonize gently behind cards while keeping charts & tables razor-sharp. */
+/* Apple HIG Materials: Floating chrome uses clear optical Liquid Glass lensing,
+   while scrolling main content cards stay clean luminous acrylic with ZERO per-card
+   backdrop-filter readback — cuts scrolling GPU/RAM load dramatically while keeping
+   subtle wallpaper tint, sharp ink, and 60/120fps frame pacing. */
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid section, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .workspace-quickbar, .workspace-metrics, .workspace-intent-banner, .workspace-models, .keys-surface, .pearl-user-charts, .pearl-recent-usage, .channel-card, .platform-card, .platform-description, .plaza-inline-notice, .pearl-model-comparison, .quick-match-section, .quick-match-card, .usage-stats-grid, .instrument-filter-panel, .pearl-ann-card, .monitor-overview-ribbon, .pearl-telemetry-panel, .pearl-detail-panel, .pearl-backup-panel, .pearl-shell-card, .pearl-shell-chart, .pearl-kpi-card, .po-surface, .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section, .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card, .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card, .ui-skel-card, .pearl-finance-support:not(.pearl-finance-card-inner), .pearl-finance-pie-card:not(.pearl-finance-card-inner), .pearl-checkout-entry, .pearl-checkout-cashier, .pearl-checkout-empty, .pearl-checkout-loading, .pearl-checkout-error, .pearl-purchase-active, .pearl-purchase-plan, .pearl-payment-receipt, .connection-route, .connection-section) {
   background-image: var(--ios-content-sheen, none);
   background-color: var(--ios-content-surface);
-  -webkit-backdrop-filter: blur(var(--ios-content-blur, 16px)) saturate(1.22);
-  backdrop-filter: blur(var(--ios-content-blur, 16px)) saturate(1.22);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   contain: style;
   border-color: var(--ios-content-border);
   border-radius: var(--radius-panel);

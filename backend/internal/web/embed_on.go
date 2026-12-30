@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -40,21 +39,16 @@ type PublicSettingsProvider interface {
 
 // FrontendServer serves the embedded frontend with settings injection
 type FrontendServer struct {
-	distFS              fs.FS
-	fileServer          http.Handler
-	baseHTML            []byte
-	cache               *HTMLCache
-	reactBaseHTML       []byte
-	reactCache          *HTMLCache
-	reactRoutesProvider func(context.Context) []string
-	reactRoutesMu       sync.RWMutex
-	reactRoutesCached   bool
-	reactRoutes         []string
-	reactRoutesExp      time.Time
-	settings            PublicSettingsProvider
-	overrideDir         string // local file override directory
-	studioEnabledGate   func(context.Context) bool
-	gameEnabledGate     func(context.Context) bool
+	distFS            fs.FS
+	fileServer        http.Handler
+	baseHTML          []byte
+	cache             *HTMLCache
+	reactBaseHTML     []byte
+	reactCache        *HTMLCache
+	settings          PublicSettingsProvider
+	overrideDir       string // local file override directory
+	studioEnabledGate func(context.Context) bool
+	gameEnabledGate   func(context.Context) bool
 }
 
 // NewFrontendServer creates a new frontend server with settings injection
@@ -106,7 +100,7 @@ func newFrontendServerFromFS(distFS fs.FS, settingsProvider PublicSettingsProvid
 	}, nil
 }
 
-// InvalidateCache invalidates both Vue & React HTML caches and the cached React route list.
+// InvalidateCache invalidates both Vue Admin and React 19 C-side HTML caches.
 func (s *FrontendServer) InvalidateCache() {
 	if s == nil {
 		return
@@ -117,71 +111,22 @@ func (s *FrontendServer) InvalidateCache() {
 	if s.reactCache != nil {
 		s.reactCache.Invalidate()
 	}
-	s.reactRoutesMu.Lock()
-	s.reactRoutesCached = false
-	s.reactRoutes = nil
-	s.reactRoutesExp = time.Time{}
-	s.reactRoutesMu.Unlock()
 }
 
-// SetReactRoutesProvider registers the hot-reloaded provider returning active
-// C-side React 19 route prefixes (DB priority, env fallback, default empty).
-func (s *FrontendServer) SetReactRoutesProvider(provider func(context.Context) []string) {
-	if s == nil {
-		return
-	}
-	s.reactRoutesMu.Lock()
-	s.reactRoutesProvider = provider
-	s.reactRoutesCached = false
-	s.reactRoutes = nil
-	s.reactRoutesExp = time.Time{}
-	s.reactRoutesMu.Unlock()
-}
+// SetReactRoutesProvider is retained for backward compatibility.
+// All C-side routes permanently serve the React 19 SPA while /admin/* and /setup*
+// stay on Vue 3.
+func (s *FrontendServer) SetReactRoutesProvider(_ func(context.Context) []string) {}
 
-func (s *FrontendServer) getActiveReactRoutes(ctx context.Context) []string {
-	if s == nil {
-		return nil
-	}
-	now := time.Now()
-	s.reactRoutesMu.RLock()
-	provider := s.reactRoutesProvider
-	if s.reactRoutesCached && now.Before(s.reactRoutesExp) {
-		routes := s.reactRoutes
-		s.reactRoutesMu.RUnlock()
-		return routes
-	}
-	s.reactRoutesMu.RUnlock()
-
-	if provider == nil {
-		return nil
-	}
-	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	routes := provider(lookupCtx)
-
-	s.reactRoutesMu.Lock()
-	s.reactRoutes = append([]string(nil), routes...)
-	s.reactRoutesCached = true
-	s.reactRoutesExp = time.Now().Add(30 * time.Second)
-	s.reactRoutesMu.Unlock()
-	return routes
-}
-
-func (s *FrontendServer) shouldServeReact(ctx context.Context, reqPath string, planeOverride string) bool {
+// shouldServeReact reports whether reqPath should be served by the React 19
+// C-side SPA. Every non-blocked path defaults to React 19 whenever the React
+// bundle is embedded; /admin/*, /setup*, APIs, and static sub-app assets stay
+// on Vue 3 or their dedicated handlers.
+func (s *FrontendServer) shouldServeReact(_ context.Context, reqPath string) bool {
 	if s == nil || len(s.reactBaseHTML) == 0 || s.reactCache == nil {
 		return false
 	}
-	if config.IsBlockedFrontendReactRoute(reqPath) {
-		return false
-	}
-	switch strings.ToLower(strings.TrimSpace(planeOverride)) {
-	case "vue":
-		return false
-	case "react":
-		return true
-	}
-	routes := s.getActiveReactRoutes(ctx)
-	return config.MatchesFrontendReactRoute(reqPath, routes)
+	return !config.IsBlockedFrontendReactRoute(reqPath)
 }
 
 // SetEmbeddedAppGates registers optional dynamic enablement gates for /studio/* and /game/*.
@@ -197,20 +142,17 @@ func (s *FrontendServer) SetEmbeddedAppGates(studioEnabled, gameEnabled func(con
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
-		// Exact /studio serves the zero-iframe React 19 native Studio mount when
-		// /studio is enabled on the React plane (preserving studioEnabledGate and
-		// keeping /studio/* embedded static assets & studio.html untouched).
-		if path == "/studio" {
-			planeOverride := strings.ToLower(strings.TrimSpace(c.Query("__plane")))
-			if s.shouldServeReact(c.Request.Context(), "/studio", planeOverride) {
-				if s.studioEnabledGate != nil && !s.studioEnabledGate(c.Request.Context()) {
-					c.Header("Cache-Control", "no-store")
-					c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "studio_disabled", "message": "Studio is currently unavailable"})
-					return
-				}
-				s.serveIndexHTML(c)
+		// Exact /studio serves the zero-iframe React 19 native Studio mount
+		// (preserving studioEnabledGate while keeping /studio/* embedded static
+		// assets & studio.html served from dist/studio).
+		if path == "/studio" && s.shouldServeReact(c.Request.Context(), "/studio") {
+			if s.studioEnabledGate != nil && !s.studioEnabledGate(c.Request.Context()) {
+				c.Header("Cache-Control", "no-store")
+				c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "studio_disabled", "message": "Studio is currently unavailable"})
 				return
 			}
+			s.serveIndexHTML(c)
+			return
 		}
 		if serveEmbeddedGameWithGates(c, s.distFS, s.studioEnabledGate, s.gameEnabledGate) {
 			return
@@ -350,9 +292,7 @@ func (s *FrontendServer) tryServeSEOEndpoint(c *gin.Context, path string) bool {
 }
 
 func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
-	planeOverride := strings.ToLower(strings.TrimSpace(c.Query("__plane")))
-	hasPlaneOverride := planeOverride == "react" || planeOverride == "vue"
-	useReact := s.shouldServeReact(c.Request.Context(), c.Request.URL.Path, planeOverride)
+	useReact := s.shouldServeReact(c.Request.Context(), c.Request.URL.Path)
 	baseHTML := s.baseHTML
 	htmlCache := s.cache
 	if useReact && len(s.reactBaseHTML) > 0 && s.reactCache != nil {
@@ -364,9 +304,8 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	// Get nonce from context (generated by SecurityHeaders middleware)
 	nonce := middleware.GetNonceFromContext(c)
 	c.Header("Cache-Control", "no-cache")
-	if nonce != "" || hasPlaneOverride {
-		// A 304 would pair cached HTML with this request's new CSP nonce or
-		// pollute caches with an explicit ?__plane=react|vue preview override.
+	if nonce != "" {
+		// A 304 would pair cached HTML with this request's new CSP nonce.
 		c.Header("Cache-Control", "no-store")
 	}
 
@@ -411,9 +350,8 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	if cached != nil {
 		rendered, routeKey := injectRouteSEO(cached.Content, c.Request, cached.SettingsJSON, false)
 		etag := routeScopedETag(cached.ETag, routeKey, origin)
-		// A matching ETag is only enough for 304 when the response has no
-		// per-request nonce and no explicit preview plane override.
-		if nonce == "" && !hasPlaneOverride {
+		// A matching ETag is only enough for 304 when the response has no per-request nonce.
+		if nonce == "" {
 			if match := c.GetHeader("If-None-Match"); match == etag {
 				applyHTMLNoCacheHeaders(c.Writer.Header())
 				c.Status(http.StatusNotModified)
@@ -425,13 +363,10 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 		// Replace nonce placeholder with actual nonce before serving
 		content := replaceNoncePlaceholder(rendered, nonce)
 
-		if nonce == "" && !hasPlaneOverride {
+		if nonce == "" {
 			c.Header("ETag", etag)
 		}
 		applyHTMLNoCacheHeaders(c.Writer.Header())
-		if hasPlaneOverride {
-			c.Header("Cache-Control", "no-store")
-		}
 		c.Data(http.StatusOK, "text/html; charset=utf-8", content)
 		c.Abort()
 		return
@@ -467,13 +402,10 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	content := replaceNoncePlaceholder(rendered, nonce)
 
 	cached = htmlCache.Get()
-	if cached != nil && nonce == "" && !hasPlaneOverride {
+	if cached != nil && nonce == "" {
 		c.Header("ETag", routeScopedETag(cached.ETag, routeKey, origin))
 	}
 	applyHTMLNoCacheHeaders(c.Writer.Header())
-	if hasPlaneOverride {
-		c.Header("Cache-Control", "no-store")
-	}
 	c.Data(http.StatusOK, "text/html; charset=utf-8", content)
 	c.Abort()
 }

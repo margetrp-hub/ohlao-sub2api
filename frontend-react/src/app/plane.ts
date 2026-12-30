@@ -1,8 +1,8 @@
 /**
- * Dual-plane navigation helper for the React 19 C-side SPA.
- * Mirrors backend `config.MatchesFrontendReactRoute` so links inside the React
- * plane use SPA navigation when the destination is also active on React, and
- * full-page navigation when crossing back to the Vue 3 plane (including Admin).
+ * Plane boundary helper for the React 19 C-side SPA.
+ * All C-side routes live permanently on React 19; only `/admin/*`, `/setup*`,
+ * backend APIs, and static embedded sub-app files (`/studio/*`, `/game/*`)
+ * cross out of the React SPA via full-page navigation.
  */
 const BLOCKED_REACT_PREFIXES = [
   '/admin',
@@ -22,70 +22,6 @@ const BLOCKED_REACT_PREFIXES = [
   '/agent-setup',
   '/models',
 ] as const
-
-export const IMPLEMENTED_REACT_PREFIXES = [
-  '/',
-  '/home',
-  '/model-plaza',
-  '/catalog',
-  '/key-usage',
-  '/docs',
-  '/legal',
-  '/available-channels',
-  '/monitor',
-  '/usage',
-  '/subscriptions',
-  '/orders',
-  '/dashboard',
-  '/keys',
-  '/profile',
-  '/redeem',
-  '/affiliate',
-  '/tickets',
-  '/ip-whitelist',
-  '/team',
-  '/activities',
-  '/settings/mcp',
-  '/subsite-apply',
-  '/subsite-admin',
-  '/batch-image',
-  '/studio',
-  '/custom',
-  '/image',
-  '/video',
-  '/login',
-  '/register',
-  '/email-verify',
-  '/forgot-password',
-  '/reset-password',
-  '/auth',
-  '/oauth/mcp/authorize',
-  '/purchase',
-  '/payment',
-] as const
-
-export function isReactPreviewSearch(search?: string): boolean {
-  const raw = search ?? (typeof window !== 'undefined' ? window.location.search : '')
-  if (!raw) return false
-  try {
-    const params = new URLSearchParams(raw)
-    return (params.get('__plane') || '').trim().toLowerCase() === 'react'
-  } catch {
-    return false
-  }
-}
-
-export function withPreviewQuery(targetPath: string, previewActive?: boolean): string {
-  const active = previewActive ?? isReactPreviewSearch()
-  if (!active || !targetPath.startsWith('/') || targetPath.startsWith('//')) return targetPath
-  const [beforeHash, hash] = targetPath.split('#', 2)
-  const [pathname, query] = beforeHash.split('?', 2)
-  if (isBlockedReactPath(pathname)) return targetPath
-  const params = new URLSearchParams(query || '')
-  if (!params.has('__plane')) params.set('__plane', 'react')
-  const qs = params.toString()
-  return `${pathname}${qs ? `?${qs}` : ''}${hash !== undefined ? `#${hash}` : ''}`
-}
 
 function cleanPath(raw: string): string {
   const withoutQuery = raw.split(/[?#]/, 1)[0] ?? ''
@@ -109,24 +45,11 @@ export function isBlockedReactPath(rawPath: string): boolean {
 }
 
 /**
- * Returns true if `targetPath` should be navigated via React Router SPA instead
- * of a full-page reload to Vue 3.
- * - When `enabledRoutes` is `null` (standalone preview / unit test without
- *   backend route config) or when `?__plane=react` preview mode is active,
- *   all implemented React routes stay on React SPA.
- * - Otherwise, only routes matching `enabledRoutes` stay on React SPA.
+ * Returns true if `targetPath` is handled inside the React 19 C-side SPA.
+ * Every non-blocked path stays on React Router SPA; only Vue Admin (`/admin/*`),
+ * `/setup*`, backend APIs, and static sub-app assets require full-page navigation.
  */
-export function isTargetOnReactPlane(
-  targetPath: string,
-  enabledRoutes: readonly string[] | null,
-  previewActive?: boolean,
-): boolean {
+export function isTargetOnReactPlane(targetPath: string): boolean {
   const cleaned = cleanPath(targetPath)
-  if (isBlockedReactPath(cleaned)) return false
-  const inPreview = previewActive ?? isReactPreviewSearch()
-  const routes = enabledRoutes === null || inPreview ? IMPLEMENTED_REACT_PREFIXES : enabledRoutes
-  return routes.some((prefix) => {
-    const norm = cleanPath(prefix)
-    return !isBlockedReactPath(norm) && matchesSegmentPrefix(cleaned, norm)
-  })
+  return !isBlockedReactPath(cleaned)
 }
