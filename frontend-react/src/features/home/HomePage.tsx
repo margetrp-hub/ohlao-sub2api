@@ -281,7 +281,7 @@ export function HomePage() {
     } catch {
       // ignore
     }
-    return 'scroll'
+    return 'vertical'
   })
   const [isDesktopViewport, setIsDesktopViewport] = useState(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false

@@ -1,6 +1,6 @@
 /**
  * PearlLiquidLens — Thin React 19 wrapper over CraftUI's `buildLiquidLensMaps`
- * (`@ai-design-system/effects@26.1230.3`).
+ * (`@ai-design-system/effects@26.1230.4`).
  *
  * Mounts Apple iOS 26 isotropic convex optical magnification + squircle bevel
  * refraction + opposing-corner Fresnel specular rim on floating control chrome
@@ -12,22 +12,22 @@ import { buildLiquidLensMaps, type LiquidLensMaps } from '@ai-design-system/effe
 import { useAppearanceStore } from '@/stores/appearance'
 
 export interface PearlLiquidLensProps {
-  /** Rim bevel width ratio (0.1..1, default 0.52). */
+  /** Rim bevel width ratio (0.1..1, default 0.44). */
   depth?: number
-  /** Bevel curvature refraction intensity (0.2..1.5, default 1.1). */
+  /** Bevel curvature refraction intensity (0.2..1.5, default 1.08). */
   bend?: number
   /** Kept for API compatibility; single-pass optical lens avoids 3x RGB blowup. */
   dispersion?: number
-  /** Isotropic convex optical magnification factor (1.0..1.5, default 1.16). */
+  /** Isotropic convex optical magnification factor (1.0..1.5, default 1.36). */
   zoom?: number
   /** Allow mounting even outside `clear` (default false: Clear mode only). */
   alwaysInLiquid?: boolean
 }
 
 export function PearlLiquidLens({
-  depth = 0.52,
-  bend = 1.1,
-  zoom = 1.16,
+  depth = 0.44,
+  bend = 1.08,
+  zoom = 1.36,
   alwaysInLiquid = false,
 }: PearlLiquidLensProps) {
   const design = useAppearanceStore((s) => s.design)

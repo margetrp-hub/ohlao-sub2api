@@ -427,9 +427,10 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 		bunkerAddSeasonXP(rec, 25)
 		siteAwarded := int64(0)
 		siteBalance := int64(0)
-		if def.ID == "b5" {
+		switch def.ID {
+		case "b5":
 			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b5", BunkerSiteMilestoneB5Points, "地堡首次掘穿 B5 液氮实验室里程碑奖励")
-		} else if def.ID == "b10" {
+		case "b10":
 			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b10", BunkerSiteMilestoneB10Points, "地堡首次掘穿 B10 星际中继母舰港里程碑奖励")
 		}
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
@@ -1700,9 +1701,10 @@ func bunkerAutoEquipChipsForCore(b *BunkerCoreState, targetFloorID string) (chan
 				}
 				lvMult := 1.0 + float64(lv-1)*0.22
 				score := float64(cdef.FloorPct) * lvMult
-				if cdef.Rarity == "SSR" {
+				switch cdef.Rarity {
+				case "SSR":
 					score += 14
-				} else if cdef.Rarity == "SR" {
+				case "SR":
 					score += 6
 				}
 				if isGlobalUniqueChip(cdef) && !globalPlaced[cdef.ID] {
@@ -1714,9 +1716,10 @@ func bunkerAutoEquipChipsForCore(b *BunkerCoreState, targetFloorID string) (chan
 				// Reward completing 2pc / 4pc set bonuses with distinct chip IDs
 				curSetCount := len(setUniquePlaced[cdef.SetID])
 				if !setUniquePlaced[cdef.SetID][cdef.ID] {
-					if curSetCount == 1 || curSetCount == 3 {
+					switch curSetCount {
+					case 1, 3:
 						score += 22
-					} else if curSetCount == 2 {
+					case 2:
 						score += 9
 					}
 				}

@@ -1446,7 +1446,11 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     padding-left: 14px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-sidebar .pearl-ribbon-track .pearl-nav-item {
+    min-height: 31px;
+    padding: 5px 10px;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track::before {
     content: '';

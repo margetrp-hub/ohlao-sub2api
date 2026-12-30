@@ -136,27 +136,27 @@ type BunkerStatsSave struct {
 }
 
 type BunkerCoreState struct {
-	Floors               map[string]*BunkerFloorSave `json:"floors"`
-	Crew                 map[string]*BunkerCrewSave  `json:"crew"`
-	Chips                map[string]*BunkerChipSave  `json:"chips"`
-	Tech                 map[string]int              `json:"tech"`
-	VIPsMet              map[string]int              `json:"vipsMet"`
-	Gacha                BunkerGachaSave             `json:"gacha"`
-	VIPInvites           int                         `json:"vipInvites"`
-	ActiveVIPBuffUntil   int64                       `json:"activeVipBuffUntil"`
-	ActiveVIPBuffPct     int                         `json:"activeVipBuffPct"`
-	ClaimedMilestones    map[string][]string         `json:"claimedMilestones"`
-	LastCollectAt        int64                       `json:"lastCollectAt"`
-	Era                  int                         `json:"era"`
-	StarCores            int                         `json:"starCores"`
-	TotalStarCoresEarned int                         `json:"totalStarCoresEarned"`
-	Relics               map[string]int              `json:"relics"`
-	Expeditions          []BunkerExpeditionSave      `json:"expeditions"`
-	Streak               BunkerStreakSave            `json:"streak"`
-	Season               BunkerSeasonSave            `json:"season"`
-	Stats                BunkerStatsSave             `json:"stats"`
-	ClaimedAchievements  []string                    `json:"claimedAchievements"`
-	VIPAffinity          map[string]int              `json:"vipAffinity"`
+	Floors                map[string]*BunkerFloorSave `json:"floors"`
+	Crew                  map[string]*BunkerCrewSave  `json:"crew"`
+	Chips                 map[string]*BunkerChipSave  `json:"chips"`
+	Tech                  map[string]int              `json:"tech"`
+	VIPsMet               map[string]int              `json:"vipsMet"`
+	Gacha                 BunkerGachaSave             `json:"gacha"`
+	VIPInvites            int                         `json:"vipInvites"`
+	ActiveVIPBuffUntil    int64                       `json:"activeVipBuffUntil"`
+	ActiveVIPBuffPct      int                         `json:"activeVipBuffPct"`
+	ClaimedMilestones     map[string][]string         `json:"claimedMilestones"`
+	LastCollectAt         int64                       `json:"lastCollectAt"`
+	Era                   int                         `json:"era"`
+	StarCores             int                         `json:"starCores"`
+	TotalStarCoresEarned  int                         `json:"totalStarCoresEarned"`
+	Relics                map[string]int              `json:"relics"`
+	Expeditions           []BunkerExpeditionSave      `json:"expeditions"`
+	Streak                BunkerStreakSave            `json:"streak"`
+	Season                BunkerSeasonSave            `json:"season"`
+	Stats                 BunkerStatsSave             `json:"stats"`
+	ClaimedAchievements   []string                    `json:"claimedAchievements"`
+	VIPAffinity           map[string]int              `json:"vipAffinity"`
 	AdvisorVIPID          string                      `json:"advisorVipId"`
 	FeverUntil            int64                       `json:"feverUntil"`
 	FeverMultiplier       float64                     `json:"feverMultiplier,omitempty"`
@@ -733,18 +733,18 @@ func defaultBunkerCoreState(nowMs int64) *BunkerCoreState {
 		Chips: map[string]*BunkerChipSave{
 			"copper_turbo": {Count: 1, Level: 1},
 		},
-		Tech:                map[string]int{},
-		VIPsMet:             map[string]int{},
-		Gacha:               BunkerGachaSave{Tickets: 2},
-		VIPInvites:          2,
-		ClaimedMilestones:   map[string][]string{},
-		LastCollectAt:       nowMs - 2*3600*1000,
-		Era:                 1,
-		Relics:              map[string]int{},
-		Expeditions:         []BunkerExpeditionSave{},
-		Streak:              BunkerStreakSave{},
-		Season:              BunkerSeasonSave{MonthKey: bunkerShanghaiMonthKey(time.UnixMilli(nowMs)), ClaimedLevels: []int{}},
-		Stats:               BunkerStatsSave{LifetimePoints: 80},
+		Tech:                  map[string]int{},
+		VIPsMet:               map[string]int{},
+		Gacha:                 BunkerGachaSave{Tickets: 2},
+		VIPInvites:            2,
+		ClaimedMilestones:     map[string][]string{},
+		LastCollectAt:         nowMs - 2*3600*1000,
+		Era:                   1,
+		Relics:                map[string]int{},
+		Expeditions:           []BunkerExpeditionSave{},
+		Streak:                BunkerStreakSave{},
+		Season:                BunkerSeasonSave{MonthKey: bunkerShanghaiMonthKey(time.UnixMilli(nowMs)), ClaimedLevels: []int{}},
+		Stats:                 BunkerStatsSave{LifetimePoints: 80},
 		ClaimedAchievements:   []string{},
 		VIPAffinity:           map[string]int{},
 		AlchemyCodex:          map[string]int{},
@@ -2062,10 +2062,10 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			SiteMilestoneAscendPts: BunkerSiteMilestoneAscendPts,
 			SiteMilestoneAlchPts:   BunkerSiteMilestoneAlchemyPts,
 		},
-		Crew:                    crewList,
-		Chips:                   chipList,
-		Tech:                    techList,
-		VIPs:                    vips,
+		Crew:  crewList,
+		Chips: chipList,
+		Tech:  techList,
+		VIPs:  vips,
 		Gacha: BunkerGachaView{
 			Tickets:     bunker.Gacha.Tickets,
 			SingleCost:  BunkerGachaSingleCost,

@@ -37,6 +37,9 @@ export interface PublicSettings {
   payment_enabled?: boolean
   ticket_enabled?: boolean
   ticket_min_balance?: number
+  subsite_enabled?: boolean
+  subsite_self_apply_enabled?: boolean
+  team_enabled?: boolean
   is_subsite?: boolean
   subsite_home_theme?: string
   subsite_footer_text?: string

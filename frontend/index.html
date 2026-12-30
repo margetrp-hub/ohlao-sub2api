@@ -11,25 +11,57 @@
     <script nonce="__CSP_NONCE_VALUE__">
       (() => {
         try {
+          const REV_KEY = 'ohlao:pearl:default-theme-rev';
+          const TARGET_REV = 'liquid-pastel-v2';
+          if (localStorage.getItem(REV_KEY) !== TARGET_REV) {
+            const wipe = [
+              'theme',
+              'ohlao:pearl:mode-preference',
+              'ohlao:pearl:mode-custom',
+              'ohlao:pearl:mode-site-default',
+              'ohlao:pearl:palette',
+              'ohlao:pearl:palette-custom',
+              'ohlao:pearl:palette-site-default',
+              'ohlao:pearl:pack',
+              'ohlao:pearl:design',
+              'ohlao:pearl:decoration',
+              'ohlao:pearl:glass-variant',
+              'ohlao:pearl:transparency',
+              'ohlao:pearl:density',
+              'ohlao:pearl:font',
+              'ohlao:pearl:font-size',
+              'ohlao:pearl:material',
+              'ohlao:pearl:sidebar-variant',
+              'ohlao:pearl:ambient-breath',
+              'ohlao:pearl:liquid-backdrop',
+              'ohlao:pearl:magnetic-pinned',
+              'ohlao_home_layout_mode',
+            ];
+            for (let i = 0; i < wipe.length; i++) localStorage.removeItem(wipe[i]);
+            localStorage.setItem(REV_KEY, TARGET_REV);
+          }
           const cfg = window.__APP_CONFIG__ || {};
+          const savedPref = localStorage.getItem('ohlao:pearl:mode-preference');
           const saved = localStorage.getItem('theme');
           const custom = localStorage.getItem('ohlao:pearl:mode-custom') === '1';
           const autoFlag = localStorage.getItem('ohlao:pearl:mode-site-default') === '1';
           const hasExplicit = (saved === 'dark' || saved === 'light') && (custom || !autoFlag);
           const subMode = cfg.is_subsite ? String(cfg.subsite_default_theme_mode || '').toLowerCase() : '';
-          const isDark = hasExplicit
-            ? saved === 'dark'
-            : subMode === 'dark'
-              ? true
-              : subMode === 'light'
-                ? false
-                : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          const isDark = savedPref === 'dark'
+            ? true
+            : savedPref === 'light'
+              ? false
+              : savedPref === 'system'
+                ? !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                : hasExplicit
+                  ? saved === 'dark'
+                  : subMode === 'dark';
           const root = document.documentElement;
           root.classList.toggle('dark', isDark);
           root.dataset.theme = isDark ? 'dark' : 'light';
           root.dataset.uiMode = isDark ? 'dark' : 'light';
           const cs = document.querySelector('meta[name="color-scheme"]');
-          if (cs) cs.setAttribute('content', hasExplicit ? (isDark ? 'dark' : 'light') : 'light dark');
+          if (cs) cs.setAttribute('content', savedPref === 'system' ? 'light dark' : (isDark ? 'dark' : 'light'));
           const tc = document.querySelector('meta[name="theme-color"]');
           if (tc) tc.setAttribute('content', isDark ? '#16120f' : '#f4efe4');
         } catch {}

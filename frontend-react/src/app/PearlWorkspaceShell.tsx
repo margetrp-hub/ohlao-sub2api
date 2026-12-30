@@ -37,9 +37,11 @@ import {
   PinOff,
   RefreshCw,
   Search,
+  Server,
   Shield,
   Sparkles,
   UserRound,
+  Users,
   Wallet,
   X,
 } from 'lucide-react'
@@ -95,7 +97,7 @@ interface NavEntry {
   path: string
   label: string
   icon: UiIconName
-  customIcon?: 'gamepad' | 'globe'
+  customIcon?: 'gamepad' | 'globe' | 'server' | 'users'
 }
 
 interface NavGroup {
@@ -246,11 +248,28 @@ function PearlWorkspaceShellChrome({
     retry: false,
   })
 
+  const subsiteEnabled = Boolean(
+    publicSettings?.subsite_enabled === true || subsiteAccessQuery.data?.config?.enabled,
+  )
+  const subsiteSelfApplyEnabled = Boolean(
+    publicSettings?.subsite_self_apply_enabled === true || subsiteAccessQuery.data?.config?.enabled,
+  )
+  const teamEnabled = publicSettings?.team_enabled !== false
   const ownsSubsite = Boolean(
     !isSubsite &&
       subsiteAccessQuery.data?.owned_subsite &&
       subsiteAccessQuery.data.owned_subsite.status !== 'closed',
   )
+  const hasSubsiteTeamConflict =
+    subsiteAccessQuery.data?.ineligible_reason === 'team_conflict'
+  const canShowSubsiteApply = Boolean(
+    subsiteEnabled &&
+      !isSubsite &&
+      subsiteSelfApplyEnabled &&
+      !ownsSubsite &&
+      !hasSubsiteTeamConflict,
+  )
+  const canShowTeam = Boolean(teamEnabled && !isSubsite && !ownsSubsite)
 
   const memberBadge = useMemo(() => {
     const TIER_ICONS = [Award, Medal, Shield, Crown, Gem, Sparkles] as const
@@ -558,6 +577,31 @@ function PearlWorkspaceShellChrome({
           },
         ],
       })
+    } else if (canShowSubsiteApply) {
+      list.push({
+        id: 'subsite-apply',
+        items: [
+          {
+            path: '/subsite-apply',
+            label: t('nav.subsiteApply'),
+            icon: 'layers',
+            customIcon: 'server',
+          },
+        ],
+      })
+    }
+    if (canShowTeam) {
+      list.push({
+        id: 'team',
+        items: [
+          {
+            path: '/team',
+            label: t('nav.team'),
+            icon: 'layers',
+            customIcon: 'users',
+          },
+        ],
+      })
     }
     if (isAdmin) {
       list.push({
@@ -566,7 +610,7 @@ function PearlWorkspaceShellChrome({
       })
     }
     return list
-  }, [isAdmin, isSubsite, isZh, ownsSubsite, paymentEnabled, subscriptionEnabled, t])
+  }, [canShowSubsiteApply, canShowTeam, isAdmin, isSubsite, isZh, ownsSubsite, paymentEnabled, subscriptionEnabled, t])
 
   const allNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups])
 
@@ -662,6 +706,12 @@ function PearlWorkspaceShellChrome({
     }
     if (item.customIcon === 'globe') {
       return <Globe size={size} className="pearl-nav-icon" />
+    }
+    if (item.customIcon === 'server') {
+      return <Server size={size} className="pearl-nav-icon" />
+    }
+    if (item.customIcon === 'users') {
+      return <Users size={size} className="pearl-nav-icon" />
     }
     return <UiIcon name={item.icon} size={size} className="pearl-nav-icon" />
   }, [])
@@ -789,7 +839,7 @@ function PearlWorkspaceShellChrome({
       })
     }
     const billing = allNavItems.filter((i) =>
-      ['/purchase', '/subscriptions', '/orders', '/tickets'].includes(i.path),
+      ['/purchase', '/subscriptions', '/orders', '/tickets', '/subsite-apply', '/team'].includes(i.path),
     )
     if (billing.length > 0) {
       domains.push({

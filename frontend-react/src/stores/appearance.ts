@@ -55,6 +55,54 @@ const MODE_PREF_KEY = 'ohlao:pearl:mode-preference'
 const PALETTE_CUSTOM_KEY = 'ohlao:pearl:palette-custom'
 const PALETTE_AUTO_DEFAULT_KEY = 'ohlao:pearl:palette-site-default'
 
+export const DEFAULT_THEME_REV_KEY = 'ohlao:pearl:default-theme-rev'
+export const SITE_DEFAULT_THEME_REV = 'liquid-pastel-v2'
+const DEFAULT_SITE_DESIGN = 'ios'
+const DEFAULT_SITE_PALETTE = 'ios'
+const DEFAULT_SITE_PACK = 'liquid'
+const DEFAULT_SITE_DECORATION = 'gradient'
+const DEFAULT_SITE_SIDEBAR: SidebarVariant = 'fluid-ribbon'
+const DEFAULT_SITE_LIQUID_BACKDROP: LiquidBackdrop = 'pastel'
+
+export const LEGACY_THEME_RESET_KEYS = [
+  'theme',
+  MODE_PREF_KEY,
+  MODE_CUSTOM_KEY,
+  MODE_AUTO_DEFAULT_KEY,
+  'ohlao:pearl:palette',
+  PALETTE_CUSTOM_KEY,
+  PALETTE_AUTO_DEFAULT_KEY,
+  'ohlao:pearl:pack',
+  'ohlao:pearl:design',
+  'ohlao:pearl:decoration',
+  'ohlao:pearl:glass-variant',
+  'ohlao:pearl:transparency',
+  'ohlao:pearl:density',
+  'ohlao:pearl:font',
+  'ohlao:pearl:font-size',
+  'ohlao:pearl:material',
+  SIDEBAR_VARIANT_KEY,
+  AMBIENT_BREATH_KEY,
+  LIQUID_BACKDROP_KEY,
+  'ohlao:pearl:magnetic-pinned',
+  'ohlao_home_layout_mode',
+] as const
+
+/**
+ * Unconditionally wipe pre-v2 user appearance/layout overrides once per browser
+ * when adopting the new Liquid Glass · Light · Clear · Pastel · Fluid-Ribbon default,
+ * leaving auth tokens and locale untouched. Subsequent user changes after
+ * `liquid-pastel-v2` is stamped are remembered normally.
+ */
+export function migrateDefaultThemeRevisionOnce(): boolean {
+  if (read(DEFAULT_THEME_REV_KEY) === SITE_DEFAULT_THEME_REV) return false
+  for (const key of LEGACY_THEME_RESET_KEYS) {
+    removeKey(key)
+  }
+  save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
+  return true
+}
+
 const CANONICAL_DESIGNS = new Set<string>(DEFAULT_DESIGNS.map((d) => d.value))
 const CANONICAL_FONTS = new Set<string>(ALL_FONTS.map((f) => f.value))
 
@@ -126,6 +174,9 @@ function resolveInitialMode(): { mode: 'light' | 'dark'; modePreference: ModePre
   if (savedPref === 'light' || savedPref === 'dark') {
     return { mode: savedPref, modePreference: savedPref }
   }
+  if (savedPref === 'system') {
+    return { mode: readSystemDark() ? 'dark' : 'light', modePreference: 'system' }
+  }
   if (hasExplicitMode()) {
     const explicit = read('theme') === 'dark' ? 'dark' : 'light'
     return { mode: explicit, modePreference: explicit }
@@ -133,28 +184,47 @@ function resolveInitialMode(): { mode: 'light' | 'dark'; modePreference: ModePre
   const cfg = typeof window !== 'undefined' ? window.__APP_CONFIG__ : undefined
   if (cfg?.is_subsite) {
     const subMode = String(cfg.subsite_default_theme_mode ?? '').toLowerCase()
-    if (subMode === 'dark') return { mode: 'dark', modePreference: 'system' }
-    if (subMode === 'light') return { mode: 'light', modePreference: 'system' }
+    if (subMode === 'dark') return { mode: 'dark', modePreference: 'dark' }
+    if (subMode === 'light') return { mode: 'light', modePreference: 'light' }
   }
-  return { mode: readSystemDark() ? 'dark' : 'light', modePreference: 'system' }
+  return { mode: 'light', modePreference: 'light' }
 }
 
 function resolveInitialPalette(): string {
   const saved = read('ohlao:pearl:palette')
-  if (saved && (read(PALETTE_CUSTOM_KEY) === '1' || read(PALETTE_AUTO_DEFAULT_KEY) !== '1')) {
+  if (saved && (read(PALETTE_CUSTOM_KEY) === '1' || read(PALETTE_AUTO_DEFAULT_KEY) !== '1' || saved !== DEFAULT_SITE_PALETTE)) {
     return saved
   }
   const cfg = typeof window !== 'undefined' ? window.__APP_CONFIG__ : undefined
   if (cfg?.is_subsite && cfg.subsite_default_theme_palette) {
     return String(cfg.subsite_default_theme_palette)
   }
-  return saved || 'vermilion'
+  return saved || DEFAULT_SITE_PALETTE
 }
 
-function resolveInitialDesign(): string {
+function resolveInitialDesign(palette: string): string {
   const saved = read('ohlao:pearl:design')
   if (saved && CANONICAL_DESIGNS.has(saved)) return saved
-  return 'astryx'
+  const cfg = typeof window !== 'undefined' ? window.__APP_CONFIG__ : undefined
+  if (cfg?.is_subsite && cfg.subsite_default_theme_palette && palette !== DEFAULT_SITE_PALETTE && palette !== 'liquid-glass') {
+    return 'astryx'
+  }
+  return DEFAULT_SITE_DESIGN
+}
+
+function resolveInitialPack(palette: string, design: string): string {
+  const saved = read('ohlao:pearl:pack')
+  if (saved !== null) return saved
+  if (read(PALETTE_CUSTOM_KEY) === '1') return ''
+  return design === DEFAULT_SITE_DESIGN && palette === DEFAULT_SITE_PALETTE ? DEFAULT_SITE_PACK : ''
+}
+
+function resolveInitialDecoration(pack: string): string {
+  const saved = read('ohlao:pearl:decoration')
+  if (saved) return saved
+  if (pack === 'liquid') return DEFAULT_SITE_DECORATION
+  if (pack === 'paper') return 'paper'
+  return 'auto'
 }
 
 function resolveInitialGlassVariant(): GlassVariant {
@@ -184,7 +254,7 @@ function resolveInitialFontSize(): number {
 function resolveInitialSidebarVariant(): SidebarVariant {
   const saved = read(SIDEBAR_VARIANT_KEY) as SidebarVariant | null
   if (saved && VALID_SIDEBAR_VARIANTS.has(saved)) return saved
-  return 'floating-islands'
+  return DEFAULT_SITE_SIDEBAR
 }
 
 function resolveInitialAmbientBreath(): AmbientBreath {
@@ -201,7 +271,7 @@ function resolveInitialLiquidBackdrop(): LiquidBackdrop {
   if (saved && LEGACY_LIQUID_BACKDROP_MAP[saved]) {
     return LEGACY_LIQUID_BACKDROP_MAP[saved]
   }
-  return 'fluid'
+  return DEFAULT_SITE_LIQUID_BACKDROP
 }
 
 export interface AppearanceState {
@@ -319,25 +389,38 @@ function syncRoot(state: Pick<
   root.style.removeProperty('font-size')
 }
 
-const initialMode = resolveInitialMode()
-const initialPack = read('ohlao:pearl:pack') || 'paper'
-const initialDecoration = read('ohlao:pearl:decoration') || (initialPack === 'paper' ? 'paper' : 'auto')
+function resolveAllInitialState(): Pick<
+  AppearanceState,
+  'mode' | 'modePreference' | 'design' | 'palette' | 'pack' | 'decoration' | 'glassVariant' | 'transparency' | 'density' | 'font' | 'fontSize' | 'sidebarVariant' | 'ambientBreath' | 'liquidBackdrop'
+> {
+  migrateDefaultThemeRevisionOnce()
+  const modeInfo = resolveInitialMode()
+  const palette = resolveInitialPalette()
+  const design = resolveInitialDesign(palette)
+  const pack = resolveInitialPack(palette, design)
+  const decoration = resolveInitialDecoration(pack)
+  return {
+    mode: modeInfo.mode,
+    modePreference: modeInfo.modePreference,
+    design,
+    palette,
+    pack,
+    decoration,
+    glassVariant: resolveInitialGlassVariant(),
+    transparency: resolveInitialTransparency(),
+    density: read('ohlao:pearl:density') === 'compact' ? 'compact' : 'comfortable',
+    font: resolveInitialFont(),
+    fontSize: resolveInitialFontSize(),
+    sidebarVariant: resolveInitialSidebarVariant(),
+    ambientBreath: resolveInitialAmbientBreath(),
+    liquidBackdrop: resolveInitialLiquidBackdrop(),
+  }
+}
+
+const initialState = resolveAllInitialState()
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
-  mode: initialMode.mode,
-  modePreference: initialMode.modePreference,
-  design: resolveInitialDesign(),
-  palette: resolveInitialPalette(),
-  pack: initialPack,
-  decoration: initialDecoration,
-  glassVariant: resolveInitialGlassVariant(),
-  transparency: resolveInitialTransparency(),
-  density: read('ohlao:pearl:density') === 'compact' ? 'compact' : 'comfortable',
-  font: resolveInitialFont(),
-  fontSize: resolveInitialFontSize(),
-  sidebarVariant: resolveInitialSidebarVariant(),
-  ambientBreath: resolveInitialAmbientBreath(),
-  liquidBackdrop: resolveInitialLiquidBackdrop(),
+  ...initialState,
 
   applyToRoot: () => {
     syncRoot(get())
@@ -345,10 +428,12 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   setModePreference: (pref) => {
     const nextMode = pref === 'system' ? (readSystemDark() ? 'dark' : 'light') : pref
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save(MODE_PREF_KEY, pref)
     if (pref === 'system') {
       removeKey('theme')
       removeKey(MODE_CUSTOM_KEY)
+      save(MODE_AUTO_DEFAULT_KEY, '1')
     } else {
       save('theme', nextMode)
       save(MODE_CUSTOM_KEY, '1')
@@ -362,11 +447,12 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   applyBundle: (bundle) => {
     const nextMode = bundle.mode === 'dark' ? 'dark' : 'light'
-    const nextDesign = CANONICAL_DESIGNS.has(bundle.design) ? bundle.design : 'astryx'
-    const nextPalette = bundle.palette || 'vermilion'
+    const nextDesign = CANONICAL_DESIGNS.has(bundle.design) ? bundle.design : DEFAULT_SITE_DESIGN
+    const nextPalette = bundle.palette || DEFAULT_SITE_PALETTE
     const nextDecoration = bundle.decoration || 'auto'
     const nextGlass = bundle.glassVariant ?? get().glassVariant
     const nextFont = bundle.font && CANONICAL_FONTS.has(bundle.font) ? bundle.font : get().font
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:pack', bundle.id)
     save('ohlao:pearl:design', nextDesign)
     save('ohlao:pearl:palette', nextPalette)
@@ -395,7 +481,8 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   },
 
   setDesign: (design) => {
-    const next = CANONICAL_DESIGNS.has(design) ? design : 'astryx'
+    const next = CANONICAL_DESIGNS.has(design) ? design : DEFAULT_SITE_DESIGN
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:design', next)
     save(PALETTE_CUSTOM_KEY, '1')
     removeKey('ohlao:pearl:pack')
@@ -406,6 +493,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   },
 
   setPalette: (palette) => {
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:palette', palette)
     save(PALETTE_CUSTOM_KEY, '1')
     removeKey('ohlao:pearl:pack')
@@ -416,12 +504,14 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   },
 
   setDecoration: (decoration) => {
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:decoration', decoration)
     set({ decoration })
     syncRoot(get())
   },
 
   setGlassVariant: (glassVariant) => {
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:glass-variant', glassVariant)
     set({ glassVariant })
     syncRoot(get())
@@ -429,12 +519,14 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   setTransparency: (transparency) => {
     const clamped = Math.max(0, Math.min(100, Math.round(transparency)))
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:transparency', String(clamped))
     set({ transparency: clamped })
     syncRoot(get())
   },
 
   setDensity: (density) => {
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:density', density)
     set({ density })
     syncRoot(get())
@@ -442,6 +534,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   setFont: (font) => {
     const next = CANONICAL_FONTS.has(font) ? font : 'geist'
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:font', next)
     set({ font: next })
     syncRoot(get())
@@ -449,13 +542,15 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   setFontSize: (fontSize) => {
     const clamped = Math.max(85, Math.min(125, Math.round(fontSize)))
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save('ohlao:pearl:font-size', String(clamped))
     set({ fontSize: clamped })
     syncRoot(get())
   },
 
   setSidebarVariant: (sidebarVariant) => {
-    const next = VALID_SIDEBAR_VARIANTS.has(sidebarVariant) ? sidebarVariant : 'floating-islands'
+    const next = VALID_SIDEBAR_VARIANTS.has(sidebarVariant) ? sidebarVariant : DEFAULT_SITE_SIDEBAR
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save(SIDEBAR_VARIANT_KEY, next)
     set({ sidebarVariant: next })
     syncRoot(get())
@@ -463,58 +558,52 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   setAmbientBreath: (ambientBreath) => {
     const next: AmbientBreath = ambientBreath === 'off' ? 'off' : 'soft'
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save(AMBIENT_BREATH_KEY, next)
     set({ ambientBreath: next })
     syncRoot(get())
   },
 
   setLiquidBackdrop: (liquidBackdrop) => {
-    const next = VALID_LIQUID_BACKDROPS.has(liquidBackdrop) ? liquidBackdrop : 'fluid'
+    const next = VALID_LIQUID_BACKDROPS.has(liquidBackdrop) ? liquidBackdrop : DEFAULT_SITE_LIQUID_BACKDROP
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
     save(LIQUID_BACKDROP_KEY, next)
     set({ liquidBackdrop: next })
     syncRoot(get())
   },
 
   reset: () => {
-    for (const key of [
-      'theme',
-      MODE_PREF_KEY,
-      MODE_CUSTOM_KEY,
-      PALETTE_CUSTOM_KEY,
-      'ohlao:pearl:pack',
-      'ohlao:pearl:design',
-      'ohlao:pearl:palette',
-      'ohlao:pearl:decoration',
-      'ohlao:pearl:glass-variant',
-      'ohlao:pearl:transparency',
-      'ohlao:pearl:density',
-      'ohlao:pearl:font',
-      'ohlao:pearl:font-size',
-      SIDEBAR_VARIANT_KEY,
-      AMBIENT_BREATH_KEY,
-      LIQUID_BACKDROP_KEY,
-    ]) {
+    for (const key of LEGACY_THEME_RESET_KEYS) {
       removeKey(key)
     }
-    const modeInfo = resolveInitialMode()
+    save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
+    const next = resolveAllInitialState()
     withThemeTransition(() => {
-      set({
-        mode: modeInfo.mode,
-        modePreference: modeInfo.modePreference,
-        design: 'astryx',
-        palette: resolveInitialPalette(),
-        pack: 'paper',
-        decoration: 'auto',
-        glassVariant: 'clear',
-        transparency: 86,
-        density: 'comfortable',
-        font: 'geist',
-        fontSize: 100,
-        sidebarVariant: 'floating-islands',
-        ambientBreath: 'soft',
-        liquidBackdrop: 'fluid',
-      })
+      set(next)
       syncRoot(get())
     })
   },
 }))
+
+/** Re-run revision migration and sync store state from localStorage (used by tests & cross-tab sync). */
+export function rehydrateAppearanceFromStorage(): void {
+  const next = resolveAllInitialState()
+  useAppearanceStore.setState(next)
+  syncRoot(useAppearanceStore.getState())
+}
+
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  try {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)')
+    mql?.addEventListener?.('change', () => {
+      const state = useAppearanceStore.getState()
+      if (state.modePreference === 'system') {
+        const nextMode = readSystemDark() ? 'dark' : 'light'
+        useAppearanceStore.setState({ mode: nextMode })
+        syncRoot(useAppearanceStore.getState())
+      }
+    })
+  } catch {
+    // ignore unsupported matchMedia listener
+  }
+}
