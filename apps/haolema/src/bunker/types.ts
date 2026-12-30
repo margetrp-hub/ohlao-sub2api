@@ -1,5 +1,6 @@
 export type RankingPeriod = "today" | "week" | "month";
 export type GatewayMode = "sub2api-embedded" | "sub2api" | "newapi" | "demo";
+export type ActiveRealm = "bunker" | "starship" | "station" | "colony";
 export type FloorId =
   | "surface"
   | "m1"
@@ -647,6 +648,121 @@ export interface GatewayCapabilities {
   };
 }
 
+export type StarshipDeckId =
+  | "warp_core"
+  | "observatory"
+  | "bridge"
+  | "cargo_bay"
+  | "hydroponics"
+  | "hangar";
+
+export type StarshipRouteId = "moon_relay" | "mars_corridor" | "nebula_frontier";
+
+export interface StarshipDeckDef {
+  id: StarshipDeckId;
+  code: string;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  section: "upper" | "lower";
+  bayIndex: number;
+  artBase: string;
+  unlockCost: number;
+  baseUpgrade: number;
+  yieldPerLevel: number;
+  maxLevel: number;
+  effectTag: string;
+  effectTagEn: string;
+}
+
+export interface StarshipDeckState extends StarshipDeckDef {
+  unlocked: boolean;
+  level: number;
+  nextUpgradeCost: number | null;
+  effectiveYield: number;
+}
+
+export interface StarshipSeatDef {
+  index: number;
+  id: "captain" | "navigator" | "engineer" | "comms";
+  role: string;
+  roleEn: string;
+  deckId: StarshipDeckId;
+  bonusLabel: string;
+  bonusEn: string;
+}
+
+export interface StarshipSeatState extends StarshipSeatDef {
+  vipId: string;
+  vipName: string;
+  vipTitle: string;
+  accentColor: string;
+  met: boolean;
+  affinity: number;
+  affinityTier: number;
+  effectText: string;
+}
+
+export interface StarshipRouteDef {
+  id: StarshipRouteId;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  durationSec: number;
+  basePoints: number;
+  ticketChance: number;
+  shardChance: number;
+  starCoreChance: number;
+  requiredDeckId: StarshipDeckId;
+  requiredSeats: number;
+}
+
+export interface StarshipRouteState extends StarshipRouteDef {
+  effectiveDurationSec: number;
+  effectivePoints: number;
+  unlocked: boolean;
+  lockReason?: string;
+}
+
+export interface StarshipActiveVoyage {
+  id: string;
+  routeId: StarshipRouteId;
+  routeName: string;
+  startedAt: number;
+  endsAt: number;
+  remainingSec: number;
+  progressPct: number;
+  ready: boolean;
+}
+
+export interface StarshipState {
+  launched: boolean;
+  canLaunch: boolean;
+  launchCost: number;
+  reqUnderground: number;
+  curUnderground: number;
+  unlockHint: string;
+  decks: StarshipDeckState[];
+  unlockedDeckCount: number;
+  totalDecks: number;
+  totalDeckLevel: number;
+  seats: StarshipSeatState[];
+  seatedCount: number;
+  fullCrewSynergyActive: boolean;
+  bunkerSynergyBonusPct: number;
+  baseHourlyYield: number;
+  hourlyYield: number;
+  bonusPct: number;
+  offlineCapHours: number;
+  pendingCollect: number;
+  routes: StarshipRouteState[];
+  activeVoyage: StarshipActiveVoyage | null;
+  voyagesCompleted: number;
+  totalStarshipPoints: number;
+}
+
 export interface BunkerAppData {
   day: string;
   weekKey: string;
@@ -665,4 +781,5 @@ export interface BunkerAppData {
   eventsHandledToday: number;
   maxDailyEvents: number;
   bunker: BunkerOverview;
+  starship?: StarshipState;
 }

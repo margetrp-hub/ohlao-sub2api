@@ -54,6 +54,13 @@ type gameBunker interface {
 	BunkerClaimBossEgg(context.Context, service.BunkerActor, int) (map[string]any, error)
 	BunkerSubmitPractice(context.Context, service.BunkerActor, int) (map[string]any, error)
 	BunkerUnlockOrEquipDecor(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+	StarshipLaunch(context.Context, service.BunkerActor) (map[string]any, error)
+	StarshipUnlockDeck(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StarshipUpgradeDeck(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StarshipAssignSeat(context.Context, service.BunkerActor, int, string) (map[string]any, error)
+	StarshipCollectYield(context.Context, service.BunkerActor) (map[string]any, error)
+	StarshipStartVoyage(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StarshipClaimVoyage(context.Context, service.BunkerActor) (map[string]any, error)
 }
 
 type gameWeeklyTokenProvider interface {
@@ -809,4 +816,96 @@ func (h *GameHandler) BunkerWonderClaim(c *gin.Context) {
 	stationTokens := h.resolveAuthoritativeStationTokens(c, req.StationTokens)
 	res, err := h.bunker.BunkerClaimWonderTier(c.Request.Context(), actor, req.Tier, stationTokens)
 	writeBunkerResponse(c, res, err, "领取奇观宝箱失败")
+}
+
+func (h *GameHandler) StarshipLaunch(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.StarshipLaunch(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "星舰启航失败")
+}
+
+func (h *GameHandler) StarshipDeckUnlock(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		DeckID string `json:"deckId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StarshipUnlockDeck(c.Request.Context(), actor, req.DeckID)
+	writeBunkerResponse(c, res, err, "开启星舰舱室失败")
+}
+
+func (h *GameHandler) StarshipDeckUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		DeckID string `json:"deckId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StarshipUpgradeDeck(c.Request.Context(), actor, req.DeckID)
+	writeBunkerResponse(c, res, err, "升级星舰舱室失败")
+}
+
+func (h *GameHandler) StarshipSeatAssign(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		SeatIndex int    `json:"seatIndex"`
+		VipID     string `json:"vipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StarshipAssignSeat(c.Request.Context(), actor, req.SeatIndex, req.VipID)
+	writeBunkerResponse(c, res, err, "分配驻舰天团席位失败")
+}
+
+func (h *GameHandler) StarshipCollect(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.StarshipCollectYield(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "收取星舰收益失败")
+}
+
+func (h *GameHandler) StarshipVoyageStart(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		RouteID string `json:"routeId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StarshipStartVoyage(c.Request.Context(), actor, req.RouteID)
+	writeBunkerResponse(c, res, err, "派遣星际航线失败")
+}
+
+func (h *GameHandler) StarshipVoyageClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.StarshipClaimVoyage(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "领取星际航线奖励失败")
 }

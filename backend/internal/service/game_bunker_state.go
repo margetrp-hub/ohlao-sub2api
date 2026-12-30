@@ -197,6 +197,7 @@ type BunkerUserBlob struct {
 	UnlockedDecor []string                    `json:"unlockedDecor"`
 	EquippedDecor map[string]string           `json:"equippedDecor"`
 	Bunker        *BunkerCoreState            `json:"bunker"`
+	Starship      *StarshipCoreState          `json:"starship,omitempty"`
 }
 
 type BunkerUserRecord struct {
@@ -674,6 +675,7 @@ type BunkerView struct {
 	MaxDailyEvents      int                 `json:"maxDailyEvents"`
 	Decor               BunkerDecorView     `json:"decor"`
 	Bunker              BunkerMetricsView   `json:"bunker"`
+	Starship            StarshipView        `json:"starship"`
 }
 
 type NeighborBunkerView struct {
@@ -704,6 +706,7 @@ type bunkerExtraCtx struct {
 	PersonalWeeklyTokens   int64
 	PersonalLifetimeTokens int64
 	ActiveModels           []BunkerActiveModel
+	StarshipBunkerBonusPct int
 }
 
 func bunkerDefaultEquippedDecor() map[string]string {
@@ -1036,6 +1039,7 @@ func normalizeBunkerUserBlob(raw *BunkerUserBlob, nowMs int64) *BunkerUserBlob {
 	}
 	raw.EquippedDecor = eq
 	raw.Bunker = normalizeBunkerCoreState(raw.Bunker, nowMs)
+	raw.Starship = normalizeStarshipCoreState(raw.Starship, nowMs)
 	return raw
 }
 
@@ -1671,7 +1675,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	preOverclockHourlyYield := int64(0)
 	hourlyYield := int64(0)
 	deepestCode := "B1"
-	globalRawBonusPct := globalChipPct + techCompoundPct + permanentBonusPct + activeVIPBuffPct + activeAlchemyBuffPct + advisorYieldPct + wonderYieldPct + nightOwlPct
+	globalRawBonusPct := globalChipPct + techCompoundPct + permanentBonusPct + activeVIPBuffPct + activeAlchemyBuffPct + advisorYieldPct + wonderYieldPct + nightOwlPct + extra.StarshipBunkerBonusPct
 	globalEffectiveBonusPct := bunkerSoftCapYieldBonusPct(globalRawBonusPct)
 
 	floors := make([]BunkerFloorView, 0, len(BunkerFloorCatalog))
@@ -2592,6 +2596,7 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 		PersonalWeeklyTokens:   tokens.PersonalWeeklyTokens,
 		PersonalLifetimeTokens: tokens.PersonalLifetimeTokens,
 		ActiveModels:           tokens.ActiveModels,
+		StarshipBunkerBonusPct: starshipBunkerBonusPct(rec.Blob.Starship, rec.Blob.Bunker),
 	}
 	metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, weekKey, extra)
 	lb, err := readBunkerLeaderboardTx(ctx, db, rec.ActorKey)
@@ -2704,7 +2709,8 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 			Unlocked: unlockedDecor,
 			Equipped: equippedDecor,
 		},
-		Bunker: metrics,
+		Bunker:   metrics,
+		Starship: computeStarshipView(rec.Blob.Starship, rec.Blob.Bunker, metrics, rec.GamePoints, now),
 	}, nil
 }
 

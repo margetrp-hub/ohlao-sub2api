@@ -3,6 +3,7 @@ import type { StressDrillSnapshot } from "../BunkerCanvas";
 import { STRESS_GRADE_TABLE, stressGradeForScore } from "../catalog";
 import { localizeModeLabel, useBunkerI18n } from "../i18n";
 import type {
+  ActiveRealm,
   BrandRuntimeConfig,
   BunkerAppData,
   BunkerRankingSnapshot,
@@ -35,6 +36,8 @@ export function BunkerHud({
   nativeEmbedded,
   tutorialStep,
   hideNextGoal = false,
+  activeRealm = "bunker",
+  onSelectRealm,
   onOpenPanel,
   onToggleDock,
   onClaimAirdrop,
@@ -58,6 +61,8 @@ export function BunkerHud({
   nativeEmbedded: boolean;
   tutorialStep: number;
   hideNextGoal?: boolean;
+  activeRealm?: ActiveRealm;
+  onSelectRealm?: (realm: ActiveRealm) => void;
   onOpenPanel: (panel: ActivePanel) => void;
   onToggleDock: (panel: ActivePanel) => void;
   onClaimAirdrop: (anchor: HTMLElement) => void;
@@ -126,6 +131,13 @@ export function BunkerHud({
 
   const tourTarget = tutorialStep >= 0 ? tutorialSteps[tutorialStep]?.target : undefined;
   const tourCls = (sel: string) => (tourTarget === sel ? " is-tour-highlight" : "");
+
+  const isStarship = activeRealm === "starship";
+  const st = appData?.starship;
+  const bunkerDotReady = isStarship && pending > 0;
+  const starshipDotReady =
+    !isStarship &&
+    Boolean(st && (st.canLaunch || st.pendingCollect > 0 || st.activeVoyage?.ready));
 
   return (
     <>
@@ -297,6 +309,59 @@ export function BunkerHud({
         </div>
       </header>
 
+      {onSelectRealm && (
+        <nav
+          className="brass-panel craft-surface realm-switcher"
+          data-realm-switcher
+          aria-label={t("多基地并行切换", "Parallel Base Switcher")}
+        >
+          <button
+            type="button"
+            className={`realm-btn${activeRealm === "bunker" ? " is-active" : ""}`}
+            data-realm-btn="bunker"
+            onClick={() => onSelectRealm("bunker")}
+          >
+            <BunkerIcon name="layers" size={12} />
+            <span>{t("地堡", "Bunker")}</span>
+            {bunkerDotReady && <i className="realm-dot is-ok" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className={`realm-btn${activeRealm === "starship" ? " is-active" : ""}${st?.launched ? " is-live" : ""}`}
+            data-realm-btn="starship"
+            onClick={() => onSelectRealm("starship")}
+          >
+            <BunkerIcon name="spark" size={12} />
+            <span>{t("星舰", "Starship")}</span>
+            {st?.launched && (
+              <span className="realm-sub">{st.seatedCount}/4</span>
+            )}
+            {starshipDotReady && <i className="realm-dot is-cyan" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className="realm-btn is-soon"
+            data-realm-btn="station"
+            title={t("独立太空站基地筹备中", "Orbital Station base coming soon")}
+            onClick={() => onSelectRealm("station")}
+          >
+            <span>{t("太空站", "Station")}</span>
+            <span className="realm-soon-tag">{t("筹备", "Soon")}</span>
+          </button>
+          <button
+            type="button"
+            className="realm-btn is-soon"
+            data-realm-btn="colony"
+            title={t("独立星际殖民基地筹备中", "Planetary Colony base coming soon")}
+            onClick={() => onSelectRealm("colony")}
+          >
+            <span>{t("殖民", "Colony")}</span>
+            <span className="realm-soon-tag">{t("筹备", "Soon")}</span>
+          </button>
+        </nav>
+      )}
+
+      {!isStarship && (
       <div className="brass-panel mobile-zoom-fab" role="group" aria-label={t("手机端视角缩放", "Mobile Zoom")}>
         <button type="button" className="zoom-btn" data-zoom="-" aria-label={t("缩小", "Zoom Out")} onClick={() => onZoom("-")}>
           <BunkerIcon name="zoomOut" size={14} />
@@ -308,8 +373,9 @@ export function BunkerHud({
           <BunkerIcon name="zoomIn" size={14} />
         </button>
       </div>
+      )}
 
-      {appData && !hideNextGoal && (() => {
+      {!isStarship && appData && !hideNextGoal && (() => {
         const goal = computeNextGoal(appData);
         if (!goal) return null;
         return (
@@ -332,11 +398,12 @@ export function BunkerHud({
           </button>
         );
       })()}
-      {!capabilities.live && (
+      {!isStarship && !capabilities.live && (
         <div className="demo-mode-banner" role="status">
           {t("演示模式 · 进度仅存本机，榜单为示例数据，登录后同步真实进度", "Demo mode · progress is local only, rankings are sample data")}
         </div>
       )}
+      {!isStarship && (
       <footer className="hud-bottom">
         <div className="hud-bottom-left">
           <div
@@ -449,6 +516,7 @@ export function BunkerHud({
           </div>
         </div>
       </footer>
+      )}
     </>
   );
 }
