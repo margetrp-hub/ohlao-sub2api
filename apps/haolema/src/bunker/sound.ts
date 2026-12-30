@@ -4,7 +4,7 @@
  */
 export class BunkerSoundEngine {
   private ctx: AudioContext | null = null;
-  private muted = true;
+  private muted = (() => { try { return window.localStorage.getItem("oh_haolema_sound") !== "on"; } catch { return true; } })();
   private droneOsc: OscillatorNode | null = null;
   private droneGain: GainNode | null = null;
 
@@ -14,6 +14,7 @@ export class BunkerSoundEngine {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
+    try { window.localStorage.setItem("oh_haolema_sound", this.muted ? "off" : "on"); } catch { /* ignore */ }
     if (this.muted) {
       this.stopDrone();
     } else {
@@ -160,4 +161,9 @@ export class BunkerSoundEngine {
     const notes = isHighGrade ? [523, 659, 784, 1046, 1318, 1568] : [392, 494, 587, 784];
     notes.forEach((f, idx) => this.tone(f, 0.16, idx >= notes.length - 2 ? "sine" : "triangle", 0.055, idx * 0.055));
   }
+}
+
+/** 移动端触觉反馈（桌面/不支持时静默）。 */
+export function vibrate(pattern: number | number[] = 15): void {
+  try { navigator.vibrate?.(pattern); } catch { /* ignore */ }
 }

@@ -41,8 +41,8 @@ const (
 
 var (
 	bunkerStarShards         = []int{0, 2, 4, 6, 10}
-	bunkerStressTestCosts    = []int64{0, 120, 260}
-	bunkerAlchemyCosts       = []int64{0, 90, 180}
+	bunkerStressTestCosts    = []int64{0, 40, 90}
+	bunkerAlchemyCosts       = []int64{0, 30, 70}
 	bunkerChipUpgradeCosts   = []int64{0, 80, 180, 380, 750}
 	bunkerAffinityThresholds = []int{0, 35, 100, 190, 305, 445, 610, 800, 1015, 1255}
 	bunkerShanghaiLoc        = time.FixedZone("Asia/Shanghai", 8*3600)
@@ -479,7 +479,7 @@ var BunkerAISquadCatalog = []BunkerAISquadDef{
 	{ID: "dafeiyu", Name: "大肥鱼", Title: "干饭鲸鱼娘", SpriteIndex: 3, AccentColor: "#38bdf8", Quote: "哇今天的 Token 白米饭管够又便宜！这是流体力学黄金流线型", BondQuote: "嗝！大碗白米饭太香啦，我把储备粮仓也给你扩了一倍！", FavDrink: "特盛海鲜白米饭", AdvisorTitle: "深海仓储总监", AdvisorPassive: "离线蓄能上限 +4h，收菜额外附赠 +8 积分", RewardPoints: 13, Invites: 1, RewardSummary: "13 积分与 1 张 VIP 邀请函"},
 	{ID: "luna-lab", Name: "红后", Title: "蜂巢主控 AI", SpriteIndex: 4, AccentColor: "#ef4444", Quote: "推眼镜。全站多池健康度正常，冰美式还剩半杯，无须人工干预", BondQuote: "冰美式已接收。地堡异常事件已接管为全自动秒收模式。", FavDrink: "双份冷萃冰美式", AdvisorTitle: "全自动防御主控", AdvisorPassive: "在线自动秒收随机事件气泡，事件积分 +2", RewardPoints: 10, GrantChip: true, RewardSummary: "10 积分与 1 枚随机增益芯片"},
 	{ID: "xiaoman", Name: "小满", Title: "站点总务大管家", SpriteIndex: 5, AccentColor: "#f59e0b", Quote: "刚核完一轮全站日志，各项指标都稳稳的，后院交给我看着", BondQuote: "桂花乌龙真暖胃，远征队路线和干粮我都提前打点妥当啦。", FavDrink: "热泡桂花乌龙茶", AdvisorTitle: "总务远征大管家", AdvisorPassive: "所有地心远征耗时缩短 15%，远征积分 +12%", RewardPoints: 15, RewardSummary: "15 积分大管家专项补给"},
-	{ID: "doubao", Name: "豆包", Title: "邻家元气妹妹", SpriteIndex: 6, AccentColor: "#22c55e", Quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", BondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气双倍惊喜哦！", FavDrink: "手打青柠气泡水", AdvisorTitle: "外交元气大使", AdvisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", RewardPoints: 11, Tickets: 1, RewardSummary: "11 积分与 1 枚免费扭蛋币"},
+	{ID: "doubao", Name: "豆包", Title: "邻家元气妹妹", SpriteIndex: 6, AccentColor: "#22c55e", Quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", BondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气加成惊喜哦！", FavDrink: "手打青柠气泡水", AdvisorTitle: "外交元气大使", AdvisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", RewardPoints: 11, Tickets: 1, RewardSummary: "11 积分与 1 枚免费扭蛋币"},
 	{ID: "kmei", Name: "K 妹", Title: "越之安学霸甜妹", SpriteIndex: 7, AccentColor: "#8b5cf6", Quote: "银色弯月发夹信号满格，两秒用荧光笔帮你划完 200 万字重点", BondQuote: "蓝莓果茶收到！所有芯片参数我都帮你重新推导了一遍最优解。", FavDrink: "蓝莓护眼果茶", AdvisorTitle: "超长上下文首席学者", AdvisorPassive: "所有已装备芯片加成放大 +15%，全堡产速 +8%", RewardPoints: 10, GrantChip: true, RewardSummary: "10 积分与 1 枚随机增益芯片"},
 }
 

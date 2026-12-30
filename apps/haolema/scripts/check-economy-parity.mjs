@@ -362,6 +362,37 @@ formulaCheck(
   /return int64\((\d+) \+ rank\*(\d+) \+ rank\*rank\*(\d+)\)/,
 );
 
+// ---- doubao social multiplier (advisor passive, state, settlement, local sim) ----
+// All four must agree: advisorPassive copy, backend SocialMult state,
+// backend checkin/neighbor-help settlement, frontend local simulation.
+{
+  const beActions = readFileSync(
+    path.join(repoRoot, "backend", "internal", "service", "game_bunker_actions.go"),
+    "utf8",
+  );
+  const beState = readFileSync(
+    path.join(repoRoot, "backend", "internal", "service", "game_bunker_state.go"),
+    "utf8",
+  );
+  const grab = (src, re) => {
+    const m = src.match(re);
+    return m ? num(m[1]) : null;
+  };
+  const feCopy = grab(feCatalog, /advisorPassive: "签到与邻里互助奖励 ×([\d.]+)/);
+  const beCopy = grab(beCatalog, /AdvisorPassive: "签到与邻里互助奖励 ×([\d.]+)/);
+  const beStateMult = grab(beState, /if advisorID == "doubao" \{\s*socialMult = ([\d.]+)/);
+  const beCheckin = grab(beActions, /if rec\.Blob\.Bunker\.AdvisorVIPID == "doubao" \{\s*socialMult = ([\d.]+)/);
+  const beHelp = grab(beActions, /if visitor\.Blob\.Bunker\.AdvisorVIPID == "doubao" \{\s*mult = ([\d.]+)/);
+  const feCheckin = grab(feGateway, /const socialMult = this\.local\.advisorVipId === "doubao" \? ([\d.]+) : 1\.0;/);
+  const feHelp = grab(feGateway, /Math\.round\(18 \* \(this\.local\.advisorVipId === "doubao" \? ([\d.]+) : 1\.0\)\)/);
+  check("doubao socialMult copy (fe vs be)", mustFind("doubao copy frontend", feCopy), mustFind("doubao copy backend", beCopy));
+  check("doubao socialMult state vs settlement checkin", mustFind("doubao SocialMult state", beStateMult), mustFind("doubao settlement checkin", beCheckin));
+  check("doubao socialMult settlement checkin vs neighbor-help", beCheckin, mustFind("doubao settlement neighbor-help", beHelp));
+  check("doubao socialMult frontend checkin vs backend", mustFind("doubao frontend checkin", feCheckin), beCheckin);
+  check("doubao socialMult frontend neighbor-help vs backend", mustFind("doubao frontend neighbor-help", feHelp), beHelp);
+  check("doubao socialMult copy vs settlement", feCopy, beCheckin);
+}
+
 if (problems.length) {
   console.error(`economy parity: ${problems.length} drift(s) across ${compared} comparisons`);
   for (const p of problems) console.error(`  - ${p}`);

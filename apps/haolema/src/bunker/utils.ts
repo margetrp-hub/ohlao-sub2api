@@ -305,3 +305,76 @@ export function getQuestClaimCounts(data: BunkerAppData): {
   const achievements = b.achievements.list.filter((a) => a.claimable && !a.claimed).length;
   return { daily, season, achievements, total: daily + season + achievements };
 }
+
+export interface NextGoal {
+  kind: "dig" | "upgrade" | "recruit" | "tech";
+  labelZh: string;
+  labelEn: string;
+  cost: number;
+  /** 还差多少积分（已把待收取产出算进可用余额） */
+  missing: number;
+  /** 按当前时产估算还需分钟数；可立即达成或无产出时为 0/null */
+  etaMinutes: number | null;
+  panel: ActivePanel;
+}
+
+/**
+ * 下一目标：开挖/升级/招募/科技里离玩家最近的一个（差额最小优先，
+ * 已可负担的排最前）。给 HUD 目标条用，让玩家随时知道下一步差多少、约多久。
+ */
+export function computeNextGoal(data: BunkerAppData): NextGoal | null {
+  const b = data.bunker;
+  const available = data.points + Math.max(0, b.pendingCollect ?? 0);
+  const candidates: Array<Omit<NextGoal, "missing" | "etaMinutes">> = [];
+  const era = b.prestige?.era ?? 1;
+  const nextLocked = b.floors.find((f) => !f.unlocked && !f.eraLocked && (f.minEra ?? 1) <= era);
+  if (nextLocked) {
+    candidates.push({
+      kind: "dig",
+      labelZh: `开挖 ${nextLocked.code} ${nextLocked.name}`,
+      labelEn: `Dig ${nextLocked.code} ${nextLocked.name}`,
+      cost: nextLocked.discountedUnlockCost,
+      panel: "build",
+    });
+  }
+  for (const f of b.floors) {
+    if (f.unlocked && f.nextUpgradeCost !== null && f.level < f.maxLevel) {
+      candidates.push({
+        kind: "upgrade",
+        labelZh: `升级 ${f.code} 至 Lv.${f.level + 1}`,
+        labelEn: `Upgrade ${f.code} to Lv.${f.level + 1}`,
+        cost: f.nextUpgradeCost,
+        panel: "build",
+      });
+    }
+  }
+  for (const c of b.crew) {
+    if (!c.owned && c.recruitCost > 0) {
+      candidates.push({
+        kind: "recruit",
+        labelZh: `招募 ${c.name}`,
+        labelEn: `Recruit ${c.name}`,
+        cost: c.recruitCost,
+        panel: "crew",
+      });
+    }
+  }
+  for (const tc of b.tech) {
+    if (tc.nextCost !== null) {
+      candidates.push({
+        kind: "tech",
+        labelZh: `研发 ${tc.name} Lv.${tc.level + 1}`,
+        labelEn: `Research ${tc.name} Lv.${tc.level + 1}`,
+        cost: tc.nextCost,
+        panel: "build",
+      });
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((x, y) => Math.max(0, x.cost - available) - Math.max(0, y.cost - available) || x.cost - y.cost);
+  const best = candidates[0];
+  const missing = Math.max(0, best.cost - available);
+  const hourly = Math.max(0, b.hourlyYield ?? 0);
+  const etaMinutes = missing === 0 ? 0 : hourly > 0 ? Math.ceil((missing / hourly) * 60) : null;
+  return { ...best, missing, etaMinutes };
+}

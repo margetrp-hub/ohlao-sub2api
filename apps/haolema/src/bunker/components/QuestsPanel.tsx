@@ -2,7 +2,7 @@ import { useMemo, type MouseEvent } from "react";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData } from "../types";
 import { getQuestClaimCounts, type BunkerRulesResolved, type QuestTab } from "../utils";
-import { BunkerIcon, CowBossMascot } from "./BunkerIcon";
+import { BunkerIcon, CowBossMascot, ItemArt } from "./BunkerIcon";
 import { MagneticWaffle, SpringSegmentedControl, type WaffleCellItem } from "./KineticWidgets";
 
 const ACH_CAT_COLORS: Record<string, string> = {
@@ -88,7 +88,7 @@ export function QuestsPanel({
               ? t("里程碑", "Milestone")
               : t("待打卡", "Pending"),
           category: isMilestone ? "milestone" : "normal",
-          state: done ? "claimed" : isMilestone ? "claimable" : "locked",
+          state: done ? "claimed" : "locked",
           color: dayNum === 30 ? "#57d68d" : "#e8b55c",
         };
       }),
@@ -458,6 +458,7 @@ export function QuestsPanel({
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="row-title">
+                      <ItemArt rel={`bunker-aaa/items/ach-${a.id.replace("ach_", "")}.webp`} dim={!a.claimed && !a.claimable} />
                       <span className="floor-code">{at.category}</span>
                       <span>{at.name}</span>
                       <span style={{ fontSize: 11, color: "var(--ui-accent-gold)" }}>

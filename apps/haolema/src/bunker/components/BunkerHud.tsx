@@ -12,6 +12,7 @@ import type {
 } from "../types";
 import {
   computeBunkerCultivationSummary,
+  computeNextGoal,
   fmtTokens,
   getQuestClaimCounts,
   type ActivePanel,
@@ -118,6 +119,7 @@ export function BunkerHud({
   const buildBadgeCount = b ? (b.prestige.canAscend ? 1 : 0) + (canDigNext ? 1 : 0) : 0;
   const questBadgeCount = appData ? getQuestClaimCounts(appData).total : 0;
   const gachaBadgeCount = b?.gacha.tickets ?? 0;
+  const rankBadgeCount = b ? Math.max(0, b.social.maxDailyHelps - b.social.helpsToday) + b.wonder.tiers.filter((x) => x.claimable).length : 0;
   const vipBadgeCount = b ? b.vipInvites + b.expeditions.readyCount : 0;
 
   const tourTarget = tutorialStep >= 0 ? tutorialSteps[tutorialStep]?.target : undefined;
@@ -233,7 +235,7 @@ export function BunkerHud({
           </button>
           <button
             type="button"
-            className={`collect-btn${tourCls("[data-collect-idle]")}`}
+            className={`collect-btn${pending > 0 ? " is-ready" : ""}${tourCls("[data-collect-idle]")}`}
             data-collect-idle
             title={t("收取离线放置产出 (快捷键 Space)", "Collect offline yield (Space)")}
             disabled={pending <= 0 || busyAction}
@@ -272,11 +274,12 @@ export function BunkerHud({
             type="button"
             className="brass-panel craft-surface square-btn"
             data-open="codex"
-            title={t("图鉴与超频工牌 (快捷键 6)", "Codex & Chips (Hotkey 6)")}
+            title={t(`图鉴完成度 ${(b ? Math.round(((b.codex.crewCollected + b.codex.chipsCollected + b.codex.vipsMet) / Math.max(1, b.codex.crewTotal + b.codex.chipsTotal + b.codex.vipsTotal)) * 100) : 0)}% (快捷键 6)`, `Codex ${(b ? Math.round(((b.codex.crewCollected + b.codex.chipsCollected + b.codex.vipsMet) / Math.max(1, b.codex.crewTotal + b.codex.chipsTotal + b.codex.vipsTotal)) * 100) : 0)}% (Hotkey 6)`)}
             aria-label={t("图鉴与超频工牌", "Codex & Chips")}
             onClick={() => onOpenPanel("codex")}
           >
             <BunkerIcon name="codex" size={16} />
+            <span style={{ fontSize: 10 }}>{(b ? Math.round(((b.codex.crewCollected + b.codex.chipsCollected + b.codex.vipsMet) / Math.max(1, b.codex.crewTotal + b.codex.chipsTotal + b.codex.vipsTotal)) * 100) : 0)}%</span>
           </button>
           {!nativeEmbedded && (
             <button
@@ -305,6 +308,34 @@ export function BunkerHud({
         </button>
       </div>
 
+      {appData && (() => {
+        const goal = computeNextGoal(appData);
+        if (!goal) return null;
+        return (
+          <button
+            type="button"
+            className={`next-goal-bar${goal.missing === 0 ? " is-ready" : ""}`}
+            data-next-goal
+            onClick={() => onOpenPanel(goal.panel)}
+            title={t("点击前往达成", "Tap to go")}
+          >
+            <BunkerIcon name="pickaxe" size={13} />
+            <span>
+              {t("下一目标", "Next goal")}：{isEn ? goal.labelEn : goal.labelZh}
+              {goal.missing === 0
+                ? t(" · 已可达成", " · Ready now")
+                : isEn
+                  ? ` · ${goal.missing} pts to go${goal.etaMinutes ? ` (~${goal.etaMinutes}m of yield)` : ""}`
+                  : ` · 还差 ${goal.missing} 积分${goal.etaMinutes ? `（约 ${goal.etaMinutes} 分钟产出）` : ""}`}
+            </span>
+          </button>
+        );
+      })()}
+      {!capabilities.live && (
+        <div className="demo-mode-banner" role="status">
+          {t("演示模式 · 进度仅存本机，榜单为示例数据，登录后同步真实进度", "Demo mode · progress is local only, rankings are sample data")}
+        </div>
+      )}
       <footer className="hud-bottom">
         <div className="hud-bottom-left">
           <div
@@ -371,7 +402,7 @@ export function BunkerHud({
           >
             <BunkerIcon name="gacha" size={18} />
             <span>{t("扭蛋", "Gacha")}</span>
-            <i className="dock-badge" data-gacha-badge hidden={gachaBadgeCount === 0}>
+            <i className="dock-badge is-gold" data-gacha-badge hidden={gachaBadgeCount === 0}>
               {gachaBadgeCount}
             </i>
           </button>
@@ -384,6 +415,9 @@ export function BunkerHud({
           >
             <BunkerIcon name="trophy" size={18} />
             <span>{t("榜单", "Ranks")}</span>
+            <i className="dock-badge" data-rank-badge hidden={rankBadgeCount === 0}>
+              {rankBadgeCount}
+            </i>
           </button>
           <button
             type="button"
@@ -673,6 +707,19 @@ export function WelcomeReportModal({
           {isEn
             ? `Offline cap ${b.offlineCapHours}h · Live rate +${hourly}/hr${unchecked ? " · Daily check-in ready" : ""}.`
             : `离线蓄能上限 ${b.offlineCapHours} 小时；当前全堡实时时产 +${hourly}/时${unchecked ? "，今日连签待打卡" : ""}。`}
+        </div>
+        <div className="welcome-todo">
+          <div>{t("今日待办", "Today")}: {[
+            unchecked ? t("签到领奖", "check-in") : null,
+            readyExps.length ? t(`${readyExps.length} 队远征待领`, `${readyExps.length} expeditions ready`) : null,
+            qc.season ? t(`赛季奖励 ${qc.season} 项可领`, `${qc.season} pass rewards`) : null,
+            qc.achievements ? t(`成就 ${qc.achievements} 项可领`, `${qc.achievements} achievements`) : null,
+            b.social.helpsToday < b.social.maxDailyHelps ? t(`串门互助 ${b.social.helpsToday}/${b.social.maxDailyHelps}`, `visits ${b.social.helpsToday}/${b.social.maxDailyHelps}`) : null,
+          ].filter(Boolean).join(" · ") || t("已全部完成，明天见", "all done")}</div>
+          <div>{t("明日预告", "Tomorrow")}: {isEn
+            ? `check-in streak day ${b.streak.current + 1}, pass Lv.${b.season.level} (${b.season.currentLevelXp}/${b.season.xpPerLevel} XP to next)`
+            : `连签第 ${b.streak.current + 1} 天奖励 · 赛季 Lv.${b.season.level} 还差 ${Math.max(0, b.season.xpPerLevel - b.season.currentLevelXp)} 经验升级`}</div>
+          {b.social.recentLogs.length > 0 && <div>{t("邻里动态", "Neighbors")}: {b.social.recentLogs[0]}</div>}
         </div>
         <div className="welcome-actions">
           <button type="button" className="action-btn is-ghost" data-welcome-dismiss onClick={onDismiss}>

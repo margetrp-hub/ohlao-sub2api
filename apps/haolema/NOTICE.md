@@ -11,5 +11,5 @@
 
 - **React / React DOM**（MIT）：地堡 UI（`src/bunker/`，入口 `src/bunker/main.tsx`）
 - **Vite**（MIT）/ **TypeScript**（Apache-2.0）/ **Vitest**（MIT）：构建、类型检查与单测（devDependencies）
-- 图标为 `src/bunker/components/BunkerIcon.tsx` 内自绘的 SVG 几何（对齐 Lucide 24×24 规格，Lucide 为 ISC 许可），不依赖 lucide 包。
+- 图标为 `public/assets/bunker-aaa/icons/` 下 29 枚手绘素材图标（96×96 webp），员工头像在 `public/assets/bunker-aaa/crew/`，均为本项目生成素材；全仓无 SVG。
 - 地堡场景由手写 Canvas 2D 渲染（`src/bunker/BunkerCanvas.ts`），不使用 PixiJS / Three.js / cannon-es。

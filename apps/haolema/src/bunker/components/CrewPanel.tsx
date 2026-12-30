@@ -188,7 +188,7 @@ export function CrewPanel({
                       className={`micro-pill${syn.active ? " is-ok" : ""}`}
                       title={`${st.crewNames[0]} + ${st.crewNames[1]} · ${st.desc}`}
                     >
-                      {syn.active ? "✓ " : ""}{st.name}
+                      {syn.active ? <BunkerIcon name="check" size={12} /> : null}{st.name}
                     </span>
                   );
                 })}
@@ -218,12 +218,21 @@ export function CrewPanel({
                   className={`grouped-row${c.resonating || canStar ? " is-highlight" : ""}${lastFlashKey === `crew:${c.id}` ? " is-just-upgraded" : ""}`}
                   data-flash-key={`crew:${c.id}`}
                 >
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    <img
+                      src={resolveAssetUrl(`bunker-aaa/crew/${c.id}.webp`)}
+                      alt={ct.name}
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                      style={{ width: 44, height: 44, borderRadius: 10, objectFit: "cover", flexShrink: 0, opacity: c.owned ? 1 : 0.45, filter: c.owned ? undefined : "grayscale(0.7)" }}
+                    />
+                    <div style={{ minWidth: 0 }}>
                     <div className="row-title">
                       <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
                       <span>{ct.name}</span>
                       <span className="row-lv-tag">
-                        {c.owned ? `★${c.stars}/5` : t("未招募", "Locked")}
+                        {c.owned ? <><BunkerIcon name="star" size={12} /> {c.stars}/5</> : t("未招募", "Locked")}
                       </span>
                       {c.onExpedition && <span className="tier-pill is-t2">{t("远征", "Mission")}</span>}
                     </div>
@@ -239,6 +248,7 @@ export function CrewPanel({
                         <div className="hairline-fill" style={{ width: `${starPct}%` }} />
                       </div>
                     )}
+                    </div>
                   </div>
                   <div>
                     {!c.owned ? (
@@ -263,7 +273,7 @@ export function CrewPanel({
                           <option value="">{t("待命", "Idle")}</option>
                           {unlockedFloors.map((f) => (
                             <option key={f.id} value={f.id}>
-                              {f.code}{f.id === c.specialtyFloor || c.id === "star_admiral" ? t(" ★专精", " ★") : ""}
+                              {f.code}{f.id === c.specialtyFloor || c.id === "star_admiral" ? t(" 专精", " Spec") : ""}
                             </option>
                           ))}
                         </select>
@@ -278,7 +288,7 @@ export function CrewPanel({
                             {t("升星", "Star")} {c.shards}/{c.nextStarShards}
                           </button>
                         ) : (
-                          <span className="row-max-label crew-star-slot is-max-star">{t("满星 ★5", "MAX ★5")}</span>
+                          <span className="row-max-label crew-star-slot is-max-star"><BunkerIcon name="star" size={12} /> {t("满星 5", "MAX 5")}</span>
                         )}
                       </div>
                     )}
@@ -609,6 +619,7 @@ export function CrewPanel({
                       <span>{mt.name}</span>
                     </div>
                     <div className="row-meta">{mt.summary}</div>
+                    <div className="row-meta">{(() => { const picked = idleCrew.find((c) => c.id === pickedCrewId); const rate = picked ? Math.min(75, picked.stars * 14) : 0; return t(`大成功率 ${rate}%（星级×14%，上限 75%）`, `Great-success ${rate}% (stars×14%, cap 75%)`); })()}</div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
                     <select
@@ -623,7 +634,7 @@ export function CrewPanel({
                           const ct = crewText(c);
                           return (
                             <option key={c.id} value={c.id}>
-                              {ct.name} ★{c.stars}
+                              {ct.name} {isEn ? `${c.stars}-star` : `${c.stars}星`}
                             </option>
                           );
                         })

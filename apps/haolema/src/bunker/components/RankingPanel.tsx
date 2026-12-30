@@ -169,6 +169,22 @@ export function RankingPanel({
             </div>
           </div>
 
+          {(() => {
+            const nextTier = wd.tiers.find((x) => !x.reached);
+            const share = wd.progress > 0 ? Math.round((wd.myContributed / wd.progress) * 1000) / 10 : 0;
+            return (
+              <div className="row-meta" data-wonder-next>
+                {nextTier
+                  ? isEn
+                    ? `Next stage ${nextTier.tier}: ${Math.max(0, nextTier.target - wd.progress)} progress to go · your share ${share}%`
+                    : `下一阶段 ${nextTier.tier}：还差 ${Math.max(0, nextTier.target - wd.progress)} 进度 · 我的投料占比 ${share}%`
+                  : isEn
+                    ? `All stages reached · your share ${share}%`
+                    : `全部阶段已达成 · 我的投料占比 ${share}%`}
+              </div>
+            );
+          })()}
+
           <MilestoneRail
             nodes={wonderNodes}
             currentVal={wd.progress}

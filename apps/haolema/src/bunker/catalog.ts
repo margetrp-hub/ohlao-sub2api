@@ -41,9 +41,9 @@ export const SITE_MILESTONE_ALCHEMY_POINTS = 15;
 export const VIP_GIFT_COST = 80;
 export const MAX_DAILY_VIP_GIFTS = 3;
 export const MAX_DAILY_STRESS_TESTS = 3;
-export const STRESS_TEST_COSTS = [0, 120, 260];
+export const STRESS_TEST_COSTS = [0, 40, 90];
 export const MAX_DAILY_ALCHEMY = 3;
-export const ALCHEMY_COSTS = [0, 90, 180];
+export const ALCHEMY_COSTS = [0, 30, 70];
 export const MAX_DAILY_WONDER_CONTRIBS = 5;
 export const WONDER_CONTRIBUTE_COST = 60;
 export const CHIP_UPGRADE_COSTS = [0, 80, 180, 380, 750];
@@ -256,7 +256,7 @@ export const AI_SQUAD_CATALOG: AiVipDef[] = [
   { id: "dafeiyu", name: "大肥鱼", title: "干饭鲸鱼娘", spriteIndex: 3, accentColor: "#38bdf8", quote: "哇今天的 Token 白米饭管够又便宜！这是流体力学黄金流线型", bondQuote: "嗝！大碗白米饭太香啦，我把储备粮仓也给你扩了一倍！", favDrink: "特盛海鲜白米饭", advisorTitle: "深海仓储总监", advisorPassive: "离线蓄能上限 +4h，收菜额外附赠 +8 积分", rewardPoints: 13, rewardSummary: "13 积分与 1 张 VIP 邀请函" },
   { id: "luna-lab", name: "红后", title: "蜂巢主控 AI", spriteIndex: 4, accentColor: "#ef4444", quote: "推眼镜。全站多池健康度正常，冰美式还剩半杯，无须人工干预", bondQuote: "冰美式已接收。地堡异常事件已接管为全自动秒收模式。", favDrink: "双份冷萃冰美式", advisorTitle: "全自动防御主控", advisorPassive: "在线自动秒收随机事件气泡，事件积分 +2", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
   { id: "xiaoman", name: "小满", title: "站点总务大管家", spriteIndex: 5, accentColor: "#f59e0b", quote: "刚核完一轮全站日志，各项指标都稳稳的，后院交给我看着", bondQuote: "桂花乌龙真暖胃，远征队路线和干粮我都提前打点妥当啦。", favDrink: "热泡桂花乌龙茶", advisorTitle: "总务远征大管家", advisorPassive: "所有地心远征耗时缩短 15%，远征积分 +12%", rewardPoints: 15, rewardSummary: "15 积分大管家专项补给" },
-  { id: "doubao", name: "豆包", title: "邻家元气妹妹", spriteIndex: 6, accentColor: "#22c55e", quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", bondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气双倍惊喜哦！", favDrink: "手打青柠气泡水", advisorTitle: "外交元气大使", advisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", rewardPoints: 11, rewardSummary: "11 积分与 1 枚免费扭蛋币" },
+  { id: "doubao", name: "豆包", title: "邻家元气妹妹", spriteIndex: 6, accentColor: "#22c55e", quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", bondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气加成惊喜哦！", favDrink: "手打青柠气泡水", advisorTitle: "外交元气大使", advisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", rewardPoints: 11, rewardSummary: "11 积分与 1 枚免费扭蛋币" },
   { id: "kmei", name: "K 妹", title: "越之安学霸甜妹", spriteIndex: 7, accentColor: "#8b5cf6", quote: "银色弯月发夹信号满格，两秒用荧光笔帮你划完 200 万字重点", bondQuote: "蓝莓果茶收到！所有芯片参数我都帮你重新推导了一遍最优解。", favDrink: "蓝莓护眼果茶", advisorTitle: "超长上下文首席学者", advisorPassive: "所有已装备芯片加成放大 +15%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
 ];
 

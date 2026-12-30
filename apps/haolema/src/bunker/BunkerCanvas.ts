@@ -200,22 +200,8 @@ export interface BunkerCanvasCallbacks {
 
 export type VisualTier = 1 | 2 | 3;
 
-export function getFloorVisualTier(floorId: FloorId, level: number): VisualTier {
-  if (floorId === "surface") return level >= 10 ? 3 : level >= 5 ? 2 : 1;
-  if (
-    floorId === "m1" ||
-    floorId === "b8" ||
-    floorId === "b9" ||
-    floorId === "b10" ||
-    floorId === "b11" ||
-    floorId === "b12" ||
-    floorId === "b13" ||
-    floorId === "b14" ||
-    floorId === "b15"
-  ) {
-    return 3;
-  }
-  if (floorId === "b5" || floorId === "b6" || floorId === "b7") return level >= 5 ? 3 : 2;
+export function getFloorVisualTier(_floorId: FloorId, level: number): VisualTier {
+  // 全层统一等级档：Lv.5 进 T2、Lv.10 进 T3，每层都有专属档图（room-<id>-t2/t3）
   return level >= 10 ? 3 : level >= 5 ? 2 : 1;
 }
 
@@ -225,9 +211,6 @@ export function getNextVisualTierInfo(
 ): { nextTier: 2 | 3; targetLevel: number; label: string } | null {
   const cur = getFloorVisualTier(floorId, level);
   if (cur === 3) return null;
-  if (floorId === "b5" || floorId === "b6" || floorId === "b7") {
-    return { nextTier: 3, targetLevel: 5, label: "T3 殿堂外观" };
-  }
   if (cur === 1) return { nextTier: 2, targetLevel: 5, label: "T2 进阶外观" };
   return { nextTier: 3, targetLevel: 10, label: "T3 殿堂外观" };
 }
@@ -257,6 +240,7 @@ type RoomKey =
   | "deep"
   | "deep_t2"
   | "deep_t3"
+  | "b4"
   | "b5"
   | "b6"
   | "b7"
@@ -267,7 +251,12 @@ type RoomKey =
   | "b12"
   | "b13"
   | "b14"
-  | "b15";
+  | "b15"
+  | "m1_t2" | "m1_t3"
+  | "b4_t2" | "b4_t3" | "b5_t2" | "b5_t3" | "b6_t2" | "b6_t3"
+  | "b7_t2" | "b7_t3" | "b8_t2" | "b8_t3" | "b9_t2" | "b9_t3"
+  | "b10_t2" | "b10_t3" | "b11_t2" | "b11_t3" | "b12_t2" | "b12_t3"
+  | "b13_t2" | "b13_t3" | "b14_t2" | "b14_t3" | "b15_t2" | "b15_t3";
 
 const MAX_CANVAS_DPR = 1.5;
 
@@ -312,6 +301,8 @@ export class BunkerCanvas {
   private readonly residents = new BunkerResidentManager();
 
   private rooms: Partial<Record<RoomKey, HTMLImageElement>> = {};
+  private requestedRooms = new Set<RoomKey>();
+  private coreAssetsDone = false;
   private elevatorCageImg: HTMLCanvasElement | HTMLImageElement | null = null;
   private wonderSprites: Partial<Record<1 | 2 | 3 | 4, HTMLImageElement>> = {};
   private m1NearImg: HTMLImageElement | null = null;
@@ -422,71 +413,53 @@ export class BunkerCanvas {
     this.startLoop();
   }
 
-  private async loadModularAssets(): Promise<void> {
-    const coreSpecs: Array<[RoomKey, string]> = [
-      ["surface", "bunker-aaa/room-surface.webp"],
-      ["shaft", "bunker-aaa/shaft-tile.webp"],
-      ["m1", "bunker-aaa/room-m1.webp"],
-      ["b1", "bunker-aaa/room-b1.webp"],
-      ["b2", "bunker-aaa/room-b2.webp"],
-      ["b3", "bunker-aaa/room-b3.webp"],
-      ["deep", "bunker-aaa/room-deep.webp"],
-    ];
-    const evolutionSpecs: Array<[RoomKey, string]> = [
-      ["surface_e2", "bunker-aaa/room-surface-e2.webp"],
-      ["surface_e3", "bunker-aaa/room-surface-e3.webp"],
-      ["surface_e4", "bunker-aaa/room-surface-e4.webp"],
-      ["surface_e5", "bunker-aaa/room-surface-e5.webp"],
-      ["surface_e6", "bunker-aaa/room-surface-e6.webp"],
-      ["b1_t2", "bunker-aaa/room-b1-t2.webp"],
-      ["b1_t3", "bunker-aaa/room-b1-t3.webp"],
-      ["b2_t2", "bunker-aaa/room-b2-t2.webp"],
-      ["b2_t3", "bunker-aaa/room-b2-t3.webp"],
-      ["b3_t2", "bunker-aaa/room-b3-t2.webp"],
-      ["b3_t3", "bunker-aaa/room-b3-t3.webp"],
-      ["deep_t2", "bunker-aaa/room-deep-t2.webp"],
-      ["deep_t3", "bunker-aaa/room-deep-t3.webp"],
-      ["b5", "bunker-aaa/room-b5.webp"],
-      ["b6", "bunker-aaa/room-b6.webp"],
-      ["b7", "bunker-aaa/room-b7.webp"],
-      ["b8", "bunker-aaa/room-b8.webp"],
-      ["b9", "bunker-aaa/room-b9.webp"],
-      ["b10", "bunker-aaa/room-b10.webp"],
-      ["b11", "bunker-aaa/room-b11.webp"],
-      ["b12", "bunker-aaa/room-b12.webp"],
-      ["b13", "bunker-aaa/room-b13.webp"],
-      ["b14", "bunker-aaa/room-b14.webp"],
-      ["b15", "bunker-aaa/room-b15.webp"],
-    ];
+  private roomRel(key: RoomKey): string {
+    if (key === "shaft") return "bunker-aaa/shaft-tile.webp";
+    if (key.startsWith("surface_e")) return `bunker-aaa/room-surface-e${key.slice(-1)}.webp`;
+    return `bunker-aaa/room-${key.replace("_", "-")}.webp`;
+  }
 
-    const assetBase = this.callbacks.assetBase;
-    const loadRoom = async ([k, rel]: [RoomKey, string]) => {
-      try {
-        this.rooms[k] = await loadImg(rel, assetBase);
-      } catch {
-        // ignore individual fallback
+  private loadRoomOnce(key: RoomKey): Promise<void> {
+    if (this.rooms[key] || this.requestedRooms.has(key)) return Promise.resolve();
+    this.requestedRooms.add(key);
+    return loadImg(this.roomRel(key), this.callbacks.assetBase)
+      .then((img) => { this.rooms[key] = img; })
+      .catch(() => { this.requestedRooms.delete(key); });
+  }
+
+  /** 按当前状态按需加载：已解锁层当前档 + 下一层预览 + 当前纪元地表，未解锁深层不下载。 */
+  private ensureAssetsForState(): void {
+    if (!this.coreAssetsDone) return;
+    const wanted = new Set<RoomKey>([this.currentSurfaceKey(), "b2", "b3", "deep"]);
+    let previewTaken = false;
+    for (const fl of this.floors) {
+      if (fl.id === "surface") continue;
+      if (!fl.unlocked) {
+        if (!previewTaken && fl.id !== "m1") { wanted.add(fl.id as RoomKey); previewTaken = true; }
+        continue;
       }
-    };
+      wanted.add(fl.id as RoomKey);
+      const tier = getFloorVisualTier(fl.id, fl.level);
+      // 专属等级档图按需加载：只下当前档，未解锁/未达档的深层档图不下载
+      if (tier >= 2) wanted.add(`${fl.id}_t${tier}` as RoomKey);
+      const theme = fl.roomTheme === "b1" || fl.roomTheme === "b2" || fl.roomTheme === "b3" ? fl.roomTheme : "deep";
+      if (tier >= 2) wanted.add(`${theme}_t2` as RoomKey);
+      if (tier >= 3) wanted.add(`${theme}_t3` as RoomKey);
+    }
+    for (const k of wanted) void this.loadRoomOnce(k);
+  }
 
+  private async loadModularAssets(): Promise<void> {
+    const assetBase = this.callbacks.assetBase;
+    // 首屏只等 surface/shaft/m1/b1 + 电梯 + 双图集即可开画，其余按状态渐进补
     await Promise.all([
-      ...coreSpecs.map(loadRoom),
+      this.loadRoomOnce("surface"),
+      this.loadRoomOnce("shaft"),
+      this.loadRoomOnce("m1"),
+      this.loadRoomOnce("b1"),
       loadImg("bunker-aaa/props/elevator-cage.webp", assetBase)
-        .then((img) => {
-          this.elevatorCageImg = bakeWarmElevatorCage(img);
-        })
+        .then((img) => { this.elevatorCageImg = bakeWarmElevatorCage(img); })
         .catch(() => undefined),
-      loadImg("bunker-aaa/props/room-m1-near.webp", assetBase)
-        .then((img) => {
-          this.m1NearImg = img;
-        })
-        .catch(() => undefined),
-      ...([1, 2, 3, 4] as const).map((stage) =>
-        loadImg(`bunker-aaa/props/wonder-s${stage}.webp`, assetBase)
-          .then((img) => {
-            this.wonderSprites[stage] = img;
-          })
-          .catch(() => undefined),
-      ),
       loadImg("bunker-aaa/residents-3a.webp", assetBase)
         .then((img) => this.residents.setCrewAtlas(img))
         .catch(() => undefined),
@@ -494,12 +467,23 @@ export class BunkerCanvas {
         .then((img) => this.residents.setVipAtlas(img))
         .catch(() => undefined),
     ]);
-    if (!this.destroyed) {
-      this.ready = Boolean(this.rooms.b1 && this.rooms.b2);
-    }
-
-    // Load all 8 T2/T3 multi-tier evolution plates right behind core paint (zero blocking!)
-    await Promise.all(evolutionSpecs.map(loadRoom));
+    if (!this.destroyed) this.ready = Boolean(this.rooms.b1);
+    this.coreAssetsDone = true;
+    // 非首屏素材空闲时补：M1 前景、奇观、当前状态所需房间图
+    const idle = (cb: () => void) => {
+      const ric = (window as unknown as { requestIdleCallback?: (fn: () => void) => void }).requestIdleCallback;
+      if (ric) ric(cb); else window.setTimeout(cb, 300);
+    };
+    idle(() => {
+      if (this.destroyed) return;
+      void loadImg("bunker-aaa/props/room-m1-near.webp", assetBase)
+        .then((img) => { this.m1NearImg = img; }).catch(() => undefined);
+      for (const stage of [1, 2, 3, 4] as const) {
+        void loadImg(`bunker-aaa/props/wonder-s${stage}.webp`, assetBase)
+          .then((img) => { this.wonderSprites[stage] = img; }).catch(() => undefined);
+      }
+      this.ensureAssetsForState();
+    });
   }
 
   private initAmbientDust(): void {
@@ -638,6 +622,7 @@ export class BunkerCanvas {
     this.residents.syncModelCoders(this.activeModels, FLOOR_RECTS.m1);
     const adv = this.advisorVipId ? vips.find((v) => v.id === this.advisorVipId) ?? null : null;
     this.residents.syncAdvisor(adv, crewPatrolFloors.length > 0 ? crewPatrolFloors : unlocked, FLOOR_BASELINES);
+    this.ensureAssetsForState();
   }
 
   setLocale(locale: BunkerLocale): void {
@@ -1059,8 +1044,11 @@ export class BunkerCanvas {
   private resize(): void {
     const rect = this.host.getBoundingClientRect();
     const dpr = this.effectiveDpr();
-    this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (this.canvas.width === w && this.canvas.height === h) return;
+    this.canvas.width = w;
+    this.canvas.height = h;
     this.clampCamera();
   }
 
@@ -1273,7 +1261,9 @@ export class BunkerCanvas {
         this.spawnFloater(
           548,
           b1.y + 185,
-          this.bossHits >= BOSS_POKE_HITS_THRESHOLD ? "牛老板巡检满分" : `汇报 ${this.bossHits}/${BOSS_POKE_HITS_THRESHOLD}`,
+          this.bossHits >= BOSS_POKE_HITS_THRESHOLD
+            ? "牛老板巡检满分"
+            : `${["嗯，算力很稳。", "冰红茶续上。", "B2 液冷别停。", "这周 KPI 稳了。", "小马们辛苦了。", "429 来了别慌。", "图鉴还差几件？", "奇观投料了吗？"][this.bossHits % 8]} ${this.bossHits}/${BOSS_POKE_HITS_THRESHOLD}`,
           "#ffe06b",
         );
         this.callbacks.onClickBoss(this.bossHits);
@@ -2365,6 +2355,7 @@ export class BunkerCanvas {
   ): { img?: HTMLImageElement; dedicated: boolean } {
     const dedicatedKeys: UndergroundFloorId[] = [
       "m1",
+      "b4",
       "b5",
       "b6",
       "b7",
@@ -2377,6 +2368,11 @@ export class BunkerCanvas {
       "b14",
       "b15",
     ];
+    const ownTier = getFloorVisualTier(id, level);
+    if (ownTier >= 2) {
+      const tierImg = this.rooms[`${id}_t${ownTier}` as RoomKey];
+      if (tierImg) return { img: tierImg, dedicated: true };
+    }
     if (dedicatedKeys.includes(id)) {
       const dedicatedImg = this.rooms[id as RoomKey];
       if (dedicatedImg) return { img: dedicatedImg, dedicated: true };

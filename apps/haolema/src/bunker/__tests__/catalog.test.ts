@@ -310,3 +310,16 @@ describe("dailyTitle", () => {
     expect(a.length).toBeGreaterThan(0);
   });
 });
+
+describe("paid daily actions pricing (optimization batch)", () => {
+  it("alchemy/stress paid tiers are priced to break even mid-game", () => {
+    expect(ALCHEMY_COSTS).toEqual([0, 30, 70]);
+    expect(STRESS_TEST_COSTS).toEqual([0, 40, 90]);
+  });
+  it("alchemy summaries match backend settlement rewards", () => {
+    const byId = Object.fromEntries(ALCHEMY_RECIPES.map((r) => [r.id, r.summary]));
+    expect(byId.pill_sota).toContain("+32 积分");
+    expect(byId.pill_flash).toContain("+18 积分 + 1 小马碎片");
+    expect(byId.pill_oom).toContain("+15 积分");
+  });
+});

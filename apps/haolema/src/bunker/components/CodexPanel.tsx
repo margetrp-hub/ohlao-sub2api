@@ -3,7 +3,7 @@ import { OVERCLOCK_TIERS } from "../catalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, ChipSetId, OverclockState } from "../types";
 import { chipRankForItem, fmtTokens, type CodexTab } from "../utils";
-import { BunkerIcon } from "./BunkerIcon";
+import { BunkerIcon, ItemArt } from "./BunkerIcon";
 import { KineticRing, MilestoneRail, SpringSegmentedControl, YieldWaterfall } from "./KineticWidgets";
 
 export function CodexPanel({
@@ -336,6 +336,7 @@ export function CodexPanel({
                 >
                   <div>
                     <div className="row-title">
+                      <ItemArt rel={`bunker-aaa/items/chip-${ch.id}.webp`} dim={!ch.owned} />
                       <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
                       <span>{cht.name}</span>
                       <span className="row-lv-tag">

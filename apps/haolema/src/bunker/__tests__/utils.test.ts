@@ -56,3 +56,40 @@ describe("formatters", () => {
     expect(fmtDuration(-10)).toBe("0分00秒");
   });
 });
+
+import { computeNextGoal } from "../utils";
+import type { BunkerAppData } from "../types";
+
+describe("computeNextGoal (next-goal strip)", () => {
+  const base = {
+    points: 50,
+    bunker: {
+      pendingCollect: 30,
+      hourlyYield: 60,
+      prestige: { era: 1 },
+      floors: [
+        { id: "b1", code: "B1", name: "指挥大厅", unlocked: true, level: 1, maxLevel: 10, nextUpgradeCost: 70, discountedUnlockCost: 0, minEra: 1 },
+        { id: "b3", code: "B3", name: "茶水层", unlocked: false, level: 0, maxLevel: 10, nextUpgradeCost: null, discountedUnlockCost: 80, minEra: 1 },
+        { id: "b11", code: "B11", name: "光子层", unlocked: false, level: 0, maxLevel: 10, nextUpgradeCost: null, discountedUnlockCost: 6800, minEra: 2 },
+      ],
+      crew: [{ id: "drill_zhuang", name: "钻头大壮", owned: false, recruitCost: 100 }],
+      tech: [{ id: "battery", name: "离线蓄能电池", level: 0, nextCost: 50 }],
+    },
+  } as unknown as BunkerAppData;
+
+  it("counts pending collect toward affordability and picks nearest goal", () => {
+    const goal = computeNextGoal(base);
+    // 可用 = 50+30=80：研发 50 与升级 70、开挖 80 均可负担，差额同为 0 时取最便宜
+    expect(goal?.kind).toBe("tech");
+    expect(goal?.missing).toBe(0);
+    expect(goal?.etaMinutes).toBe(0);
+  });
+
+  it("reports missing points and ETA from hourly yield", () => {
+    const poor = { ...base, points: 0, bunker: { ...base.bunker, pendingCollect: 0 } } as unknown as BunkerAppData;
+    const goal = computeNextGoal(poor);
+    expect(goal?.kind).toBe("tech");
+    expect(goal?.missing).toBe(50);
+    expect(goal?.etaMinutes).toBe(50);
+  });
+});

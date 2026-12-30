@@ -1410,14 +1410,19 @@ export class BunkerGatewayClient {
   }
 
   private async postBunker(path: string, payload: Record<string, unknown>): Promise<{ ok: boolean; body: Record<string, unknown> }> {
-    const res = await fetch(this.url(path), {
-      method: "POST",
-      credentials: "include",
-      headers: this.headers(true),
-      body: JSON.stringify(payload),
-    });
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    return { ok: res.ok && body.success !== false, body };
+    try {
+      const res = await fetch(this.url(path), {
+        method: "POST",
+        credentials: "include",
+        headers: this.headers(true),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      return { ok: res.ok && body.success !== false, body };
+    } catch {
+      return { ok: false, body: { message: "网络异常，操作未生效，请检查连接后重试" } };
+    }
   }
 
   async fetchBunker(stationTokens = 0): Promise<BunkerAppData> {
@@ -2336,7 +2341,7 @@ export class BunkerGatewayClient {
     st.best = Math.max(st.best, st.current);
     st.totalCheckins += 1;
     st.lastDay = today;
-    const socialMult = this.local.advisorVipId === "doubao" ? 1.5 : 1.0;
+    const socialMult = this.local.advisorVipId === "doubao" ? 1.25 : 1.0;
     const awarded = Math.round((15 + Math.min(30, (st.current - 1) * 3)) * socialMult);
     this.addLocalPoints(awarded);
     this.local.gacha.tickets += 1;
@@ -2547,12 +2552,17 @@ export class BunkerGatewayClient {
       grade = spec.grade;
       feverMultiplier = Math.max(feverMultiplier, spec.feverMult);
       this.local.feverMultiplier = feverMultiplier;
-      this.local.feverUntil = Math.max(this.local.feverUntil, Date.now() + 10 * 60 * 1000);
+      this.local.feverUntil = Date.now() + 10 * 60 * 1000;
       awarded += spec.bonusPoints;
       drillBonusTickets = spec.bonusTickets;
       drillBonusShards = spec.bonusShards;
       this.addLocalPoints(spec.bonusPoints);
       this.local.gacha.tickets += spec.bonusTickets;
+      const ownedCrewIds = Object.keys(this.local.crew);
+      for (let i = 0; i < drillBonusShards && ownedCrewIds.length > 0; i += 1) {
+        const cid = ownedCrewIds[Math.floor(Math.random() * ownedCrewIds.length)];
+        this.local.crew[cid].shards += 1;
+      }
       this.addLocalSeasonXp(20);
     }
     saveLocal(this.local);
@@ -2827,33 +2837,46 @@ export class BunkerGatewayClient {
     const isNew = !this.local.alchemyCodex[recipe.id];
     this.local.alchemyCodex[recipe.id] = (this.local.alchemyCodex[recipe.id] || 0) + 1;
     this.local.alchemyCombos[`${params.temp}:${params.context}:${params.batch}`] = recipe.id;
-    let pts = 22;
+    let pts = 12;
     let extra = "";
     if (recipe.id === "pill_sota") {
-      pts = 55;
+      pts = 32;
       this.local.gacha.tickets += 1;
-      this.local.alchemyBuffPct = 45;
-      this.local.alchemyBuffUntil = Date.now() + 30 * 60 * 1000;
-      extra = "，全堡 +45% 产速（30分钟）+ 1 扭蛋币";
+      this.local.alchemyBuffPct = 25;
+      this.local.alchemyBuffUntil = Date.now() + 20 * 60 * 1000;
+      extra = "，全堡产速 +25%（20分钟）+ 1 扭蛋币";
     } else if (recipe.id === "pill_lora") {
-      pts = 30;
+      pts = 18;
       const pool = CHIP_CATALOG.filter((c) => c.rarity === "R" || c.rarity === "SR");
       const pick = pool[Math.floor(Math.random() * pool.length)];
       if (!this.local.chips[pick.id]) this.local.chips[pick.id] = { count: 1, level: 1 };
       else this.local.chips[pick.id].count += 1;
       extra = `，出炉芯片「${pick.name}」`;
     } else if (recipe.id === "pill_flash") {
-      pts = 28;
-      this.local.alchemyBuffPct = 30;
-      this.local.alchemyBuffUntil = Date.now() + 20 * 60 * 1000;
-      extra = "，全堡 +30% 产速（20分钟）";
+      pts = 18;
+      this.local.alchemyBuffPct = 18;
+      this.local.alchemyBuffUntil = Date.now() + 15 * 60 * 1000;
+      const owned = Object.keys(this.local.crew);
+      if (owned.length) this.local.crew[owned[Math.floor(Math.random() * owned.length)]].shards += 1;
+      extra = "，全堡产速 +18%（15分钟）+ 1 小马碎片";
     } else if (recipe.id === "pill_cot") {
-      pts = 42;
-      this.addLocalSeasonXp(35);
-      extra = "，+35 赛季经验";
+      pts = 26;
+      this.addLocalSeasonXp(30);
+      extra = "，额外 +30 赛季经验";
+    } else if (recipe.id === "pill_rag") {
+      pts = 18;
+      if (Math.random() < 0.25) { this.local.vipInvites += 1; extra = "，附赠 1 张 VIP 邀请函"; }
+    } else if (recipe.id === "pill_halluc") {
+      pts = 14;
+      const owned = Object.keys(this.local.crew);
+      if (owned.length) this.local.crew[owned[Math.floor(Math.random() * owned.length)]].shards += 1;
+      extra = "，意外摸出 1 片小马碎片";
+    } else if (recipe.id === "pill_oom") {
+      pts = 15;
+      extra = "，炉盖蹦飞震落金块";
     }
     this.addLocalPoints(pts);
-    this.addLocalSeasonXp(20);
+    this.addLocalSeasonXp(15);
     saveLocal(this.local);
     return {
       ok: true,
@@ -2944,7 +2967,7 @@ export class BunkerGatewayClient {
       return { ok: false, message: "今日 3 次邻里互助已用完", neighbor: this.buildDemoNeighbor(tid, targetName), data: this.buildLocalAppData() };
     }
     this.local.helpedTargetsToday.push(tid);
-    const pts = Math.round(18 * (this.local.advisorVipId === "doubao" ? 1.5 : 1.0));
+    const pts = Math.round(18 * (this.local.advisorVipId === "doubao" ? 1.25 : 1.0));
     const gotTicket = Math.random() < 0.35;
     if (gotTicket) this.local.gacha.tickets += 1;
     this.addLocalPoints(pts);
