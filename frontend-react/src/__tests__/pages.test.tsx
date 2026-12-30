@@ -105,18 +105,19 @@ describe('Batch 1 pages on CraftUI v1.45.1', () => {
     })
 
     renderWithApp('/model-plaza', <ModelPlazaPage />)
-    expect(await screen.findByText('gpt-6.3-astra')).toBeInTheDocument()
-    expect(screen.getByText('claude-sonnet-4-6')).toBeInTheDocument()
+    expect((await screen.findAllByText('gpt-6.3-astra')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('claude-sonnet-4-6').length).toBeGreaterThan(0)
 
     const search = screen.getByRole('searchbox')
     fireEvent.change(search, { target: { value: 'astra' } })
-    expect(screen.getByText('gpt-6.3-astra')).toBeInTheDocument()
+    expect(screen.getAllByText('gpt-6.3-astra').length).toBeGreaterThan(0)
     expect(screen.queryByText('claude-sonnet-4-6')).not.toBeInTheDocument()
   })
 
   it('KeyUsagePage validates empty input and renders stat cards on query success', async () => {
     vi.spyOn(keyUsageDomain, 'getKeyUsage').mockResolvedValueOnce({
       balance: 42.5,
+      remaining: 42.5,
       usage: {
         today: { requests: 12, total_tokens: 9500, actual_cost: 0.45 },
         total: { requests: 120, total_tokens: 95000, actual_cost: 4.5 },
@@ -137,7 +138,7 @@ describe('Batch 1 pages on CraftUI v1.45.1', () => {
     fireEvent.click(submitBtn)
 
     await waitFor(() => {
-      expect(screen.getByText('$42.5000')).toBeInTheDocument()
+      expect(screen.getAllByText('$42.50').length).toBeGreaterThan(0)
     })
     expect(screen.getByText('2026-12-28')).toBeInTheDocument()
   })

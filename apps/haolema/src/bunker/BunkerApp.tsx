@@ -1,0 +1,2211 @@
+import "./bunker.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BunkerCanvas,
+  getFloorVisualTier,
+  getVisualTierLabel,
+  type StressDrillSnapshot,
+} from "./BunkerCanvas";
+import {
+  BOSS_POKE_HITS_THRESHOLD,
+  PRACTICE_PASS_SCORE_THRESHOLD,
+  SITE_MILESTONE_ALCHEMY_POINTS,
+  SITE_MILESTONE_ASCEND_POINTS,
+  SITE_MILESTONE_B10_POINTS,
+  SITE_MILESTONE_B5_POINTS,
+  STRESS_GRADE_TABLE,
+  VIP_MAX_BATCH_INVITE,
+  computeOverclock,
+  stressGradeForScore,
+} from "./catalog";
+import { BuildPanel, type AlchemyParams } from "./components/BuildPanel";
+import { BunkerErrorBoundary } from "./components/BunkerErrorBoundary";
+import { BunkerHud, DrillHud, ToastBanner, TutorialOverlay, VisitBanner, WelcomeReportModal } from "./components/BunkerHud";
+import { BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
+import { CodexPanel } from "./components/CodexPanel";
+import { CrewPanel } from "./components/CrewPanel";
+import { FloorInspector } from "./components/FloorInspector";
+import { GachaPanel } from "./components/GachaPanel";
+import { QuestsPanel } from "./components/QuestsPanel";
+import { RankingPanel } from "./components/RankingPanel";
+import {
+  installButtonRippleSystem,
+  installCraftSpotlightTracker,
+  showEvolutionRibbon,
+  spawnFloatingDelta,
+  spawnFlyingOrbs,
+} from "./fxOverlay";
+import { BunkerGatewayClient } from "./gatewayClient";
+import {
+  BunkerI18nProvider,
+  createBunkerI18n,
+  normalizeBunkerLocale,
+  resolveInitialBunkerLocale,
+  type BunkerLocale,
+} from "./i18n";
+import { renderBunkerPosterDataUrl } from "./posterExport";
+import { BunkerSoundEngine } from "./sound";
+import type {
+  BunkerAppData,
+  BunkerEventKind,
+  BunkerRankingSnapshot,
+  ChipSetId,
+  FloorId,
+  GachaRewardItem,
+  GachaRollSummary,
+  GatewayCapabilities,
+  NeighborBunkerSnapshot,
+  RankingPeriod,
+  UndergroundFloorId,
+} from "./types";
+import {
+  POWER_RANK_ORDER,
+  TUTORIAL_KEY,
+  TUTORIAL_STEPS,
+  computeBunkerCultivationSummary,
+  fmtTokens,
+  getQuestClaimCounts,
+  type ActivePanel,
+  type BuildTab,
+  type BunkerNativeHostProps,
+  type BunkerRulesResolved,
+  type CodexTab,
+  type CrewTab,
+  type QuestTab,
+  type RankTab,
+} from "./utils";
+
+export { BunkerErrorBoundary };
+export type { BunkerNativeHostProps };
+
+const PANEL_META: Record<Exclude<ActivePanel, "none">, { icon: BunkerIconName; titleZh: string; titleEn: string }> = {
+  build: { icon: "pickaxe", titleZh: "地堡建设", titleEn: "Build" },
+  crew: { icon: "crew", titleZh: "战力养成", titleEn: "Cultivation" },
+  gacha: { icon: "gacha", titleZh: "B3 幸运扭蛋", titleEn: "B3 Gacha" },
+  ranking: { icon: "trophy", titleZh: "榜单与奇观", titleEn: "Rankings & Wonder" },
+  quests: { icon: "tasks", titleZh: "任务与通行证", titleEn: "Quests & Pass" },
+  codex: { icon: "codex", titleZh: "超频与图鉴", titleEn: "Overclock & Codex" },
+};
+
+export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostProps }) {
+  const gatewayRef = useRef<BunkerGatewayClient | null>(null);
+  if (!gatewayRef.current) gatewayRef.current = new BunkerGatewayClient();
+  const gateway = gatewayRef.current;
+
+  const soundRef = useRef<BunkerSoundEngine | null>(null);
+  if (!soundRef.current) soundRef.current = new BunkerSoundEngine();
+  const sound = soundRef.current;
+
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const stageHostRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<BunkerCanvas | null>(null);
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
+
+  const isEmbedded = Boolean(
+    nativeHost.nativeEmbedded ||
+      (typeof window !== "undefined" &&
+        (new URLSearchParams(window.location.search).get("embed") === "1" || window.self !== window.top)),
+  );
+
+  const [capabilities, setCapabilities] = useState<GatewayCapabilities>(() => gateway.getCapabilities());
+  const [locale, setLocale] = useState<BunkerLocale>(() => resolveInitialBunkerLocale(nativeHost.locale));
+  const i18n = useMemo(() => createBunkerI18n(locale), [locale]);
+  const [appData, setAppData] = useState<BunkerAppData | null>(null);
+  const [ranking, setRanking] = useState<BunkerRankingSnapshot | null>(null);
+  const [weeklyStationTokens, setWeeklyStationTokens] = useState(0);
+  const [period, setPeriod] = useState<RankingPeriod>("week");
+  const [loadError, setLoadError] = useState("");
+  const [busyAction, setBusyAction] = useState(false);
+
+  const [activePanel, setActivePanel] = useState<ActivePanel>("none");
+  const [modalClosing, setModalClosing] = useState(false);
+  const [buildTab, setBuildTab] = useState<BuildTab>("floors");
+  const [crewTab, setCrewTab] = useState<CrewTab>("roster");
+  const [rankTab, setRankTab] = useState<RankTab>("tokens");
+  const [questTab, setQuestTab] = useState<QuestTab>("daily");
+  const [codexTab, setCodexTab] = useState<CodexTab>("overclock");
+
+  const [selectedFloor, setSelectedFloor] = useState<FloorId | null>(null);
+  const [inspectorClosing, setInspectorClosing] = useState(false);
+  const [inspectorPulse, setInspectorPulse] = useState(false);
+  const [justEvolvedTier, setJustEvolvedTier] = useState(false);
+
+  const [muted, setMuted] = useState(true);
+  const [lastFlashKey, setLastFlashKey] = useState("");
+  const [gachaSpinning, setGachaSpinning] = useState(false);
+  const [gachaRollGen, setGachaRollGen] = useState(0);
+  const [lastGachaRewards, setLastGachaRewards] = useState<GachaRewardItem[]>([]);
+  const [lastGachaSummary, setLastGachaSummary] = useState<GachaRollSummary | null>(null);
+  const [alchemyParams, setAlchemyParams] = useState<AlchemyParams>({ temp: "balanced", context: "128k", batch: "steady" });
+  const [alchemyBrewing, setAlchemyBrewing] = useState(false);
+  const [lastAlchemyResult, setLastAlchemyResult] = useState<{ message: string; isOom: boolean } | null>(null);
+
+  const [visitingNeighbor, setVisitingNeighbor] = useState<NeighborBunkerSnapshot | null>(null);
+  const [drillSnapshot, setDrillSnapshot] = useState<StressDrillSnapshot | null>(null);
+  const [tutorialStep, setTutorialStep] = useState(-1);
+  const [welcomeVisible, setWelcomeVisible] = useState(false);
+  const [welcomeClosing, setWelcomeClosing] = useState(false);
+  const [posterDataUrl, setPosterDataUrl] = useState("");
+  const [toast, setToast] = useState<{ id: number; text: string; leaving: boolean } | null>(null);
+  const prevOverallRankRef = useRef<number>(-1);
+
+  // Refs synced on render so imperative callbacks (Canvas, intervals, keyboard, debug hook) always see fresh state
+  const stateRef = useRef({
+    appData,
+    ranking,
+    weeklyStationTokens,
+    period,
+    activePanel,
+    crewTab,
+    visitingNeighbor,
+    busyAction,
+    tutorialStep,
+    welcomeVisible,
+    nativeHost,
+    locale,
+    i18n,
+  });
+  stateRef.current = {
+    appData,
+    ranking,
+    weeklyStationTokens,
+    period,
+    activePanel,
+    crewTab,
+    visitingNeighbor,
+    busyAction,
+    tutorialStep,
+    welcomeVisible,
+    nativeHost,
+    locale,
+    i18n,
+  };
+
+  const timersRef = useRef<{
+    toastLeave: number;
+    toastHide: number;
+    modalClose: number;
+    inspectorClose: number;
+    inspectorPulse: number;
+    flashClear: number;
+    welcomeClose: number;
+  }>({
+    toastLeave: 0,
+    toastHide: 0,
+    modalClose: 0,
+    inspectorClose: 0,
+    inspectorPulse: 0,
+    flashClear: 0,
+    welcomeClose: 0,
+  });
+
+  const brand = useMemo(() => gateway.getBrandConfig(), [gateway]);
+
+  const rules: BunkerRulesResolved = useMemo(() => {
+    const r = appData?.bunker.rules;
+    return {
+      bossPokeHits: r?.bossPokeHits ?? BOSS_POKE_HITS_THRESHOLD,
+      practicePassScore: r?.practicePassScore ?? PRACTICE_PASS_SCORE_THRESHOLD,
+      stressMaxScore: r?.stressMaxScore ?? STRESS_GRADE_TABLE[0].minScore,
+      vipMaxBatchInvite: r?.vipMaxBatchInvite ?? VIP_MAX_BATCH_INVITE,
+      siteMilestoneB5Points: r?.siteMilestoneB5Points ?? SITE_MILESTONE_B5_POINTS,
+      siteMilestoneB10Points: r?.siteMilestoneB10Points ?? SITE_MILESTONE_B10_POINTS,
+      siteMilestoneAscendPoints: r?.siteMilestoneAscendPoints ?? SITE_MILESTONE_ASCEND_POINTS,
+      siteMilestoneAlchemyPoints: r?.siteMilestoneAlchemyPoints ?? SITE_MILESTONE_ALCHEMY_POINTS,
+    };
+  }, [appData?.bunker.rules]);
+
+  const siteLabel = capabilities.siteName || i18n.t("本站", "Site");
+
+  // Sync locale from React host prop or parent iframe postMessage (`ohlao:theme-sync`)
+  useEffect(() => {
+    if (nativeHost.locale) {
+      setLocale(normalizeBunkerLocale(nativeHost.locale));
+    }
+  }, [nativeHost.locale]);
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (!ev.data || typeof ev.data !== "object") return;
+      const msg = ev.data as { type?: string; locale?: string };
+      if (msg.type === "ohlao:theme-sync" && msg.locale) {
+        setLocale(normalizeBunkerLocale(msg.locale));
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  useEffect(() => {
+    canvasRef.current?.setLocale(locale);
+  }, [locale]);
+
+  const overclock = useMemo(() => {
+    if (appData?.bunker.overclock) return appData.bunker.overclock;
+    return computeOverclock(ranking?.personalTokens ?? 0, appData?.bunker.overclockChipBonus ?? 0);
+  }, [appData?.bunker.overclock, appData?.bunker.overclockChipBonus, ranking?.personalTokens]);
+
+  const showToast = useCallback((text: string) => {
+    const localized = stateRef.current.i18n.serverMsg(text);
+    const t = timersRef.current;
+    if (t.toastLeave) window.clearTimeout(t.toastLeave);
+    if (t.toastHide) window.clearTimeout(t.toastHide);
+    const id = Date.now() + Math.random();
+    setToast({ id, text: localized, leaving: false });
+    t.toastLeave = window.setTimeout(() => {
+      setToast((cur) => (cur && cur.id === id ? { ...cur, leaving: true } : cur));
+    }, 2750);
+    t.toastHide = window.setTimeout(() => {
+      setToast((cur) => (cur && cur.id === id ? null : cur));
+    }, 2980);
+  }, []);
+
+  const captureAnchorPoint = useCallback((el?: HTMLElement | null): { x: number; y: number } | null => {
+    const vp = viewportRef.current;
+    if (!el || !vp) return null;
+    const vpRect = vp.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 && r.height <= 0) return null;
+    return { x: r.left - vpRect.left + r.width * 0.5, y: r.top - vpRect.top };
+  }, []);
+
+  const triggerRowFlash = useCallback((key: string, evolved = false) => {
+    const t = timersRef.current;
+    if (t.flashClear) window.clearTimeout(t.flashClear);
+    setJustEvolvedTier(evolved);
+    setLastFlashKey(key);
+    t.flashClear = window.setTimeout(() => {
+      setLastFlashKey("");
+      setJustEvolvedTier(false);
+    }, 920);
+  }, []);
+
+  const pulseInspectorFlash = useCallback(() => {
+    const t = timersRef.current;
+    if (t.inspectorPulse) window.clearTimeout(t.inspectorPulse);
+    setInspectorPulse(false);
+    requestAnimationFrame(() => {
+      setInspectorPulse(true);
+      t.inspectorPulse = window.setTimeout(() => setInspectorPulse(false), 740);
+    });
+  }, []);
+
+  const resolveAssetUrl = useCallback(
+    (rel: string): string => {
+      const cleanRel = rel.replace(/^\/+/, "");
+      if (nativeHost.assetBase) {
+        return `${nativeHost.assetBase.replace(/\/?$/, "/")}${cleanRel}`;
+      }
+      const base = (import.meta.env?.BASE_URL || "/").replace(/\/?$/, "/");
+      return `${base}assets/${cleanRel}`;
+    },
+    [nativeHost.assetBase],
+  );
+
+  const notifyHostBalance = useCallback((sitePointsAwarded?: number) => {
+    if (sitePointsAwarded !== undefined && sitePointsAwarded <= 0) return;
+    try {
+      stateRef.current.nativeHost.onBalanceUpdated?.();
+    } catch {
+      // ignore host callback errors
+    }
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "ohlao:balance-updated" }, window.location.origin);
+      }
+    } catch {
+      // ignore cross-frame postMessage errors
+    }
+  }, []);
+
+  const navigateHost = useCallback((path: string) => {
+    const cb = stateRef.current.nativeHost.onNavigate;
+    if (cb) {
+      cb(path);
+      return;
+    }
+    if (window.parent && window.parent !== window) {
+      try {
+        if (path.startsWith("/activities?tab=")) {
+          const tab = path.split("tab=")[1] || "checkin";
+          window.parent.postMessage({ type: "ohlao:navigate-tab", tab }, window.location.origin);
+        } else {
+          window.parent.postMessage({ type: "ohlao:navigate", path }, window.location.origin);
+        }
+        return;
+      } catch {
+        // fallback
+      }
+    }
+    window.open(path, "_blank", "noopener");
+  }, []);
+
+  const openPanel = useCallback(
+    (panel: ActivePanel) => {
+      const t = timersRef.current;
+      if (t.modalClose) {
+        window.clearTimeout(t.modalClose);
+        t.modalClose = 0;
+      }
+      if (panel === "quests" && stateRef.current.appData) {
+        const qc = getQuestClaimCounts(stateRef.current.appData);
+        setQuestTab((cur) => {
+          const curHas =
+            (cur === "daily" && qc.daily > 0) ||
+            (cur === "season" && qc.season > 0) ||
+            (cur === "achievements" && qc.achievements > 0);
+          if (!curHas && qc.total > 0) {
+            return qc.daily > 0 ? "daily" : qc.season > 0 ? "season" : "achievements";
+          }
+          return cur;
+        });
+      }
+      setModalClosing(false);
+      setActivePanel(panel);
+    },
+    [],
+  );
+
+  const closePanel = useCallback(() => {
+    if (stateRef.current.activePanel === "none") return;
+    setModalClosing(true);
+    const t = timersRef.current;
+    if (t.modalClose) window.clearTimeout(t.modalClose);
+    t.modalClose = window.setTimeout(() => {
+      setActivePanel("none");
+      setModalClosing(false);
+      t.modalClose = 0;
+    }, 160);
+  }, []);
+
+  const closeInspector = useCallback((immediate = false) => {
+    const t = timersRef.current;
+    if (t.inspectorClose) {
+      window.clearTimeout(t.inspectorClose);
+      t.inspectorClose = 0;
+    }
+    canvasRef.current?.setSelectedFloor(null);
+    if (immediate) {
+      setInspectorClosing(false);
+      setSelectedFloor(null);
+      return;
+    }
+    setInspectorClosing(true);
+    t.inspectorClose = window.setTimeout(() => {
+      setSelectedFloor(null);
+      setInspectorClosing(false);
+      t.inspectorClose = 0;
+    }, 155);
+  }, []);
+
+  const finishTutorial = useCallback(
+    (showGreeting = true) => {
+      setTutorialStep(-1);
+      try {
+        window.localStorage.setItem(TUTORIAL_KEY, "done");
+      } catch {
+        // ignore storage errors
+      }
+      if (showGreeting) {
+        sound.playCoin();
+        showToast(
+          stateRef.current.i18n.t(
+            "新手引导完成，祝堡主早日掘穿 B10 冲刺星际母港",
+            "Guide complete! Dig to B10 and ascend toward the Starport.",
+          ),
+        );
+      }
+    },
+    [showToast, sound],
+  );
+
+  const closeWelcomeReport = useCallback(() => {
+    if (!stateRef.current.welcomeVisible) return;
+    setWelcomeClosing(true);
+    const t = timersRef.current;
+    if (t.welcomeClose) window.clearTimeout(t.welcomeClose);
+    t.welcomeClose = window.setTimeout(() => {
+      setWelcomeVisible(false);
+      setWelcomeClosing(false);
+      t.welcomeClose = 0;
+    }, 160);
+  }, []);
+
+  const openWelcomeReport = useCallback(() => {
+    if (!stateRef.current.appData) return;
+    setWelcomeClosing(false);
+    setWelcomeVisible(true);
+    try {
+      window.sessionStorage.setItem("oh_haolema_welcome_seen", "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const refreshAll = useCallback(
+    async (targetPeriod?: RankingPeriod): Promise<BunkerAppData | null> => {
+      const p = targetPeriod ?? stateRef.current.period;
+      setLoadError("");
+      try {
+        const nextRanking = await gateway.fetchRanking(p);
+        let wkTokens = stateRef.current.weeklyStationTokens;
+        if (p === "week") {
+          wkTokens = nextRanking.totalTokens;
+        } else if (wkTokens <= 0) {
+          const wkRank = await gateway.fetchRanking("week");
+          wkTokens = wkRank.totalTokens;
+        }
+        const bunkerData = await gateway.fetchBunker(wkTokens);
+        setWeeklyStationTokens(wkTokens);
+        setRanking(nextRanking);
+        setAppData(bunkerData);
+        setCapabilities({ ...gateway.getCapabilities() });
+        return bunkerData;
+      } catch {
+        setLoadError("状态刷新失败");
+        return null;
+      }
+    },
+    [gateway],
+  );
+
+  const refreshRankingOnly = useCallback(
+    async (targetPeriod?: RankingPeriod) => {
+      const p = targetPeriod ?? stateRef.current.period;
+      try {
+        const nextRanking = await gateway.fetchRanking(p);
+        setRanking(nextRanking);
+        if (p === "week") setWeeklyStationTokens(nextRanking.totalTokens);
+      } catch {
+        // silent background poll failure
+      }
+    },
+    [gateway],
+  );
+
+  // Set standalone document title when not skipped by host shell
+  useEffect(() => {
+    if (brand.title && !nativeHost.skipDocumentTitle) {
+      document.title = `${brand.emblem} ${brand.title}`;
+    }
+  }, [brand.emblem, brand.title, nativeHost.skipDocumentTitle]);
+
+  // Install CraftUI spotlight tracker + button ripple FX with strict cleanup
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return undefined;
+    const disposeSpot = installCraftSpotlightTracker(vp);
+    const disposeRipple = installButtonRippleSystem(vp);
+    return () => {
+      disposeSpot();
+      disposeRipple();
+    };
+  }, []);
+
+  // Cleanup all pending timers on unmount
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      Object.values(timers).forEach((id) => {
+        if (id) window.clearTimeout(id);
+      });
+    };
+  }, []);
+
+  // Handle drill settlement
+  const handleDrillComplete = useCallback(
+    async (snap: StressDrillSnapshot) => {
+      const res = await gateway.submitPracticeScore(snap.score);
+      setAppData(res.data);
+      if (res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+      const spec = stressGradeForScore(snap.score);
+      const grade = res.grade || spec.grade;
+      const isHigh = grade === "S" || grade === "SS" || grade === "SSS";
+      sound.playDrillFinish(isHigh);
+      canvasRef.current?.celebrateFloor(
+        "b1",
+        `抢修评级 ${grade} · ${snap.score} 分`,
+        isHigh ? "#ffd866" : "#5ce6ff",
+        isHigh ? "evolution" : "milestone",
+      );
+
+      const lootParts: string[] = [];
+      if (res.drillSettled) lootParts.push(`Fever 升至 ${res.feverMultiplier.toFixed(1)}x`);
+      if (res.awardedPoints > 0) lootParts.push(`+${res.awardedPoints} 地堡积分`);
+      if (res.drillBonusTickets > 0) lootParts.push(`+${res.drillBonusTickets} 扭蛋币`);
+      if (res.drillBonusShards > 0) lootParts.push(`+${res.drillBonusShards} 小马碎片`);
+      if (res.sitePointsAwarded > 0) lootParts.push(`+${res.sitePointsAwarded} 站内积分`);
+      if (res.isNewRecord) lootParts.push("刷新个人纪录！");
+
+      if (viewportRef.current) {
+        showEvolutionRibbon(
+          viewportRef.current,
+          res.drillSettled ? `压测评级 ${grade}` : `练习赛 ${grade}`,
+          `${snap.score} 分 · 最高 ${snap.maxCombo} 连击`,
+          lootParts.join(" · ") || "已记录至每周压测抢修榜",
+          isHigh ? "gold" : "cyan",
+        );
+      }
+    },
+    [gateway, notifyHostBalance, sound],
+  );
+
+  // Mount BunkerCanvas once into stageHostRef
+  useEffect(() => {
+    const host = stageHostRef.current;
+    if (!host) return undefined;
+    const canvas = new BunkerCanvas(host, {
+      assetBase: nativeHost.assetBase,
+      onSelectFloor: (floorId) => {
+        sound.playClick();
+        if (floorId === "b2" || floorId === "b5" || floorId === "b8") sound.setAmbientTheme("cool");
+        else if (floorId === "b4" || floorId === "b7" || floorId === "b9") sound.setAmbientTheme("cavern");
+        else sound.setAmbientTheme("warm");
+        if (stateRef.current.visitingNeighbor) return;
+        setInspectorClosing(false);
+        setSelectedFloor(floorId);
+      },
+      onElevatorArrive: () => {
+        sound.playElevatorDing();
+      },
+      onTriggerEvent: (kind: BunkerEventKind, x: number, y: number) => {
+        if (kind === "pet_cat") sound.playMeow();
+        else if (kind === "steam_vent") sound.playSteam();
+        else sound.playCoin();
+
+        void gateway.triggerEvent(kind).then((res) => {
+          setAppData(res.data);
+          const drop = res.extraDrop ? ` ${res.extraDrop}` : "";
+          const suffix = res.awarded > 0 ? `${res.critical ? "暴击 x2 " : ""}+${res.awarded}${drop}` : "已达上限";
+          canvasRef.current?.spawnFloater(x, y, `${res.label} ${suffix}`, res.critical ? "#ffd866" : "#ffe27a");
+          showToast(
+            res.awarded > 0
+              ? `${res.critical ? "超频暴击 x2 " : ""}${res.label}，获得 ${res.awarded} 积分${res.extraDrop ? `与 ${res.extraDrop}` : ""}`
+              : "今日事件奖励已领满",
+          );
+        });
+      },
+      onClickBoss: (hits: number) => {
+        sound.playClick();
+        const bossTarget = stateRef.current.appData?.bunker.rules?.bossPokeHits ?? BOSS_POKE_HITS_THRESHOLD;
+        if (hits === bossTarget) {
+          void gateway.claimBossEgg(hits).then((res) => {
+            setAppData(res.data);
+            if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+            if (res.awarded > 0) {
+              sound.playCoin();
+              const siteStr = res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : "";
+              showToast(`牛老板巡检任务达成，获得 ${res.awarded} 地堡积分${siteStr}`);
+            }
+          });
+        } else if (hits < bossTarget) {
+          showToast(`汇报进度 ${hits}/${bossTarget}`);
+        }
+      },
+      onClickGacha: () => {
+        sound.playClick();
+        openPanel("gacha");
+      },
+      onClickWonder: () => {
+        sound.playClick();
+        setRankTab("wonder");
+        openPanel("ranking");
+      },
+      onPokeAdvisor: () => {
+        sound.playClick();
+      },
+      onDrillTick: (snap) => {
+        setDrillSnapshot({ ...snap });
+      },
+      onDrillHit: (snap) => {
+        sound.playComboHit(snap.combo);
+        setDrillSnapshot({ ...snap });
+      },
+      onDrillComplete: (snap) => {
+        setDrillSnapshot(null);
+        void handleDrillComplete(snap);
+      },
+      onGreetVip: (vipId, fromInvite, x, y) => {
+        const isFavorite = Boolean(stateRef.current.ranking?.favoriteVipId && stateRef.current.ranking.favoriteVipId === vipId);
+        if (isFavorite) sound.playEvolution();
+        else sound.playUpgrade();
+        void gateway.greetAiVip(vipId, fromInvite, isFavorite).then((res) => {
+          setAppData(res.data);
+          if (res.ok) {
+            const label = res.extra ? `+${res.awarded} 积分 ${res.extra}` : `+${res.awarded} 积分`;
+            canvasRef.current?.spawnFloater(x, y, `${res.name} ${label}`, isFavorite ? "#ffd866" : "#7eeeff");
+            if (isFavorite && viewportRef.current) {
+              showEvolutionRibbon(viewportRef.current, "主力模型共鸣", `${res.name} 特别礼盒`, `+${res.awarded} 积分 双倍羁绊`, "gold");
+            } else {
+              showToast(`接待「${res.name}」成功：+${res.awarded} 积分${res.extra ? `，${res.extra}` : ""}`);
+            }
+          } else {
+            showToast(res.extra || "接待失败");
+          }
+        });
+      },
+    });
+    canvasRef.current = canvas;
+    canvas.setLocale(stateRef.current.locale);
+    return () => {
+      canvas.destroy();
+      canvasRef.current = null;
+    };
+  }, [gateway, handleDrillComplete, nativeHost.assetBase, notifyHostBalance, openPanel, showToast, sound]);
+
+  // Reactively sync BunkerCanvas whenever game state, ranking, overclock, or neighbor changes
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !appData) return;
+    if (visitingNeighbor) {
+      canvas.setState(
+        visitingNeighbor.floors,
+        visitingNeighbor.crew,
+        visitingNeighbor.vips,
+        ranking?.totalTokens ?? 1_000_000,
+        1.5,
+        {
+          advisorVipId: visitingNeighbor.advisorVipId,
+          era: visitingNeighbor.era,
+          feverActive: false,
+          synergies: [],
+          isVisiting: true,
+          nightOwlActive: appData.bunker.nightOwlActive,
+        },
+      );
+      return;
+    }
+    canvas.setState(
+      appData.bunker.floors,
+      appData.bunker.crew,
+      appData.bunker.vips,
+      ranking?.totalTokens ?? 1_000_000,
+      overclock.totalMultiplier,
+      {
+        advisorVipId: appData.bunker.advisorVipId,
+        favoriteVipId: ranking?.favoriteVipId ?? "",
+        wonderProgress: appData.bunker.wonder.progress,
+        era: appData.bunker.prestige.era,
+        coreOverdriveRank: appData.bunker.coreOverdrive?.rank ?? 0,
+        feverActive: appData.bunker.fever.active,
+        synergies: appData.bunker.synergies,
+        activeModels: appData.bunker.activeModels ?? [],
+        isVisiting: false,
+        nightOwlActive: appData.bunker.nightOwlActive,
+      },
+    );
+  }, [appData, overclock.totalMultiplier, ranking?.favoriteVipId, ranking?.totalTokens, visitingNeighbor]);
+
+  // Celebrate Overall Bunker Rank Ascension (C -> B -> A -> S -> SS -> SSS -> EX)
+  useEffect(() => {
+    if (!appData) return;
+    const summary = computeBunkerCultivationSummary(appData);
+    const nextIdx = POWER_RANK_ORDER.indexOf(summary.overall.tier);
+    const prevIdx = prevOverallRankRef.current;
+    if (prevIdx >= 0 && nextIdx > prevIdx) {
+      sound.playEvolution();
+      if (viewportRef.current) {
+        const loc = stateRef.current.i18n;
+        showEvolutionRibbon(
+          viewportRef.current,
+          loc.t("综合评级跃升", "RANK ASCENSION"),
+          loc.isEn ? `Promoted to Rank ${summary.overall.tier}` : `晋级 ${summary.overall.tier} 级算力地堡`,
+          loc.isEn ? `Total Power ${summary.overall.score}` : `综合战力 ${summary.overall.score}`,
+          "gold",
+        );
+      }
+    }
+    prevOverallRankRef.current = nextIdx;
+  }, [appData, sound]);
+
+  // Generate high-res PNG poster whenever Codex -> Poster tab is active
+  useEffect(() => {
+    if (activePanel !== "codex" || codexTab !== "poster" || !appData || !canvasRef.current) return;
+    const url = renderBunkerPosterDataUrl(
+      canvasRef.current.getCanvasElement(),
+      appData,
+      overclock,
+      fmtTokens(ranking?.totalTokens ?? 0),
+      brand,
+      capabilities.siteName,
+      locale,
+    );
+    setPosterDataUrl(url);
+  }, [activePanel, appData, brand, capabilities.siteName, codexTab, locale, overclock, ranking?.totalTokens]);
+
+  // Reset modal scroll position when switching tabs/panels
+  useEffect(() => {
+    if (modalBodyRef.current) modalBodyRef.current.scrollTop = 0;
+  }, [activePanel, buildTab, crewTab, rankTab, questTab, codexTab]);
+
+  // Bootstrap discovery, initial fetch, onboarding checks, and background timers
+  useEffect(() => {
+    let cancelled = false;
+    let tutorialTimer = 0;
+    let welcomeTimer = 0;
+
+    void (async () => {
+      await gateway.discover();
+      if (cancelled) return;
+      setCapabilities({ ...gateway.getCapabilities() });
+      const initialData = await refreshAll();
+      if (cancelled || !initialData) return;
+
+      const isTest = new URLSearchParams(window.location.search).get("test") === "1";
+      if (!isTest) {
+        let tutorialDone = false;
+        try {
+          tutorialDone = window.localStorage.getItem(TUTORIAL_KEY) === "done";
+        } catch {
+          tutorialDone = true;
+        }
+        if (!tutorialDone) {
+          tutorialTimer = window.setTimeout(() => {
+            if (!cancelled && stateRef.current.activePanel === "none" && stateRef.current.tutorialStep < 0) {
+              setTutorialStep(0);
+            }
+          }, 600);
+        } else {
+          let welcomeSeen = false;
+          try {
+            welcomeSeen = window.sessionStorage.getItem("oh_haolema_welcome_seen") === "1";
+          } catch {
+            welcomeSeen = true;
+          }
+          const b = initialData.bunker;
+          if (!welcomeSeen && (b.pendingCollect >= 15 || b.expeditions.readyCount > 0)) {
+            welcomeTimer = window.setTimeout(() => {
+              if (!cancelled && stateRef.current.activePanel === "none" && stateRef.current.tutorialStep < 0) {
+                openWelcomeReport();
+              }
+            }, 420);
+          }
+        }
+      }
+    })();
+
+    const rankingInterval = window.setInterval(() => {
+      if (!cancelled && !document.hidden) void refreshRankingOnly();
+    }, 30000);
+
+    const hudTickInterval = window.setInterval(() => {
+      if (cancelled || document.hidden) return;
+      const cur = stateRef.current.appData;
+      if (!cur) return;
+      const fv = cur.bunker.fever;
+      if (fv.active && fv.until > Date.now()) {
+        const remainingSec = Math.max(0, Math.ceil((fv.until - Date.now()) / 1000));
+        if (remainingSec !== fv.remainingSec) {
+          setAppData((prev) =>
+            prev ? { ...prev, bunker: { ...prev.bunker, fever: { ...prev.bunker.fever, remainingSec } } } : prev,
+          );
+        }
+      } else if (fv.active && fv.until <= Date.now()) {
+        void refreshAll();
+      }
+      if (
+        stateRef.current.activePanel === "crew" &&
+        stateRef.current.crewTab === "expeditions" &&
+        cur.bunker.expeditions.active.length > 0
+      ) {
+        void gateway.fetchBunker().then((d) => {
+          if (!cancelled) setAppData(d);
+        });
+      }
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+      if (tutorialTimer) window.clearTimeout(tutorialTimer);
+      if (welcomeTimer) window.clearTimeout(welcomeTimer);
+      window.clearInterval(rankingInterval);
+      window.clearInterval(hudTickInterval);
+    };
+  }, [gateway, openWelcomeReport, refreshAll, refreshRankingOnly]);
+
+  // Action handlers
+  const handleCollectIdle = useCallback(
+    async (anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.collectIdle();
+        setAppData(res.data);
+        if (res.collected > 0) {
+          sound.playUpgrade();
+          canvasRef.current?.celebrateFloor(
+            "b2",
+            `${res.critical ? "超级暴击 x2 " : "收取离线产出 "}+${res.collected}`,
+            res.critical ? "#ffd866" : "#57d68d",
+            res.critical ? "milestone" : "normal",
+          );
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              origin,
+              `${res.critical ? "暴击 x2 " : ""}+${res.collected} 积分`,
+              res.critical ? "gold" : "ok",
+            );
+            spawnFlyingOrbs(
+              viewportRef.current,
+              origin,
+              "[data-hud-points]",
+              res.critical ? 10 : 7,
+              res.critical ? "gold" : "ok",
+            );
+          }
+          showToast(
+            `${res.critical ? "触发超频暴击 x2，双倍" : "已"}收取离线产出 ${res.collected} 积分（+20 赛季经验）`,
+          );
+          if (stateRef.current.tutorialStep === 1) setTutorialStep(2);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleClaimAirdrop = useCallback(
+    async (anchor?: HTMLElement | null) => {
+      const cur = stateRef.current.appData;
+      if (stateRef.current.busyAction || !cur) return;
+      const ad = cur.bunker.tokenAirdrop;
+      if (!ad || !ad.ready || ad.claimableCrates <= 0) {
+        sound.playClick();
+        setCodexTab("overclock");
+        openPanel("codex");
+        return;
+      }
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.claimTokenAirdrop();
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          canvasRef.current?.celebrateFloor("b1", `API 空投 ×${res.crates} +${res.awardedPoints}`, "#5ce6ff", "milestone");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, `+${res.awardedPoints} 积分`, "cyan");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", Math.min(12, 5 + res.crates * 2), "cyan");
+            showEvolutionRibbon(
+              viewportRef.current,
+              `${gateway.getCapabilities().siteName || "本站"} 算力空投`,
+              `拆开 ${res.crates} 个补给箱 · +${res.awardedPoints} 积分`,
+              res.extraText || "真实 API 消耗已回馈地堡",
+              "cyan",
+            );
+          }
+        } else {
+          showToast(res.message);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, openPanel, showToast, sound],
+  );
+
+  const handleStartStressTest = useCallback(
+    async (anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      if (canvasRef.current?.isStressDrillActive()) {
+        showToast("30 秒抢修战正在进行中，快点画布危机气泡！");
+        return;
+      }
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.startStressTest();
+        setAppData(res.data);
+        if (res.ok) {
+          closePanel();
+          closeInspector();
+          sound.playFever();
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "30s 抢修战打响！", "gold");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 8, "gold");
+          }
+          canvasRef.current?.startStressDrill(30);
+          showToast(res.message);
+        } else {
+          showToast(res.message);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, closeInspector, closePanel, gateway, showToast, sound],
+  );
+
+  const handleUnlockFloor = useCallback(
+    async (floorId: FloorId, anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.unlockFloor(floorId);
+        setAppData(res.data);
+        const nextFloor = res.data.bunker.floors.find((f) => f.id === floorId);
+        if (res.ok) {
+          triggerRowFlash(`floor:${floorId}`);
+          if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+          sound.playDig();
+          canvasRef.current?.focusFloor(floorId);
+          canvasRef.current?.celebrateFloor(floorId, `${floorId.toUpperCase()} 开挖完成`, "#ffd866", "dig");
+          pulseInspectorFlash();
+          const fxPt = origin ?? canvasRef.current?.getFloorScreenCenter(floorId) ?? null;
+          const yGain = nextFloor?.effectiveYield ?? nextFloor?.yieldPerLevel ?? 0;
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, fxPt, `掘通 ${nextFloor?.code ?? floorId.toUpperCase()}  +${yGain}/时`, "gold");
+            spawnFlyingOrbs(viewportRef.current, fxPt, "[data-stat-yield]", 7, "gold");
+            showEvolutionRibbon(
+              viewportRef.current,
+              "新层掘通",
+              `${nextFloor?.code ?? floorId.toUpperCase()} ${nextFloor?.name ?? ""}`.trim(),
+              `${yGain > 0 ? `时产新增 +${yGain}/时` : ""}${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}`.trim(),
+              "gold",
+            );
+          }
+        } else {
+          showToast(res.message);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, notifyHostBalance, pulseInspectorFlash, showToast, sound, triggerRowFlash],
+  );
+
+  const handleUpgradeFloor = useCallback(
+    async (floorId: FloorId, anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      const prevFloor = stateRef.current.appData?.bunker.floors.find((f) => f.id === floorId);
+      const prevLevel = prevFloor?.level ?? 1;
+      const prevYield = prevFloor?.effectiveYield ?? 0;
+      const prevTier = prevFloor ? getFloorVisualTier(floorId, prevFloor.level) : 1;
+      try {
+        const res = await gateway.upgradeFloor(floorId);
+        setAppData(res.data);
+        const nextFloor = res.data.bunker.floors.find((f) => f.id === floorId);
+        const nextLevel = nextFloor?.level ?? prevLevel + 1;
+        const nextYield = nextFloor?.effectiveYield ?? prevYield;
+        const yieldDelta = Math.max(0, nextYield - prevYield);
+        const nextTier = nextFloor ? getFloorVisualTier(floorId, nextFloor.level) : prevTier;
+        const evolved = nextTier > prevTier;
+        const hitMilestone = Boolean(res.hitMilestone);
+        if (res.ok) {
+          triggerRowFlash(`floor:${floorId}`, evolved);
+          if (evolved || hitMilestone) sound.playEvolution();
+          else sound.playUpgrade();
+          const label = evolved
+            ? `建筑进化 ${getVisualTierLabel(nextTier)}`
+            : hitMilestone
+              ? "质变产速跃迁"
+              : `Lv.${nextLevel} 升级完成`;
+          const intensity = evolved ? "evolution" : hitMilestone ? "milestone" : "normal";
+          canvasRef.current?.celebrateFloor(floorId, label, evolved || hitMilestone ? "#ffd866" : "#5ce6ff", intensity);
+          pulseInspectorFlash();
+          const fxPt = origin ?? canvasRef.current?.getFloorScreenCenter(floorId) ?? null;
+          const fxTone = evolved || hitMilestone ? "gold" : "cyan";
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              fxPt,
+              `Lv.${prevLevel} -> Lv.${nextLevel}${yieldDelta > 0 ? `  +${yieldDelta}/时` : ""}`,
+              fxTone,
+            );
+            spawnFlyingOrbs(viewportRef.current, fxPt, "[data-stat-yield]", evolved || hitMilestone ? 9 : 5, fxTone);
+            if (evolved) {
+              showEvolutionRibbon(
+                viewportRef.current,
+                `${nextFloor?.code ?? floorId.toUpperCase()} 建筑进化`,
+                `${getVisualTierLabel(nextTier)} 实景解锁`,
+                yieldDelta > 0 ? `时产 +${yieldDelta}/时` : `Lv.${nextLevel}`,
+                "gold",
+              );
+            } else if (hitMilestone) {
+              showEvolutionRibbon(
+                viewportRef.current,
+                `${nextFloor?.code ?? floorId.toUpperCase()} 质变跃迁`,
+                `Lv.${nextLevel} 产速 x${nextFloor?.milestoneMult ?? 2}`,
+                `当前时产 +${nextYield}/时`,
+                "cyan",
+              );
+            } else {
+              showToast(res.message);
+            }
+          }
+        } else {
+          showToast(res.message);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, pulseInspectorFlash, showToast, sound, triggerRowFlash],
+  );
+
+  const handleEnterVisitMode = useCallback(
+    async (targetUserId: number | string, targetName = "") => {
+      const res = await gateway.fetchNeighborBunker(targetUserId, targetName);
+      if (!res.ok || !res.neighbor) {
+        showToast(res.message || "无法串门该地堡");
+        return;
+      }
+      setVisitingNeighbor(res.neighbor);
+      closeInspector(true);
+      closePanel();
+      canvasRef.current?.resetCamera();
+      sound.playElevatorDing();
+      showToast(`已乘黄铜电梯抵达「${res.neighbor.name}」的地下算力地堡`);
+    },
+    [closeInspector, closePanel, gateway, showToast, sound],
+  );
+
+  const handleExitVisitMode = useCallback(() => {
+    setVisitingNeighbor(null);
+    canvasRef.current?.resetCamera();
+    showToast("已返回自家算力地堡");
+  }, [showToast]);
+
+  const handleAutoEquipChips = useCallback(
+    async (floorId: UndergroundFloorId | "", anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      const loc = stateRef.current.i18n;
+      try {
+        const res = await gateway.autoEquipChips(floorId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playUpgrade();
+          if (floorId) {
+            triggerRowFlash(`floor:${floorId}`);
+            pulseInspectorFlash();
+            canvasRef.current?.celebrateFloor(
+              floorId,
+              loc.t("芯片一键最优插装", "Optimal Chips Equipped"),
+              "#5ce6ff",
+              "normal",
+            );
+          }
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              origin,
+              floorId
+                ? loc.isEn
+                  ? `${floorId.toUpperCase()} Auto-Slotted (${res.totalEquipped})`
+                  : `${floorId.toUpperCase()} 已放入 ${res.totalEquipped} 枚芯片`
+                : loc.isEn
+                  ? `Auto-Equipped ${res.totalEquipped} Chips`
+                  : `全堡配装 ${res.totalEquipped} 枚芯片`,
+              "cyan",
+            );
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 6, "cyan");
+          }
+        }
+        showToast(
+          res.ok && loc.isEn
+            ? floorId
+              ? `${floorId.toUpperCase()}: auto-equipped ${res.totalEquipped} optimal chips`
+              : `Auto-equipped ${res.totalEquipped} chips across ${res.changedFloors} strata`
+            : res.message,
+        );
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, pulseInspectorFlash, showToast, sound, triggerRowFlash],
+  );
+
+  const handleUpgradeChip = useCallback(
+    (cid: string, anchor: HTMLElement) => {
+      const origin = captureAnchorPoint(anchor);
+      void gateway.upgradeChip(cid).then((res) => {
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playUpgrade();
+          triggerRowFlash(`chip:${cid}`);
+          const chObj = res.data.bunker.chips.find((x) => x.id === cid);
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, `芯片 Lv.${chObj?.level ?? ""}`, "gold");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 5, "gold");
+          }
+        }
+        showToast(res.message);
+      });
+    },
+    [captureAnchorPoint, gateway, showToast, sound, triggerRowFlash],
+  );
+
+  const handleForgeChip = useCallback(
+    (cid: string, anchor: HTMLElement) => {
+      const origin = captureAnchorPoint(anchor);
+      void gateway.forgeChip(cid).then((res) => {
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playAlchemy();
+          triggerRowFlash(`chip:${cid}`);
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "高阶芯片重铸成功", "cyan");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 7, "cyan");
+          }
+        }
+        showToast(res.message);
+      });
+    },
+    [captureAnchorPoint, gateway, showToast, sound, triggerRowFlash],
+  );
+
+  const handleForgeChipsBatch = useCallback(
+    (opts: { setId?: ChipSetId | ""; includeSsr?: boolean }, anchor: HTMLElement) => {
+      const origin = captureAnchorPoint(anchor);
+      void gateway.forgeChipsBatch(opts).then((res) => {
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              origin,
+              stateRef.current.i18n.isEn ? `Reforged ×${res.forgedCount}` : `一键跃升 ×${res.forgedCount}`,
+              "cyan",
+            );
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 9, "cyan");
+          }
+        }
+        showToast(res.message);
+      });
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleAutoAssignCrew = useCallback(
+    async (anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      const loc = stateRef.current.i18n;
+      try {
+        const res = await gateway.autoAssignCrew();
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              origin,
+              loc.isEn
+                ? `${res.assigned} Crew · ${res.activeSynergies} Synergies`
+                : `派驻 ${res.assigned} 位 · 激活 ${res.activeSynergies} 羁绊`,
+              "gold",
+            );
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 8, "gold");
+          }
+        }
+        showToast(
+          res.ok && loc.isEn
+            ? `Auto-assigned ${res.assigned} crew (${res.activeSynergies} active synergies)`
+            : res.message,
+        );
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleClaimAllRewards = useCallback(
+    async (
+      scope: "all" | "season" | "achievements" | "expeditions" | "wonder" | "milestones",
+      stationTokens = 0,
+      anchor?: HTMLElement | null,
+    ) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      const loc = stateRef.current.i18n;
+      try {
+        const res = await gateway.claimAllRewards(scope, stationTokens);
+        setAppData(res.data);
+        if (res.ok && res.claimedCount > 0) {
+          sound.playEvolution();
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              origin,
+              loc.isEn ? `Claimed ×${res.claimedCount}` : `一键领取 ×${res.claimedCount}`,
+              "gold",
+            );
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", Math.min(12, 4 + res.claimedCount), "gold");
+          }
+        }
+        showToast(
+          res.ok && loc.isEn
+            ? `Claimed ${res.claimedCount} rewards!`
+            : res.message,
+        );
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleWelcomeClaimAll = useCallback(
+    async (anchor: HTMLElement) => {
+      const cur = stateRef.current.appData;
+      if (stateRef.current.busyAction || !cur) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      let totalCollected = 0;
+      let claimedExps = 0;
+      let latest = cur;
+      try {
+        if (latest.bunker.pendingCollect > 0) {
+          const res = await gateway.collectIdle();
+          latest = res.data;
+          setAppData(latest);
+          totalCollected += res.collected;
+        }
+        const readyIds = latest.bunker.expeditions.active.filter((a) => a.ready).map((a) => a.id);
+        for (const eid of readyIds) {
+          const r = await gateway.claimExpedition(eid);
+          latest = r.data;
+          setAppData(latest);
+          if (r.ok) claimedExps += 1;
+        }
+        closeWelcomeReport();
+        if (totalCollected > 0 || claimedExps > 0) {
+          sound.playEvolution();
+          canvasRef.current?.celebrateFloor("b1", "早班值守产出全数入库", "#ffd866", "milestone");
+          if (viewportRef.current) {
+            spawnFloatingDelta(
+              viewportRef.current,
+              origin,
+              `+${totalCollected} 积分${claimedExps > 0 ? `  ${claimedExps} 队远征` : ""}`,
+              "gold",
+            );
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 10, "gold");
+            showEvolutionRibbon(
+              viewportRef.current,
+              "值守入库",
+              `已全数收取 +${totalCollected} 离线积分`,
+              claimedExps > 0 ? `同步开启 ${claimedExps} 队远征战利品箱` : "欢迎堡主归位",
+              "gold",
+            );
+          }
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, closeWelcomeReport, gateway, sound],
+  );
+
+  // Global keyboard shortcuts with IME composition safety
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (e.key === "Escape") {
+        if (stateRef.current.welcomeVisible) {
+          closeWelcomeReport();
+          return;
+        }
+        if (stateRef.current.tutorialStep >= 0) {
+          finishTutorial(false);
+          return;
+        }
+        closePanel();
+        closeInspector();
+        return;
+      }
+      if (inField || e.metaKey || e.ctrlKey || e.altKey || stateRef.current.tutorialStep >= 0) return;
+
+      const panelHotkeys: Record<string, ActivePanel> = {
+        "1": "build",
+        "2": "crew",
+        "3": "gacha",
+        "4": "ranking",
+        "5": "quests",
+        "6": "codex",
+        c: "codex",
+        C: "codex",
+      };
+      const mapped = panelHotkeys[e.key];
+      if (mapped) {
+        e.preventDefault();
+        sound.playClick();
+        if (stateRef.current.welcomeVisible) closeWelcomeReport();
+        if (stateRef.current.activePanel === mapped) closePanel();
+        else openPanel(mapped);
+        return;
+      }
+      if (
+        e.key === " " &&
+        stateRef.current.activePanel === "none" &&
+        !stateRef.current.welcomeVisible &&
+        (stateRef.current.appData?.bunker.pendingCollect ?? 0) > 0 &&
+        !stateRef.current.busyAction
+      ) {
+        e.preventDefault();
+        const collectEl = viewportRef.current?.querySelector<HTMLElement>("[data-collect-idle]") ?? null;
+        void handleCollectIdle(collectEl);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeInspector, closePanel, closeWelcomeReport, finishTutorial, handleCollectIdle, openPanel, sound]);
+
+  // QA / E2E debug hook when ?test=1
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("test") !== "1") return undefined;
+    const hook = {
+      getState: () => {
+        const cur = stateRef.current.appData;
+        return {
+          mode: gateway.getCapabilities().mode,
+          points: cur?.points ?? 0,
+          deepestCode: cur?.bunker.deepestCode ?? "",
+          totalFloors: cur?.bunker.totalFloors ?? 0,
+          crewOwned: cur?.bunker.crew.filter((c) => c.owned).length ?? 0,
+          chipsOwned: cur?.bunker.chips.filter((c) => c.owned).length ?? 0,
+          vipsMet: cur?.bunker.codex.vipsMet ?? 0,
+          gachaRolls: cur?.bunker.gacha.totalRolls ?? 0,
+          seasonLevel: cur?.bunker.season.level ?? 0,
+          seasonXp: cur?.bunker.season.xp ?? 0,
+          era: cur?.bunker.prestige.era ?? 1,
+          achievementsTotal: cur?.bunker.achievements.totalCount ?? 0,
+          activeExpeditions: cur?.bunker.expeditions.active.length ?? 0,
+          canvas: canvasRef.current?.getDebugSnapshot() ?? null,
+        };
+      },
+      openPanel: (p: ActivePanel) => openPanel(p),
+      selectFloor: (f: FloorId) => {
+        setInspectorClosing(false);
+        setSelectedFloor(f);
+        canvasRef.current?.setSelectedFloor(f);
+      },
+      focusFloor: (f: FloorId) => {
+        setInspectorClosing(false);
+        setSelectedFloor(f);
+        canvasRef.current?.focusFloor(f);
+      },
+      spawnEvent: () => canvasRef.current?.forceSpawnEvent(),
+      spawnVip: (vipId?: string, floorId?: UndergroundFloorId) => canvasRef.current?.summonAiVip(vipId, false, floorId),
+      setCamera: (camX: number, camY: number, zoom = 1.0) => canvasRef.current?.setCameraInstant(camX, camY, zoom),
+      visitNeighbor: (uid: string, name = "") => void handleEnterVisitMode(uid, name),
+      exitVisit: () => handleExitVisitMode(),
+      openWelcomeReport: () => openWelcomeReport(),
+      setLocale: (next: string) => setLocale(normalizeBunkerLocale(next)),
+      previewFloorLevels: (overrides: Record<string, number>) => {
+        if (gateway.getCapabilities().live) return;
+        setAppData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            bunker: {
+              ...prev.bunker,
+              floors: prev.bunker.floors.map((f) => {
+                const lv = overrides[f.id];
+                if (lv === undefined) return f;
+                const idx = Math.min(f.tierNames.length - 1, Math.max(0, Math.floor((lv - 1) / 3)));
+                return { ...f, unlocked: true, level: lv, tierName: f.tierNames[idx] ?? f.tierName };
+              }),
+            },
+          };
+        });
+      },
+    };
+    const win = window as unknown as Record<string, unknown>;
+    win.__bunkerDebug = hook;
+    return () => {
+      if (win.__bunkerDebug === hook) delete win.__bunkerDebug;
+    };
+  }, [gateway, handleEnterVisitMode, handleExitVisitMode, openPanel, openWelcomeReport]);
+
+  const panelHeader = activePanel !== "none" ? PANEL_META[activePanel] : null;
+  const panelHeaderTitle = panelHeader ? (i18n.isEn ? panelHeader.titleEn : panelHeader.titleZh) : i18n.t("地堡蓝图", "Blueprints");
+
+  return (
+    <BunkerI18nProvider locale={locale}>
+      <div
+        ref={viewportRef}
+        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}`}
+        data-bunker-theme={nativeHost.theme ?? "dark"}
+        data-bunker-locale={locale}
+      >
+      <div ref={stageHostRef} className="bunker-stage-host" data-stage-host />
+
+      <BunkerHud
+        brand={brand}
+        capabilities={capabilities}
+        loadError={loadError}
+        appData={appData}
+        ranking={ranking}
+        overclock={overclock}
+        activePanel={activePanel}
+        busyAction={busyAction}
+        muted={muted}
+        isEmbedded={isEmbedded}
+        nativeEmbedded={Boolean(nativeHost.nativeEmbedded)}
+        tutorialStep={tutorialStep}
+        onOpenPanel={(panel) => {
+          sound.playClick();
+          openPanel(panel);
+        }}
+        onToggleDock={(panel) => {
+          sound.playClick();
+          if (activePanel === panel) closePanel();
+          else openPanel(panel);
+        }}
+        onClaimAirdrop={(anchor) => void handleClaimAirdrop(anchor)}
+        onStartStressTest={(anchor) => void handleStartStressTest(anchor)}
+        onCollectIdle={(anchor) => void handleCollectIdle(anchor)}
+        onOpenTutorial={() => {
+          sound.playClick();
+          closePanel();
+          setTutorialStep(0);
+        }}
+        onToggleSound={() => {
+          const nextMuted = sound.toggleMute();
+          setMuted(nextMuted);
+          showToast(nextMuted ? i18n.t("音效已关闭", "Sound muted") : i18n.t("音效已开启", "Sound enabled"));
+        }}
+        onToggleFullscreen={() => {
+          sound.playClick();
+          if (isEmbedded && !nativeHost.nativeEmbedded) {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete("embed");
+            window.open(cleanUrl.toString(), "_blank", "noopener");
+            return;
+          }
+          const fsTarget = nativeHost.nativeEmbedded ? viewportRef.current : document.documentElement;
+          if (!document.fullscreenElement) {
+            void fsTarget?.requestFullscreen?.().catch(() => showToast("当前浏览器未允许全屏模式"));
+          } else {
+            void document.exitFullscreen?.();
+          }
+        }}
+        onZoom={(dir) => {
+          sound.playClick();
+          if (dir === "+") canvasRef.current?.adjustZoom(0.18);
+          else if (dir === "-") canvasRef.current?.adjustZoom(-0.18);
+          else canvasRef.current?.resetCamera();
+        }}
+      />
+
+      <FloorInspector
+        selectedFloor={selectedFloor}
+        closing={inspectorClosing}
+        flashPulse={inspectorPulse}
+        justEvolvedTier={justEvolvedTier}
+        appData={appData}
+        busyAction={busyAction}
+        resolveAssetUrl={resolveAssetUrl}
+        onClose={() => {
+          sound.playClick();
+          closeInspector();
+        }}
+        onOpenPanel={(p) => {
+          sound.playClick();
+          openPanel(p);
+        }}
+        onOpenPrestige={() => {
+          sound.playClick();
+          setBuildTab("prestige");
+          openPanel("build");
+        }}
+        onNavigate={(path) => {
+          sound.playClick();
+          navigateHost(path);
+        }}
+        onUnlock={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
+        onUpgrade={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
+        onEquipChip={(fid, slotIdx, chipId) => {
+          void gateway.equipChip(fid, slotIdx, chipId).then((res) => {
+            setAppData(res.data);
+            showToast(res.message);
+          });
+        }}
+        onAutoEquipChips={(fid, anchor) => void handleAutoEquipChips(fid, anchor)}
+      />
+
+      <VisitBanner
+        neighbor={visitingNeighbor}
+        onExit={handleExitVisitMode}
+        onHelp={() => {
+          if (!visitingNeighbor) return;
+          void gateway.helpNeighbor(visitingNeighbor.targetUserId, visitingNeighbor.name).then((res) => {
+            setAppData(res.data);
+            if (res.neighbor) setVisitingNeighbor(res.neighbor);
+            if (res.ok) {
+              sound.playCoin();
+              canvasRef.current?.celebrateFloor("b1", "邻里互助补给送达", "#57d68d");
+            }
+            showToast(res.message);
+          });
+        }}
+      />
+
+      <DrillHud
+        snapshot={drillSnapshot}
+        rules={rules}
+        onFinishEarly={() => canvasRef.current?.stopStressDrill(true)}
+      />
+
+      <TutorialOverlay
+        stepIndex={tutorialStep}
+        resolveAssetUrl={resolveAssetUrl}
+        onSkip={() => finishTutorial(false)}
+        onPrev={() => {
+          sound.playClick();
+          setTutorialStep((s) => Math.max(0, s - 1));
+        }}
+        onNext={() => {
+          sound.playClick();
+          if (tutorialStep >= TUTORIAL_STEPS.length - 1) finishTutorial(true);
+          else setTutorialStep((s) => Math.min(TUTORIAL_STEPS.length - 1, s + 1));
+        }}
+      />
+
+      <div
+        className={`modal-backdrop${modalClosing ? " is-closing" : ""}`}
+        data-modal-backdrop
+        hidden={activePanel === "none"}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closePanel();
+        }}
+      >
+        <div className="brass-panel craft-surface brass-modal" role="dialog" aria-modal="true">
+          <div className="modal-header">
+            <h2 data-modal-title>
+              {panelHeader ? (
+                <>
+                  <span className="modal-title-badge">
+                    <BunkerIcon name={panelHeader.icon} size={15} />
+                  </span>
+                  <span>{panelHeaderTitle}</span>
+                </>
+              ) : (
+                panelHeaderTitle
+              )}
+            </h2>
+            <button type="button" className="close-btn" data-close-modal aria-label={i18n.t("关闭", "Close")} onClick={closePanel}>
+              <BunkerIcon name="close" size={14} />
+            </button>
+          </div>
+          <div ref={modalBodyRef} className="modal-body" data-modal-body>
+            {appData && activePanel === "build" && (
+              <BuildPanel
+                data={appData}
+                tab={buildTab}
+                rules={rules}
+                lastFlashKey={lastFlashKey}
+                alchemyParams={alchemyParams}
+                alchemyBrewing={alchemyBrewing}
+                lastAlchemyResult={lastAlchemyResult}
+                resolveAssetUrl={resolveAssetUrl}
+                onTabChange={(t) => {
+                  sound.playTabSwitch();
+                  setBuildTab(t);
+                }}
+                onStartStressTest={(anchor) => void handleStartStressTest(anchor)}
+                onFocusFloor={(fid) => {
+                  sound.playClick();
+                  closePanel();
+                  canvasRef.current?.focusFloor(fid);
+                  setInspectorClosing(false);
+                  setSelectedFloor(fid);
+                }}
+                onUnlockFloor={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
+                onUpgradeFloor={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
+                onUpgradeTech={(tid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.upgradeTech(tid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`tech:${tid}`);
+                      const tObj = res.data.bunker.tech.find((x) => x.id === tid);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(viewportRef.current, origin, `${tObj?.name ?? "科技"} Lv.${tObj?.level ?? ""}`.trim(), "cyan");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 5, "cyan");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onAlchemyParamsChange={(next) => {
+                  sound.playClick();
+                  setAlchemyParams(next);
+                }}
+                onBrewAlchemy={(anchor) => {
+                  if (alchemyBrewing) return;
+                  const origin = captureAnchorPoint(anchor);
+                  setAlchemyBrewing(true);
+                  sound.playClick();
+                  void gateway.brewAlchemy(alchemyParams).then((res) => {
+                    window.setTimeout(() => {
+                      setAlchemyBrewing(false);
+                      setAppData(res.data);
+                      if (res.ok) {
+                        setLastAlchemyResult({ message: res.message, isOom: Boolean(res.isOom) });
+                        if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+                        sound.playAlchemy();
+                        triggerRowFlash("alchemy:furnace");
+                        if (res.isOom) canvasRef.current?.celebrateFloor("b2", "显存炸炉焦香四溢", "#ff9e5c", "normal");
+                        if (viewportRef.current) {
+                          spawnFloatingDelta(viewportRef.current, origin, res.isOom ? "炼出废丹图鉴" : "开炉成丹成功", res.isOom ? "cyan" : "gold");
+                          spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 6, res.isOom ? "cyan" : "gold");
+                        }
+                      }
+                      showToast(res.message);
+                    }, 360);
+                  });
+                }}
+                onUpgradeCoreOverdrive={(anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.upgradeCoreOverdrive().then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playEvolution();
+                      triggerRowFlash("overdrive:core");
+                      canvasRef.current?.celebrateFloor("b10", `奇点炉心 +${res.newRank ?? ""}`, "#5ce6ff", "evolution");
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(viewportRef.current, origin, `奇点阶位 +${res.newRank ?? ""}`, "cyan");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 10, "cyan");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onAscend={(anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.ascendBunker().then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+                      sound.playEvolution();
+                      canvasRef.current?.focusFloor("surface");
+                      if (viewportRef.current) {
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 11, "gold");
+                        showEvolutionRibbon(
+                          viewportRef.current,
+                          "纪元飞升 · 地面进化",
+                          `踏入 ${res.data.bunker.prestige.eraTitle}`,
+                          `星核 ${res.data.bunker.prestige.starCores} 枚 · 地面建筑已升级 · 单层上限 +5${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}`,
+                          "gold",
+                        );
+                      }
+                    } else {
+                      showToast(res.message);
+                    }
+                  });
+                }}
+                onUpgradeRelic={(rid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.upgradeRelic(rid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`relic:${rid}`);
+                      const rObj = res.data.bunker.prestige.relics.find((x) => x.id === rid);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(viewportRef.current, origin, `${rObj?.name ?? "圣物"} Lv.${rObj?.level ?? ""}`.trim(), "cyan");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 6, "cyan");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+              />
+            )}
+
+            {appData && activePanel === "crew" && (
+              <CrewPanel
+                data={appData}
+                ranking={ranking}
+                tab={crewTab}
+                rules={rules}
+                lastFlashKey={lastFlashKey}
+                resolveAssetUrl={resolveAssetUrl}
+                onTabChange={(t) => {
+                  sound.playTabSwitch();
+                  setCrewTab(t);
+                }}
+                onOpenBuild={() => {
+                  sound.playClick();
+                  setBuildTab("floors");
+                  openPanel("build");
+                }}
+                onRecruitCrew={(cid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.recruitCrew(cid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`crew:${cid}`);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(viewportRef.current, origin, "小马入驻 图鉴 +3%", "gold");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 6, "gold");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onAssignCrew={(cid, floorId) => {
+                  void gateway.assignCrew(cid, floorId).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playClick();
+                      triggerRowFlash(`crew:${cid}`);
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onAutoAssignCrew={(anchor) => void handleAutoAssignCrew(anchor)}
+                onStarUpCrew={(cid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.starUpCrew(cid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playEvolution();
+                      triggerRowFlash(`crew:${cid}`);
+                      const cObj = res.data.bunker.crew.find((x) => x.id === cid);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(viewportRef.current, origin, `升星成功 ${cObj?.stars ?? ""}星`, "gold");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 7, "gold");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onUpgradeChip={handleUpgradeChip}
+                onForgeChip={handleForgeChip}
+                onForgeChipsBatch={handleForgeChipsBatch}
+                onAutoEquipAllChips={(anchor) => void handleAutoEquipChips("", anchor)}
+                onGiftVip={(vid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.giftAiVip(vid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playCoin();
+                      triggerRowFlash(`vip:${vid}`);
+                      if (viewportRef.current) spawnFloatingDelta(viewportRef.current, origin, "羁绊提升 +1", "cyan");
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onSummonVip={(vipId) => {
+                  closePanel();
+                  const spawned = canvasRef.current?.summonAiVip(vipId, true);
+                  if (spawned) {
+                    sound.playCoin();
+                    showToast(`${spawned.name} 已乘黄铜电梯入场，点击人物即可接待领奖`);
+                  }
+                }}
+                onBatchInviteVip={(vipId, count, anchor) => {
+                  const isFav = ranking?.favoriteVipId === vipId;
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.greetAiVip(vipId, true, isFav, count).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`vip:${vipId}`);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(viewportRef.current, origin, `连邀 ×${res.invitedCount}  +${res.awarded} 积分`, "gold");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", Math.min(12, 4 + res.invitedCount), "gold");
+                      }
+                      canvasRef.current?.summonAiVip(vipId, false);
+                      showToast(
+                        `已一键招待「${res.name}」×${res.invitedCount}，获得 +${res.awarded} 积分${res.extra ? `，${res.extra}` : ""}`,
+                      );
+                    } else {
+                      showToast(res.extra || "批量邀请失败");
+                    }
+                  });
+                }}
+                onSetAdvisorVip={(vid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.setAdvisorVip(vid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`vip:${vid}`);
+                      if (res.data.bunker.advisorVipId) {
+                        canvasRef.current?.celebrateFloor("b1", "首席顾问入驻 B1", "#ffd866", "milestone");
+                        if (viewportRef.current) {
+                          spawnFloatingDelta(viewportRef.current, origin, "B1 首席顾问就位", "gold");
+                          spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 6, "gold");
+                        }
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onStartExpedition={(mid, cid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.startExpedition(mid, cid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playClick();
+                      if (viewportRef.current) spawnFloatingDelta(viewportRef.current, origin, "远征队已出发", "cyan");
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimExpedition={(eid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.claimExpedition(eid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      if (res.greatSuccess) sound.playEvolution();
+                      else sound.playUpgrade();
+                      canvasRef.current?.celebrateFloor(
+                        "b4",
+                        res.greatSuccess
+                          ? stateRef.current.i18n.t("远征大成功 x1.5", "Great Success ×1.5")
+                          : stateRef.current.i18n.t("远征满载归来", "Expedition Returned"),
+                        "#ffd866",
+                        res.greatSuccess ? "milestone" : "normal",
+                      );
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(
+                          viewportRef.current,
+                          origin,
+                          res.greatSuccess
+                            ? stateRef.current.i18n.t("远征大成功 x1.5", "Great Success ×1.5")
+                            : stateRef.current.i18n.t("战利品已入库", "Loot Claimed"),
+                          "gold",
+                        );
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 7, "gold");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimAllExpeditions={(anchor) => void handleClaimAllRewards("expeditions", 0, anchor)}
+              />
+            )}
+
+            {appData && activePanel === "gacha" && (
+              <GachaPanel
+                data={appData}
+                spinning={gachaSpinning}
+                rollGeneration={gachaRollGen}
+                rewards={lastGachaRewards}
+                summary={lastGachaSummary}
+                resolveAssetUrl={resolveAssetUrl}
+                onOpenChips={() => {
+                  sound.playClick();
+                  setCrewTab("chips");
+                  openPanel("crew");
+                }}
+                onRoll={(count) => {
+                  if (gachaSpinning) return;
+                  setGachaSpinning(true);
+                  sound.playUpgrade();
+                  void gateway.rollGacha(count).then((res) => {
+                    window.setTimeout(() => {
+                      setGachaSpinning(false);
+                      setAppData(res.data);
+                      setLastGachaRewards(res.rewards);
+                      setLastGachaSummary(res.summary ?? null);
+                      setGachaRollGen((g) => g + 1);
+                      const ssrHit = res.rewards.find((r) => r.rarity === "SSR");
+                      if (ssrHit) {
+                        sound.playEvolution();
+                        if (viewportRef.current) {
+                          const ssrTotal = res.summary?.ssrCount ?? res.rewards.filter((x) => x.rarity === "SSR").length;
+                          showEvolutionRibbon(
+                            viewportRef.current,
+                            ssrTotal > 1 ? `SSR 出货 ×${ssrTotal}` : "SSR 出货",
+                            ssrHit.name,
+                            ssrHit.detail,
+                            "gold",
+                          );
+                        }
+                      } else {
+                        sound.playCoin();
+                        showToast(res.message);
+                      }
+                    }, 420);
+                  });
+                }}
+              />
+            )}
+
+            {appData && activePanel === "ranking" && (
+              <RankingPanel
+                data={appData}
+                ranking={ranking}
+                weeklyStationTokens={weeklyStationTokens}
+                tab={rankTab}
+                period={period}
+                rules={rules}
+                lastFlashKey={lastFlashKey}
+                onTabChange={(t) => {
+                  sound.playTabSwitch();
+                  setRankTab(t);
+                }}
+                onPeriodChange={(p) => {
+                  sound.playTabSwitch();
+                  setPeriod(p);
+                  void refreshRankingOnly(p);
+                }}
+                onVisitNeighbor={(uid, name) => void handleEnterVisitMode(uid, name)}
+                onSendKudos={(uid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.sendKudos(uid).then((res) => {
+                    setAppData(res.data);
+                    if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+                    sound.playCoin();
+                    if (res.awarded > 0 && viewportRef.current) {
+                      spawnFloatingDelta(viewportRef.current, origin, `+${res.awarded} 积分`, "ok");
+                      spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 4, "ok");
+                    }
+                    showToast(
+                      `请同站好友喝了冰红茶，获得 ${res.awarded} 地堡积分${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}`,
+                    );
+                  });
+                }}
+                onStartPracticeDrill={(anchor) => {
+                  const fv = appData.bunker.fever;
+                  if (fv.nextCost !== null && (fv.freeAvailable || appData.points >= fv.nextCost)) {
+                    void handleStartStressTest(anchor);
+                  } else {
+                    closePanel();
+                    closeInspector();
+                    sound.playFever();
+                    canvasRef.current?.startStressDrill(30);
+                    showToast("免费练习冲榜启动！30 秒内连击冲刺每周高分榜");
+                  }
+                }}
+                onContributeWonder={(stationTotal, all, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.contributeWonder(stationTotal, all).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playCoin();
+                      triggerRowFlash("wonder:contrib");
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(
+                          viewportRef.current,
+                          origin,
+                          all
+                            ? stateRef.current.i18n.t("奇观一键投满", "Max Contributed")
+                            : stateRef.current.i18n.t("奇观投料成功", "Wonder Contributed"),
+                          "cyan",
+                        );
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", all ? 9 : 5, "cyan");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimWonderTier={(tier, stationTotal, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.claimWonderTier(tier, stationTotal).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`wonder:${tier}`);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(
+                          viewportRef.current,
+                          origin,
+                          stateRef.current.i18n.isEn ? `Wonder Stage ${tier} Claimed` : `奇观阶段 ${tier} 已领`,
+                          "gold",
+                        );
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 8, "gold");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimAllWonder={(stationTotal, anchor) => void handleClaimAllRewards("wonder", stationTotal, anchor)}
+                onClaimMilestone={(mid, stationTotal, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.claimMilestone(mid, stationTotal).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`ms:${mid}`);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(
+                          viewportRef.current,
+                          origin,
+                          stateRef.current.i18n.t("周耗空投已入库", "Airdrop Claimed"),
+                          "gold",
+                        );
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 8, "gold");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimAllMilestones={(stationTotal, anchor) => void handleClaimAllRewards("milestones", stationTotal, anchor)}
+              />
+            )}
+
+            {appData && activePanel === "quests" && (
+              <QuestsPanel
+                data={appData}
+                tab={questTab}
+                siteLabel={siteLabel}
+                rules={rules}
+                lastFlashKey={lastFlashKey}
+                resolveAssetUrl={resolveAssetUrl}
+                onTabChange={(t) => {
+                  sound.playTabSwitch();
+                  setQuestTab(t);
+                }}
+                onCheckin={(anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.checkin().then((res) => {
+                    setAppData(res.data);
+                    if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
+                    sound.playCoin();
+                    if (!res.alreadyDone && viewportRef.current) {
+                      spawnFloatingDelta(
+                        viewportRef.current,
+                        origin,
+                        stateRef.current.i18n.isEn ? `+${res.awarded} pts +1 Ticket` : `+${res.awarded} 积分 +1 扭蛋币`,
+                        "gold",
+                      );
+                      spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 8, "gold");
+                    }
+                    showToast(
+                      res.alreadyDone
+                        ? stateRef.current.i18n.t("今日已签到", "Already checked in today")
+                        : stateRef.current.i18n.isEn
+                          ? `Checked in: +${res.awarded} pts, +1 Ticket, +120 XP${res.sitePointsAwarded ? ` · +${res.sitePointsAwarded} site pts` : ""}`
+                          : `签到成功：+${res.awarded} 地堡积分、1 扭蛋币、120 经验${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}${res.streakBonusMsg ? `（${res.streakBonusMsg}）` : ""}`,
+                    );
+                  });
+                }}
+                onNavigateHost={navigateHost}
+                onClaimSeasonReward={(lv, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.claimSeasonReward(lv).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playUpgrade();
+                      triggerRowFlash(`season:${lv}`);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(
+                          viewportRef.current,
+                          origin,
+                          stateRef.current.i18n.isEn ? `Pass Lv.${lv} Claimed` : `通行证 Lv.${lv} 已领`,
+                          "gold",
+                        );
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 6, "gold");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimAllSeason={(anchor) => void handleClaimAllRewards("season", 0, anchor)}
+                onClaimAchievement={(aid, anchor) => {
+                  const origin = captureAnchorPoint(anchor);
+                  void gateway.claimAchievement(aid).then((res) => {
+                    setAppData(res.data);
+                    if (res.ok) {
+                      sound.playEvolution();
+                      triggerRowFlash(`ach:${aid}`);
+                      if (viewportRef.current) {
+                        spawnFloatingDelta(
+                          viewportRef.current,
+                          origin,
+                          stateRef.current.i18n.t("永久产速 +2%", "+2% Permanent Yield"),
+                          "ok",
+                        );
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 7, "ok");
+                      }
+                    }
+                    showToast(res.message);
+                  });
+                }}
+                onClaimAllAchievements={(anchor) => void handleClaimAllRewards("achievements", 0, anchor)}
+              />
+            )}
+
+            {appData && activePanel === "codex" && (
+              <CodexPanel
+                data={appData}
+                overclock={overclock}
+                tab={codexTab}
+                siteLabel={siteLabel}
+                posterDataUrl={posterDataUrl}
+                lastFlashKey={lastFlashKey}
+                onTabChange={(t) => {
+                  sound.playTabSwitch();
+                  setCodexTab(t);
+                }}
+                onClaimAirdrop={(anchor) => void handleClaimAirdrop(anchor)}
+                onNavigateHost={navigateHost}
+                onUpgradeChip={handleUpgradeChip}
+                onForgeChip={handleForgeChip}
+                onForgeChipsBatch={handleForgeChipsBatch}
+                onAutoEquipAllChips={(anchor) => void handleAutoEquipChips("", anchor)}
+                onCopyPoster={() => {
+                  if (!posterDataUrl) return;
+                  void fetch(posterDataUrl)
+                    .then((r) => r.blob())
+                    .then(async (blob) => {
+                      if (navigator.clipboard && typeof ClipboardItem !== "undefined") {
+                        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                        showToast(
+                          stateRef.current.i18n.t(
+                            "高清极客战报已复制，可直接粘贴到聊天群分享",
+                            "HD battle poster copied to clipboard!",
+                          ),
+                        );
+                      } else {
+                        showToast(
+                          stateRef.current.i18n.t("请点击左侧保存高清 PNG 战报", "Use Download PNG on the left to save"),
+                        );
+                      }
+                    })
+                    .catch(() =>
+                      showToast(
+                        stateRef.current.i18n.t("请点击左侧保存高清 PNG 战报", "Use Download PNG on the left to save"),
+                      ),
+                    );
+                }}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      <WelcomeReportModal
+        visible={welcomeVisible}
+        closing={welcomeClosing}
+        appData={appData}
+        ranking={ranking}
+        overclock={overclock}
+        busyAction={busyAction}
+        onDismiss={() => {
+          sound.playClick();
+          closeWelcomeReport();
+        }}
+        onClaimAll={(anchor) => void handleWelcomeClaimAll(anchor)}
+      />
+
+      <ToastBanner toast={toast} />
+      </div>
+    </BunkerI18nProvider>
+  );
+}
+
+export default BunkerApp;

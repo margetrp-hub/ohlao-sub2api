@@ -1,0 +1,804 @@
+/**
+ * /orders — 1:1 visual & interactive port of Vue
+ * frontend/src/views/user/UserOrdersView.vue + PearlOrderHistoryTable.vue.
+ */
+import { Fragment, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  ChevronDown,
+  DollarSign,
+  ReceiptText,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react'
+import { UiDialog, useToast } from '@ai-design-system/react/primitives'
+import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
+import { PlaneLink } from '@/app/PlaneLink'
+import { useLocale } from '@/app/useLocale'
+import { PearlAccountPage } from '@/components/PearlAccountPage'
+import { PearlPagination } from '@/components/PearlPagination'
+import { PearlSelect } from '@/components/PearlSelect'
+import { ordersDomain } from '@/api/domains/orders'
+import type { PaymentOrder, UserRefundableSummary } from '@/api/contracts/orders'
+import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
+
+const ORDER_STATUSES = [
+  'PENDING',
+  'PAID',
+  'RECHARGING',
+  'COMPLETED',
+  'EXPIRED',
+  'CANCELLED',
+  'FAILED',
+  'REFUND_REQUESTED',
+  'REFUNDING',
+  'REFUND_PENDING',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+  'REFUND_FAILED',
+] as const
+
+function fmtOrderDate(value?: string | null): string {
+  if (!value) return '—'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString()
+}
+
+function fmtMoney(value: number | undefined, currency = 'USD'): string {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? formatPaymentAmount(value, currency)
+    : '—'
+}
+
+export function OrdersPage() {
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
+  const toast = useToast()
+
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [statusFilter, setStatusFilter] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [actionLoading, setActionLoading] = useState(false)
+
+  const [cancelTargetId, setCancelTargetId] = useState<number | null>(null)
+  const [refundTarget, setRefundTarget] = useState<PaymentOrder | null>(null)
+  const [refundAmount, setRefundAmount] = useState(0)
+  const [refundReason, setRefundReason] = useState('')
+  const [refundableSummary, setRefundableSummary] = useState<UserRefundableSummary | null>(null)
+  const [appealTarget, setAppealTarget] = useState<PaymentOrder | null>(null)
+  const [appealReason, setAppealReason] = useState('')
+
+  const ordersQuery = useQuery({
+    queryKey: ['user', 'orders', page, pageSize, statusFilter],
+    queryFn: ({ signal }) =>
+      ordersDomain.getMyOrders(
+        { page, page_size: pageSize, status: statusFilter || undefined },
+        signal,
+      ),
+    retry: false,
+  })
+
+  const eligibleQuery = useQuery({
+    queryKey: ['user', 'refund-eligible-providers'],
+    queryFn: ({ signal }) => ordersDomain.getRefundEligibleProviders(signal),
+    retry: false,
+  })
+
+  const orders = ordersQuery.data?.items ?? []
+  const total = ordersQuery.data?.total ?? 0
+  const eligibleProviders = useMemo(
+    () => new Set(eligibleQuery.data?.provider_instance_ids ?? []),
+    [eligibleQuery.data],
+  )
+
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return orders
+    return orders.filter(
+      (o) =>
+        String(o.id).includes(q) ||
+        String(o.out_trade_no || '').toLowerCase().includes(q) ||
+        String(o.payment_type || '').toLowerCase().includes(q) ||
+        String(o.status || '').toLowerCase().includes(q),
+    )
+  }, [orders, searchQuery])
+
+  const summary = useMemo(() => {
+    const srv = ordersQuery.data?.summary
+    if (srv) {
+      return {
+        totalCount: srv.total_count ?? total,
+        completedCount: srv.completed_count ?? 0,
+        completedAmount: Number(srv.completed_amount) || 0,
+        pendingCount: srv.pending_count ?? 0,
+        refundCount: srv.refund_count ?? 0,
+      }
+    }
+    let completedCount = 0
+    let completedAmount = 0
+    let pendingCount = 0
+    let refundCount = 0
+    for (const o of orders) {
+      if (o.status === 'COMPLETED') {
+        completedCount += 1
+        completedAmount += Number(o.amount) || 0
+      } else if (o.status === 'PARTIALLY_REFUNDED') {
+        completedCount += 1
+        completedAmount += Math.max(0, (Number(o.amount) || 0) - (Number(o.refund_amount) || 0))
+      } else if (['PENDING', 'PAID', 'RECHARGING'].includes(o.status)) {
+        pendingCount += 1
+      } else if (o.status.includes('REFUND')) {
+        refundCount += 1
+      }
+    }
+    return { totalCount: total, completedCount, completedAmount, pendingCount, refundCount }
+  }, [orders, ordersQuery.data?.summary, total])
+
+  const reviewStatusText = (status?: string | null): string => {
+    switch (status) {
+      case 'pending_subsite':
+        return t('payment.orders.reviewPendingSubsite')
+      case 'subsite_approved':
+        return t('payment.orders.reviewSubsiteApproved')
+      case 'subsite_rejected':
+        return t('payment.orders.reviewSubsiteRejected')
+      case 'escalated_to_admin':
+        return t('payment.orders.reviewEscalatedToAdmin')
+      default:
+        return ''
+    }
+  }
+
+  const canRequestRefund = (order: PaymentOrder): boolean => {
+    if (order.status !== 'COMPLETED' && order.status !== 'PARTIALLY_REFUNDED') return false
+    if (order.order_type !== 'balance') return false
+    if (order.subsite_review_status === 'subsite_rejected') return false
+    const refunded = order.status === 'PARTIALLY_REFUNDED' ? order.refund_amount || 0 : 0
+    if (order.amount - refunded <= 0.005) return false
+    if (!order.provider_instance_id) return false
+    return eligibleProviders.has(order.provider_instance_id)
+  }
+
+  const canAppealRefund = (order: PaymentOrder): boolean =>
+    (order.status === 'COMPLETED' || order.status === 'PARTIALLY_REFUNDED') &&
+    order.subsite_review_status === 'subsite_rejected'
+
+  const refundOrderRemaining = refundTarget
+    ? Math.max(
+        0,
+        Number(
+          (
+            refundTarget.amount -
+            (refundTarget.status === 'PARTIALLY_REFUNDED' ? refundTarget.refund_amount || 0 : 0)
+          ).toFixed(2),
+        ),
+      )
+    : 0
+  const refundMaxAllowed = refundTarget
+    ? refundableSummary
+      ? Math.max(
+          0,
+          Number(
+            Math.min(refundOrderRemaining, refundableSummary.online_refundable_balance).toFixed(2),
+          ),
+        )
+      : refundOrderRemaining
+    : 0
+  const estimatedRefundFee =
+    refundableSummary && refundableSummary.refund_fee_rate > 0 && refundAmount > 0
+      ? Number((refundAmount * refundableSummary.refund_fee_rate).toFixed(2))
+      : 0
+
+  const openRefundDialog = async (order: PaymentOrder) => {
+    if (actionLoading) return
+    setRefundTarget(order)
+    setRefundReason('')
+    const refunded = order.status === 'PARTIALLY_REFUNDED' ? order.refund_amount || 0 : 0
+    const remaining = Math.max(0, Number((order.amount - refunded).toFixed(2)))
+    setRefundAmount(remaining)
+    try {
+      const info = await ordersDomain.getRefundableSummary()
+      setRefundableSummary(info)
+      setRefundAmount(
+        Math.max(0, Number(Math.min(remaining, info.online_refundable_balance).toFixed(2))),
+      )
+    } catch {
+      setRefundableSummary(null)
+    }
+  }
+
+  const confirmCancel = async () => {
+    if (!cancelTargetId || actionLoading) return
+    setActionLoading(true)
+    try {
+      await ordersDomain.cancelOrder(cancelTargetId)
+      toast.notify({ tone: 'success', title: t('common.success') })
+      setCancelTargetId(null)
+      void ordersQuery.refetch()
+    } catch (err) {
+      toast.notify({
+        tone: 'danger',
+        title: (err as { message?: string })?.message || t('common.error'),
+      })
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const confirmRefund = async () => {
+    if (!refundTarget || !refundReason.trim() || refundAmount <= 0 || actionLoading) return
+    setActionLoading(true)
+    try {
+      await ordersDomain.requestRefund(refundTarget.id, {
+        amount: Number(refundAmount.toFixed(2)),
+        reason: refundReason.trim(),
+      })
+      toast.notify({ tone: 'success', title: t('common.success') })
+      setRefundTarget(null)
+      setRefundReason('')
+      void ordersQuery.refetch()
+    } catch (err) {
+      toast.notify({
+        tone: 'danger',
+        title: (err as { message?: string })?.message || t('common.error'),
+      })
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const confirmAppeal = async () => {
+    if (!appealTarget || !appealReason.trim() || actionLoading) return
+    setActionLoading(true)
+    try {
+      await ordersDomain.appealRefund(appealTarget.id, { reason: appealReason.trim() })
+      toast.notify({ tone: 'success', title: t('payment.orders.appealSubmitted') })
+      setAppealTarget(null)
+      setAppealReason('')
+      void ordersQuery.refetch()
+    } catch (err) {
+      toast.notify({
+        tone: 'danger',
+        title: (err as { message?: string })?.message || t('common.error'),
+      })
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const actions = (
+    <PlaneLink to="/purchase" className="btn btn-primary">
+      <ArrowLeft size={14} aria-hidden="true" />
+      {t('payment.result.backToRecharge')}
+    </PlaneLink>
+  )
+
+  return (
+    <PearlWorkspaceShell>
+      <PearlAccountPage title={t('nav.myOrders')} actions={actions}>
+        <section className="pearl-kpi-strip" aria-label={isZh ? '订单概览' : 'Order summary'}>
+          <div className="pearl-kpi-card">
+            <span>{isZh ? '历史订单总数' : 'Total Orders'}</span>
+            <strong>{summary.totalCount}</strong>
+            <small>
+              {isZh
+                ? `本页展示 ${filteredOrders.length} 笔`
+                : `Showing ${filteredOrders.length} on page`}
+            </small>
+          </div>
+          <div className="pearl-kpi-card is-success" data-testid="orders-kpi-completed">
+            <span>{isZh ? '累计已完成金额' : 'Total Completed'}</span>
+            <strong>${summary.completedAmount.toFixed(2)}</strong>
+            <small>
+              {isZh
+                ? `共 ${summary.completedCount} 笔已完成`
+                : `${summary.completedCount} completed total`}
+            </small>
+          </div>
+          <div className={`pearl-kpi-card${summary.pendingCount > 0 ? ' is-warning' : ''}`}>
+            <span>{isZh ? '待支付 / 处理中' : 'Pending / Active'}</span>
+            <strong>{summary.pendingCount}</strong>
+          </div>
+          <div className={`pearl-kpi-card${summary.refundCount > 0 ? ' is-accent' : ''}`}>
+            <span>{isZh ? '退款相关订单' : 'Refund Activity'}</span>
+            <strong>{summary.refundCount}</strong>
+            <small>{isZh ? '含退款中、部分与已退款' : 'Requested or refunded'}</small>
+          </div>
+        </section>
+
+        <div className="pearl-account-surface pearl-order-workspace">
+          <div className="pearl-order-toolbar">
+            <div className="pearl-order-toolbar-filters">
+              <PearlSelect
+                className="pearl-order-filter"
+                value={statusFilter}
+                ariaLabel={t('payment.orders.status')}
+                options={[
+                  { value: '', label: t('common.all') },
+                  ...ORDER_STATUSES.map((st) => ({
+                    value: st,
+                    label: t(`payment.status.${st.toLowerCase()}`),
+                  })),
+                ]}
+                onChange={(val) => {
+                  setStatusFilter(val)
+                  setPage(1)
+                }}
+              />
+
+              <div className="channel-search-wrap" style={{ maxWidth: 230 }}>
+                <Search size={14} className="channel-search-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  className="input"
+                  placeholder={isZh ? '搜订单号 / 支付方式…' : 'Search order # / method…'}
+                  aria-label={isZh ? '搜索订单' : 'Search orders'}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="pearl-order-toolbar-actions">
+              <span className="pearl-order-count">
+                {t('common.total')} {total}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={ordersQuery.isFetching}
+                title={t('common.refresh')}
+                aria-label={t('common.refresh')}
+                onClick={() => void ordersQuery.refetch()}
+              >
+                <RefreshCw size={14} />
+              </button>
+            </div>
+          </div>
+
+          {ordersQuery.isError ? (
+            <div className="order-load-error" role="alert">
+              <span>
+                {(ordersQuery.error as { message?: string })?.message || t('common.error')}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                onClick={() => void ordersQuery.refetch()}
+              >
+                {isZh ? '重新加载' : 'Retry'}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="order-table-scroll">
+            <table className="order-table">
+              <thead>
+                <tr>
+                  <th>{t('payment.orders.orderNo')}</th>
+                  <th>{t('payment.orders.payAmount')}</th>
+                  <th>{t('payment.orders.paymentMethod')}</th>
+                  <th>{t('payment.orders.status')}</th>
+                  <th>{t('payment.orders.createdAt')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ordersQuery.isPending && filteredOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
+                      {t('common.loading')}
+                    </td>
+                  </tr>
+                ) : filteredOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
+                      <p style={{ marginBottom: 10 }}>
+                        {statusFilter || searchQuery.trim()
+                          ? isZh
+                            ? '当前筛选条件下没有匹配的订单'
+                            : 'No orders match your current filters'
+                          : isZh
+                            ? '暂无订单记录'
+                            : 'No orders yet'}
+                      </p>
+                      {statusFilter || searchQuery.trim() ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-xs"
+                          onClick={() => {
+                            setStatusFilter('')
+                            setSearchQuery('')
+                            setPage(1)
+                          }}
+                        >
+                          {isZh ? '清空筛选条件' : 'Clear filters'}
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredOrders.map((row) => {
+                    const isExpanded = expandedId === row.id
+                    const reviewLabel = reviewStatusText(row.subsite_review_status)
+                    const cur = normalizePaymentCurrency(row.currency)
+                    return (
+                      <Fragment key={row.id}>
+                        <tr>
+                          <td>
+                            <div className="order-identity">
+                              <ReceiptText size={16} />
+                              <div>
+                                <strong>#{row.id}</strong>
+                                <span>{row.out_trade_no || '—'}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="order-amount">
+                              <strong>
+                                {fmtMoney(row.pay_amount, cur)} <small>{cur}</small>
+                              </strong>
+                              <span>
+                                {t(
+                                  row.order_type === 'balance'
+                                    ? 'payment.orders.creditedAmount'
+                                    : 'payment.orders.amount',
+                                )}{' '}
+                                {fmtMoney(row.amount)} USD
+                              </span>
+                              {(row.bonus_amount ?? 0) > 0 ? (
+                                <span className="order-bonus">
+                                  {t('payment.orders.bonusIncluded', {
+                                    amount: `${fmtMoney(row.bonus_amount)} USD`,
+                                  })}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td>
+                            {(() => {
+                              const methodKey =
+                                row.payment_type ||
+                                (row as unknown as { payment_method?: string }).payment_method
+                              if (!methodKey) return '—'
+                              const k = `payment.methods.${methodKey}`
+                              const label = t(k)
+                              return label === k ? methodKey : label
+                            })()}
+                          </td>
+                          <td>
+                            <div className="order-status-cell">
+                              <span className="order-state" data-status={row.status.toUpperCase()}>
+                                {t(`payment.status.${row.status.toLowerCase()}`)}
+                              </span>
+                              {reviewLabel ? (
+                                <span className="order-review-pill">{reviewLabel}</span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                            {fmtOrderDate(row.created_at)}
+                          </td>
+                          <td>
+                            <div className="order-actions">
+                              <button
+                                type="button"
+                                className="order-details-trigger"
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedId(isExpanded ? null : row.id)}
+                              >
+                                {isZh ? '详情' : 'Details'}
+                                <ChevronDown size={13} />
+                              </button>
+                              {['PENDING', 'PAID', 'RECHARGING'].includes(row.status) ? (
+                                <PlaneLink
+                                  to={`/payment/result?order_id=${row.id}&out_trade_no=${encodeURIComponent(row.out_trade_no)}`}
+                                  className="order-action"
+                                >
+                                  {t('payment.orders.viewProgress')}
+                                </PlaneLink>
+                              ) : null}
+                              {row.status === 'PENDING' ? (
+                                <button
+                                  type="button"
+                                  className="order-action order-action-cancel"
+                                  disabled={actionLoading}
+                                  onClick={() => setCancelTargetId(row.id)}
+                                >
+                                  <X size={13} />
+                                  {t('payment.orders.cancel')}
+                                </button>
+                              ) : null}
+                              {canRequestRefund(row) ? (
+                                <button
+                                  type="button"
+                                  className="order-action"
+                                  disabled={actionLoading}
+                                  onClick={() => void openRefundDialog(row)}
+                                >
+                                  <DollarSign size={13} />
+                                  {t('payment.orders.requestRefund')}
+                                </button>
+                              ) : null}
+                              {canAppealRefund(row) ? (
+                                <button
+                                  type="button"
+                                  className="order-action order-action-cancel"
+                                  disabled={actionLoading}
+                                  onClick={() => {
+                                    setAppealTarget(row)
+                                    setAppealReason('')
+                                  }}
+                                >
+                                  {t('payment.orders.appealRefund')}
+                                </button>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded ? (
+                          <tr>
+                            <td colSpan={6} style={{ padding: 0 }}>
+                              <div className="order-detail">
+                                <dl>
+                                  <div>
+                                    <dt>{t('payment.orders.orderNo')}</dt>
+                                    <dd style={{ fontFamily: 'var(--font-mono)' }}>
+                                      {row.out_trade_no || '—'}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>{t('payment.admin.feeRate')}</dt>
+                                    <dd>{row.fee_rate}%</dd>
+                                  </div>
+                                  <div>
+                                    <dt>{t('payment.admin.expiresAt')}</dt>
+                                    <dd>{fmtOrderDate(row.expires_at)}</dd>
+                                  </div>
+                                  {row.paid_at ? (
+                                    <div>
+                                      <dt>{t('payment.admin.paidAt')}</dt>
+                                      <dd>{fmtOrderDate(row.paid_at)}</dd>
+                                    </div>
+                                  ) : null}
+                                  {row.completed_at ? (
+                                    <div>
+                                      <dt>{t('payment.admin.completedAt')}</dt>
+                                      <dd>{fmtOrderDate(row.completed_at)}</dd>
+                                    </div>
+                                  ) : null}
+                                  {row.refund_amount > 0 ? (
+                                    <div>
+                                      <dt>{t('payment.admin.refundAmount')}</dt>
+                                      <dd>{fmtMoney(row.refund_amount)} USD</dd>
+                                    </div>
+                                  ) : null}
+                                  {reviewLabel ? (
+                                    <div>
+                                      <dt>{t('payment.orders.reviewStatusLabel')}</dt>
+                                      <dd>{reviewLabel}</dd>
+                                    </div>
+                                  ) : null}
+                                  {row.subsite_review_note ? (
+                                    <div className="order-detail-reason">
+                                      <dt>{t('payment.orders.reviewNoteLabel')}</dt>
+                                      <dd>{row.subsite_review_note}</dd>
+                                    </div>
+                                  ) : null}
+                                  {row.refund_request_reason || row.refund_reason ? (
+                                    <div className="order-detail-reason">
+                                      <dt>{t('payment.admin.refundReason')}</dt>
+                                      <dd>{row.refund_request_reason || row.refund_reason}</dd>
+                                    </div>
+                                  ) : null}
+                                </dl>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {total > 0 ? (
+            <div className="pearl-order-pagination">
+              <PearlPagination
+                page={page}
+                total={total}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize)
+                  setPage(1)
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        <UiDialog
+          open={cancelTargetId !== null}
+          onOpenChange={(open) => {
+            if (!open && !actionLoading) setCancelTargetId(null)
+          }}
+          title={t('payment.orders.cancel')}
+        >
+          <p style={{ fontSize: 'var(--fs-body)', lineHeight: 1.6 }}>{t('payment.confirmCancel')}</p>
+          <div className="order-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={actionLoading}
+              onClick={() => setCancelTargetId(null)}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={actionLoading}
+              onClick={() => void confirmCancel()}
+            >
+              {actionLoading ? t('common.processing') : t('payment.orders.cancel')}
+            </button>
+          </div>
+        </UiDialog>
+
+        <UiDialog
+          open={refundTarget !== null}
+          onOpenChange={(open) => {
+            if (!open && !actionLoading) setRefundTarget(null)
+          }}
+          title={t('payment.orders.requestRefund')}
+        >
+          {refundTarget ? (
+            <div className="order-dialog-stack">
+              <div className="order-refund-summary">
+                <div>
+                  <span>{t('payment.orders.orderId')}</span>
+                  <strong>#{refundTarget.id}</strong>
+                </div>
+                <div>
+                  <span>{t('payment.orders.amount')}</span>
+                  <strong>${refundTarget.amount.toFixed(2)} USD</strong>
+                </div>
+                <div>
+                  <span>{t('payment.orders.remainingRefundable')}</span>
+                  <strong>${refundOrderRemaining.toFixed(2)} USD</strong>
+                </div>
+                {refundableSummary ? (
+                  <div>
+                    <span>{t('payment.orders.onlineRefundableBalance')}</span>
+                    <strong>${refundableSummary.online_refundable_balance.toFixed(2)} USD</strong>
+                  </div>
+                ) : null}
+              </div>
+              <div>
+                <label className="input-label">{t('payment.orders.refundAmountLabel')}</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  max={refundMaxAllowed}
+                  step="0.01"
+                  value={refundAmount}
+                  disabled={actionLoading}
+                  className="input"
+                  onChange={(e) => setRefundAmount(Number(e.target.value))}
+                />
+                {refundableSummary && refundableSummary.refund_fee_rate > 0 && refundAmount > 0 ? (
+                  <p style={{ marginTop: 6, fontSize: 'var(--fs-sm)', color: 'var(--warning)' }}>
+                    {t('payment.orders.refundFeeEstimate', {
+                      rate: Number((refundableSummary.refund_fee_rate * 100).toFixed(2)),
+                      fee: estimatedRefundFee.toFixed(2),
+                      net: Math.max(0, refundAmount - estimatedRefundFee).toFixed(2),
+                    })}
+                  </p>
+                ) : null}
+              </div>
+              <p className="pearl-callout" style={{ padding: '8px 12px', fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+                {t('payment.orders.refundHoldHint')}
+              </p>
+              <div>
+                <label className="input-label">{t('payment.refundReason')}</label>
+                <textarea
+                  rows={3}
+                  value={refundReason}
+                  disabled={actionLoading}
+                  className="input"
+                  placeholder={t('payment.refundReasonPlaceholder')}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                />
+              </div>
+              <div className="order-dialog-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={actionLoading}
+                  onClick={() => setRefundTarget(null)}
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={
+                    actionLoading ||
+                    !refundReason.trim() ||
+                    refundAmount <= 0 ||
+                    refundAmount > refundMaxAllowed + 0.005
+                  }
+                  onClick={() => void confirmRefund()}
+                >
+                  {actionLoading ? t('common.processing') : t('payment.orders.requestRefund')}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </UiDialog>
+
+        <UiDialog
+          open={appealTarget !== null}
+          onOpenChange={(open) => {
+            if (!open && !actionLoading) setAppealTarget(null)
+          }}
+          title={t('payment.orders.appealDialogTitle')}
+        >
+          {appealTarget ? (
+            <div className="order-dialog-stack">
+              <div className="order-refund-summary">
+                <div>
+                  <span>{t('payment.orders.orderId')}</span>
+                  <strong>#{appealTarget.id}</strong>
+                </div>
+                {appealTarget.subsite_review_note ? (
+                  <div>
+                    <span>{t('payment.orders.reviewNoteLabel')}</span>
+                    <strong>{appealTarget.subsite_review_note}</strong>
+                  </div>
+                ) : null}
+              </div>
+              <div>
+                <label className="input-label">{t('payment.orders.appealReasonLabel')}</label>
+                <textarea
+                  rows={3}
+                  value={appealReason}
+                  disabled={actionLoading}
+                  className="input"
+                  placeholder={t('payment.orders.appealReasonPlaceholder')}
+                  onChange={(e) => setAppealReason(e.target.value)}
+                />
+              </div>
+              <div className="order-dialog-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={actionLoading}
+                  onClick={() => setAppealTarget(null)}
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={actionLoading || !appealReason.trim()}
+                  onClick={() => void confirmAppeal()}
+                >
+                  {actionLoading ? t('common.processing') : t('payment.orders.appealRefund')}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </UiDialog>
+      </PearlAccountPage>
+    </PearlWorkspaceShell>
+  )
+}

@@ -1,0 +1,643 @@
+/* Four distinct style palettes: Obsidian Gold, Liquid Glass, Industrial Command, Swiss Minimal. */
+:root[data-ui-theme="pearl"][data-palette="black-gold"] {
+  --material-canvas: #f6f2e9;
+  --material-surface: #fffdf9;
+  --material-soft: #eee7d8;
+  --material-border: #ddd3bf;
+  --material-field: #f7f3ea;
+  --material-text: #272017;
+  --material-muted: #706350;
+  --canvas: #f6f2e9;
+  --surface: #fffdf9;
+  --surface-soft: #eee7d8;
+  --border: #ddd3bf;
+  --text: #272017;
+  --muted: #706350;
+  --accent: #8b651c;
+  --on-accent: #fffdf8;
+  --accent-soft: #f3e8cf;
+  --glow-primary: #c9aa69;
+  --glow-secondary: #dfd0b1;
+  --danger: #ad4c43;
+  --warning: #8f6416;
+  --success: #28785f;
+  --info: #3a6a99;
+  --overlay: rgba(34, 28, 18, .28);
+  --shadow: 0 14px 36px -18px rgba(48, 36, 16, .12), 0 2px 6px rgba(48, 36, 16, .04);
+  --page-wash: none;
+  --featured-surface: #fffdf9;
+  --wallet-surface: linear-gradient(155deg, #251f16, #352b1c);
+  --wallet-text: #f6e8ca;
+  --wallet-muted: #d2be98;
+  --wallet-border: rgba(214, 184, 121, .42);
+  --wallet-button-bg: #dec387;
+  --wallet-button-text: #271e12;
+  --palette-pair: linear-gradient(125deg, #251f16 49%, #d2b372 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="black-gold"][data-theme="dark"] {
+  --material-canvas: #080705;
+  --material-surface: #13100c;
+  --material-soft: #1d1913;
+  --material-border: #3c3324;
+  --material-field: #19150f;
+  --material-text: #f4edde;
+  --material-muted: #c2b49a;
+  --canvas: #080705;
+  --surface: #13100c;
+  --surface-soft: #1d1913;
+  --border: #3c3324;
+  --text: #f4edde;
+  --muted: #c2b49a;
+  --accent: #dcc080;
+  --on-accent: #141008;
+  --accent-soft: #3a2f1c;
+  --glow-primary: #c9a45c;
+  --glow-secondary: #8b7b5d;
+  --danger: #f0aaa1;
+  --warning: #e5c783;
+  --success: #76d9b2;
+  --info: #8ec5ff;
+  --overlay: rgba(8, 6, 4, .70);
+  --shadow: 0 18px 44px -16px rgba(0, 0, 0, .58);
+  --page-wash: none;
+  --featured-surface: #13100c;
+  --wallet-surface: linear-gradient(155deg, #211b13, #302619);
+  --wallet-text: #f8ecd2;
+  --wallet-muted: #d7c39b;
+  --wallet-border: rgba(220, 192, 128, .36);
+  --wallet-button-bg: #e4c88c;
+  --wallet-button-text: #1f170d;
+  --palette-pair: linear-gradient(125deg, #1b1711 49%, #dcc080 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="liquid-glass"] {
+  --material-canvas: #eef3fa;
+  --material-surface: #ffffff;
+  --material-soft: #f0f5fc;
+  --material-border: #d8e3f0;
+  --material-field: #f5f8fd;
+  --material-text: #131b26;
+  --material-muted: #5c6b7e;
+  --canvas: #eef3fa;
+  --surface: #ffffff;
+  --surface-soft: #f0f5fc;
+  --border: #d8e3f0;
+  --text: #131b26;
+  --muted: #5c6b7e;
+  --accent: #0a4ec2;
+  --on-accent: #ffffff;
+  --accent-soft: #dceaff;
+  --glow-primary: #38bdf8;
+  --glow-secondary: #818cf8;
+  --danger: #d9384a;
+  --warning: #b86b08;
+  --success: #0d8a64;
+  --info: #0a4ec2;
+  --overlay: rgba(15, 23, 42, .24);
+  --shadow: 0 16px 38px -18px rgba(15, 34, 66, .14);
+  --page-wash: none;
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(150deg, #0d58c8 0%, #15459e 100%);
+  --wallet-text: #f8fbff;
+  --wallet-muted: rgba(232, 244, 255, .92);
+  --wallet-border: rgba(255, 255, 255, .42);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #0e2244;
+  --palette-pair: linear-gradient(135deg, #e8f3ff 0%, #7dd3fc 46%, #0a4ec2 100%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="liquid-glass"][data-theme="dark"] {
+  --material-canvas: #080c14;
+  --material-surface: #121826;
+  --material-soft: #1a2234;
+  --material-border: #28344b;
+  --material-field: #161e2e;
+  --material-text: #f2f6fc;
+  --material-muted: #97a6bc;
+  --canvas: #080c14;
+  --surface: #121826;
+  --surface-soft: #1a2234;
+  --border: #28344b;
+  --text: #f2f6fc;
+  --muted: #97a6bc;
+  --accent: #38a3ff;
+  --on-accent: #061326;
+  --accent-soft: #132a4a;
+  --glow-primary: #38bdf8;
+  --glow-secondary: #818cf8;
+  --danger: #ff6b7a;
+  --warning: #fbbf24;
+  --success: #34d399;
+  --info: #60c5ff;
+  --overlay: rgba(4, 7, 14, .68);
+  --shadow: 0 24px 52px -18px rgba(0, 0, 0, .72);
+  --page-wash: none;
+  --featured-surface: #121826;
+  --wallet-surface: linear-gradient(150deg, #16448e 0%, #102a63 100%);
+  --wallet-text: #f8fbff;
+  --wallet-muted: rgba(224, 240, 255, .90);
+  --wallet-border: rgba(255, 255, 255, .26);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #0b1b38;
+  --palette-pair: linear-gradient(135deg, #080c14 0%, #1d4ed8 52%, #38bdf8 100%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="wasteland-industrial"] {
+  --material-canvas: #eceff2;
+  --material-surface: #f9fafb;
+  --material-soft: #e3e7ec;
+  --material-border: #c8d0da;
+  --material-field: #eff2f5;
+  --material-text: #15181c;
+  --material-muted: #525b66;
+  --canvas: #eceff2;
+  --surface: #f9fafb;
+  --surface-soft: #e3e7ec;
+  --border: #c8d0da;
+  --text: #15181c;
+  --muted: #525b66;
+  --accent: #c45109;
+  --on-accent: #ffffff;
+  --accent-soft: #fbe6d5;
+  --glow-primary: #d97706;
+  --glow-secondary: #0f5f8a;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --success: #15803d;
+  --info: #0f5f8a;
+  --overlay: rgba(21, 24, 28, .32);
+  --shadow: 2px 2px 0 rgba(21, 24, 28, .08);
+  --page-wash: none;
+  --featured-surface: #f9fafb;
+  --wallet-surface: linear-gradient(150deg, #1a1f26, #242b34);
+  --wallet-text: #f5f7fa;
+  --wallet-muted: #b6bec7;
+  --wallet-border: #404a56;
+  --wallet-button-bg: #f59e0b;
+  --wallet-button-text: #141007;
+  --palette-pair: linear-gradient(125deg, #1a1f26 49%, #d97706 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="wasteland-industrial"][data-theme="dark"] {
+  --material-canvas: #0b0e12;
+  --material-surface: #13181e;
+  --material-soft: #1b222a;
+  --material-border: #2a333f;
+  --material-field: #171d24;
+  --material-text: #eef1f4;
+  --material-muted: #8e98a4;
+  --canvas: #0b0e12;
+  --surface: #13181e;
+  --surface-soft: #1b222a;
+  --border: #2a333f;
+  --text: #eef1f4;
+  --muted: #8e98a4;
+  --accent: #f59e0b;
+  --on-accent: #140f05;
+  --accent-soft: #36270e;
+  --glow-primary: #f59e0b;
+  --glow-secondary: #38bdf8;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --success: #4ade80;
+  --info: #38bdf8;
+  --overlay: rgba(8, 10, 12, .74);
+  --shadow: 2px 2px 0 rgba(0, 0, 0, .40);
+  --page-wash: none;
+  --featured-surface: #13181e;
+  --wallet-surface: linear-gradient(155deg, #182028, #11161c);
+  --wallet-text: #fef3c7;
+  --wallet-muted: #b8c2cc;
+  --wallet-border: #434e5b;
+  --wallet-button-bg: #f59e0b;
+  --wallet-button-text: #140f05;
+  --palette-pair: linear-gradient(125deg, #13181e 49%, #f59e0b 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="neutral-black"] {
+  --material-canvas: #f9f9fb;
+  --material-surface: #ffffff;
+  --material-soft: #f2f2f5;
+  --material-border: #e4e4ea;
+  --material-field: #f6f6f8;
+  --material-text: #0a0a0c;
+  --material-muted: #60606b;
+  --canvas: #f9f9fb;
+  --surface: #ffffff;
+  --surface-soft: #f2f2f5;
+  --border: #e4e4ea;
+  --text: #0a0a0c;
+  --muted: #60606b;
+  --accent: #111115;
+  --on-accent: #ffffff;
+  --accent-soft: #ebebf0;
+  --glow-primary: #111115;
+  --glow-secondary: #71717a;
+  --danger: #b91c1c;
+  --warning: #a16207;
+  --success: #15803d;
+  --info: #2563eb;
+  --overlay: rgba(10, 10, 12, .32);
+  --shadow: 0 1px 2px rgba(10, 10, 12, .03);
+  --page-wash: none;
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(145deg, #0b0b0e, #18181d);
+  --wallet-text: #ffffff;
+  --wallet-muted: #b4b4be;
+  --wallet-border: #2c2c33;
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #0e0e11;
+  --palette-pair: linear-gradient(125deg, #0a0a0c 50%, #f4f4f6 50%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="neutral-black"][data-theme="dark"] {
+  --material-canvas: #050506;
+  --material-surface: #0c0c10;
+  --material-soft: #15151a;
+  --material-border: #25252c;
+  --material-field: #121216;
+  --material-text: #f5f5f7;
+  --material-muted: #92929d;
+  --canvas: #050506;
+  --surface: #0c0c10;
+  --surface-soft: #15151a;
+  --border: #25252c;
+  --text: #f5f5f7;
+  --muted: #92929d;
+  --accent: #f4f4f6;
+  --on-accent: #09090b;
+  --accent-soft: #222228;
+  --glow-primary: #ffffff;
+  --glow-secondary: #71717a;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --success: #4ade80;
+  --info: #60a5fa;
+  --overlay: rgba(0, 0, 0, .76);
+  --shadow: none;
+  --page-wash: none;
+  --featured-surface: #0c0c10;
+  --wallet-surface: linear-gradient(145deg, #131318, #1c1c23);
+  --wallet-text: #ffffff;
+  --wallet-muted: #a8a8b2;
+  --wallet-border: #32323a;
+  --wallet-button-bg: #f4f4f6;
+  --wallet-button-text: #09090b;
+  --palette-pair: linear-gradient(125deg, #050506 50%, #f4f4f6 50%);
+}
+
+/* 5. 和纸朱印 Vermilion (来自 design-assets v1.12) */
+:root[data-ui-theme="pearl"][data-palette="vermilion"] {
+  --material-canvas: #f4efe4;
+  --material-surface: #faf6ed;
+  --material-soft: #ede6d6;
+  --material-border: #dcd2bf;
+  --material-field: #f7f2e7;
+  --material-text: #271f1a;
+  --material-muted: #5f5247;
+  --canvas: #f4efe4;
+  --surface: #faf6ed;
+  --surface-soft: #ede6d6;
+  --border: #dcd2bf;
+  --text: #271f1a;
+  --muted: #5f5247;
+  --accent: #b83828;
+  --on-accent: #ffffff;
+  --accent-soft: #f7e6e1;
+  --glow-primary: #c94c3a;
+  --glow-secondary: #826023;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --success: #28785f;
+  --info: #355a66;
+  --overlay: rgba(39, 31, 26, .28);
+  --shadow: 0 12px 30px -18px rgba(82, 48, 30, .14), 0 2px 6px rgba(82, 48, 30, .04);
+  --page-wash: none;
+  --featured-surface: #faf6ed;
+  --wallet-surface: linear-gradient(150deg, #2d1b18, #44211b);
+  --wallet-text: #fdf4f1;
+  --wallet-muted: #e6c6bf;
+  --wallet-border: rgba(227, 126, 107, .38);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #7a2117;
+  --palette-pair: linear-gradient(125deg, #f4efe4 49%, #b83828 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="vermilion"][data-theme="dark"] {
+  --material-canvas: #16120f;
+  --material-surface: #211b17;
+  --material-soft: #2c241e;
+  --material-border: #473b31;
+  --material-field: #27201b;
+  --material-text: #f2eadc;
+  --material-muted: #bfb19d;
+  --canvas: #16120f;
+  --surface: #211b17;
+  --surface-soft: #2c241e;
+  --border: #473b31;
+  --text: #f2eadc;
+  --muted: #bfb19d;
+  --accent: #e37e6b;
+  --on-accent: #23120e;
+  --accent-soft: #3f241f;
+  --glow-primary: #e37e6b;
+  --glow-secondary: #d6b879;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --success: #6ee7b7;
+  --info: #7dd3fc;
+  --overlay: rgba(12, 9, 7, .74);
+  --shadow: 0 20px 44px -16px rgba(0, 0, 0, .62);
+  --page-wash: none;
+  --featured-surface: #211b17;
+  --wallet-surface: linear-gradient(150deg, #331e19, #4a231c);
+  --wallet-text: #fdf4f1;
+  --wallet-muted: #e6c6bf;
+  --wallet-border: rgba(227, 126, 107, .34);
+  --wallet-button-bg: #f6c2b6;
+  --wallet-button-text: #2a110c;
+  --palette-pair: linear-gradient(125deg, #16120f 49%, #e37e6b 51%);
+}
+
+/* 6. 烟岚石青 Mineral (来自 design-assets) */
+:root[data-ui-theme="pearl"][data-palette="mineral"] {
+  --material-canvas: #f3f1ec;
+  --material-surface: #faf9f5;
+  --material-soft: #e9e6de;
+  --material-border: #d4d0c5;
+  --material-field: #f5f3ed;
+  --material-text: #1f2a2d;
+  --material-muted: #4f5c60;
+  --canvas: #f3f1ec;
+  --surface: #faf9f5;
+  --surface-soft: #e9e6de;
+  --border: #d4d0c5;
+  --text: #1f2a2d;
+  --muted: #4f5c60;
+  --accent: #355a66;
+  --on-accent: #ffffff;
+  --accent-soft: #e3eff2;
+  --glow-primary: #4c7c8c;
+  --glow-secondary: #82735c;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --success: #28785f;
+  --info: #2563eb;
+  --overlay: rgba(31, 42, 45, .28);
+  --shadow: 0 12px 28px -18px rgba(31, 42, 45, .14);
+  --page-wash: none;
+  --featured-surface: #faf9f5;
+  --wallet-surface: linear-gradient(150deg, #1c2e35, #27424b);
+  --wallet-text: #eff7f9;
+  --wallet-muted: #bad0d6;
+  --wallet-border: rgba(127, 179, 194, .34);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #1b3139;
+  --palette-pair: linear-gradient(125deg, #f3f1ec 49%, #355a66 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="mineral"][data-theme="dark"] {
+  --material-canvas: #111618;
+  --material-surface: #192124;
+  --material-soft: #222d31;
+  --material-border: #334349;
+  --material-field: #1e272a;
+  --material-text: #e6eff1;
+  --material-muted: #9eb3b8;
+  --canvas: #111618;
+  --surface: #192124;
+  --surface-soft: #222d31;
+  --border: #334349;
+  --text: #e6eff1;
+  --muted: #9eb3b8;
+  --accent: #7fb3c2;
+  --on-accent: #0d1d22;
+  --accent-soft: #21373f;
+  --glow-primary: #7fb3c2;
+  --glow-secondary: #cbb896;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --success: #5eead4;
+  --info: #60a5fa;
+  --overlay: rgba(8, 12, 14, .74);
+  --shadow: 0 20px 44px -16px rgba(0, 0, 0, .64);
+  --page-wash: none;
+  --featured-surface: #192124;
+  --wallet-surface: linear-gradient(150deg, #1b2f36, #233c45);
+  --wallet-text: #eef7f9;
+  --wallet-muted: #b8cfd6;
+  --wallet-border: rgba(127, 179, 194, .32);
+  --wallet-button-bg: #a9d4e0;
+  --wallet-button-text: #0f2026;
+  --palette-pair: linear-gradient(125deg, #111618 49%, #7fb3c2 51%);
+}
+
+/* 7. 深海钴蓝 Cobalt */
+:root[data-ui-theme="pearl"][data-palette="cobalt"] {
+  --material-canvas: #f4f6fc;
+  --material-surface: #ffffff;
+  --material-soft: #ebf0fa;
+  --material-border: #d5def0;
+  --material-field: #f6f8fd;
+  --material-text: #161d2e;
+  --material-muted: #55627a;
+  --canvas: #f4f6fc;
+  --surface: #ffffff;
+  --surface-soft: #ebf0fa;
+  --border: #d5def0;
+  --text: #161d2e;
+  --muted: #55627a;
+  --accent: #355ae8;
+  --on-accent: #ffffff;
+  --accent-soft: #e9eefe;
+  --glow-primary: #355ae8;
+  --glow-secondary: #0ea5e9;
+  --danger: #d9384a;
+  --warning: #b86b08;
+  --success: #0d8a64;
+  --info: #2563eb;
+  --overlay: rgba(15, 23, 42, .24);
+  --shadow: 0 12px 28px -18px rgba(32, 54, 128, .14);
+  --page-wash: none;
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(150deg, #2746c2, #2642b5);
+  --wallet-text: #ffffff;
+  --wallet-muted: rgba(232, 240, 255, .86);
+  --wallet-border: rgba(255, 255, 255, .36);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #1e338c;
+  --palette-pair: linear-gradient(125deg, #f4f6fc 49%, #355ae8 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="cobalt"][data-theme="dark"] {
+  --material-canvas: #0c101b;
+  --material-surface: #131929;
+  --material-soft: #1b2338;
+  --material-border: #2a3654;
+  --material-field: #171f32;
+  --material-text: #eef2fc;
+  --material-muted: #98a6c4;
+  --canvas: #0c101b;
+  --surface: #131929;
+  --surface-soft: #1b2338;
+  --border: #2a3654;
+  --text: #eef2fc;
+  --muted: #98a6c4;
+  --accent: #91adff;
+  --on-accent: #101d45;
+  --accent-soft: #212e54;
+  --glow-primary: #91adff;
+  --glow-secondary: #38bdf8;
+  --danger: #ff6b7a;
+  --warning: #fbbf24;
+  --success: #34d399;
+  --info: #60a5fa;
+  --overlay: rgba(5, 8, 16, .74);
+  --shadow: 0 20px 44px -16px rgba(0, 0, 0, .68);
+  --page-wash: none;
+  --featured-surface: #131929;
+  --wallet-surface: linear-gradient(150deg, #213991, #192b6e);
+  --wallet-text: #f8faff;
+  --wallet-muted: rgba(220, 232, 255, .86);
+  --wallet-border: rgba(145, 173, 255, .36);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #16286b;
+  --palette-pair: linear-gradient(125deg, #0c101b 49%, #91adff 51%);
+}
+
+/* 8. 暮紫星云 Iris */
+:root[data-ui-theme="pearl"][data-palette="iris"] {
+  --material-canvas: #f6f5f9;
+  --material-surface: #ffffff;
+  --material-soft: #efecf5;
+  --material-border: #e0dce9;
+  --material-field: #f7f5fb;
+  --material-text: #272430;
+  --material-muted: #625b70;
+  --canvas: #f6f5f9;
+  --surface: #ffffff;
+  --surface-soft: #efecf5;
+  --border: #e0dce9;
+  --text: #272430;
+  --muted: #625b70;
+  --accent: #675bb2;
+  --on-accent: #ffffff;
+  --accent-soft: #efeafd;
+  --glow-primary: #675bb2;
+  --glow-secondary: #38bdf8;
+  --danger: #d9384a;
+  --warning: #b86b08;
+  --success: #0d8a64;
+  --info: #4f46e5;
+  --overlay: rgba(28, 25, 38, .26);
+  --shadow: 0 12px 28px -18px rgba(68, 56, 128, .14);
+  --page-wash: none;
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(150deg, #433982, #362e6b);
+  --wallet-text: #ffffff;
+  --wallet-muted: rgba(238, 234, 255, .86);
+  --wallet-border: rgba(255, 255, 255, .36);
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: #372d75;
+  --palette-pair: linear-gradient(125deg, #f6f5f9 49%, #675bb2 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette="iris"][data-theme="dark"] {
+  --material-canvas: #14121c;
+  --material-surface: #1e1b29;
+  --material-soft: #282436;
+  --material-border: #3d3752;
+  --material-field: #232030;
+  --material-text: #f1eef7;
+  --material-muted: #b0a6c4;
+  --canvas: #14121c;
+  --surface: #1e1b29;
+  --surface-soft: #282436;
+  --border: #3d3752;
+  --text: #f1eef7;
+  --muted: #b0a6c4;
+  --accent: #c4b9ee;
+  --on-accent: #251d42;
+  --accent-soft: #352e4f;
+  --glow-primary: #c4b9ee;
+  --glow-secondary: #7dd3fc;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --success: #6ee7b7;
+  --info: #93c5fd;
+  --overlay: rgba(10, 8, 16, .74);
+  --shadow: 0 20px 44px -16px rgba(0, 0, 0, .68);
+  --page-wash: none;
+  --featured-surface: #1e1b29;
+  --wallet-surface: linear-gradient(150deg, #352c66, #27214d);
+  --wallet-text: #f8f6ff;
+  --wallet-muted: rgba(230, 224, 255, .86);
+  --wallet-border: rgba(196, 185, 238, .36);
+  --wallet-button-bg: #ebe4ff;
+  --wallet-button-text: #221942;
+  --palette-pair: linear-gradient(125deg, #14121c 49%, #c4b9ee 51%);
+}
+
+/* Canonical AI-Design-System v1.21 palettes forward bridge (non-legacy Pearl palettes) */
+:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"])) {
+  --material-canvas: var(--ui-canvas);
+  --material-surface: var(--ui-surface);
+  --material-soft: var(--ui-soft);
+  --material-border: var(--ui-border);
+  --material-field: var(--ui-raised, var(--ui-surface));
+  --material-text: var(--ui-text);
+  --material-muted: var(--ui-muted);
+  --canvas: var(--ui-canvas);
+  --surface: var(--ui-surface);
+  --surface-soft: var(--ui-soft);
+  --border: var(--ui-border);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --accent: var(--ui-accent);
+  --on-accent: var(--ui-on-accent, #ffffff);
+  --accent-soft: var(--ui-accent-soft);
+  --glow-primary: var(--ui-accent);
+  --glow-secondary: color-mix(in srgb, var(--ui-accent) 44%, var(--ui-surface));
+  --danger: var(--ui-danger, #d9384a);
+  --warning: var(--ui-warning, #b86b08);
+  --success: var(--ui-success, #0d8a64);
+  --info: var(--ui-accent);
+  --overlay: color-mix(in srgb, var(--ui-text) 24%, transparent);
+  --shadow: var(--ui-shadow, 0 14px 36px -18px rgba(15, 23, 42, .14));
+  --page-wash: none;
+  --featured-surface: var(--ui-surface);
+  --wallet-surface: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 78%, #0f172a), color-mix(in srgb, var(--ui-accent) 52%, #090d16));
+  --wallet-text: #ffffff;
+  --wallet-muted: rgba(240, 245, 255, .86);
+  --wallet-border: color-mix(in srgb, var(--ui-accent) 36%, rgba(255, 255, 255, .36));
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: color-mix(in srgb, var(--ui-accent) 74%, #0f172a);
+  --palette-pair: linear-gradient(125deg, var(--ui-canvas) 49%, var(--ui-accent) 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"]))[data-theme="dark"] {
+  --overlay: rgba(8, 10, 18, .74);
+  --shadow: 0 20px 44px -16px rgba(0, 0, 0, .66);
+  --wallet-surface: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 32%, #111827), color-mix(in srgb, var(--ui-accent) 18%, #090c14));
+  --wallet-button-bg: var(--ui-accent);
+  --wallet-button-text: var(--ui-on-accent, #0f172a);
+}
+
+:root[data-ui-theme="pearl"][data-palette] .main-shell {
+  background-color: var(--canvas);
+  background-image: var(--page-wash);
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: 100% 520px;
+}
+
+:root[data-ui-theme="pearl"][data-palette] .spend-overview {
+  background: var(--featured-surface);
+}
+
+:root[data-ui-theme="pearl"][data-palette] .button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #ffffff);
+}

@@ -72,7 +72,7 @@ export default {
         },
         reactRoutes: {
           title: '前端双平面灰度热切换（React 19 / Vue 3）',
-          description: '按路由前缀免重启热切换 C 端页面至 React 19（CraftUI v1.45.1），Admin 后台（/admin、/subsite-admin、/setup）永久锁定 Vue 3 保障上游同步。',
+          description: '按路由前缀免重启热切换 C 端页面至 React 19（CraftUI v1.45.4），Admin 后台（/admin、/subsite-admin、/setup）永久锁定 Vue 3 保障上游同步。',
           statusVueOnly: '100% Vue 3',
           statusPartial: '已启用 {count} 条 React 19 路由',
           rollbackAllBtn: '一键全退 Vue',
@@ -85,6 +85,7 @@ export default {
           previewLink: '预览',
           routeCatalog: '模型目录别名（/catalog）',
           routeLegal: '法律协议（/legal/*）',
+          routeHome: '门户首页',
           customTitle: '高级自定义 C 端路径前缀',
           customPlaceholder: '例如 /available-channels',
           customAddBtn: '添加前缀',
@@ -93,8 +94,8 @@ export default {
           errInvalidFormat: '路径不能包含域名、空格、通配符或查询参数',
           errReservedRoute: '该路径为 Admin 后台或后端保留路径，禁止切换至 React',
           errDuplicate: '该路径已在启用列表中',
-          plannedTitle: 'Phase A 后续批次规划（待迁移）',
-          plannedBatches: '批次 2（只读监控/账单）· 批次 3（用户工作台）· 批次 4（Auth/OAuth）· 批次 5（支付）· 批次 6（门户首页）',
+          plannedTitle: 'Phase A 全量批次状态（已就绪）',
+          plannedBatches: '批次 1（公开只读）· 批次 2（只读监控/账单）· 批次 3（用户工作台）· 批次 4（Auth/OAuth）· 批次 5（支付）· 批次 6（门户首页）均已支持按批/按路由热切换',
         },
         studioGame: {
           title: 'AI 创作台 & 薅乐马互动中心',

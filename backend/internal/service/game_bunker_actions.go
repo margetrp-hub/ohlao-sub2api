@@ -12,6 +12,7 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/google/uuid"
 )
 
 type BunkerGachaRewardItem struct {
@@ -21,6 +22,15 @@ type BunkerGachaRewardItem struct {
 	Rarity string `json:"rarity"`
 	Detail string `json:"detail"`
 	IsNew  bool   `json:"isNew,omitempty"`
+	Count  int    `json:"count,omitempty"`
+}
+
+type BunkerGachaSummary struct {
+	TotalCount int `json:"totalCount"`
+	SSRCount   int `json:"ssrCount"`
+	SRCount    int `json:"srCount"`
+	RCount     int `json:"rCount"`
+	NewCount   int `json:"newCount"`
 }
 
 func bunkerBadRequest(code, msg string) error {
@@ -65,15 +75,58 @@ func bunkerSitePointsEligibleTx(ctx context.Context, db *dbent.Client, userID in
 	return true, effSub
 }
 
+// bunkerAwardOneTimeSiteMilestoneTx grants a strictly idempotent, one-time Sub2API Site Points
+// reward for major bunker milestones (e.g. unlocking B5/B10, first ascension, alchemy mastery).
+func bunkerAwardOneTimeSiteMilestoneTx(ctx context.Context, db *dbent.Client, actor BunkerActor, rec *BunkerUserRecord, milestoneKey string, rewardPoints int64, note string) (int64, int64) {
+	if rewardPoints <= 0 || sliceContainsString(rec.Blob.Bunker.ClaimedSiteMilestones, milestoneKey) {
+		return 0, 0
+	}
+	eligible, _ := bunkerSitePointsEligibleTx(ctx, db, actor.UserID, actor.SubsiteID)
+	if !eligible {
+		return 0, 0
+	}
+	accID, err := pointsUserAccount(ctx, db, actor.UserID, true)
+	if err != nil || accID == "" {
+		return 0, 0
+	}
+	ref := fmt.Sprintf("bunker:ms:%s:%d", milestoneKey, actor.UserID)
+	var exists bool
+	if err := pointsOne(ctx, db, `SELECT EXISTS(SELECT 1 FROM user_points_entries WHERE account_id=$1 AND reference_key=$2)`, []any{accID, ref}, &exists); err != nil {
+		return 0, 0
+	}
+	rec.Blob.Bunker.ClaimedSiteMilestones = append(rec.Blob.Bunker.ClaimedSiteMilestones, milestoneKey)
+	awarded := int64(0)
+	if !exists {
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO user_points_entries(id, account_id, type, points, reference_key, note) VALUES($1, $2, 'quest_reward', $3, $4, $5)`,
+			uuid.NewString(), accID, rewardPoints, ref, note,
+		); err == nil {
+			awarded = rewardPoints
+		}
+	}
+	bal, _ := pointsBalance(ctx, db, accID)
+	return awarded, bal
+}
+
 func bunkerPickRandomChip(rarities ...string) BunkerChipDef {
+	return bunkerPickRandomChipInSet("", rarities...)
+}
+
+func bunkerPickRandomChipInSet(setID string, rarities ...string) BunkerChipDef {
 	pool := make([]BunkerChipDef, 0, len(BunkerChipCatalog))
 	for _, c := range BunkerChipCatalog {
+		if setID != "" && c.SetID != setID {
+			continue
+		}
 		for _, r := range rarities {
 			if c.Rarity == r {
 				pool = append(pool, c)
 				break
 			}
 		}
+	}
+	if len(pool) == 0 && setID != "" {
+		return bunkerPickRandomChipInSet("", rarities...)
 	}
 	if len(pool) == 0 {
 		return BunkerChipCatalog[0]
@@ -130,17 +183,35 @@ func (s *UsageService) GetBunkerView(ctx context.Context, actor BunkerActor, sta
 		return nil, err
 	}
 	now := time.Now()
-	var out *BunkerView
+	var (
+		out          *BunkerView
+		needsPersist bool
+	)
 	err := s.pointsReadTransaction(ctx, func(db *dbent.Client) error {
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
 		if err != nil {
 			return err
 		}
-		v, err := buildBunkerViewTx(ctx, db, rec, now, stationTokens)
+		needsPersist = rec.Squished
+		v, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
 		out = v
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	// One-time auto-persist when a legacy v1 save is first opened under EconomyVersion >= 2,
+	// so PostgreSQL rows (game_points, prosperity, state_json) and leaderboards converge immediately.
+	if needsPersist {
+		_ = s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+			rec, found, lErr := loadBunkerProfileTx(ctx, db, actor.Key, now.UnixMilli())
+			if lErr != nil || !found || !rec.Squished {
+				return lErr
+			}
+			return saveBunkerProfileTx(ctx, db, rec, now)
+		})
+	}
+	return out, nil
 }
 
 func (s *UsageService) GetNeighborBunker(ctx context.Context, actor BunkerActor, targetUserID, targetName string) (*NeighborBunkerView, error) {
@@ -282,7 +353,7 @@ func (s *UsageService) BunkerCheckin(ctx context.Context, actor BunkerActor) (ma
 			}
 		}
 
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -319,12 +390,15 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 		daily := ensureBunkerDaily(rec.Blob, day)
 		cur := rec.Blob.Bunker.Floors[def.ID]
 		if cur != nil && cur.Unlocked {
-			view, vErr := buildBunkerViewTx(ctx, db, rec, now, 0)
+			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if vErr != nil {
 				return vErr
 			}
 			out = map[string]any{"unlocked": false, "alreadyUnlocked": true, "balance": rec.GamePoints, "engagement": view}
 			return nil
+		}
+		if minEra := bunkerFloorMinEra(def); minEra > rec.Blob.Bunker.Era {
+			return bunkerBadRequest("era_locked", fmt.Sprintf("需先飞升至纪元 %d 才可掘进「%s %s」", minEra, def.Code, def.Name))
 		}
 		if idx > 0 {
 			prev := BunkerFloorCatalog[idx-1]
@@ -335,7 +409,7 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		cost := int64(0)
 		if def.UnlockCost > 0 {
-			cost = bunkerMax64(int64(10), int64(math.Round(float64(def.UnlockCost)*(1.0-bonuses.DrillingDiscount))))
+			cost = bunkerMax64(int64(10), int64(math.Round(float64(def.UnlockCost)*bonuses.EraCostMult*(1.0-bonuses.DrillingDiscount))))
 		}
 		if rec.GamePoints < cost {
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，开挖 %s 需要 %d 积分", def.Code, cost))
@@ -351,19 +425,28 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 		}
 		daily.UpgradesToday++
 		bunkerAddSeasonXP(rec, 25)
+		siteAwarded := int64(0)
+		siteBalance := int64(0)
+		if def.ID == "b5" {
+			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b5", BunkerSiteMilestoneB5Points, "地堡首次掘穿 B5 液氮实验室里程碑奖励")
+		} else if def.ID == "b10" {
+			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b10", BunkerSiteMilestoneB10Points, "地堡首次掘穿 B10 星际中继母舰港里程碑奖励")
+		}
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
-			"unlocked":   true,
-			"cost":       cost,
-			"questBonus": questBonus,
-			"balance":    rec.GamePoints,
-			"engagement": view,
+			"unlocked":          true,
+			"cost":              cost,
+			"questBonus":        questBonus,
+			"balance":           rec.GamePoints,
+			"sitePointsAwarded": siteAwarded,
+			"sitePointsBalance": siteBalance,
+			"engagement":        view,
 		}
 		return nil
 	})
@@ -397,7 +480,7 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 		}
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		rawCost := bunkerFloorUpgradeCostForLevel(def, cur.Level)
-		cost := bunkerMax64(int64(10), int64(math.Round(float64(rawCost)*(1.0-bonuses.DrillingDiscount))))
+		cost := bunkerMax64(int64(10), int64(math.Round(float64(rawCost)*bonuses.EraCostMult*(1.0-bonuses.DrillingDiscount))))
 		if rec.GamePoints < cost {
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，升至 Lv.%d 需要 %d 积分", cur.Level+1, cost))
 		}
@@ -416,7 +499,7 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -468,7 +551,7 @@ func (s *UsageService) BunkerUpgradeTech(ctx context.Context, actor BunkerActor,
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -496,7 +579,11 @@ func (s *UsageService) BunkerCollectIdleYield(ctx context.Context, actor BunkerA
 		if err != nil {
 			return err
 		}
-		metrics, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+		tCtx := actor.tokenContext(0)
+		metrics, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+			PersonalWeeklyTokens:   tCtx.PersonalWeeklyTokens,
+			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
+		})
 		collected := metrics.PendingCollect
 		critical := false
 		if collected > 0 {
@@ -512,13 +599,160 @@ func (s *UsageService) BunkerCollectIdleYield(ctx context.Context, actor BunkerA
 				return err
 			}
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, tCtx)
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
 			"collected":  collected,
 			"critical":   critical,
+			"balance":    rec.GamePoints,
+			"engagement": view,
+		}
+		return nil
+	})
+	return out, err
+}
+
+// BunkerClaimTokenAirdrop converts incremental real Sub2API token consumption into bunker supply crates.
+func (s *UsageService) BunkerClaimTokenAirdrop(ctx context.Context, actor BunkerActor) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	day := bunkerShanghaiDayKey(now)
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		daily := ensureBunkerDaily(rec.Blob, day)
+		tCtx := actor.tokenContext(0)
+		lifetime := bunkerMax64(int64(0), tCtx.PersonalLifetimeTokens)
+		remainingDaily := max(0, BunkerAirdropMaxDailyCrates-daily.AirdropClaimsToday)
+		if remainingDaily <= 0 {
+			return bunkerBadRequest("airdrop_daily_cap", fmt.Sprintf("今日算力补给箱已领满（%d/%d），明日重置", BunkerAirdropMaxDailyCrates, BunkerAirdropMaxDailyCrates))
+		}
+		var pendingTokens int64
+		isBootstrap := !rec.Blob.Bunker.AirdropBaselineInit
+		if isBootstrap {
+			pendingTokens = min(lifetime, BunkerAirdropTokensPerCrate*2)
+		} else if lifetime > rec.Blob.Bunker.LastAirdropTokens {
+			pendingTokens = lifetime - rec.Blob.Bunker.LastAirdropTokens
+		}
+		crates := min(remainingDaily, int(pendingTokens/BunkerAirdropTokensPerCrate))
+		if crates <= 0 {
+			need := BunkerAirdropTokensPerCrate - (pendingTokens % BunkerAirdropTokensPerCrate)
+			return bunkerBadRequest("airdrop_not_ready", fmt.Sprintf("还差约 %dK 真实 API Token 即可拆开下一个算力补给箱", bunkerMax64(int64(1), need/1000)))
+		}
+
+		if isBootstrap {
+			rec.Blob.Bunker.AirdropBaselineInit = true
+			rec.Blob.Bunker.LastAirdropTokens = lifetime
+		} else {
+			rec.Blob.Bunker.LastAirdropTokens += int64(crates) * BunkerAirdropTokensPerCrate
+			if rec.Blob.Bunker.LastAirdropTokens > lifetime {
+				rec.Blob.Bunker.LastAirdropTokens = lifetime
+			}
+		}
+		daily.AirdropClaimsToday += crates
+
+		pts := int64(crates) * BunkerAirdropPointsPerCrate
+		tickets := crates / 3
+		invites := crates / 6
+		shards := 0
+		var shardName string
+		for i := 0; i < crates && shards < 2; i++ {
+			if randv2.Float64() < 0.25 {
+				if name := bunkerGrantRandomOwnedCrewShard(rec.Blob.Bunker); name != "" {
+					shards++
+					shardName = name
+				}
+			}
+		}
+		bunkerAddPoints(rec, pts)
+		rec.Blob.Bunker.Gacha.Tickets += tickets
+		rec.Blob.Bunker.VIPInvites += invites
+		bunkerAddSeasonXP(rec, crates*15)
+
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, tCtx)
+		if err != nil {
+			return err
+		}
+		extras := []string{}
+		if tickets > 0 {
+			extras = append(extras, fmt.Sprintf("%d 扭蛋币", tickets))
+		}
+		if invites > 0 {
+			extras = append(extras, fmt.Sprintf("%d 邀请函", invites))
+		}
+		if shards > 0 {
+			extras = append(extras, fmt.Sprintf("%s碎片 +%d", shardName, shards))
+		}
+		out = map[string]any{
+			"claimed":       true,
+			"crates":        crates,
+			"awardedPoints": pts,
+			"tickets":       tickets,
+			"invites":       invites,
+			"shards":        shards,
+			"extraText":     strings.Join(extras, "、"),
+			"balance":       rec.GamePoints,
+			"engagement":    view,
+		}
+		return nil
+	})
+	return out, err
+}
+
+// BunkerUpgradeCoreOverdrive provides an endgame sink & cross-era prestige rank once B10 reaches Lv.10.
+func (s *UsageService) BunkerUpgradeCoreOverdrive(ctx context.Context, actor BunkerActor) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		tCtx := actor.tokenContext(0)
+		metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+			PersonalWeeklyTokens:   tCtx.PersonalWeeklyTokens,
+			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
+		})
+		if !metrics.CoreOverdrive.Unlocked {
+			return bunkerBadRequest("overdrive_locked", metrics.CoreOverdrive.UnlockHint)
+		}
+		if metrics.CoreOverdrive.NextCost == nil {
+			return bunkerBadRequest("overdrive_max", fmt.Sprintf("奇点炉心已达最高阶位 +%d", BunkerCoreOverdriveMaxRank))
+		}
+		cost := *metrics.CoreOverdrive.NextCost
+		if rec.GamePoints < cost {
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，调谐至 +%d 阶需要 %d 积分", rec.Blob.Bunker.CoreOverdriveRank+1, cost))
+		}
+		rec.GamePoints -= cost
+		rec.Blob.Bunker.CoreOverdriveRank++
+		rec.Blob.Bunker.StarCores++
+		rec.Blob.Bunker.TotalStarCoresEarned++
+		rec.Blob.Bunker.Gacha.Tickets++
+		bunkerAddSeasonXP(rec, 40)
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, tCtx)
+		if err != nil {
+			return err
+		}
+		out = map[string]any{
+			"upgraded":   true,
+			"newRank":    rec.Blob.Bunker.CoreOverdriveRank,
+			"cost":       cost,
 			"balance":    rec.GamePoints,
 			"engagement": view,
 		}
@@ -571,7 +805,7 @@ func (s *UsageService) BunkerHandleEvent(ctx context.Context, actor BunkerActor,
 				return err
 			}
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -636,7 +870,7 @@ func (s *UsageService) BunkerStartExpedition(ctx context.Context, actor BunkerAc
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -738,7 +972,7 @@ func (s *UsageService) BunkerClaimExpedition(ctx context.Context, actor BunkerAc
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -777,7 +1011,7 @@ func (s *UsageService) BunkerClaimSeasonReward(ctx context.Context, actor Bunker
 			return bunkerBadRequest("season_level_locked", fmt.Sprintf("当前赛季等级 Lv.%d，尚未达成 Lv.%d", curLv, level))
 		}
 		if sliceContainsInt(rec.Blob.Bunker.Season.ClaimedLevels, level) {
-			view, vErr := buildBunkerViewTx(ctx, db, rec, now, 0)
+			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if vErr != nil {
 				return vErr
 			}
@@ -794,7 +1028,7 @@ func (s *UsageService) BunkerClaimSeasonReward(ctx context.Context, actor Bunker
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -820,7 +1054,7 @@ func (s *UsageService) BunkerClaimAchievement(ctx context.Context, actor BunkerA
 			return err
 		}
 		if sliceContainsString(rec.Blob.Bunker.ClaimedAchievements, def.ID) {
-			view, vErr := buildBunkerViewTx(ctx, db, rec, now, 0)
+			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if vErr != nil {
 				return vErr
 			}
@@ -847,7 +1081,7 @@ func (s *UsageService) BunkerClaimAchievement(ctx context.Context, actor BunkerA
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -878,14 +1112,21 @@ func (s *UsageService) BunkerAscend(ctx context.Context, actor BunkerActor) (map
 		}
 		metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		if !metrics.Prestige.CanAscend {
-			return bunkerBadRequest("ascend_locked", fmt.Sprintf("需繁荣度达 %d 或开挖至 B%d 才可飞升", metrics.Prestige.ReqProsperity, metrics.Prestige.ReqUnderground))
+			p := metrics.Prestige
+			return bunkerBadRequest("ascend_locked", fmt.Sprintf(
+				"飞升需同时达成：开挖本纪元全部 %d 层(%d/%d)、%s 满级(%d/%d)、地下总等级(%d/%d)、繁荣度(%d/%d)",
+				p.ReqUnderground, p.UnlockedUnderground, p.ReqUnderground,
+				p.ReqCapstoneCode, p.CurCapstoneLevel, p.ReqCapstoneLevel,
+				p.CurTotalUndergroundLevel, p.ReqTotalUndergroundLevel,
+				metrics.Prosperity, p.ReqProsperity,
+			))
 		}
 		gainCores := metrics.Prestige.AscendRewardCores
 		rec.Blob.Bunker.Era++
 		rec.Blob.Bunker.StarCores += gainCores
 		rec.Blob.Bunker.TotalStarCoresEarned += gainCores
 		for _, f := range BunkerFloorCatalog {
-			open := f.ID == "surface" || f.ID == "b1" || f.ID == "b2"
+			open := f.ID == "surface" || f.ID == "m1" || f.ID == "b1" || f.ID == "b2"
 			var prevChips []string
 			if old := rec.Blob.Bunker.Floors[f.ID]; old != nil {
 				prevChips = old.Chips
@@ -907,23 +1148,30 @@ func (s *UsageService) BunkerAscend(ctx context.Context, actor BunkerActor) (map
 				}
 			}
 		}
-		starterPoints := int64(120 + rec.Blob.Bunker.Relics["relic_drill"]*120)
+		starterPoints := int64(100 + rec.Blob.Bunker.Relics["relic_drill"]*80)
 		rec.GamePoints = starterPoints
 		rec.Blob.Bunker.LastCollectAt = now.UnixMilli()
 		bunkerAddSeasonXP(rec, 150)
+		siteAwarded := int64(0)
+		siteBalance := int64(0)
+		if rec.Blob.Bunker.Era >= 2 {
+			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "first_ascend", BunkerSiteMilestoneAscendPts, "地堡首次完成全 10 层纪元飞升里程碑奖励")
+		}
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
-			"ascended":      true,
-			"newEra":        rec.Blob.Bunker.Era,
-			"gainCores":     gainCores,
-			"starterPoints": starterPoints,
-			"engagement":    view,
+			"ascended":          true,
+			"newEra":            rec.Blob.Bunker.Era,
+			"gainCores":         gainCores,
+			"starterPoints":     starterPoints,
+			"sitePointsAwarded": siteAwarded,
+			"sitePointsBalance": siteBalance,
+			"engagement":        view,
 		}
 		return nil
 	})
@@ -960,7 +1208,7 @@ func (s *UsageService) BunkerUpgradeRelic(ctx context.Context, actor BunkerActor
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -997,7 +1245,7 @@ func (s *UsageService) BunkerRecruitCrew(ctx context.Context, actor BunkerActor,
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1031,7 +1279,7 @@ func (s *UsageService) BunkerAssignCrew(ctx context.Context, actor BunkerActor, 
 			if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 				return err
 			}
-			view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+			view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if err != nil {
 				return err
 			}
@@ -1058,11 +1306,172 @@ func (s *UsageService) BunkerAssignCrew(ctx context.Context, actor BunkerActor, 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{"assigned": true, "crewId": def.ID, "floorId": fdef.ID, "engagement": view}
+		return nil
+	})
+	return out, err
+}
+
+func bunkerAutoAssignCrewForCore(b *BunkerCoreState) (assignedCount int, activeSynergies int) {
+	if b == nil {
+		return 0, 0
+	}
+	type floorSlotInfo struct {
+		id       string
+		maxSlots int
+		used     int
+		score    int
+	}
+	floorsByID := map[string]*floorSlotInfo{}
+	floorOrder := make([]*floorSlotInfo, 0, len(BunkerFloorCatalog))
+	for _, fdef := range BunkerFloorCatalog {
+		if fdef.ID == "surface" {
+			continue
+		}
+		fs := b.Floors[fdef.ID]
+		if fs == nil || !fs.Unlocked {
+			continue
+		}
+		info := &floorSlotInfo{
+			id:       fdef.ID,
+			maxSlots: bunkerSlotsForLevel(fs.Level),
+			score:    fdef.YieldPerLevel * max(1, fs.Level),
+		}
+		floorsByID[fdef.ID] = info
+		floorOrder = append(floorOrder, info)
+	}
+	if len(floorOrder) == 0 {
+		return 0, 0
+	}
+	sort.Slice(floorOrder, func(i, j int) bool {
+		if floorOrder[i].score != floorOrder[j].score {
+			return floorOrder[i].score > floorOrder[j].score
+		}
+		return floorOrder[i].id > floorOrder[j].id
+	})
+
+	for _, cRec := range b.Crew {
+		if cRec != nil {
+			cRec.AssignedFloor = ""
+		}
+	}
+	placed := map[string]bool{}
+
+	// Pass 1: Place owned Synergy Pairs together on their best specialty floor with >= 2 open slots.
+	for i := len(BunkerCrewSynergyCatalog) - 1; i >= 0; i-- {
+		syn := BunkerCrewSynergyCatalog[i]
+		idA, idB := syn.CrewIDs[0], syn.CrewIDs[1]
+		if b.Crew[idA] == nil || b.Crew[idB] == nil || placed[idA] || placed[idB] {
+			continue
+		}
+		defA, okA := bunkerFindCrew(idA)
+		defB, okB := bunkerFindCrew(idB)
+		if !okA || !okB {
+			continue
+		}
+		var best *floorSlotInfo
+		for _, candidateID := range []string{defA.SpecialtyFloor, defB.SpecialtyFloor} {
+			fi := floorsByID[candidateID]
+			if fi != nil && fi.maxSlots-fi.used >= 2 {
+				if best == nil || fi.score > best.score {
+					best = fi
+				}
+			}
+		}
+		if best == nil {
+			for _, fi := range floorOrder {
+				if fi.maxSlots-fi.used >= 2 {
+					best = fi
+					break
+				}
+			}
+		}
+		if best != nil {
+			b.Crew[idA].AssignedFloor = best.id
+			b.Crew[idB].AssignedFloor = best.id
+			best.used += 2
+			placed[idA] = true
+			placed[idB] = true
+			assignedCount += 2
+			activeSynergies++
+		}
+	}
+
+	// Collect remaining unassigned owned crew sorted by star/specialty strength.
+	remaining := make([]BunkerCrewDef, 0, len(BunkerCrewCatalog))
+	for _, cdef := range BunkerCrewCatalog {
+		if b.Crew[cdef.ID] != nil && !placed[cdef.ID] {
+			remaining = append(remaining, cdef)
+		}
+	}
+	sort.Slice(remaining, func(i, j int) bool {
+		si := b.Crew[remaining[i].ID].Stars
+		sj := b.Crew[remaining[j].ID].Stars
+		if si != sj {
+			return si > sj
+		}
+		return remaining[i].SpecialtyBonus > remaining[j].SpecialtyBonus
+	})
+
+	// Pass 2: Match specialty floor if open.
+	stillLeft := make([]BunkerCrewDef, 0, len(remaining))
+	for _, cdef := range remaining {
+		if fi := floorsByID[cdef.SpecialtyFloor]; fi != nil && fi.used < fi.maxSlots {
+			b.Crew[cdef.ID].AssignedFloor = fi.id
+			fi.used++
+			placed[cdef.ID] = true
+			assignedCount++
+		} else {
+			stillLeft = append(stillLeft, cdef)
+		}
+	}
+
+	// Pass 3: Fill highest-yield open floor slots.
+	for _, cdef := range stillLeft {
+		for _, fi := range floorOrder {
+			if fi.used < fi.maxSlots {
+				b.Crew[cdef.ID].AssignedFloor = fi.id
+				fi.used++
+				placed[cdef.ID] = true
+				assignedCount++
+				break
+			}
+		}
+	}
+	return assignedCount, activeSynergies
+}
+
+func (s *UsageService) BunkerAutoAssignCrew(ctx context.Context, actor BunkerActor) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		assigned, synergies := bunkerAutoAssignCrewForCore(rec.Blob.Bunker)
+		if assigned == 0 {
+			return bunkerBadRequest("no_crew_assignable", "暂无可派驻的小马或空余楼层工位")
+		}
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
+		if err != nil {
+			return err
+		}
+		out = map[string]any{
+			"assigned":        assigned,
+			"activeSynergies": synergies,
+			"engagement":      view,
+		}
 		return nil
 	})
 	return out, err
@@ -1100,7 +1509,7 @@ func (s *UsageService) BunkerStarUpCrew(ctx context.Context, actor BunkerActor, 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1147,7 +1556,7 @@ func (s *UsageService) BunkerEquipChip(ctx context.Context, actor BunkerActor, f
 			if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 				return err
 			}
-			view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+			view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if err != nil {
 				return err
 			}
@@ -1175,11 +1584,450 @@ func (s *UsageService) BunkerEquipChip(ctx context.Context, actor BunkerActor, f
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{"equipped": true, "floorId": fdef.ID, "chipId": chipID, "engagement": view}
+		return nil
+	})
+	return out, err
+}
+
+func bunkerAutoEquipChipsForCore(b *BunkerCoreState, targetFloorID string) (changedFloors int, totalEquipped int) {
+	if b == nil {
+		return 0, 0
+	}
+	ownedDefs := make([]BunkerChipDef, 0, len(BunkerChipCatalog))
+	for _, cdef := range BunkerChipCatalog {
+		if cRec := b.Chips[cdef.ID]; cRec != nil && cRec.Count > 0 {
+			ownedDefs = append(ownedDefs, cdef)
+		}
+	}
+	if len(ownedDefs) == 0 {
+		return 0, 0
+	}
+
+	isGlobalUniqueChip := func(c BunkerChipDef) bool {
+		return c.GlobalPct > 0 || c.OverclockBonus > 0 || c.VIPBonusPct > 0 || c.CrewResonancePct > 0 || c.OfflineHoursBonus > 0
+	}
+
+	type targetFloor struct {
+		id       string
+		maxSlots int
+		yieldWt  int
+	}
+	targets := make([]targetFloor, 0, len(BunkerFloorCatalog))
+	for _, fdef := range BunkerFloorCatalog {
+		if fdef.ID == "surface" {
+			continue
+		}
+		fs := b.Floors[fdef.ID]
+		if fs == nil || !fs.Unlocked {
+			continue
+		}
+		if targetFloorID != "" && fdef.ID != targetFloorID {
+			continue
+		}
+		targets = append(targets, targetFloor{
+			id:       fdef.ID,
+			maxSlots: bunkerSlotsForLevel(fs.Level),
+			yieldWt:  fdef.YieldPerLevel * max(1, fs.Level),
+		})
+	}
+	if len(targets) == 0 {
+		return 0, 0
+	}
+	// Highest-yield floors pick first so top floor-pct chips land on the strongest strata.
+	sort.Slice(targets, func(i, j int) bool {
+		if targets[i].yieldWt != targets[j].yieldWt {
+			return targets[i].yieldWt > targets[j].yieldWt
+		}
+		return targets[i].id > targets[j].id
+	})
+
+	globalPlaced := map[string]bool{}
+	setUniquePlaced := map[string]map[string]bool{}
+	markSet := func(setID, chipID string) {
+		if setID == "" {
+			return
+		}
+		if setUniquePlaced[setID] == nil {
+			setUniquePlaced[setID] = map[string]bool{}
+		}
+		setUniquePlaced[setID][chipID] = true
+	}
+
+	// If optimizing a single floor, seed global/set tracking from OTHER floors to avoid wasting unique slots.
+	if targetFloorID != "" {
+		for _, fdef := range BunkerFloorCatalog {
+			if fdef.ID == "surface" || fdef.ID == targetFloorID {
+				continue
+			}
+			fs := b.Floors[fdef.ID]
+			if fs == nil || !fs.Unlocked {
+				continue
+			}
+			for _, cid := range fs.Chips {
+				if cdef, ok := bunkerFindChip(cid); ok {
+					if isGlobalUniqueChip(cdef) {
+						globalPlaced[cid] = true
+					}
+					markSet(cdef.SetID, cid)
+				}
+			}
+		}
+	}
+
+	for _, tf := range targets {
+		fs := b.Floors[tf.id]
+		if fs == nil {
+			continue
+		}
+		picked := make([]string, 0, tf.maxSlots)
+		usedOnFloor := map[string]bool{}
+		for slot := 0; slot < tf.maxSlots; slot++ {
+			bestID := ""
+			bestScore := -1e9
+			for _, cdef := range ownedDefs {
+				if usedOnFloor[cdef.ID] {
+					continue
+				}
+				cRec := b.Chips[cdef.ID]
+				lv := 1
+				if cRec != nil && cRec.Level > 0 {
+					lv = cRec.Level
+				}
+				lvMult := 1.0 + float64(lv-1)*0.22
+				score := float64(cdef.FloorPct) * lvMult
+				if cdef.Rarity == "SSR" {
+					score += 14
+				} else if cdef.Rarity == "SR" {
+					score += 6
+				}
+				if isGlobalUniqueChip(cdef) && !globalPlaced[cdef.ID] {
+					score += float64(cdef.GlobalPct)*2.6 + cdef.OverclockBonus*140 + float64(cdef.CrewResonancePct)*1.2 + float64(cdef.VIPBonusPct)*0.45 + cdef.OfflineHoursBonus*4
+				}
+				if cdef.EventPointsBonus > 0 {
+					score += float64(cdef.EventPointsBonus) * 2.5
+				}
+				// Reward completing 2pc / 4pc set bonuses with distinct chip IDs
+				curSetCount := len(setUniquePlaced[cdef.SetID])
+				if !setUniquePlaced[cdef.SetID][cdef.ID] {
+					if curSetCount == 1 || curSetCount == 3 {
+						score += 22
+					} else if curSetCount == 2 {
+						score += 9
+					}
+				}
+				if score > bestScore {
+					bestScore = score
+					bestID = cdef.ID
+				}
+			}
+			if bestID == "" {
+				break
+			}
+			picked = append(picked, bestID)
+			usedOnFloor[bestID] = true
+			if cdef, ok := bunkerFindChip(bestID); ok {
+				if isGlobalUniqueChip(cdef) {
+					globalPlaced[bestID] = true
+				}
+				markSet(cdef.SetID, bestID)
+			}
+		}
+		changed := len(picked) != len(fs.Chips)
+		if !changed {
+			for i := range picked {
+				if picked[i] != fs.Chips[i] {
+					changed = true
+					break
+				}
+			}
+		}
+		fs.Chips = picked
+		totalEquipped += len(picked)
+		if changed {
+			changedFloors++
+		}
+	}
+	return changedFloors, totalEquipped
+}
+
+func (s *UsageService) BunkerAutoEquipChips(ctx context.Context, actor BunkerActor, floorID string) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	floorID = strings.TrimSpace(floorID)
+	if floorID != "" {
+		fdef, _, ok := bunkerFindFloor(floorID)
+		if !ok || fdef.ID == "surface" {
+			return nil, bunkerBadRequest("floor_locked", "目标楼层不可装备芯片")
+		}
+		floorID = fdef.ID
+	}
+	now := time.Now()
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		if floorID != "" {
+			fs := rec.Blob.Bunker.Floors[floorID]
+			if fs == nil || !fs.Unlocked {
+				return bunkerBadRequest("floor_locked", "目标楼层未解锁")
+			}
+		}
+		changedFloors, totalEquipped := bunkerAutoEquipChipsForCore(rec.Blob.Bunker, floorID)
+		if totalEquipped == 0 {
+			return bunkerBadRequest("no_chips_owned", "暂无可用芯片，请先在 B3 扭蛋机或炼丹炉获取芯片")
+		}
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
+		if err != nil {
+			return err
+		}
+		out = map[string]any{
+			"equipped":      true,
+			"floorId":       floorID,
+			"changedFloors": changedFloors,
+			"totalEquipped": totalEquipped,
+			"engagement":    view,
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (s *UsageService) BunkerClaimAllRewards(ctx context.Context, actor BunkerActor, scope string, stationTokens int64) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	scope = strings.ToLower(strings.TrimSpace(scope))
+	if scope == "" {
+		scope = "all"
+	}
+	now := time.Now()
+	nowMs := now.UnixMilli()
+	weekKey := bunkerShanghaiWeekKey(now)
+	var out map[string]any
+	locks := bunkerActorLocks(actor)
+	if scope == "all" || scope == "wonder" {
+		locks = bunkerActorLocks(actor, "bunker:global:wonder")
+	}
+	err := s.pointsTransactionForKeys(ctx, locks, func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		var (
+			claimedSeason       int
+			claimedAchievements int
+			claimedExpeditions  int
+			claimedWonder       int
+			claimedMilestones   int
+			totalPoints         int64
+			totalTickets        int
+			totalInvites        int
+			totalStarCores      int
+		)
+
+		// 1. Ready Expeditions
+		if scope == "all" || scope == "expeditions" {
+			keep := make([]BunkerExpeditionSave, 0, len(rec.Blob.Bunker.Expeditions))
+			relicExpLv := rec.Blob.Bunker.Relics["relic_expedition"]
+			advisorBonus := 1.0
+			if rec.Blob.Bunker.AdvisorVIPID == "xiaoman" {
+				advisorBonus = 1.12
+			}
+			for _, ex := range rec.Blob.Bunker.Expeditions {
+				if ex.EndsAt > nowMs {
+					keep = append(keep, ex)
+					continue
+				}
+				mission, mOK := bunkerFindExpedition(ex.MissionID)
+				if !mOK {
+					continue
+				}
+				stars := 1
+				if cr := rec.Blob.Bunker.Crew[ex.CrewID]; cr != nil && cr.Stars > 0 {
+					stars = cr.Stars
+				}
+				greatChance := min(0.50, 0.12+float64(stars)*0.07)
+				greatSuccess := randv2.Float64() < greatChance
+				mult := (1.0 + float64(relicExpLv)*0.05) * advisorBonus
+				if greatSuccess {
+					mult *= 1.5
+				}
+				pts := int64(math.Round(float64(mission.Points) * mult))
+				tickets := mission.Tickets
+				if tickets == 0 && randv2.Float64() < mission.TicketChance {
+					tickets = 1
+				}
+				if greatSuccess && tickets > 0 {
+					tickets++
+				}
+				bunkerAddPoints(rec, pts)
+				bunkerAddSeasonXP(rec, mission.SeasonXP)
+				rec.Blob.Bunker.Gacha.Tickets += tickets
+				rec.Blob.Bunker.VIPInvites += mission.Invites
+				rec.Blob.Bunker.StarCores += mission.StarCores
+				rec.Blob.Bunker.TotalStarCoresEarned += mission.StarCores
+				rec.Blob.Bunker.Stats.ExpeditionsDone++
+				if cr := rec.Blob.Bunker.Crew[ex.CrewID]; cr != nil && randv2.Float64() < mission.ShardChance {
+					if greatSuccess {
+						cr.Shards += 2
+					} else {
+						cr.Shards++
+					}
+				}
+				if mission.GrantChip {
+					pick := bunkerPickRandomChip("SR", "SSR")
+					bunkerGrantChip(rec.Blob.Bunker, pick.ID)
+				}
+				claimedExpeditions++
+				totalPoints += pts
+				totalTickets += tickets
+				totalInvites += mission.Invites
+				totalStarCores += mission.StarCores
+			}
+			rec.Blob.Bunker.Expeditions = keep
+		}
+
+		// 2. Claimable Achievements (claims may add Season XP, so run before Season Pass)
+		if scope == "all" || scope == "achievements" {
+			metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, weekKey, bunkerExtraCtx{})
+			for _, a := range metrics.Achievements.List {
+				if !a.Claimable || sliceContainsString(rec.Blob.Bunker.ClaimedAchievements, a.ID) {
+					continue
+				}
+				def, ok := bunkerFindAchievement(a.ID)
+				if !ok {
+					continue
+				}
+				rec.Blob.Bunker.ClaimedAchievements = append(rec.Blob.Bunker.ClaimedAchievements, def.ID)
+				bunkerAddPoints(rec, def.Points)
+				rec.Blob.Bunker.Gacha.Tickets += def.Tickets
+				rec.Blob.Bunker.StarCores += def.StarCores
+				rec.Blob.Bunker.TotalStarCoresEarned += def.StarCores
+				bunkerAddSeasonXP(rec, 40)
+				claimedAchievements++
+				totalPoints += def.Points
+				totalTickets += def.Tickets
+				totalStarCores += def.StarCores
+			}
+		}
+
+		// 3. Claimable Monthly Season Pass Tiers
+		if scope == "all" || scope == "season" {
+			curLv := min(BunkerSeasonMaxLevel, rec.Blob.Bunker.Season.XP/BunkerSeasonXPPerLevel)
+			for lv := 1; lv <= curLv; lv++ {
+				if sliceContainsInt(rec.Blob.Bunker.Season.ClaimedLevels, lv) {
+					continue
+				}
+				rw := bunkerSeasonRewardForLevel(lv)
+				rec.Blob.Bunker.Season.ClaimedLevels = append(rec.Blob.Bunker.Season.ClaimedLevels, lv)
+				bunkerAddPoints(rec, rw.Points)
+				rec.Blob.Bunker.Gacha.Tickets += rw.Tickets
+				rec.Blob.Bunker.VIPInvites += rw.Invites
+				rec.Blob.Bunker.StarCores += rw.StarCores
+				rec.Blob.Bunker.TotalStarCoresEarned += rw.StarCores
+				claimedSeason++
+				totalPoints += rw.Points
+				totalTickets += rw.Tickets
+				totalInvites += rw.Invites
+				totalStarCores += rw.StarCores
+			}
+		}
+
+		// 4. Claimable Weekly Wonder Tiers
+		if scope == "all" || scope == "wonder" {
+			ww, wErr := loadBunkerWeeklyWonderTx(ctx, db, weekKey)
+			if wErr == nil {
+				wonderProgress := ww.TotalContributed + bunkerComputeWonderTokenBoost(stationTokens)
+				myContrib := ww.Contributors[actor.Key]
+				claimed := rec.Blob.Bunker.ClaimedWonderTiers[weekKey]
+				for _, wt := range BunkerWonderTierCatalog {
+					if wonderProgress < wt.Target || myContrib < wt.MinContrib || sliceContainsInt(claimed, wt.Tier) {
+						continue
+					}
+					claimed = append(claimed, wt.Tier)
+					rec.Blob.Bunker.ClaimedWonderTiers[weekKey] = claimed
+					bunkerAddPoints(rec, wt.Points)
+					rec.Blob.Bunker.Gacha.Tickets += wt.Tickets
+					rec.Blob.Bunker.StarCores += wt.StarCores
+					rec.Blob.Bunker.TotalStarCoresEarned += wt.StarCores
+					bunkerAddSeasonXP(rec, 55)
+					claimedWonder++
+					totalPoints += wt.Points
+					totalTickets += wt.Tickets
+					totalStarCores += wt.StarCores
+				}
+			}
+		}
+
+		// 5. Claimable Station Weekly Token Milestones
+		if scope == "all" || scope == "milestones" {
+			metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, weekKey, bunkerExtraCtx{})
+			for _, ms := range BunkerStationMilestoneCatalog {
+				list := rec.Blob.Bunker.ClaimedMilestones[weekKey]
+				if sliceContainsString(list, ms.ID) || stationTokens < ms.TargetTokens || metrics.Prosperity < ms.MinProsperity {
+					continue
+				}
+				rec.Blob.Bunker.ClaimedMilestones[weekKey] = append(list, ms.ID)
+				bunkerAddPoints(rec, ms.Points)
+				rec.Blob.Bunker.Gacha.Tickets += ms.Tickets
+				rec.Blob.Bunker.VIPInvites += ms.Invites
+				bunkerAddSeasonXP(rec, 45)
+				claimedMilestones++
+				totalPoints += ms.Points
+				totalTickets += ms.Tickets
+				totalInvites += ms.Invites
+			}
+		}
+
+		claimedCount := claimedSeason + claimedAchievements + claimedExpeditions + claimedWonder + claimedMilestones
+		if claimedCount == 0 {
+			return bunkerBadRequest("nothing_to_claim", "当前暂无可一键领取的奖励")
+		}
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
+		if err != nil {
+			return err
+		}
+		parts := []string{}
+		if totalPoints > 0 {
+			parts = append(parts, fmt.Sprintf("+%d 积分", totalPoints))
+		}
+		if totalTickets > 0 {
+			parts = append(parts, fmt.Sprintf("+%d 扭蛋币", totalTickets))
+		}
+		if totalStarCores > 0 {
+			parts = append(parts, fmt.Sprintf("+%d 星核", totalStarCores))
+		}
+		if totalInvites > 0 {
+			parts = append(parts, fmt.Sprintf("+%d 邀请函", totalInvites))
+		}
+		out = map[string]any{
+			"claimedCount":        claimedCount,
+			"claimedSeason":       claimedSeason,
+			"claimedAchievements": claimedAchievements,
+			"claimedExpeditions":  claimedExpeditions,
+			"claimedWonder":       claimedWonder,
+			"claimedMilestones":   claimedMilestones,
+			"totalPoints":         totalPoints,
+			"totalTickets":        totalTickets,
+			"totalInvites":        totalInvites,
+			"totalStarCores":      totalStarCores,
+			"summary":             strings.Join(parts, " · "),
+			"engagement":          view,
+		}
 		return nil
 	})
 	return out, err
@@ -1217,7 +2065,7 @@ func (s *UsageService) BunkerUpgradeChip(ctx context.Context, actor BunkerActor,
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1249,24 +2097,24 @@ func (s *UsageService) BunkerForgeChip(ctx context.Context, actor BunkerActor, c
 		cRec.Count -= 2
 		rewardText := ""
 		if cdef.Rarity == "SSR" {
-			rec.Blob.Bunker.StarCores += 2
-			rec.Blob.Bunker.TotalStarCoresEarned += 2
-			bunkerAddPoints(rec, 80)
-			rewardText = "熔铸溢出传奇能量，转化为 +2 枚星核与 +80 积分"
+			rec.Blob.Bunker.StarCores++
+			rec.Blob.Bunker.TotalStarCoresEarned++
+			bunkerAddPoints(rec, 25)
+			rewardText = "熔铸溢出传奇能量，转化为 +1 枚星核与 +25 积分"
 		} else {
 			targetRarity := "SSR"
 			if cdef.Rarity == "R" {
 				targetRarity = "SR"
 			}
-			pick := bunkerPickRandomChip(targetRarity)
+			pick := bunkerPickRandomChipInSet(cdef.SetID, targetRarity)
 			bunkerGrantChip(rec.Blob.Bunker, pick.ID)
 			rewardText = fmt.Sprintf("成功重铸跃升获得 [%s]「%s」", targetRarity, pick.Name)
 		}
-		bunkerAddSeasonXP(rec, 25)
+		bunkerAddSeasonXP(rec, 10)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1276,14 +2124,252 @@ func (s *UsageService) BunkerForgeChip(ctx context.Context, actor BunkerActor, c
 	return out, err
 }
 
+// BunkerForgeChipsBatch performs a cascading one-click R -> SR -> SSR (and optional SSR -> StarCore)
+// chip forge either across the entire inventory (setID == "") or scoped to a single chip set.
+func (s *UsageService) BunkerForgeChipsBatch(ctx context.Context, actor BunkerActor, setID string, includeSSR bool) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	setID = strings.TrimSpace(setID)
+	setName := ""
+	if setID != "" {
+		found := false
+		for _, cs := range BunkerChipSetCatalog {
+			if cs.ID == setID {
+				found = true
+				setName = cs.Name
+				break
+			}
+		}
+		if !found {
+			return nil, bunkerBadRequest("unknown_chip_set", "未知芯片套装")
+		}
+	}
+	now := time.Now()
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		rForged := 0
+		srForged := 0
+		ssrForged := 0
+		gainedSR := 0
+		gainedSSR := 0
+		gainedCores := 0
+		gainedPts := int64(0)
+		newNames := make([]string, 0, 4)
+
+		// Pass 1: R -> SR (preserving >=1 copy of every chip)
+		for _, def := range BunkerChipCatalog {
+			if def.Rarity != "R" || (setID != "" && def.SetID != setID) {
+				continue
+			}
+			cRec := rec.Blob.Bunker.Chips[def.ID]
+			if cRec == nil || cRec.Count < 3 {
+				continue
+			}
+			pairs := (cRec.Count - 1) / 2
+			cRec.Count -= pairs * 2
+			rForged += pairs
+			targetSet := setID
+			if targetSet == "" {
+				targetSet = def.SetID
+			}
+			for i := 0; i < pairs; i++ {
+				pick := bunkerPickRandomChipInSet(targetSet, "SR")
+				if bunkerGrantChip(rec.Blob.Bunker, pick.ID) {
+					newNames = append(newNames, pick.Name)
+				}
+				gainedSR++
+			}
+		}
+
+		// Pass 2: SR -> SSR (cascading newly forged SR pairs too!)
+		for _, def := range BunkerChipCatalog {
+			if def.Rarity != "SR" || (setID != "" && def.SetID != setID) {
+				continue
+			}
+			cRec := rec.Blob.Bunker.Chips[def.ID]
+			if cRec == nil || cRec.Count < 3 {
+				continue
+			}
+			pairs := (cRec.Count - 1) / 2
+			cRec.Count -= pairs * 2
+			srForged += pairs
+			targetSet := setID
+			if targetSet == "" {
+				targetSet = def.SetID
+			}
+			for i := 0; i < pairs; i++ {
+				pick := bunkerPickRandomChipInSet(targetSet, "SSR")
+				if bunkerGrantChip(rec.Blob.Bunker, pick.ID) {
+					newNames = append(newNames, pick.Name)
+				}
+				gainedSSR++
+			}
+		}
+
+		// Pass 3: Optional SSR surplus -> Star Cores + Points
+		if includeSSR {
+			for _, def := range BunkerChipCatalog {
+				if def.Rarity != "SSR" || (setID != "" && def.SetID != setID) {
+					continue
+				}
+				cRec := rec.Blob.Bunker.Chips[def.ID]
+				if cRec == nil || cRec.Count < 3 {
+					continue
+				}
+				pairs := (cRec.Count - 1) / 2
+				cRec.Count -= pairs * 2
+				ssrForged += pairs
+				gainedCores += pairs
+				gainedPts += int64(pairs * 25)
+			}
+		}
+
+		totalForged := rForged + srForged + ssrForged
+		if totalForged == 0 {
+			scope := "全仓库"
+			if setName != "" {
+				scope = setName
+			}
+			return bunkerBadRequest("no_forgeable_chips", fmt.Sprintf("%s暂无可重铸芯片（单种需持有 ≥3 枚才会保留 1 枚并熔铸富余）", scope))
+		}
+		if gainedCores > 0 {
+			rec.Blob.Bunker.StarCores += gainedCores
+			rec.Blob.Bunker.TotalStarCoresEarned += gainedCores
+		}
+		if gainedPts > 0 {
+			bunkerAddPoints(rec, gainedPts)
+		}
+		bunkerAddSeasonXP(rec, min(80, totalForged*8))
+
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
+		if err != nil {
+			return err
+		}
+
+		parts := make([]string, 0, 4)
+		if gainedSR > 0 {
+			parts = append(parts, fmt.Sprintf("SR ×%d", gainedSR))
+		}
+		if gainedSSR > 0 {
+			parts = append(parts, fmt.Sprintf("SSR ×%d", gainedSSR))
+		}
+		if gainedCores > 0 {
+			parts = append(parts, fmt.Sprintf("星核 +%d", gainedCores))
+		}
+		if gainedPts > 0 {
+			parts = append(parts, fmt.Sprintf("积分 +%d", gainedPts))
+		}
+		prefix := "一键全库重铸"
+		if setName != "" {
+			prefix = fmt.Sprintf("一键重铸「%s」", setName)
+		}
+		rewardText := fmt.Sprintf("%s完成（共 %d 次跃升）：%s", prefix, totalForged, strings.Join(parts, " · "))
+		out = map[string]any{
+			"forged":          true,
+			"forgedCount":     totalForged,
+			"rForged":         rForged,
+			"srForged":        srForged,
+			"ssrForged":       ssrForged,
+			"gainedSr":        gainedSR,
+			"gainedSsr":       gainedSSR,
+			"gainedStarCores": gainedCores,
+			"gainedPoints":    gainedPts,
+			"newChipNames":    newNames,
+			"rewardText":      rewardText,
+			"engagement":      view,
+		}
+		return nil
+	})
+	return out, err
+}
+
+func bunkerGachaBatchSpec(rawCount int) (count int, unitCost int64, label string) {
+	switch rawCount {
+	case 100:
+		return 100, BunkerGachaHundredCost / 100, "百连"
+	case 50:
+		return 50, BunkerGachaFiftyCost / 50, "50连"
+	case 10:
+		return 10, BunkerGachaTenCost / 10, "十连"
+	default:
+		return 1, BunkerGachaSingleCost, "单抽"
+	}
+}
+
+func bunkerAggregateGachaRewards(raw []BunkerGachaRewardItem) ([]BunkerGachaRewardItem, BunkerGachaSummary) {
+	summary := BunkerGachaSummary{TotalCount: len(raw)}
+	type aggKey struct {
+		kind   string
+		id     string
+		rarity string
+	}
+	order := make([]aggKey, 0, len(raw))
+	byKey := make(map[aggKey]*BunkerGachaRewardItem, len(raw))
+	for _, it := range raw {
+		switch it.Rarity {
+		case "SSR":
+			summary.SSRCount++
+		case "SR":
+			summary.SRCount++
+		default:
+			summary.RCount++
+		}
+		if it.IsNew {
+			summary.NewCount++
+		}
+		k := aggKey{kind: it.Kind, id: it.ID, rarity: it.Rarity}
+		if existing, ok := byKey[k]; ok {
+			existing.Count++
+			if it.IsNew {
+				existing.IsNew = true
+			}
+		} else {
+			cp := it
+			cp.Count = 1
+			byKey[k] = &cp
+			order = append(order, k)
+		}
+	}
+	rank := func(r string) int {
+		switch r {
+		case "SSR":
+			return 0
+		case "SR":
+			return 1
+		default:
+			return 2
+		}
+	}
+	grouped := make([]BunkerGachaRewardItem, 0, len(order))
+	for _, k := range order {
+		grouped = append(grouped, *byKey[k])
+	}
+	sort.SliceStable(grouped, func(i, j int) bool {
+		ri, rj := rank(grouped[i].Rarity), rank(grouped[j].Rarity)
+		if ri != rj {
+			return ri < rj
+		}
+		if grouped[i].IsNew != grouped[j].IsNew {
+			return grouped[i].IsNew
+		}
+		return grouped[i].Count > grouped[j].Count
+	})
+	return grouped, summary
+}
+
 func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, rawCount int) (map[string]any, error) {
 	if err := bunkerValidateActor(actor); err != nil {
 		return nil, err
 	}
-	count := 1
-	if rawCount == 10 {
-		count = 10
-	}
+	count, unitCost, label := bunkerGachaBatchSpec(rawCount)
 	now := time.Now()
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
@@ -1293,103 +2379,95 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 		}
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		g := &rec.Blob.Bunker.Gacha
-		spentPoints := int64(0)
-		spentTickets := 0
-		if count == 1 && g.Tickets >= 1 {
-			g.Tickets--
-			spentTickets = 1
-		} else if count == 10 && g.Tickets >= 10 {
-			g.Tickets -= 10
-			spentTickets = 10
-		} else {
-			cost := int64(BunkerGachaSingleCost)
-			label := "单抽"
-			if count == 10 {
-				cost = BunkerGachaTenCost
-				label = "十连"
-			}
-			if rec.GamePoints < cost {
-				return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，%s需 %d 积分", label, cost))
-			}
-			rec.GamePoints -= cost
-			spentPoints = cost
+		spentTickets := min(count, max(0, g.Tickets))
+		remainPulls := count - spentTickets
+		needPoints := int64(remainPulls) * unitCost
+		if needPoints > 0 && rec.GamePoints < needPoints {
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，%s还需 %d 积分（已抵扣 %d 枚扭蛋币）", label, needPoints, spentTickets))
 		}
+		g.Tickets -= spentTickets
+		rec.GamePoints -= needPoints
+		spentPoints := needPoints
 
-		rewards := make([]BunkerGachaRewardItem, 0, count)
+		rawRewards := make([]BunkerGachaRewardItem, 0, count)
 		for i := 0; i < count; i++ {
 			g.TotalRolls++
 			g.PitySr++
 			g.PitySsr++
 			roll := randv2.Float64()
 			rarity := "R"
-			if g.PitySsr >= bonuses.SSRPityCap || roll < 0.08+bonuses.TechGachaLuck*0.4 {
+			if g.PitySsr >= bonuses.SSRPityCap || roll < 0.045+bonuses.TechGachaLuck*0.3 {
 				rarity = "SSR"
 				g.PitySsr = 0
 				g.PitySr = 0
-			} else if g.PitySr >= 10 || roll < 0.34+bonuses.TechGachaLuck {
+			} else if g.PitySr >= BunkerGachaSRPityCap || roll < 0.22+bonuses.TechGachaLuck {
 				rarity = "SR"
 				g.PitySr = 0
 			}
 			catRoll := randv2.Float64()
 			switch {
-			case catRoll < 0.44:
+			case catRoll < 0.46:
 				pick := bunkerPickRandomCrew(rarity)
 				if rec.Blob.Bunker.Crew[pick.ID] == nil {
 					rec.Blob.Bunker.Crew[pick.ID] = &BunkerCrewSave{Stars: 1, Shards: 0, AssignedFloor: ""}
-					rewards = append(rewards, BunkerGachaRewardItem{
+					rawRewards = append(rawRewards, BunkerGachaRewardItem{
 						Kind: "crew", ID: pick.ID, Name: pick.Name, Rarity: pick.Rarity,
 						Detail: "新入队 " + pick.Role, IsNew: true,
 					})
 				} else {
 					addShards := 1
-					switch rarity {
-					case "SSR":
-						addShards = 3
-					case "SR":
+					if rarity == "SSR" {
 						addShards = 2
 					}
 					rec.Blob.Bunker.Crew[pick.ID].Shards += addShards
-					rewards = append(rewards, BunkerGachaRewardItem{
+					rawRewards = append(rawRewards, BunkerGachaRewardItem{
 						Kind: "shard", ID: pick.ID, Name: pick.Name + " 碎片", Rarity: pick.Rarity,
 						Detail: fmt.Sprintf("+%d 升星碎片", addShards),
 					})
 				}
-			case catRoll < 0.84:
+			case catRoll < 0.90:
 				pick := bunkerPickRandomChip(rarity)
 				isNew := bunkerGrantChip(rec.Blob.Bunker, pick.ID)
-				rewards = append(rewards, BunkerGachaRewardItem{
+				rawRewards = append(rawRewards, BunkerGachaRewardItem{
 					Kind: "chip", ID: pick.ID, Name: pick.Name, Rarity: pick.Rarity,
 					Detail: pick.EffectLabel, IsNew: isNew,
 				})
 			default:
 				rec.Blob.Bunker.VIPInvites++
-				pts := int64(10)
+				pts := int64(4)
 				switch rarity {
 				case "SSR":
-					pts = 32
+					pts = 15
 				case "SR":
-					pts = 18
+					pts = 8
 				}
 				bunkerAddPoints(rec, pts)
-				rewards = append(rewards, BunkerGachaRewardItem{
+				rawRewards = append(rawRewards, BunkerGachaRewardItem{
 					Kind: "invite", ID: "vip_invite", Name: "AI 天团邀请函", Rarity: rarity,
 					Detail: fmt.Sprintf("+1 邀请函与 +%d 积分", pts),
 				})
 			}
 		}
-		bunkerAddSeasonXP(rec, count*8)
+		bunkerAddSeasonXP(rec, min(120, count*2))
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
+		grouped, summary := bunkerAggregateGachaRewards(rawRewards)
+		displayRewards := rawRewards
+		if count > 10 {
+			displayRewards = grouped
+		}
 		out = map[string]any{
 			"count":        count,
+			"label":        label,
 			"spentPoints":  spentPoints,
 			"spentTickets": spentTickets,
-			"rewards":      rewards,
+			"rewards":      displayRewards,
+			"summary":      summary,
 			"balance":      rec.GamePoints,
 			"engagement":   view,
 		}
@@ -1409,8 +2487,8 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 	if !useInvite || count <= 0 {
 		count = 1
 	}
-	if count > 50 {
-		count = 50
+	if count > BunkerVIPMaxBatchInvite {
+		count = BunkerVIPMaxBatchInvite
 	}
 	now := time.Now()
 	day := bunkerShanghaiDayKey(now)
@@ -1439,17 +2517,17 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 		}
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		favMult := 1.0
-		seasonXP := 25
-		affAdd := 20
+		seasonXP := 12
+		affAdd := 16
 		if isFavoriteModel {
-			favMult = 1.5
-			seasonXP = 35
-			affAdd = 40
+			favMult = 1.35
+			seasonXP = 18
+			affAdd = 28
 		}
-		mult := (1.0 + float64(bonuses.VIPBonusPct)/100.0) * favMult
+		mult := (1.0 + float64(min(100, bonuses.VIPBonusPct))/100.0) * favMult
 		pts := int64(math.Round(float64(def.RewardPoints)*mult)) * int64(actual)
 		bunkerAddPoints(rec, pts)
-		bunkerAddSeasonXP(rec, seasonXP*actual)
+		bunkerAddSeasonXP(rec, min(150, seasonXP*actual))
 		rec.Blob.Bunker.VIPsMet[def.ID] += actual
 		rec.Blob.Bunker.VIPAffinity[def.ID] += affAdd * actual
 		rec.Blob.Bunker.Stats.VIPsTotal += actual
@@ -1483,7 +2561,7 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 				extra = fmt.Sprintf("获赠 %d 枚随机芯片", actual)
 			}
 		case def.BuffPct > 0:
-			buffedPct := int(math.Round(float64(def.BuffPct) * (1.0 + float64(rec.Blob.Bunker.Relics["relic_troupe"])*0.1)))
+			buffedPct := min(30, int(math.Round(float64(def.BuffPct)*(1.0+float64(rec.Blob.Bunker.Relics["relic_troupe"])*0.04))))
 			rec.Blob.Bunker.ActiveVIPBuffPct = buffedPct
 			baseMs := now.UnixMilli()
 			if rec.Blob.Bunker.ActiveVIPBuffUntil > baseMs {
@@ -1509,7 +2587,7 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1560,7 +2638,7 @@ func (s *UsageService) BunkerGiftAIVIP(ctx context.Context, actor BunkerActor, v
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1593,7 +2671,7 @@ func (s *UsageService) BunkerSetAdvisorVIP(ctx context.Context, actor BunkerActo
 			if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 				return err
 			}
-			view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+			view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if err != nil {
 				return err
 			}
@@ -1617,7 +2695,7 @@ func (s *UsageService) BunkerSetAdvisorVIP(ctx context.Context, actor BunkerActo
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1649,7 +2727,7 @@ func (s *UsageService) BunkerClaimStationMilestone(ctx context.Context, actor Bu
 		}
 		list := rec.Blob.Bunker.ClaimedMilestones[weekKey]
 		if sliceContainsString(list, def.ID) {
-			view, vErr := buildBunkerViewTx(ctx, db, rec, now, stationTokens)
+			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
 			if vErr != nil {
 				return vErr
 			}
@@ -1671,7 +2749,7 @@ func (s *UsageService) BunkerClaimStationMilestone(ctx context.Context, actor Bu
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, stationTokens)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
 		if err != nil {
 			return err
 		}
@@ -1709,21 +2787,29 @@ func (s *UsageService) BunkerStartStressTest(ctx context.Context, actor BunkerAc
 		rewardPts := int64(15)
 		bunkerAddPoints(rec, rewardPts)
 		bunkerAddSeasonXP(rec, 25)
-		base := bunkerMax64(rec.Blob.Bunker.FeverUntil, now.UnixMilli())
+		nowMs := now.UnixMilli()
+		base := bunkerMax64(rec.Blob.Bunker.FeverUntil, nowMs)
 		rec.Blob.Bunker.FeverUntil = base + 10*60*1000
+		if rec.Blob.Bunker.FeverMultiplier < 1.15 || rec.Blob.Bunker.FeverUntil <= nowMs {
+			rec.Blob.Bunker.FeverMultiplier = 1.15
+		}
+		rec.Blob.Bunker.FeverDrillPending = true
+		rec.Blob.Bunker.FeverDrillExpiresAt = nowMs + 2*60*1000
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
-			"started":       true,
-			"cost":          cost,
-			"awardedPoints": rewardPts,
-			"feverUntil":    rec.Blob.Bunker.FeverUntil,
-			"engagement":    view,
+			"started":         true,
+			"cost":            cost,
+			"awardedPoints":   rewardPts,
+			"feverUntil":      rec.Blob.Bunker.FeverUntil,
+			"feverMultiplier": rec.Blob.Bunker.FeverMultiplier,
+			"drillPending":    true,
+			"engagement":      view,
 		}
 		return nil
 	})
@@ -1753,10 +2839,24 @@ func (s *UsageService) BunkerBrewAlchemy(ctx context.Context, actor BunkerActor,
 		}
 		daily := ensureBunkerDaily(rec.Blob, day)
 		cnt := daily.AlchemyCount
-		if cnt >= BunkerMaxDailyAlchemy {
-			return bunkerBadRequest("alchemy_daily_cap", fmt.Sprintf("今日炼丹炉已达热量上限（%d/%d），明日再来开炉", BunkerMaxDailyAlchemy, BunkerMaxDailyAlchemy))
+		discoveredBefore := 0
+		for _, r := range BunkerAlchemyRecipeCatalog {
+			if rec.Blob.Bunker.AlchemyCodex[r.ID] > 0 {
+				discoveredBefore++
+			}
+		}
+		masterActive := discoveredBefore >= len(BunkerAlchemyRecipeCatalog)
+		maxDaily := BunkerMaxDailyAlchemy
+		if masterActive {
+			maxDaily = BunkerMaxDailyAlchemy + 1
+		}
+		if cnt >= maxDaily {
+			return bunkerBadRequest("alchemy_daily_cap", fmt.Sprintf("今日炼丹炉已达热量上限（%d/%d），明日再来开炉", maxDaily, maxDaily))
 		}
 		cost := bunkerAlchemyCosts[min(cnt, len(bunkerAlchemyCosts)-1)]
+		if masterActive && cnt <= 1 {
+			cost = 0
+		}
 		if cost > 0 && rec.GamePoints < cost {
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，开炉炼丹需 %d 积分", cost))
 		}
@@ -1765,39 +2865,15 @@ func (s *UsageService) BunkerBrewAlchemy(ctx context.Context, actor BunkerActor,
 		}
 		daily.AlchemyCount = cnt + 1
 
+		primaryID, highSota := bunkerAlchemyPrimaryFormula(temp, ctxMode, batch)
+		recipeID := primaryID
 		roll := randv2.Float64()
-		var recipeID string
-		switch {
-		case roll < 0.14:
+		if highSota {
+			if roll < 0.55 {
+				recipeID = "pill_sota"
+			}
+		} else if roll < 0.08 {
 			recipeID = "pill_sota"
-		case roll < 0.48:
-			if temp == "strict" && ctxMode == "2m" {
-				recipeID = "pill_cot"
-			} else if batch == "overclock" {
-				recipeID = "pill_flash"
-			} else {
-				recipeID = "pill_lora"
-			}
-		default:
-			if temp == "wild" {
-				if randv2.Float64() < 0.55 {
-					recipeID = "pill_halluc"
-				} else {
-					recipeID = "pill_oom"
-				}
-			} else if batch == "overclock" {
-				if randv2.Float64() < 0.5 {
-					recipeID = "pill_oom"
-				} else {
-					recipeID = "pill_repeat"
-				}
-			} else {
-				if randv2.Float64() < 0.55 {
-					recipeID = "pill_rag"
-				} else {
-					recipeID = "pill_repeat"
-				}
-			}
 		}
 
 		recipe, ok := bunkerFindRecipe(recipeID)
@@ -1806,61 +2882,83 @@ func (s *UsageService) BunkerBrewAlchemy(ctx context.Context, actor BunkerActor,
 		}
 		isNew := rec.Blob.Bunker.AlchemyCodex[recipe.ID] == 0
 		rec.Blob.Bunker.AlchemyCodex[recipe.ID]++
+		if rec.Blob.Bunker.AlchemyCombos == nil {
+			rec.Blob.Bunker.AlchemyCombos = map[string]string{}
+		}
+		comboKey := temp + ":" + ctxMode + ":" + batch
+		isNewCombo := rec.Blob.Bunker.AlchemyCombos[comboKey] == ""
+		rec.Blob.Bunker.AlchemyCombos[comboKey] = recipe.ID
 
-		awarded := int64(20)
+		discoveredAfter := 0
+		for _, r := range BunkerAlchemyRecipeCatalog {
+			if rec.Blob.Bunker.AlchemyCodex[r.ID] > 0 {
+				discoveredAfter++
+			}
+		}
+
+		awarded := int64(12)
 		extraText := ""
 		switch recipe.ID {
 		case "pill_sota":
-			awarded = 55
+			awarded = 32
 			rec.Blob.Bunker.Gacha.Tickets++
-			rec.Blob.Bunker.AlchemyBuffPct = 45
-			rec.Blob.Bunker.AlchemyBuffUntil = now.UnixMilli() + 30*60*1000
-			extraText = "全堡产速 +45%（30分钟）+ 1 扭蛋币"
+			rec.Blob.Bunker.AlchemyBuffPct = 25
+			rec.Blob.Bunker.AlchemyBuffUntil = now.UnixMilli() + 20*60*1000
+			extraText = "全堡产速 +25%（20分钟）+ 1 扭蛋币"
 		case "pill_lora":
-			awarded = 30
+			awarded = 18
 			pick := bunkerPickRandomChip("R", "SR")
 			bunkerGrantChip(rec.Blob.Bunker, pick.ID)
 			extraText = fmt.Sprintf("出炉芯片「%s」", pick.Name)
 		case "pill_flash":
-			awarded = 28
-			rec.Blob.Bunker.AlchemyBuffPct = 30
-			rec.Blob.Bunker.AlchemyBuffUntil = now.UnixMilli() + 20*60*1000
+			awarded = 18
+			rec.Blob.Bunker.AlchemyBuffPct = 18
+			rec.Blob.Bunker.AlchemyBuffUntil = now.UnixMilli() + 15*60*1000
 			bunkerGrantRandomOwnedCrewShard(rec.Blob.Bunker)
-			extraText = "全堡产速 +30%（20分钟）+ 1 小马碎片"
+			extraText = "全堡产速 +18%（15分钟）+ 1 小马碎片"
 		case "pill_cot":
-			awarded = 42
-			bunkerAddSeasonXP(rec, 35)
-			extraText = "额外 +35 赛季经验"
+			awarded = 26
+			bunkerAddSeasonXP(rec, 30)
+			extraText = "额外 +30 赛季经验"
 		case "pill_rag":
-			awarded = 28
-			if randv2.Float64() < 0.35 {
+			awarded = 18
+			if randv2.Float64() < 0.25 {
 				rec.Blob.Bunker.VIPInvites++
 				extraText = "附赠 1 张 VIP 邀请函"
 			}
 		case "pill_halluc":
-			awarded = 22
+			awarded = 14
 			bunkerGrantRandomOwnedCrewShard(rec.Blob.Bunker)
 			extraText = "意外摸出 1 片小马碎片"
 		case "pill_oom":
-			awarded = 24
+			awarded = 15
 			extraText = "炉盖蹦飞震落金块"
 		}
 		bunkerAddPoints(rec, awarded)
-		bunkerAddSeasonXP(rec, 20)
+		bunkerAddSeasonXP(rec, 15)
+		siteAwarded := int64(0)
+		siteBalance := int64(0)
+		if discoveredAfter >= len(BunkerAlchemyRecipeCatalog) {
+			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "alchemy_master", BunkerSiteMilestoneAlchemyPts, "地堡 B6 炼丹炉集齐全部 8 种丹方大宗师奖励")
+		}
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
-			"brewed":        true,
-			"recipe":        recipe,
-			"isNew":         isNew,
-			"awardedPoints": awarded,
-			"extraText":     extraText,
-			"engagement":    view,
+			"brewed":            true,
+			"recipe":            recipe,
+			"isNew":             isNew,
+			"isNewCombo":        isNewCombo,
+			"comboKey":          comboKey,
+			"awardedPoints":     awarded,
+			"extraText":         extraText,
+			"sitePointsAwarded": siteAwarded,
+			"sitePointsBalance": siteBalance,
+			"engagement":        view,
 		}
 		return nil
 	})
@@ -1942,7 +3040,7 @@ func (s *UsageService) BunkerHelpNeighbor(ctx context.Context, actor BunkerActor
 		if err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, visitor, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, visitor, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -1959,9 +3057,13 @@ func (s *UsageService) BunkerHelpNeighbor(ctx context.Context, actor BunkerActor
 	return out, err
 }
 
-func (s *UsageService) BunkerContributeWonder(ctx context.Context, actor BunkerActor, stationTokens int64) (map[string]any, error) {
+func (s *UsageService) BunkerContributeWonder(ctx context.Context, actor BunkerActor, stationTokens int64, times ...int) (map[string]any, error) {
 	if err := bunkerValidateActor(actor); err != nil {
 		return nil, err
+	}
+	wantTimes := 1
+	if len(times) > 0 && times[0] > 1 {
+		wantTimes = min(BunkerMaxDailyWonderContribs, times[0])
 	}
 	now := time.Now()
 	day := bunkerShanghaiDayKey(now)
@@ -1973,41 +3075,53 @@ func (s *UsageService) BunkerContributeWonder(ctx context.Context, actor BunkerA
 			return err
 		}
 		daily := ensureBunkerDaily(rec.Blob, day)
-		if daily.WonderContribCount >= BunkerMaxDailyWonderContribs {
+		remDaily := BunkerMaxDailyWonderContribs - daily.WonderContribCount
+		if remDaily <= 0 {
 			return bunkerBadRequest("wonder_daily_cap", fmt.Sprintf("今日奇观共建投料已达上限（%d/%d），明日继续共建", BunkerMaxDailyWonderContribs, BunkerMaxDailyWonderContribs))
 		}
-		if rec.GamePoints < BunkerWonderContributeCost {
+		affordable := int(rec.GamePoints / BunkerWonderContributeCost)
+		if affordable <= 0 {
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，每次共建投料需 %d 积分", BunkerWonderContributeCost))
 		}
-		rec.GamePoints -= BunkerWonderContributeCost
-		daily.WonderContribCount++
+		actualTimes := min(wantTimes, min(remDaily, affordable))
+		totalCost := int64(actualTimes) * BunkerWonderContributeCost
+		rec.GamePoints -= totalCost
+		daily.WonderContribCount += actualTimes
 
 		ww, err := loadBunkerWeeklyWonderTx(ctx, db, weekKey)
 		if err != nil {
 			return err
 		}
-		ww.TotalContributed += BunkerWonderContributeCost
-		ww.Contributors[actor.Key] += BunkerWonderContributeCost
+		ww.TotalContributed += totalCost
+		ww.Contributors[actor.Key] += totalCost
 		if err := saveBunkerWeeklyWonderTx(ctx, db, ww); err != nil {
 			return err
 		}
 
 		shardName := ""
-		if randv2.Float64() < 0.4 {
-			shardName = bunkerGrantRandomOwnedCrewShard(rec.Blob.Bunker)
+		shardsGained := 0
+		for i := 0; i < actualTimes; i++ {
+			if randv2.Float64() < 0.4 {
+				if name := bunkerGrantRandomOwnedCrewShard(rec.Blob.Bunker); name != "" {
+					shardName = name
+					shardsGained++
+				}
+			}
 		}
-		bunkerAddSeasonXP(rec, 15)
+		bunkerAddSeasonXP(rec, 15*actualTimes)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, stationTokens)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
-			"contributed": BunkerWonderContributeCost,
-			"shardName":   shardName,
-			"engagement":  view,
+			"contributed":  totalCost,
+			"times":        actualTimes,
+			"shardName":    shardName,
+			"shardsGained": shardsGained,
+			"engagement":   view,
 		}
 		return nil
 	})
@@ -2044,7 +3158,7 @@ func (s *UsageService) BunkerClaimWonderTier(ctx context.Context, actor BunkerAc
 		}
 		claimed := rec.Blob.Bunker.ClaimedWonderTiers[weekKey]
 		if sliceContainsInt(claimed, tDef.Tier) {
-			view, vErr := buildBunkerViewTx(ctx, db, rec, now, stationTokens)
+			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
 			if vErr != nil {
 				return vErr
 			}
@@ -2060,7 +3174,7 @@ func (s *UsageService) BunkerClaimWonderTier(ctx context.Context, actor BunkerAc
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, stationTokens)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
 		if err != nil {
 			return err
 		}
@@ -2146,7 +3260,7 @@ func (s *UsageService) BunkerGiveKudos(ctx context.Context, actor BunkerActor, t
 			}
 		}
 
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -2208,7 +3322,7 @@ func (s *UsageService) BunkerClaimBossEgg(ctx context.Context, actor BunkerActor
 			}
 		}
 
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
@@ -2264,6 +3378,40 @@ func (s *UsageService) BunkerSubmitPractice(ctx context.Context, actor BunkerAct
 				unlockedItems = append(unlockedItems, "gold_trophy")
 			}
 		}
+
+		// Settle active 30s Stress Test Drill grade -> upgrade Fever multiplier & award grade loot once per drill.
+		nowMs := now.UnixMilli()
+		drillSettled := false
+		drillGrade := ""
+		feverMultOut := rec.Blob.Bunker.FeverMultiplier
+		drillBonusPoints := int64(0)
+		drillBonusTickets := 0
+		drillBonusShards := 0
+		if rec.Blob.Bunker.FeverDrillPending && rec.Blob.Bunker.FeverDrillExpiresAt > nowMs {
+			rec.Blob.Bunker.FeverDrillPending = false
+			rec.Blob.Bunker.FeverDrillExpiresAt = 0
+			drillSettled = true
+			spec := bunkerStressGradeForScore(pts)
+			drillGrade = spec.Grade
+			if spec.FeverMult > rec.Blob.Bunker.FeverMultiplier {
+				rec.Blob.Bunker.FeverMultiplier = spec.FeverMult
+			}
+			feverMultOut = rec.Blob.Bunker.FeverMultiplier
+			minFeverEnd := nowMs + 10*60*1000
+			if rec.Blob.Bunker.FeverUntil < minFeverEnd {
+				rec.Blob.Bunker.FeverUntil = minFeverEnd
+			}
+			drillBonusPoints = spec.BonusPoints
+			drillBonusTickets = spec.BonusTickets
+			drillBonusShards = spec.BonusShards
+			bunkerAddPoints(rec, drillBonusPoints)
+			rec.Blob.Bunker.Gacha.Tickets += drillBonusTickets
+			for i := 0; i < drillBonusShards; i++ {
+				bunkerGrantRandomOwnedCrewShard(rec.Blob.Bunker)
+			}
+			bunkerAddSeasonXP(rec, 20)
+		}
+
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -2291,7 +3439,7 @@ func (s *UsageService) BunkerSubmitPractice(ctx context.Context, actor BunkerAct
 				if pts >= PracticePassScoreThreshold && tableExistsTx(ctx, db, "user_game_daily_quests") {
 					if sa, _, sb, qErr := claimDailyQuestPointsTx(
 						ctx, db, actor.UserID, day, QuestKeyPracticeClear,
-						fmt.Sprintf("摸鱼手速达标奖励（单局 %d 分）", pts),
+						fmt.Sprintf("极限压测抢修达标奖励（单局 %d 分）", pts),
 						PracticeQuestRewardPoints, map[string]any{"score": pts},
 					); qErr == nil {
 						siteAwarded = sa
@@ -2301,16 +3449,22 @@ func (s *UsageService) BunkerSubmitPractice(ctx context.Context, actor BunkerAct
 			}
 		}
 
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}
 		out = map[string]any{
 			"score":             pts,
 			"isNewRecord":       isNewRecord,
-			"awardedPoints":     awarded,
+			"awardedPoints":     awarded + drillBonusPoints,
 			"alreadyDone":       alreadyDone,
 			"unlockedItems":     unlockedItems,
+			"drillSettled":      drillSettled,
+			"grade":             drillGrade,
+			"feverMultiplier":   feverMultOut,
+			"drillBonusPoints":  drillBonusPoints,
+			"drillBonusTickets": drillBonusTickets,
+			"drillBonusShards":  drillBonusShards,
 			"balance":           rec.GamePoints,
 			"sitePointsAwarded": siteAwarded,
 			"sitePointsBalance": siteBalance,
@@ -2362,7 +3516,7 @@ func (s *UsageService) BunkerUnlockOrEquipDecor(ctx context.Context, actor Bunke
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
-		view, err := buildBunkerViewTx(ctx, db, rec, now, 0)
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 		if err != nil {
 			return err
 		}

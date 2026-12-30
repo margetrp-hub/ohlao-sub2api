@@ -1,0 +1,125 @@
+/* ============================================================================
+   2. LIQUID GLASS — Unified Optical Islands & Hero Anchors (v1.42.1)
+      Core translucent optics (--ios-blur / --ui-glass-tint / aurora backdrop)
+      are shared with [data-ui-design='ios'] in pearl-theme-packs.css so legacy
+      [data-palette='liquid-glass'] and modern Liquid Glass respond identically
+      to the 0-100% Liquid-to-Glacier frost slider.
+   ============================================================================ */
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) {
+  --lg-hero-shadow: 0 12px 28px -14px rgba(16, 72, 180, .32), 0 2px 6px rgba(15, 34, 66, .08);
+}
+
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios'])[data-theme='dark'] {
+  --lg-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 14px 32px -14px rgba(0, 0, 0, .62);
+}
+
+/* Royal Cobalt crystal hero anchors (Admin Billing Summary, User Wallet, Purchase/Redeem Banner) */
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) {
+  --wallet-surface:
+    radial-gradient(120% 95% at 8% -12%, rgba(125, 211, 252, 0.36) 0%, transparent 56%),
+    radial-gradient(90% 80% at 96% 112%, rgba(99, 102, 241, 0.28) 0%, transparent 58%),
+    linear-gradient(142deg, #1258c9 0%, #0f44a8 52%, #11327b 100%);
+  --wallet-border: rgba(147, 197, 253, 0.32);
+  --wallet-text: #f8fbff;
+  --wallet-muted: rgba(224, 240, 255, 0.88);
+  --wallet-button-bg: rgba(255, 255, 255, 0.94);
+  --wallet-button-text: #0d2b6b;
+}
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios'])[data-theme='dark'] {
+  --wallet-surface:
+    radial-gradient(115% 90% at 10% -10%, rgba(56, 189, 248, 0.28) 0%, transparent 56%),
+    radial-gradient(90% 80% at 94% 110%, rgba(129, 140, 248, 0.24) 0%, transparent 58%),
+    linear-gradient(145deg, #153c82 0%, #0e285c 56%, #091a3e 100%);
+  --wallet-border: rgba(125, 211, 252, 0.22);
+  --wallet-button-bg: rgba(255, 255, 255, 0.14);
+  --wallet-button-text: #f8fbff;
+}
+
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main :is(.overview-grid .billing-summary, .wallet-card, .pearl-checkout-account, .pearl-redeem-balance, .pearl-affiliate-summary) {
+  position: relative;
+  overflow: hidden;
+  background: var(--wallet-surface);
+  border-color: var(--wallet-border);
+  border-radius: var(--radius-panel);
+  color: var(--wallet-text);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(6, 18, 48, 0.28),
+    var(--lg-hero-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(h2, dt, .billing-label, small, .pearl-hint-trigger) {
+  color: var(--wallet-muted);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(.billing-value, .billing-detail dd, dd, .summary-icon) {
+  color: var(--wallet-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics:not(.simple-mode) > div:nth-child(3) {
+  background: var(--wallet-surface);
+  border-color: var(--wallet-border);
+  border-radius: var(--radius-panel);
+  color: var(--wallet-text);
+  box-shadow: var(--lg-hero-shadow);
+}
+
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main .overview-grid .billing-summary .period-switch {
+  flex: none;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, .18);
+  border-color: rgba(255, 255, 255, .34);
+  border-radius: calc(var(--radius-control, 10px) + 3px);
+}
+
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main .overview-grid .billing-summary .period-switch button {
+  color: var(--wallet-text);
+  white-space: nowrap;
+  border-radius: var(--radius-control, 10px);
+}
+
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main :is(.overview-grid .billing-summary .period-switch button[aria-pressed='true'], .overview-grid .billing-summary .billing-link, .wallet-card .wallet-action) {
+  border-radius: var(--radius-control, 10px);
+  background: var(--wallet-button-bg);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--wallet-button-text);
+  font-weight: 600;
+  box-shadow: 0 6px 16px -8px rgba(6, 20, 56, 0.45);
+}
+:root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main .wallet-card .wallet-action:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+/* Separated translucent KPI metric & inventory islands */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.workspace-metrics, .inventory-strip) {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.workspace-metrics > div, .inventory-item) {
+  border: 1px solid var(--ios-border, var(--border));
+  border-radius: var(--radius-panel);
+  background: var(--ios-glass-sheen, none), var(--ios-glass-card, var(--surface));
+  box-shadow: var(--panel-shadow);
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-overview {
+    grid-template-columns: 296px minmax(0, 1fr);
+    gap: 16px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-account {
+    order: -1;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main :is(.account-card, .session-card, .wallet-card, .workspace-metrics > div, .inventory-item, .pearl-monitor-card, .pearl-subscription-card):hover {
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--ios-border, var(--border)));
+  }
+}

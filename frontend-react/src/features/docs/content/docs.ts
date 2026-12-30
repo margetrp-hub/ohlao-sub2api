@@ -1,5 +1,6 @@
 // Ported verbatim (copy unchanged) from ohlao-sub2api frontend/src/ui/public/docs.ts
 // Pure TS content builder — no Vue dependency. Do not edit wording here; sync from Vue source.
+import { SITE_DEFAULTS } from '@/config/brand'
 import { introductionDocs, workspaceDocs, toolDocs, advancedDocs } from './docGuides'
 export interface DocCode { label: string; code: string }
 export interface DocDownload { label: string; href: string; filename?: string; meta?: string }
@@ -26,8 +27,9 @@ export function docSearchText(page: DocPage): string {
 const model = 'YOUR_MODEL_ID'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 // Examples are generated from our gateway routes, not copied third-party prose.
-export function buildDocs(base: string, options?: { isSubsite?: boolean }): DocPage[] {
+export function buildDocs(base: string, options?: { isSubsite?: boolean; brandName?: string }): DocPage[] {
   const isSubsite = Boolean(options?.isSubsite)
+  const brandName = (options?.brandName || '').trim() || SITE_DEFAULTS.brandName
   const curl = (path: string, body?: unknown, extra = '') => `curl ${body ? '-X POST ' : ''}"${base}${path}" \\\n  -H "Authorization: Bearer $SUB2API_API_KEY"${extra}${body ? ` \\\n  -H "Content-Type: application/json" \\\n  -d '${json(body)}'` : ''}`
   const chat = { model, messages: [{ role: 'user', content: 'Hello!' }] }
   const response = { model, input: 'Hello!' }
@@ -103,7 +105,7 @@ export function buildDocs(base: string, options?: { isSubsite?: boolean }): DocP
         desktop: '桌面端打开「设置 → 模型提供商（Model providers）」，点击「添加网关（Add a gateway）」。如果入口在「设置 → 高级（Advanced）」，请在该页添加网关。',
         cli: '使用终端时，在 Codex CLI 会话中输入 `/config`，选择「Add a gateway」。',
       }, table: { headers: ['字段', '填写内容'], rows: [
-        ['网关名称', isSubsite ? '自定义名称，便于区分提供商' : 'OH LAO AI'],
+        ['网关名称', isSubsite ? '自定义名称，便于区分提供商' : brandName],
         ['Base URL', `${base}/v1`],
         ['身份验证', 'API key'],
         ['环境变量', '`SUB2API_API_KEY`'],

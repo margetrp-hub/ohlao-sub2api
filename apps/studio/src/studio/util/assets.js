@@ -1,4 +1,14 @@
-const BASE_PATH = import.meta.env?.BASE_URL || '/';
+function resolveStudioAssetBase() {
+  if (
+    typeof globalThis !== 'undefined'
+    && typeof globalThis.__OHLAO_STUDIO_ASSET_BASE__ === 'string'
+    && globalThis.__OHLAO_STUDIO_ASSET_BASE__
+  ) {
+    return globalThis.__OHLAO_STUDIO_ASSET_BASE__;
+  }
+  return import.meta.env?.BASE_URL || '/';
+}
+
 const PROTECTED_IMAGE_CONCURRENCY = 6;
 const protectedImageQueue = [];
 let activeProtectedImageRequests = 0;
@@ -7,12 +17,14 @@ export function assetPath(value) {
   if (!value) return '';
   if (/^(https?:|data:|blob:)/.test(value)) return value;
   if (value.startsWith('/studio-api/')) return value;
-  const base = BASE_PATH.endsWith('/') ? BASE_PATH : `${BASE_PATH}/`;
+  const rawBase = resolveStudioAssetBase();
+  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   return value.startsWith('/') ? `${base}${value.slice(1)}` : `${base}${value}`;
 }
 
 export function publicJsonPath(fileName) {
-  const base = BASE_PATH.endsWith('/') ? BASE_PATH : `${BASE_PATH}/`;
+  const rawBase = resolveStudioAssetBase();
+  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   return `${base}${fileName}`;
 }
 

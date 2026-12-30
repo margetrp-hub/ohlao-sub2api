@@ -2,6 +2,15 @@ import { STUDIO_GATEWAY_PROXY } from '../../aiGatewayClient.js';
 
 export const ALLOWED_STUDIO_HOST_PATHS = new Set(['/keys', '/purchase', '/login', '/usage']);
 
+let activeNativeHostBridge = null;
+
+export function registerStudioHostBridge(bridge) {
+  activeNativeHostBridge = bridge || null;
+  return () => {
+    if (activeNativeHostBridge === bridge) activeNativeHostBridge = null;
+  };
+}
+
 export function resolveAllowedStudioHostPath(path) {
   if (typeof path !== 'string') return null;
   const trimmed = path.trim();
@@ -21,6 +30,10 @@ export function resolveAllowedStudioHostPath(path) {
 export function navigateStudioHost(path) {
   const safePath = resolveAllowedStudioHostPath(path);
   if (!safePath || typeof window === 'undefined') return false;
+  if (typeof activeNativeHostBridge?.navigate === 'function') {
+    activeNativeHostBridge.navigate(safePath);
+    return true;
+  }
   if (window.self !== window.top) {
     try {
       window.parent.postMessage({ type: 'ohlao:navigate', path: safePath }, window.location.origin);
@@ -34,6 +47,10 @@ export function navigateStudioHost(path) {
 }
 
 export function notifyStudioBalanceUpdated() {
+  if (typeof activeNativeHostBridge?.onBalanceUpdated === 'function') {
+    activeNativeHostBridge.onBalanceUpdated();
+    return true;
+  }
   if (typeof window === 'undefined' || window.self === window.top) return false;
   try {
     window.parent.postMessage({ type: 'ohlao:balance-updated' }, window.location.origin);

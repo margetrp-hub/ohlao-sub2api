@@ -35,16 +35,18 @@ import {
 export { ensureDesktopWorkspaceToken, getDesktopWorkspaceToken };
 
 const viteEnv = import.meta.env || {};
+const nativeEmbeddedHost = typeof globalThis !== 'undefined' && Boolean(globalThis.__OHLAO_STUDIO_NATIVE_HOST__);
 const domAuthMode = typeof document !== 'undefined'
   ? String(document.querySelector('meta[name="studio-auth-mode"]')?.getAttribute('content') || '').trim().toLowerCase()
   : '';
-export const STUDIO_STANDALONE = domAuthMode
+export const STUDIO_STANDALONE = !nativeEmbeddedHost && (domAuthMode
   ? domAuthMode === 'standalone'
-  : String(viteEnv.VITE_STUDIO_STANDALONE || '').toLowerCase() === 'true';
+  : String(viteEnv.VITE_STUDIO_STANDALONE || '').toLowerCase() === 'true');
 export const STUDIO_GATEWAY_PROXY = !STUDIO_STANDALONE && (
-  domAuthMode
+  nativeEmbeddedHost
+  || (domAuthMode
     ? domAuthMode === 'gateway'
-    : String(viteEnv.VITE_STUDIO_GATEWAY_PROXY || '').toLowerCase() === 'true'
+    : String(viteEnv.VITE_STUDIO_GATEWAY_PROXY || '').toLowerCase() === 'true')
 );
 const envBaseUrl = viteEnv.VITE_AI_GATEWAY_BASE_URL || viteEnv.VITE_SUB2API_BASE_URL || '';
 const envGatewayBaseUrl = viteEnv.VITE_AI_GATEWAY_MODEL_BASE_URL || viteEnv.VITE_SUB2API_GATEWAY_BASE_URL || '';
@@ -82,6 +84,7 @@ const providerDefaults = {
 };
 
 function defaultDevSub2ApiOrigin() {
+  if (nativeEmbeddedHost) return '';
   if (!viteEnv.DEV) return '';
   if (viteEnv.VITE_DEV_AI_GATEWAY_PROXY_TARGET || viteEnv.VITE_DEV_SUB2API_PROXY_TARGET) return '';
   const host = window.location.hostname;
@@ -301,6 +304,9 @@ export function saveProviderSettings(settings) {
 }
 
 let authorizedBootstrap;
+export function resetStudioEmbeddedBootstrap() {
+  authorizedBootstrap = undefined;
+}
 async function trySameOriginGatewayExchange() {
   if (!STUDIO_GATEWAY_PROXY || typeof window === 'undefined') return null;
   let sub2Session = null;
@@ -311,9 +317,13 @@ async function trySameOriginGatewayExchange() {
   }
   if (!sub2Session?.accessToken) return null;
   try {
+    const devOriginOverride =
+      typeof globalThis !== 'undefined' && typeof globalThis.__OHLAO_STUDIO_EMBED_ORIGIN__ === 'string'
+        ? globalThis.__OHLAO_STUDIO_EMBED_ORIGIN__.trim()
+        : '';
     return await exchangeEmbeddedSession({
       token: sub2Session.accessToken,
-      parentOrigin: window.location.origin
+      parentOrigin: devOriginOverride || window.location.origin
     });
   } catch {
     return null;

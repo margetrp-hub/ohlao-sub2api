@@ -1,6 +1,6 @@
 import type { Player } from "../types";
 
-const TITLES = [
+const titles = [
   "进度条骑士",
   "键盘副驾",
   "工位守夜人",
@@ -40,20 +40,17 @@ function dayKey(now = Date.now()): string {
 
 function hash(value: string): number {
   let result = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    result ^= value.charCodeAt(i);
+  for (let index = 0; index < value.length; index += 1) {
+    result ^= value.charCodeAt(index);
     result = Math.imul(result, 16777619);
   }
   return result >>> 0;
 }
 
-export function dailyTitle(
-  player: Pick<Player, "rank" | "userId" | "name" | "mode">,
-  now = Date.now(),
-): string {
+export function dailyTitle(player: Pick<Player, "rank" | "userId" | "name" | "mode">, now = Date.now()): string {
   if (player.rank === 1) return "本周卷王";
   if (player.rank === 2) return "键盘副驾";
   if (player.rank === 3) return "进度条骑士";
   const key = `${dayKey(now)}:${player.userId ?? player.name}:${player.mode}`;
-  return TITLES[hash(key) % TITLES.length];
+  return titles[hash(key) % titles.length];
 }

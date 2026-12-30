@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   UiAlert,
   UiButton,
@@ -7,6 +7,49 @@ import {
   type EmptyIllustration,
 } from '@ai-design-system/react/primitives'
 import { t } from '@/i18n'
+
+/**
+ * Quiet route-level Suspense fallback: stays invisible for the first 160ms so
+ * fast chunk loads produce zero skeleton flash, then shows a subtle top hairline
+ * progress bar without wiping the viewport with a fake 3-card dashboard skeleton.
+ */
+export function RouteProgressFallback() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 160)
+    return () => window.clearTimeout(timer)
+  }, [])
+  if (!visible) return null
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={t('common.loading')}
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 2,
+        zIndex: 9999,
+        overflow: 'hidden',
+        background: 'transparent',
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          width: '42%',
+          height: '100%',
+          background: 'var(--accent, #c44a2f)',
+          borderRadius: 2,
+          animation: 'pearl-route-bar 1.1s cubic-bezier(.4,0,.2,1) infinite',
+        }}
+      />
+      <style>{`@keyframes pearl-route-bar{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}`}</style>
+    </div>
+  )
+}
 
 export function LoadingView({ variant = 'page' }: { variant?: 'page' | 'card' | 'table' }) {
   return (

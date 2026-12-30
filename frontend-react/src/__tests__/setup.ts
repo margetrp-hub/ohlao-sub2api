@@ -6,6 +6,10 @@ afterEach(() => {
   cleanup()
 })
 
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {}
+}
+
 if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,

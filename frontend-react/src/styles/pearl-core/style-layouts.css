@@ -1,0 +1,7 @@
+/* Pearl Theme & Layout Topology Manifest — split by single responsibility under ./styles/
+   Exact cascade order preserved; keep this file as an import manifest only. */
+@import './styles/pearl-theme-frost-gold.css';
+@import './styles/pearl-theme-liquid.css';
+@import './styles/pearl-theme-minimal.css';
+@import './styles/pearl-density-effects.css';
+@import './styles/pearl-theme-packs.css';

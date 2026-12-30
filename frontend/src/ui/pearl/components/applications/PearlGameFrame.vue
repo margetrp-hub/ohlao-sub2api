@@ -73,6 +73,9 @@ function syncFrameTheme() {
   const decoration = doc.getAttribute('data-pearl-decoration') || doc.getAttribute('data-ui-decoration') || 'auto'
   const font = doc.getAttribute('data-pearl-font') || doc.getAttribute('data-ui-font') || 'geist'
   const fontSize = doc.style.fontSize || ''
+  const locale = (doc.getAttribute('lang') || window.localStorage.getItem('locale') || 'zh-CN').toLowerCase().startsWith('en')
+    ? 'en'
+    : 'zh-CN'
   const tokens = readHostThemeTokens()
   win.postMessage(
     {
@@ -86,6 +89,7 @@ function syncFrameTheme() {
       decoration,
       font,
       fontSize,
+      locale,
       embedded: props.embedded,
       tokens,
     },
@@ -99,7 +103,7 @@ function onFrameLoad() {
 }
 
 let themeObserver: MutationObserver | undefined
-const ALLOWED_GAME_ROUTES = new Set(['/studio', '/purchase', '/keys', '/profile', '/activities', '/login'])
+const ALLOWED_GAME_ROUTES = new Set(['/studio', '/purchase', '/keys', '/usage', '/profile', '/activities', '/login'])
 const ALLOWED_TABS = new Set(['checkin', 'game', 'affiliate', 'rebates'])
 
 watch(() => authStore.token, () => {
@@ -152,6 +156,7 @@ onMounted(() => {
       'data-ui-decoration',
       'data-pearl-font',
       'data-ui-font',
+      'lang',
       'style',
     ],
   })

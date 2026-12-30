@@ -55,6 +55,12 @@ func (s *gameBunkerStub) BunkerUpgradeTech(_ context.Context, actor service.Bunk
 func (s *gameBunkerStub) BunkerCollectIdleYield(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
 	return s.record(actor, "collect"), nil
 }
+func (s *gameBunkerStub) BunkerClaimTokenAirdrop(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "airdrop_claim"), nil
+}
+func (s *gameBunkerStub) BunkerUpgradeCoreOverdrive(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "overdrive_upgrade"), nil
+}
 func (s *gameBunkerStub) BunkerHandleEvent(_ context.Context, actor service.BunkerActor, kind string) (map[string]any, error) {
 	return s.record(actor, "event:"+kind), nil
 }
@@ -82,17 +88,29 @@ func (s *gameBunkerStub) BunkerRecruitCrew(_ context.Context, actor service.Bunk
 func (s *gameBunkerStub) BunkerAssignCrew(_ context.Context, actor service.BunkerActor, id, fl string) (map[string]any, error) {
 	return s.record(actor, "crew_assign:"+id+":"+fl), nil
 }
+func (s *gameBunkerStub) BunkerAutoAssignCrew(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "crew_auto_assign"), nil
+}
 func (s *gameBunkerStub) BunkerStarUpCrew(_ context.Context, actor service.BunkerActor, id string) (map[string]any, error) {
 	return s.record(actor, "crew_star:"+id), nil
 }
 func (s *gameBunkerStub) BunkerEquipChip(_ context.Context, actor service.BunkerActor, fl string, _ int, cid string) (map[string]any, error) {
 	return s.record(actor, "chip_equip:"+fl+":"+cid), nil
 }
+func (s *gameBunkerStub) BunkerAutoEquipChips(_ context.Context, actor service.BunkerActor, fl string) (map[string]any, error) {
+	return s.record(actor, "chip_auto_equip:"+fl), nil
+}
+func (s *gameBunkerStub) BunkerClaimAllRewards(_ context.Context, actor service.BunkerActor, scope string, _ int64) (map[string]any, error) {
+	return s.record(actor, "rewards_claim_all:"+scope), nil
+}
 func (s *gameBunkerStub) BunkerUpgradeChip(_ context.Context, actor service.BunkerActor, cid string) (map[string]any, error) {
 	return s.record(actor, "chip_upgrade:"+cid), nil
 }
 func (s *gameBunkerStub) BunkerForgeChip(_ context.Context, actor service.BunkerActor, cid string) (map[string]any, error) {
 	return s.record(actor, "chip_forge:"+cid), nil
+}
+func (s *gameBunkerStub) BunkerForgeChipsBatch(_ context.Context, actor service.BunkerActor, setID string, includeSSR bool) (map[string]any, error) {
+	return s.record(actor, "chip_forge_batch:"+setID+":"+strings.TrimSpace(map[bool]string{true: "ssr", false: "nossr"}[includeSSR])), nil
 }
 func (s *gameBunkerStub) BunkerRollGacha(_ context.Context, actor service.BunkerActor, _ int) (map[string]any, error) {
 	return s.record(actor, "gacha"), nil
@@ -120,7 +138,7 @@ func (s *gameBunkerStub) BunkerHelpNeighbor(_ context.Context, actor service.Bun
 	s.lastTarget = tid
 	return s.record(actor, "visit_help:"+tid), nil
 }
-func (s *gameBunkerStub) BunkerContributeWonder(_ context.Context, actor service.BunkerActor, tokens int64) (map[string]any, error) {
+func (s *gameBunkerStub) BunkerContributeWonder(_ context.Context, actor service.BunkerActor, tokens int64, _ ...int) (map[string]any, error) {
 	s.lastStationTokens = tokens
 	return s.record(actor, "wonder_contribute"), nil
 }
@@ -146,11 +164,22 @@ func (s *gameBunkerStub) BunkerUnlockOrEquipDecor(_ context.Context, actor servi
 
 type gameWeeklySnapshotStub struct {
 	gameSnapshotStub
-	weeklyTokens int64
+	weeklyTokens   int64
+	personalWeekly int64
+	personalLife   int64
+	activeModels   []service.BunkerActiveModel
 }
 
 func (s *gameWeeklySnapshotStub) WeeklyTotalTokens(_ context.Context, _ *int64) int64 {
 	return s.weeklyTokens
+}
+
+func (s *gameWeeklySnapshotStub) PersonalTokenUsage(_ context.Context, _ int64) (int64, int64) {
+	return s.personalWeekly, s.personalLife
+}
+
+func (s *gameWeeklySnapshotStub) PersonalActiveModels(_ context.Context, _ int64, _ int) []service.BunkerActiveModel {
+	return s.activeModels
 }
 
 func bunkerTestRouter(h *GameHandler, authenticated bool) *gin.Engine {
@@ -174,6 +203,8 @@ func bunkerTestRouter(h *GameHandler, authenticated bool) *gin.Engine {
 	r.POST("/bunker/upgrade", h.BunkerUpgrade)
 	r.POST("/bunker/tech/upgrade", h.BunkerTechUpgrade)
 	r.POST("/bunker/collect", h.BunkerCollect)
+	r.POST("/bunker/airdrop/claim", h.BunkerAirdropClaim)
+	r.POST("/bunker/overdrive/upgrade", h.BunkerOverdriveUpgrade)
 	r.POST("/bunker/event", h.BunkerEvent)
 	r.POST("/bunker/crew/recruit", h.BunkerCrewRecruit)
 	r.POST("/bunker/crew/assign", h.BunkerCrewAssign)
@@ -181,6 +212,7 @@ func bunkerTestRouter(h *GameHandler, authenticated bool) *gin.Engine {
 	r.POST("/bunker/chip/equip", h.BunkerChipEquip)
 	r.POST("/bunker/chip/upgrade", h.BunkerChipUpgrade)
 	r.POST("/bunker/chip/forge", h.BunkerChipForge)
+	r.POST("/bunker/chip/forge-batch", h.BunkerChipForgeBatch)
 	r.POST("/bunker/gacha/roll", h.BunkerGachaRoll)
 	r.POST("/bunker/vip/greet", h.BunkerVIPGreet)
 	r.POST("/bunker/vip/gift", h.BunkerVIPGift)
@@ -216,15 +248,39 @@ func bunkerCall(r http.Handler, method, path, body, origin, guest string) *httpt
 
 func TestBunkerCapabilitiesAuthAndAuthoritativeTokens(t *testing.T) {
 	bk := &gameBunkerStub{}
-	rk := &gameWeeklySnapshotStub{weeklyTokens: 6_500_000_000}
+	rk := &gameWeeklySnapshotStub{
+		weeklyTokens:   6_500_000_000,
+		personalWeekly: 42_000_000,
+		personalLife:   120_000_000,
+		activeModels: []service.BunkerActiveModel{
+			{Model: "claude-sonnet-4-5", DisplayName: "claude-sonnet-4-5", VIPID: "cmei", VIPName: "C 妹", SpriteIndex: 1, ActiveNow: true},
+		},
+	}
 	h := &GameHandler{ranking: rk, points: &gamePointsStub{}, lottery: &gameLotteryStub{}, bunker: bk}
 
-	// Capabilities public even unauthenticated.
+	// Capabilities public even unauthenticated, includes white-label site metadata.
 	rAnon := bunkerTestRouter(h, false)
 	w := bunkerCall(rAnon, "GET", "/capabilities", "", "", "")
 	require.Equal(t, 200, w.Code)
 	require.Contains(t, w.Body.String(), `"provider":"native"`)
 	require.Contains(t, w.Body.String(), `"bunker":true`)
+	require.Contains(t, w.Body.String(), `"isSubsite":false`)
+	require.Contains(t, w.Body.String(), `"siteName":""`)
+
+	// Subsite tenant propagates white-label siteName & isSubsite=true in Capabilities.
+	rSub := gin.New()
+	rSub.Use(func(c *gin.Context) {
+		c.Set(string(middleware.ContextKeySubsiteTenant), &service.SubsiteTenant{
+			ID:       99,
+			Status:   service.SubsiteStatusActive,
+			SiteName: "星尘算力站",
+		})
+	})
+	rSub.GET("/capabilities", h.Capabilities)
+	wSub := bunkerCall(rSub, "GET", "/capabilities", "", "", "")
+	require.Equal(t, 200, wSub.Code)
+	require.Contains(t, wSub.Body.String(), `"siteName":"星尘算力站"`)
+	require.Contains(t, wSub.Body.String(), `"isSubsite":true`)
 
 	// Unauthenticated without guest -> 401 on ranking & bunker.
 	require.Equal(t, 401, bunkerCall(rAnon, "GET", "/ranking", "", "", "").Code)
@@ -244,11 +300,13 @@ func TestBunkerCapabilitiesAuthAndAuthoritativeTokens(t *testing.T) {
 	rAuth := bunkerTestRouter(h, true)
 	require.Equal(t, 403, bunkerCall(rAuth, "POST", "/bunker/collect", "{}", "https://evil.invalid", "").Code)
 
-	// Authoritative stationTokens prevents client spoofing on milestone/wonder claims.
+	// Authoritative stationTokens prevents client spoofing on milestone/wonder claims, and ActiveModels propagates for auth user.
 	w = bunkerCall(rAuth, "POST", "/bunker/milestone/claim", `{"tierId":"ms_80b","stationTokens":999999999999}`, "http://example.com", "")
 	require.Equal(t, 200, w.Code)
 	require.Equal(t, "u:7", bk.lastActor.Key)
 	require.Equal(t, int64(6_500_000_000), bk.lastStationTokens)
+	require.Len(t, bk.lastActor.ActiveModels, 1)
+	require.Equal(t, "cmei", bk.lastActor.ActiveModels[0].VIPID)
 
 	// Kudos accepts both camelCase (numeric or string) and snake_case.
 	require.Equal(t, 200, bunkerCall(rAuth, "POST", "/engagement/kudos", `{"targetUserId":232}`, "http://example.com", "").Code)
@@ -269,6 +327,8 @@ func TestBunkerCapabilitiesAuthAndAuthoritativeTokens(t *testing.T) {
 		{"/bunker/upgrade", `{"floorId":"b1"}`},
 		{"/bunker/tech/upgrade", `{"techId":"drilling"}`},
 		{"/bunker/collect", `{}`},
+		{"/bunker/airdrop/claim", `{}`},
+		{"/bunker/overdrive/upgrade", `{}`},
 		{"/bunker/event", `{"kind":"steam_vent"}`},
 		{"/bunker/crew/recruit", `{"crewId":"drill_zhuang"}`},
 		{"/bunker/crew/assign", `{"crewId":"wrench_qiang","floorId":"b2"}`},
@@ -296,4 +356,6 @@ func TestBunkerCapabilitiesAuthAndAuthoritativeTokens(t *testing.T) {
 		res := bunkerCall(rAuth, "POST", rt.path, rt.body, "http://example.com", "")
 		require.Equal(t, 200, res.Code, "path=%s body=%s", rt.path, res.Body.String())
 	}
+	require.Equal(t, int64(42_000_000), bk.lastActor.PersonalWeeklyTokens)
+	require.Equal(t, int64(120_000_000), bk.lastActor.PersonalLifetimeTokens)
 }

@@ -1,53 +1,17 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OH! 薅乐马 - 互动娱乐大厅</title>
-    <script>
-      (function () {
-        var root = document.documentElement;
-        var theme = "";
-        var palette = "";
-        try {
-          if (window.parent && window.parent !== window) {
-            var pDoc = window.parent.document && window.parent.document.documentElement;
-            if (pDoc) {
-              var pTheme = pDoc.getAttribute("data-theme");
-              if (pTheme === "dark" || pDoc.classList.contains("dark")) theme = "dark";
-              else if (pTheme === "light") theme = "light";
-              palette = pDoc.getAttribute("data-palette") || "";
-            }
-          }
-        } catch (e) {}
-        if (!theme) {
-          try {
-            var saved = window.localStorage.getItem("theme");
-            if (saved === "dark" || saved === "light") theme = saved;
-            if (!palette) palette = window.localStorage.getItem("ohlao:pearl:palette") || "";
-          } catch (e) {}
-        }
-        if (!theme) {
-          try {
-            theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-          } catch (e) {
-            theme = "light";
-          }
-        }
-        root.dataset.theme = theme;
-        root.dataset.uiMode = theme === "dark" ? "dark" : "light";
-        if (theme === "dark") root.dataset.hostScheme = "dark";
-        else delete root.dataset.hostScheme;
-        if (palette) {
-          root.dataset.palette = palette;
-          root.dataset.uiPalette = palette;
-        }
-        root.style.colorScheme = theme === "dark" ? "dark" : "light";
-      })();
-    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#16110e" />
+    <title>OH! 薅乐马 3A 地下算力地堡</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='%232a1f18' stroke='%23e2ad54'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23e2ad54'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%234de8ff'/%3E%3C/svg%3E"
+    />
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="bunker-app"></div>
+    <script type="module" src="/src/bunker/main.tsx"></script>
   </body>
 </html>

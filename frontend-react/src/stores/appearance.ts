@@ -16,6 +16,38 @@ import {
 export type ModePreference = 'light' | 'dark' | 'system'
 export type DensityOption = 'comfortable' | 'compact'
 export type GlassVariant = 'clear' | 'regular' | 'tinted'
+export type SidebarVariant =
+  | 'floating-islands'
+  | 'frameless'
+  | 'magnetic-rail'
+  | 'spatial-capsule'
+  | 'fluid-ribbon'
+export type AmbientBreath = 'off' | 'soft'
+export type LiquidBackdrop = 'fluid' | 'obsidian' | 'pastel' | 'nature'
+
+const SIDEBAR_VARIANT_KEY = 'ohlao:pearl:sidebar-variant'
+const AMBIENT_BREATH_KEY = 'ohlao:pearl:ambient-breath'
+const LIQUID_BACKDROP_KEY = 'ohlao:pearl:liquid-backdrop'
+const VALID_SIDEBAR_VARIANTS = new Set<SidebarVariant>([
+  'floating-islands',
+  'frameless',
+  'magnetic-rail',
+  'spatial-capsule',
+  'fluid-ribbon',
+])
+const VALID_LIQUID_BACKDROPS = new Set<LiquidBackdrop>([
+  'fluid',
+  'obsidian',
+  'pastel',
+  'nature',
+])
+const LEGACY_LIQUID_BACKDROP_MAP: Record<string, LiquidBackdrop> = {
+  'tahoe-hd': 'fluid',
+  'celadon-hd': 'nature',
+  'caustic-live': 'pastel',
+  'fluted-live': 'obsidian',
+  aurora: 'fluid',
+}
 
 const MODE_CUSTOM_KEY = 'ohlao:pearl:mode-custom'
 const MODE_AUTO_DEFAULT_KEY = 'ohlao:pearl:mode-site-default'
@@ -149,6 +181,29 @@ function resolveInitialFontSize(): number {
   return Number.isFinite(num) && num >= 85 && num <= 125 ? Math.round(num) : 100
 }
 
+function resolveInitialSidebarVariant(): SidebarVariant {
+  const saved = read(SIDEBAR_VARIANT_KEY) as SidebarVariant | null
+  if (saved && VALID_SIDEBAR_VARIANTS.has(saved)) return saved
+  return 'floating-islands'
+}
+
+function resolveInitialAmbientBreath(): AmbientBreath {
+  const saved = read(AMBIENT_BREATH_KEY)
+  if (saved === 'off' || saved === 'soft') return saved
+  return 'soft'
+}
+
+function resolveInitialLiquidBackdrop(): LiquidBackdrop {
+  const saved = read(LIQUID_BACKDROP_KEY)
+  if (saved && VALID_LIQUID_BACKDROPS.has(saved as LiquidBackdrop)) {
+    return saved as LiquidBackdrop
+  }
+  if (saved && LEGACY_LIQUID_BACKDROP_MAP[saved]) {
+    return LEGACY_LIQUID_BACKDROP_MAP[saved]
+  }
+  return 'fluid'
+}
+
 export interface AppearanceState {
   mode: 'light' | 'dark'
   modePreference: ModePreference
@@ -161,6 +216,9 @@ export interface AppearanceState {
   density: DensityOption
   font: string
   fontSize: number
+  sidebarVariant: SidebarVariant
+  ambientBreath: AmbientBreath
+  liquidBackdrop: LiquidBackdrop
   applyToRoot: () => void
   setModePreference: (pref: ModePreference) => void
   applyBundle: (bundle: AppearanceBundleOption) => void
@@ -172,12 +230,26 @@ export interface AppearanceState {
   setDensity: (density: DensityOption) => void
   setFont: (font: string) => void
   setFontSize: (fontSize: number) => void
+  setSidebarVariant: (variant: SidebarVariant) => void
+  setAmbientBreath: (ambient: AmbientBreath) => void
+  setLiquidBackdrop: (backdrop: LiquidBackdrop) => void
   reset: () => void
+}
+
+const FONT_FAMILIES: Readonly<Record<string, string>> = {
+  geist: "'Geist Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif",
+  system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
+  manrope: "'Manrope Variable', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif",
+  'noto-sans': "'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
+  'noto-serif': "Georgia, 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', 'STSong', serif",
+  wenkai: "'LXGW WenKai', 'Noto Serif SC Variable', 'Songti SC', serif",
+  'space-grotesk': "'Space Grotesk Variable', 'Geist Variable', 'PingFang SC', 'Noto Sans SC', sans-serif",
+  'plex-mono': "'IBM Plex Mono', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace",
 }
 
 function syncRoot(state: Pick<
   AppearanceState,
-  'mode' | 'modePreference' | 'design' | 'palette' | 'pack' | 'decoration' | 'glassVariant' | 'transparency' | 'density' | 'font' | 'fontSize'
+  'mode' | 'modePreference' | 'design' | 'palette' | 'pack' | 'decoration' | 'glassVariant' | 'transparency' | 'density' | 'font' | 'fontSize' | 'sidebarVariant' | 'ambientBreath' | 'liquidBackdrop'
 >): void {
   if (typeof document === 'undefined') return
   ensureDesignStyles(state.design)
@@ -197,9 +269,22 @@ function syncRoot(state: Pick<
       pack: state.pack || null,
     },
     root,
+    { themeColor: state.mode === 'dark' ? '#121411' : '#f1efe8' },
   )
-  if (state.design === 'ios' || state.design === 'glass') {
+  // MUST come AFTER applyAppearanceToRoot (which resets data-ui-theme="true")
+  // so every :root[data-ui-theme='pearl'] theme pack, liquid glass, spotlight,
+  // density, and form control rule matches identically to Vue Pearl.
+  root.dataset.uiTheme = 'pearl'
+  root.dataset.uiDesign = state.design
+  root.dataset.uiGlass = state.glassVariant
+  root.dataset.uiGlassVariant = state.glassVariant
+  if (state.pack) root.dataset.uiPack = state.pack
+  else delete root.dataset.uiPack
+  if (state.design === 'ios' || state.design === 'glass' || state.palette === 'liquid-glass') {
     root.dataset.uiForceGlass = 'true'
+    const opacityPct = Math.max(0, Math.min(100, 100 - state.transparency))
+    root.style.setProperty('--ui-glass-tint', `${opacityPct}%`)
+    root.style.setProperty('--ui-glass-frost', String(opacityPct / 100))
   } else {
     delete root.dataset.uiForceGlass
   }
@@ -209,27 +294,50 @@ function syncRoot(state: Pick<
   root.dataset.themePreference = state.modePreference
   root.dataset.palette = state.palette
   root.dataset.uiPalette = state.palette
-  if (state.fontSize !== 100) {
-    root.style.fontSize = `${((15 * state.fontSize) / 100).toFixed(2)}px`
+  root.dataset.uiDensity = state.density
+  root.dataset.pearlDensity = state.density
+  root.dataset.uiSidebar = state.sidebarVariant
+  root.dataset.uiAmbient = state.ambientBreath
+  root.dataset.uiLiquidBg = state.liquidBackdrop
+  if (state.decoration === 'auto') {
+    delete root.dataset.pearlDecoration
+    delete root.dataset.uiDecoration
   } else {
-    root.style.removeProperty('font-size')
+    root.dataset.pearlDecoration = state.decoration
+    root.dataset.uiDecoration = state.decoration
   }
+  root.dataset.pearlFont = state.font
+  const family = FONT_FAMILIES[state.font] || FONT_FAMILIES.geist
+  const displayFamily =
+    state.design === 'astryx' && state.font !== 'plex-mono'
+      ? FONT_FAMILIES['noto-serif']
+      : family
+  root.style.setProperty('--font-sans', family)
+  root.style.setProperty('--font-display', displayFamily)
+  const fontPx = Number(((15 * state.fontSize) / 100).toFixed(2))
+  root.style.setProperty('--font-scale', String(fontPx / 13))
+  root.style.removeProperty('font-size')
 }
 
 const initialMode = resolveInitialMode()
+const initialPack = read('ohlao:pearl:pack') || 'paper'
+const initialDecoration = read('ohlao:pearl:decoration') || (initialPack === 'paper' ? 'paper' : 'auto')
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   mode: initialMode.mode,
   modePreference: initialMode.modePreference,
   design: resolveInitialDesign(),
   palette: resolveInitialPalette(),
-  pack: read('ohlao:pearl:pack') || 'paper',
-  decoration: read('ohlao:pearl:decoration') || 'auto',
+  pack: initialPack,
+  decoration: initialDecoration,
   glassVariant: resolveInitialGlassVariant(),
   transparency: resolveInitialTransparency(),
   density: read('ohlao:pearl:density') === 'compact' ? 'compact' : 'comfortable',
   font: resolveInitialFont(),
   fontSize: resolveInitialFontSize(),
+  sidebarVariant: resolveInitialSidebarVariant(),
+  ambientBreath: resolveInitialAmbientBreath(),
+  liquidBackdrop: resolveInitialLiquidBackdrop(),
 
   applyToRoot: () => {
     syncRoot(get())
@@ -346,6 +454,27 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
     syncRoot(get())
   },
 
+  setSidebarVariant: (sidebarVariant) => {
+    const next = VALID_SIDEBAR_VARIANTS.has(sidebarVariant) ? sidebarVariant : 'floating-islands'
+    save(SIDEBAR_VARIANT_KEY, next)
+    set({ sidebarVariant: next })
+    syncRoot(get())
+  },
+
+  setAmbientBreath: (ambientBreath) => {
+    const next: AmbientBreath = ambientBreath === 'off' ? 'off' : 'soft'
+    save(AMBIENT_BREATH_KEY, next)
+    set({ ambientBreath: next })
+    syncRoot(get())
+  },
+
+  setLiquidBackdrop: (liquidBackdrop) => {
+    const next = VALID_LIQUID_BACKDROPS.has(liquidBackdrop) ? liquidBackdrop : 'fluid'
+    save(LIQUID_BACKDROP_KEY, next)
+    set({ liquidBackdrop: next })
+    syncRoot(get())
+  },
+
   reset: () => {
     for (const key of [
       'theme',
@@ -361,6 +490,9 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
       'ohlao:pearl:density',
       'ohlao:pearl:font',
       'ohlao:pearl:font-size',
+      SIDEBAR_VARIANT_KEY,
+      AMBIENT_BREATH_KEY,
+      LIQUID_BACKDROP_KEY,
     ]) {
       removeKey(key)
     }
@@ -378,6 +510,9 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
         density: 'comfortable',
         font: 'geist',
         fontSize: 100,
+        sidebarVariant: 'floating-islands',
+        ambientBreath: 'soft',
+        liquidBackdrop: 'fluid',
       })
       syncRoot(get())
     })

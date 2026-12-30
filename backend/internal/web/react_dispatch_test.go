@@ -194,3 +194,58 @@ func TestFrontendServer_ReactIndexHTMLCommentsDoNotSwallowBody(t *testing.T) {
 		})
 	}
 }
+
+func TestFrontendServer_ReactPreviewQueryOverride(t *testing.T) {
+	mockFS := fstest.MapFS{
+		"index.html": {
+			Data: []byte(`<!doctype html><html><head><title>Sub2API</title></head><body><div id="app">VUE</div></body></html>`),
+		},
+		"react/index.html": {
+			Data: []byte(`<!doctype html><html><head><title>Sub2API</title></head><body><div id="root">REACT19</div></body></html>`),
+		},
+	}
+
+	provider := &stubPublicSettingsProvider{
+		payload: map[string]any{
+			"site_name":             "OHLao",
+			"frontend_react_routes": []string{},
+		},
+	}
+
+	srv, err := newFrontendServerFromFS(mockFS, provider)
+	require.NoError(t, err)
+	srv.overrideDir = ""
+
+	activeRoutes := []string{}
+	srv.SetReactRoutesProvider(func(ctx context.Context) []string {
+		return activeRoutes
+	})
+
+	router := gin.New()
+	router.Use(srv.Middleware())
+
+	// Preview C-side React route even when frontend_react_routes is empty.
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs?__plane=react", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), `<div id="root">REACT19</div>`)
+	require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	require.Empty(t, w.Header().Get("ETag"))
+
+	// Blocked Vue Admin/Setup routes must NEVER switch to React even with ?__plane=react.
+	for _, blockedPath := range []string{"/admin/settings?__plane=react", "/subsite-admin/overview?__plane=react", "/setup?__plane=react"} {
+		w = httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, blockedPath, nil))
+		require.Equal(t, http.StatusOK, w.Code, blockedPath)
+		require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`, blockedPath)
+	}
+
+	// Explicit ?__plane=vue forces Vue even when the route is enabled on React.
+	activeRoutes = []string{"/docs"}
+	srv.InvalidateCache()
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs?__plane=vue", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), `<div id="app">VUE</div>`)
+	require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+}

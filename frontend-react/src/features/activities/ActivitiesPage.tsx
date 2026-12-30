@@ -1,0 +1,550 @@
+/**
+ * /activities, /activities/checkin, /activities/game (/activities/haolema) —
+ * 1:1 mirror of Vue ActivityCenterView, DailyCheckinView, PearlPointsAccount & PearlGameView.
+ */
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { Check, Coins, Copy, Link2, RefreshCw, Sparkles, Unlink } from 'lucide-react'
+import { UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
+import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
+import { PlaneLink } from '@/app/PlaneLink'
+import { useLocale } from '@/app/useLocale'
+import { PearlAccountPage } from '@/components/PearlAccountPage'
+import {
+  pointsDomain,
+  type PointsAccount,
+  type PointsIdentity,
+  type PointsRedeemCatalog,
+  type PointsRedeemItem,
+} from '@/api/domains/points'
+import { AffiliatePanel } from '@/features/affiliate/AffiliatePage'
+import { AffiliateRebatesPanel } from '@/features/affiliate/AffiliateRebatesPage'
+import { useAuthStore } from '@/stores/auth'
+import { formatDateTime } from '@/lib/format'
+
+export function PointsAccountPanel({
+  embedded = false,
+  onOpenGame,
+}: {
+  embedded?: boolean
+  onOpenGame?: () => void
+}) {
+  const { locale } = useLocale()
+  const isZh = locale === 'zh'
+  const text = useCallback((zh: string, en: string) => (isZh ? zh : en), [isZh])
+  const toast = useToast()
+  const user = useAuthStore((s) => s.user)
+  const refreshUser = useAuthStore((s) => s.refreshUser)
+
+  const [account, setAccount] = useState<PointsAccount | null>(null)
+  const [bindings, setBindings] = useState<PointsIdentity[]>([])
+  const [catalog, setCatalog] = useState<PointsRedeemCatalog | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [redeemBusyId, setRedeemBusyId] = useState('')
+  const [needsAccount, setNeedsAccount] = useState(false)
+  const [error, setError] = useState('')
+  const [code, setCode] = useState<{ code: string; expires_at: string } | null>(null)
+  const [pendingRevoke, setPendingRevoke] = useState<PointsIdentity | null>(null)
+  const [showHistory, setShowHistory] = useState(true)
+
+  const refresh = useCallback(
+    async (offset = 0) => {
+      if (!user?.id) return
+      setBusy(true)
+      setError('')
+      try {
+        const [accRes, bindRes, catRes] = await Promise.allSettled([
+          pointsDomain.getPoints(offset),
+          pointsDomain.getBindings(),
+          pointsDomain.getRedeemCatalog().catch(() => null),
+        ])
+        if (catRes.status === 'fulfilled') setCatalog(catRes.value)
+        if (bindRes.status === 'fulfilled') setBindings(bindRes.value)
+        if (accRes.status === 'fulfilled') {
+          setAccount(accRes.value)
+          setNeedsAccount(false)
+        } else {
+          const r = accRes.reason as { reason?: string; code?: string; message?: string }
+          if (r?.reason === 'points_account_required' || r?.code === 'points_account_required') {
+            setNeedsAccount(true)
+          } else {
+            setError(r?.message || text('加载积分失败，请刷新重试', 'Failed to load points'))
+          }
+        }
+      } finally {
+        setBusy(false)
+      }
+    },
+    [text, user?.id],
+  )
+
+  useEffect(() => {
+    void refresh(0)
+  }, [refresh])
+
+  async function handleAction(kind: 'register' | 'checkin' | 'code' | 'revoke') {
+    if (busy || !user?.id) return
+    setBusy(true)
+    setError('')
+    try {
+      if (kind === 'register') {
+        const res = await pointsDomain.registerPoints()
+        setAccount(res)
+        setNeedsAccount(false)
+        toast.notify({ title: text('积分账户已开通', 'Points account opened'), tone: 'success' })
+      } else if (kind === 'checkin') {
+        const res = await pointsDomain.checkinPoints()
+        setAccount(res.account)
+        toast.notify({
+          title: res.awarded
+            ? text('签到已入账', 'Check-in credited')
+            : text('今天已经签到', 'Already checked in today'),
+          tone: 'success',
+        })
+      } else if (kind === 'code') {
+        setCode(await pointsDomain.createBindingCode())
+      } else if (kind === 'revoke' && pendingRevoke) {
+        setBindings(await pointsDomain.revokeBinding(pendingRevoke))
+        setPendingRevoke(null)
+        setCode(null)
+        toast.notify({ title: text('已解除关联', 'Unlinked'), tone: 'success' })
+      }
+    } catch (e) {
+      setError(
+        e && typeof e === 'object' && 'message' in e
+          ? String((e as { message: unknown }).message)
+          : text('操作失败', 'Operation failed'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleRedeemItem(item: PointsRedeemItem) {
+    if (busy || redeemBusyId) return
+    setRedeemBusyId(item.id)
+    setError('')
+    try {
+      const res = await pointsDomain.redeemItem(item.id)
+      toast.notify({
+        title:
+          res.kind === 'subscription_pass'
+            ? text(`兑换成功！已开通 ${res.groupName || ''}`, `Redeemed ${res.groupName || ''}`)
+            : text(`兑换成功！+$${res.rewardUsd.toFixed(2)} 已入账`, `Redeemed +$${res.rewardUsd.toFixed(2)}`),
+        tone: 'success',
+      })
+      void refreshUser().catch(() => null)
+      void refresh(0)
+    } catch (e) {
+      setError(
+        e && typeof e === 'object' && 'message' in e
+          ? String((e as { message: unknown }).message)
+          : text('兑换失败', 'Redeem failed'),
+      )
+    } finally {
+      setRedeemBusyId('')
+    }
+  }
+
+  function redeemReason(item: PointsRedeemItem): string {
+    if (!catalog?.redeemAvailable) return text('暂不可兑换', 'Unavailable')
+    if (catalog.redeemRemainingToday <= 0) return text('今日次数已用完', 'Daily limit reached')
+    if (!account || account.balance < item.cost_points) return text('积分不足', 'Insufficient points')
+    return ''
+  }
+
+  return (
+    <section className="pearl-points" aria-busy={busy}>
+      <header>
+        <h3>
+          <Coins size={18} />
+          {text('积分与账号关联', 'Points & linked accounts')}
+        </h3>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          aria-label={text('刷新积分与关联', 'Refresh points')}
+          onClick={() => void refresh(0)}
+        >
+          <RefreshCw size={15} />
+        </button>
+      </header>
+
+      {error && (
+        <div className="points-error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="points-text" onClick={() => void refresh(0)}>
+            {text('刷新核对', 'Refresh')}
+          </button>
+        </div>
+      )}
+
+      <div className="points-grid">
+        <div className="points-panel points-panel-balance">
+          <div className="points-balance-heading">
+            <h4>
+              <Coins size={16} />
+              {text('可用积分', 'Available points')}
+            </h4>
+            {needsAccount ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => void handleAction('register')}
+              >
+                {text('开通积分', 'Open account')}
+              </button>
+            ) : account ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy || account.checkedIn || !account.checkInEnabled}
+                onClick={() => void handleAction('checkin')}
+              >
+                {account.checkedIn && <Check size={15} />}
+                {account.checkedIn
+                  ? text('今日已签到', 'Checked in')
+                  : account.checkInEnabled
+                    ? `${text('签到 +', 'Check in +')}${account.checkInPoints}`
+                    : text('签到暂未开放', 'Check-in closed')}
+              </button>
+            ) : !busy ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void refresh(0)}
+              >
+                {text('同步积分状态', 'Sync points')}
+              </button>
+            ) : null}
+          </div>
+          <div className="points-balance">
+            <strong>
+              {account
+                ? account.balance.toLocaleString()
+                : needsAccount
+                  ? '0'
+                  : busy
+                    ? '…'
+                    : '0'}
+            </strong>
+            <small>
+              {needsAccount
+                ? text('点击右上角「开通积分」即可开启每日签到与兑换权益', 'Open your points account above to unlock daily check-ins and redemptions')
+                : text('站内活动与外部机器人通用积分', 'Shared across site activities & bots')}
+            </small>
+          </div>
+          <div className="points-balance-links">
+            {account && (
+              <button
+                type="button"
+                className="points-text"
+                aria-expanded={showHistory}
+                onClick={() => setShowHistory((v) => !v)}
+              >
+                {showHistory
+                  ? text('收起明细', 'Hide history')
+                  : text('积分明细', 'Points history')}
+              </button>
+            )}
+            {embedded && onOpenGame ? (
+              <button type="button" className="points-text" onClick={onOpenGame}>
+                {text('前往游戏中心 →', 'Go to Game Center →')}
+              </button>
+            ) : (
+              <PlaneLink to="/activities/game" className="points-text">
+                {text('前往游戏中心 →', 'Go to Game Center →')}
+              </PlaneLink>
+            )}
+          </div>
+        </div>
+
+        <div className="points-panel points-panel-bindings">
+          <div className="points-binding-heading">
+            <h4>
+              <Link2 size={16} />
+              {text('外部账号', 'External accounts')}
+            </h4>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() => void handleAction('code')}
+            >
+              {text('生成绑定码', 'Create binding code')}
+            </button>
+          </div>
+          {code && (
+            <div className="points-code">
+              <p>
+                {text(
+                  '将以下指令私聊发送给外部积分机器人。',
+                  'Send this command privately to your trusted external points bot.',
+                )}
+              </p>
+              <div>
+                <code>/绑定账号 {code.code}</code>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(`/绑定账号 ${code.code}`)
+                    toast.notify({ title: text('绑定指令已复制', 'Copied'), tone: 'success' })
+                  }}
+                >
+                  <Copy size={14} />
+                </button>
+              </div>
+              <small>
+                {text('失效时间：', 'Expires: ')}
+                {formatDateTime(code.expires_at)}
+              </small>
+            </div>
+          )}
+          {bindings.length > 0 ? (
+            <ul className="points-bindings">
+              {bindings.map((item) => (
+                <li key={`${item.transport}:${item.instance}:${item.subject}`}>
+                  <div>
+                    <strong>{item.transport === 'newapi' ? 'New API' : `QQ · ${item.transport}`}</strong>
+                    <span>{item.subject}</span>
+                    <small>{item.instance}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={busy}
+                    onClick={() => setPendingRevoke(item)}
+                  >
+                    <Unlink size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="points-empty">{text('尚未关联外部账号', 'No linked external account')}</p>
+          )}
+          {pendingRevoke && (
+            <div className="points-confirm">
+              <p>
+                {text('确认解除关联：', 'Confirm unlink: ')}
+                {pendingRevoke.subject}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setPendingRevoke(null)}
+                >
+                  {text('取消', 'Cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void handleAction('revoke')}
+                >
+                  {text('解除关联', 'Unlink')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showHistory && (
+        <div className="points-history-section">
+          <div className="points-history-head">
+            <h4>{text('积分变动明细', 'Points Ledger')}</h4>
+            {account && (
+              <nav>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={busy || account.offset === 0}
+                  onClick={() => void refresh(Math.max(0, account.offset - account.limit))}
+                >
+                  {text('上一页', 'Previous')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={busy || !account.hasMore}
+                  onClick={() => void refresh(account.offset + account.limit)}
+                >
+                  {text('下一页', 'Next')}
+                </button>
+              </nav>
+            )}
+          </div>
+          {!account || account.entries.length === 0 ? (
+            <div className="points-history-empty">
+              <Coins size={20} aria-hidden="true" />
+              <p>{text('暂无积分记录', 'No points records yet')}</p>
+              <small>
+                {text(
+                  '完成每日签到、参与游戏中心或绑定外部机器人后，积分流水将自动记录在这里。',
+                  'Daily check-ins, game rewards, and linked bot points will appear here automatically.',
+                )}
+              </small>
+            </div>
+          ) : (
+            <div className="points-history">
+              <ol>
+                {account.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <div>
+                      <span>{entry.type}</span>
+                      <small>{formatDateTime(entry.createdAt)}</small>
+                    </div>
+                    <strong className={entry.points >= 0 ? 'is-pos' : 'is-neg'}>
+                      {entry.points > 0 ? '+' : ''}
+                      {entry.points.toLocaleString()}
+                    </strong>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+
+      {catalog && catalog.redeemEnabled && catalog.items.length > 0 && (
+        <div className="points-redeem-box">
+          <div className="points-redeem-head">
+            <div>
+              <h4>
+                <Sparkles size={15} />
+                {text('积分兑换', 'Points redeem')}
+              </h4>
+              <small>
+                {text(
+                  `今日剩余 ${catalog.redeemRemainingToday} / ${catalog.redeemDailyLimit} 次`,
+                  `${catalog.redeemRemainingToday} / ${catalog.redeemDailyLimit} left today`,
+                )}
+              </small>
+            </div>
+          </div>
+          <div className="points-redeem-grid">
+            {catalog.items.map((item) => {
+              const reason = redeemReason(item)
+              return (
+                <div key={item.id} className="points-redeem-item">
+                  <div className="points-redeem-info">
+                    <div className="points-redeem-title-row">
+                      <strong>{item.label}</strong>
+                      <span className="points-redeem-tag">
+                        {item.kind === 'subscription_pass'
+                          ? text(`+${item.duration_hours || 0}小时`, `+${item.duration_hours || 0}h`)
+                          : `+$${Number(item.reward_usd || 0).toFixed(2)}`}
+                      </span>
+                    </div>
+                    <small>{item.detail}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={busy || Boolean(redeemBusyId) || Boolean(reason)}
+                    onClick={() => void handleRedeemItem(item)}
+                  >
+                    {redeemBusyId === item.id
+                      ? text('兑换中…', 'Redeeming…')
+                      : reason || text(`${item.cost_points} 积分兑换`, `${item.cost_points} pts`)}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ActivitiesContent() {
+  const { t } = useLocale()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawTab = (searchParams.get('tab') || 'checkin').toLowerCase()
+  const activeTab = rawTab === 'affiliate' || rawTab === 'rebates' ? rawTab : 'checkin'
+
+  return (
+    <PearlAccountPage title={t('nav.activityCenter')}>
+      <div className="b3-stack">
+        <UiSegmentedControl
+          value={activeTab}
+          label={t('nav.activityCenter')}
+          block="responsive"
+          options={[
+            { value: 'checkin', label: t('nav.dailyCheckin') },
+            { value: 'affiliate', label: t('nav.affiliate') },
+            { value: 'rebates', label: t('nav.cashbackHistory') },
+          ]}
+          onValueChange={(v) => {
+            const next = String(v)
+            if (next === 'checkin') setSearchParams({})
+            else setSearchParams({ tab: next })
+          }}
+        />
+        {activeTab === 'checkin' && (
+          <PointsAccountPanel embedded onOpenGame={() => void navigate('/activities/game')} />
+        )}
+        {activeTab === 'affiliate' && (
+          <AffiliatePanel onOpenRebates={() => setSearchParams({ tab: 'rebates' })} />
+        )}
+        {activeTab === 'rebates' && <AffiliateRebatesPanel />}
+      </div>
+    </PearlAccountPage>
+  )
+}
+
+export function ActivitiesPage() {
+  return (
+    <PearlWorkspaceShell>
+      <ActivitiesContent />
+    </PearlWorkspaceShell>
+  )
+}
+
+function DailyCheckinContent() {
+  const { t } = useLocale()
+  return (
+    <PearlAccountPage title={t('nav.dailyCheckin')}>
+      <PointsAccountPanel />
+    </PearlAccountPage>
+  )
+}
+
+export function DailyCheckinPage() {
+  return (
+    <PearlWorkspaceShell>
+      <DailyCheckinContent />
+    </PearlWorkspaceShell>
+  )
+}
+
+const LazyHaolemaBunkerView = lazy(() => import('./HaolemaBunkerView'))
+
+function GameCenterContent() {
+  const { locale } = useLocale()
+  return (
+    <Suspense
+      fallback={
+        <div className="ohlao-embedded-loading">
+          {locale === 'zh' ? '正在载入 3A 地下算力地堡…' : 'Loading 3A Compute Bunker…'}
+        </div>
+      }
+    >
+      <LazyHaolemaBunkerView />
+    </Suspense>
+  )
+}
+
+export function GameCenterPage() {
+  return (
+    <PearlWorkspaceShell>
+      <GameCenterContent />
+    </PearlWorkspaceShell>
+  )
+}

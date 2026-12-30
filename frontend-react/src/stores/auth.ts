@@ -13,6 +13,9 @@ interface AuthState {
   isAuthenticated: boolean
   isAdmin: boolean
   refreshFromStorage: () => void
+  refreshUser: () => Promise<AuthUser | null>
+  setToken: (token: string) => Promise<AuthUser | null>
+  logout: () => Promise<void>
 }
 
 function readState(): Pick<AuthState, 'user' | 'isAuthenticated' | 'isAdmin'> {
@@ -27,6 +30,26 @@ function readState(): Pick<AuthState, 'user' | 'isAuthenticated' | 'isAdmin'> {
 export const useAuthStore = create<AuthState>((set) => ({
   ...readState(),
   refreshFromStorage: () => set(readState()),
+  refreshUser: async () => {
+    const user = await authDomain.getCurrentUser()
+    if (user) {
+      set({ user, isAuthenticated: true, isAdmin: user.role === 'admin' })
+    }
+    return user
+  },
+  setToken: async (token: string) => {
+    authDomain.persistAuthBundle({ access_token: token })
+    set({ isAuthenticated: true })
+    const user = await authDomain.getCurrentUser()
+    if (user) {
+      set({ user, isAuthenticated: true, isAdmin: user.role === 'admin' })
+    }
+    return user
+  },
+  logout: async () => {
+    await authDomain.logout()
+    set({ user: null, isAuthenticated: false, isAdmin: false })
+  },
 }))
 
 if (typeof window !== 'undefined') {

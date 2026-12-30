@@ -17,6 +17,7 @@ const LEGACY_MAIN_DOMAIN_ALLOWLIST = new Set([
   'backend/internal/web/seo_test.go',
   'frontend/src/ui/pearl/brand.ts',
   'frontend/src/ui/public/PublicSiteLayout.vue',
+  'frontend-react/src/app/PublicSiteLayout.tsx',
   'frontend/src/utils/seoHead.ts',
   'backend/internal/service/setting_service_public_test.go',
 ])

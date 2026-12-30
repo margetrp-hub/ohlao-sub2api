@@ -1,0 +1,565 @@
+/**
+ * Payment sub-pages — 1:1 mirrors of Vue:
+ * - /payment/qrcode (PaymentQRCodeView.vue)
+ * - /payment/result (PaymentResultView.vue)
+ * - /payment/stripe (StripePaymentView.vue)
+ * - /payment/airwallex (AirwallexPaymentView.vue)
+ * - /payment/stripe-popup (StripePopupView.vue)
+ */
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  CreditCard,
+  LoaderCircle,
+  RefreshCw,
+} from 'lucide-react'
+import { UiBadge, useToast } from '@ai-design-system/react/primitives'
+import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
+import { useLocale } from '@/app/useLocale'
+import {
+  clearPaymentRecoverySnapshot,
+  paymentDomain,
+  readPaymentRecoverySnapshot,
+  type PaymentOrderDetail,
+  type PublicOrderVerifyResult,
+} from '@/api/domains/payment'
+import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
+import { sanitizeUrl } from '@/lib/url'
+import { useAuthStore } from '@/stores/auth'
+
+function PaymentDocument({
+  title,
+  meta,
+  standalone = false,
+  actions,
+  children,
+}: {
+  title: string
+  meta?: ReactNode
+  standalone?: boolean
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className={`pearl-payment-document${standalone ? ' pearl-payment-document-public' : ''}`}>
+      <div className="pearl-payment-document-content">
+        <header className="pearl-payment-document-header">
+          <span className="pearl-payment-document-mark">
+            <CreditCard size={18} />
+          </span>
+          <h1>{title}</h1>
+          {meta && <div className="pearl-payment-document-meta">{meta}</div>}
+        </header>
+        <section className="pearl-payment-document-surface">{children}</section>
+        {actions && <div className="pearl-payment-document-actions">{actions}</div>}
+      </div>
+    </div>
+  )
+}
+
+function PaymentState({
+  state,
+  title,
+  description,
+}: {
+  state: 'loading' | 'pending' | 'success' | 'error'
+  title: string
+  description?: string
+}) {
+  return (
+    <div className="pearl-payment-document-state" data-state={state}>
+      <span className="pearl-payment-document-state-icon">
+        {state === 'loading' ? (
+          <LoaderCircle size={24} className="pearl-payment-spinner" />
+        ) : state === 'success' ? (
+          <CheckCircle2 size={24} />
+        ) : state === 'error' ? (
+          <CircleAlert size={24} />
+        ) : (
+          <Clock size={24} />
+        )}
+      </span>
+      <h2>{title}</h2>
+      {description && <p>{description}</p>}
+    </div>
+  )
+}
+
+/* ==================== /payment/qrcode ==================== */
+function PaymentQrCodeContent() {
+  const { t } = useLocale()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [searchParams] = useSearchParams()
+
+  const orderId = Number(searchParams.get('order_id') || 0)
+  const qrRaw = searchParams.get('qr') || ''
+  const payUrlRaw = searchParams.get('pay_url') || ''
+  const expiresAtRaw = searchParams.get('expires_at') || ''
+  const safePayUrl = sanitizeUrl(payUrlRaw)
+
+  const [remaining, setRemaining] = useState(() => {
+    if (!expiresAtRaw) return 900
+    const diff = Math.floor((Date.parse(expiresAtRaw) - Date.now()) / 1000)
+    return Number.isFinite(diff) ? Math.max(0, diff) : 900
+  })
+  const [expired, setExpired] = useState(remaining <= 0)
+  const [cancelling, setCancelling] = useState(false)
+
+  useEffect(() => {
+    if (expired) return
+    const timer = window.setInterval(() => {
+      setRemaining((sec) => {
+        if (sec <= 1) {
+          setExpired(true)
+          return 0
+        }
+        return sec - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [expired])
+
+  useEffect(() => {
+    if (!orderId || expired) return
+    let active = true
+    const timer = window.setInterval(async () => {
+      try {
+        const order = await paymentDomain.getOrder(orderId)
+        if (!active) return
+        if (order.status === 'COMPLETED' || order.status === 'PAID') {
+          void navigate(`/payment/result?order_id=${orderId}&status=success`, { replace: true })
+        } else if (['EXPIRED', 'CANCELLED', 'FAILED'].includes(order.status)) {
+          setExpired(true)
+        }
+      } catch {
+        // retry on next tick
+      }
+    }, 3000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [expired, navigate, orderId])
+
+  const countdownText = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`
+
+  async function handleCancel() {
+    if (!orderId || cancelling) return
+    setCancelling(true)
+    try {
+      await paymentDomain.cancelOrder(orderId)
+      void navigate('/purchase', { replace: true })
+    } catch {
+      toast.notify({ title: t('common.error'), tone: 'danger' })
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  return (
+    <PaymentDocument
+      title={qrRaw ? t('payment.qr.scanToPay') : t('payment.qr.payInNewWindow')}
+      meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
+      actions={
+        <>
+          {expired ? (
+            <button type="button" className="btn btn-primary" onClick={() => void navigate('/purchase')}>
+              {t('payment.result.backToRecharge')}
+            </button>
+          ) : (
+            <>
+              {safePayUrl && (
+                <a href={safePayUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                  {t('payment.qr.openPayWindow')}
+                  <ArrowUpRight size={15} />
+                </a>
+              )}
+              {orderId > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={cancelling}
+                  onClick={() => void handleCancel()}
+                >
+                  {cancelling ? t('common.processing') : t('payment.qr.cancelOrder')}
+                </button>
+              )}
+            </>
+          )}
+        </>
+      }
+    >
+      {expired ? (
+        <PaymentState state="error" title={t('payment.qr.expired')} />
+      ) : (
+        <>
+          {qrRaw ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+              <div className="pearl-payment-qr">
+                {qrRaw.startsWith('data:image/') || /^https?:\/\//i.test(qrRaw) ? (
+                  <img src={qrRaw} alt={t('payment.qr.scanToPay')} style={{ width: 220, height: 220 }} />
+                ) : (
+                  <code className="font-mono" style={{ maxWidth: 240, wordBreak: 'break-all', fontSize: 'var(--fs-sm)' }}>
+                    {qrRaw}
+                  </code>
+                )}
+              </div>
+              {safePayUrl && (
+                <a href={safePayUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+                  {t('payment.qr.openPayWindow')}
+                  <ArrowUpRight size={14} />
+                </a>
+              )}
+            </div>
+          ) : (
+            <PaymentState
+              state="pending"
+              title={t('payment.qr.payInNewWindow')}
+              description={t('payment.qr.payInNewWindowHint')}
+            />
+          )}
+          <div className="pearl-payment-document-timer">
+            <span>{t('payment.qr.expiresIn')}</span>
+            <strong>{countdownText}</strong>
+          </div>
+          <p style={{ textAlign: 'center', margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+            {t('payment.qr.waitingPayment')}
+          </p>
+        </>
+      )}
+    </PaymentDocument>
+  )
+}
+
+export function PaymentQrCodePage() {
+  return (
+    <PearlWorkspaceShell>
+      <PaymentQrCodeContent />
+    </PearlWorkspaceShell>
+  )
+}
+
+/* ==================== /payment/result ==================== */
+const TERMINAL = new Set(['COMPLETED', 'CANCELLED', 'EXPIRED', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED'])
+
+export function PaymentResultPage() {
+  const { t } = useLocale()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const refreshUser = useAuthStore((s) => s.refreshUser)
+
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [order, setOrder] = useState<PaymentOrderDetail | PublicOrderVerifyResult | null>(null)
+  const [statusError, setStatusError] = useState('')
+
+  const fetchOrder = useCallback(async () => {
+    const snap = readPaymentRecoverySnapshot()
+    const orderId = Number(searchParams.get('order_id') || snap?.orderId || 0)
+    const outTradeNo = searchParams.get('out_trade_no') || snap?.outTradeNo || ''
+    const resumeToken = searchParams.get('resume_token') || snap?.resumeToken || ''
+
+    try {
+      let resolved: PaymentOrderDetail | PublicOrderVerifyResult | null = null
+      if (isAuthenticated && outTradeNo) {
+        resolved = await paymentDomain.verifyOrder(outTradeNo).catch(() => null)
+      }
+      if (!resolved && isAuthenticated && orderId > 0) {
+        resolved = await paymentDomain.getOrder(orderId).catch(() => null)
+      }
+      if (!resolved && resumeToken) {
+        resolved = await paymentDomain.resolveOrderPublicByResumeToken(resumeToken).catch(() => null)
+      }
+      if (!resolved && outTradeNo) {
+        resolved = await paymentDomain.verifyOrderPublic(outTradeNo).catch(() => null)
+      }
+      setOrder(resolved)
+      if (resolved && String(resolved.status).toUpperCase() === 'COMPLETED') {
+        clearPaymentRecoverySnapshot()
+        if (isAuthenticated) void refreshUser().catch(() => null)
+      }
+    } catch {
+      setStatusError(t('payment.result.statusUnavailable'))
+    }
+  }, [isAuthenticated, refreshUser, searchParams, t])
+
+  useEffect(() => {
+    setLoading(true)
+    void fetchOrder().finally(() => setLoading(false))
+  }, [fetchOrder])
+
+  const normalizedStatus = String(order?.status || '').toUpperCase()
+  const isSuccess = normalizedStatus === 'COMPLETED'
+  const isTerminal = TERMINAL.has(normalizedStatus)
+
+  useEffect(() => {
+    if (loading || isTerminal) return
+    const timer = window.setInterval(() => {
+      void fetchOrder()
+    }, 2500)
+    return () => window.clearInterval(timer)
+  }, [fetchOrder, isTerminal, loading])
+
+  const detailOrder = order && 'pay_amount' in order ? order : null
+  const currency = normalizePaymentCurrency(detailOrder?.currency)
+
+  return (
+    <PaymentDocument
+      title={t('payment.title')}
+      standalone
+      actions={
+        !loading ? (
+          <>
+            {!isTerminal && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                data-testid="result-refresh-status"
+                disabled={refreshing}
+                onClick={() => {
+                  setRefreshing(true)
+                  void fetchOrder().finally(() => setRefreshing(false))
+                }}
+              >
+                <RefreshCw size={15} className={refreshing ? 'pearl-payment-spinner' : ''} />
+                {t('common.refresh')}
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
+              <ArrowLeft size={15} />
+              {t('payment.result.backToRecharge')}
+            </button>
+            <button
+              type="button"
+              className={`btn ${isSuccess ? 'btn-secondary' : 'btn-primary'}`}
+              data-testid="result-view-orders"
+              onClick={() => void navigate('/orders')}
+            >
+              {t('payment.result.viewOrders')}
+              <ArrowUpRight size={15} />
+            </button>
+            {isSuccess && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                data-testid="result-connect-now"
+                onClick={() => void navigate('/keys/connect')}
+              >
+                {t('payment.result.connectNow')}
+                <ArrowUpRight size={15} />
+              </button>
+            )}
+          </>
+        ) : undefined
+      }
+    >
+      {loading ? (
+        <PaymentState state="loading" title={t('common.loading')} />
+      ) : (
+        <>
+          <PaymentState
+            state={isSuccess ? 'success' : !isTerminal ? 'pending' : 'error'}
+            title={
+              isSuccess
+                ? t('payment.result.success')
+                : !isTerminal
+                  ? t('payment.result.processing')
+                  : normalizedStatus || t('payment.result.failed')
+            }
+            description={statusError || (!isTerminal ? t('payment.result.processingHint') : undefined)}
+          />
+          {order && (
+            <div className="pearl-payment-document-details">
+              <dl className="pearl-checkout-lines">
+                {detailOrder && (
+                  <div>
+                    <dt>{t('payment.orders.orderId')}</dt>
+                    <dd>#{detailOrder.id}</dd>
+                  </div>
+                )}
+                {order.out_trade_no && (
+                  <div>
+                    <dt>{t('payment.orders.orderNo')}</dt>
+                    <dd className="font-mono">{order.out_trade_no}</dd>
+                  </div>
+                )}
+                {detailOrder && (
+                  <div className="pearl-checkout-credited">
+                    <dt>{t('payment.orders.payAmount')}</dt>
+                    <dd>{formatPaymentAmount(detailOrder.pay_amount, currency)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t('payment.orders.status')}</dt>
+                  <dd>
+                    <UiBadge variant="dot" tone={isSuccess ? 'success' : isTerminal ? 'danger' : 'warning'}>
+                      {normalizedStatus || 'PENDING'}
+                    </UiBadge>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </>
+      )}
+    </PaymentDocument>
+  )
+}
+
+/* ==================== /payment/stripe ==================== */
+export function StripePaymentPage() {
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const orderId = Number(searchParams.get('order_id') || 0)
+  const snap = readPaymentRecoverySnapshot()
+  const hasSecret = Boolean(orderId && snap?.orderId === orderId && snap.clientSecret)
+
+  return (
+    <PearlWorkspaceShell>
+      <PaymentDocument
+        title={t('payment.stripePay')}
+        meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
+        actions={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
+              <ArrowLeft size={15} />
+              {t('payment.result.backToRecharge')}
+            </button>
+            {orderId > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void navigate(`/payment/result?order_id=${orderId}`)}
+              >
+                {t('payment.result.viewOrders')}
+                <ArrowUpRight size={15} />
+              </button>
+            )}
+          </>
+        }
+      >
+        {!hasSecret ? (
+          <PaymentState state="error" title={t('payment.stripeLoadFailed')} description={t('payment.stripeMissingParams')} />
+        ) : (
+          <PaymentState
+            state="pending"
+            title={isZh ? 'Stripe 收银台已就绪' : 'Stripe Checkout Ready'}
+            description={
+              snap?.payUrl
+                ? isZh
+                  ? '请在新窗口完成 Stripe 支付，支付完成后系统会自动核销到账。'
+                  : 'Complete payment in the Stripe window; your balance will update automatically.'
+                : isZh
+                  ? '请返回充值页或点击下方核对订单状态。'
+                  : 'Verify order status below or return to checkout.'
+            }
+          />
+        )}
+      </PaymentDocument>
+    </PearlWorkspaceShell>
+  )
+}
+
+/* ==================== /payment/airwallex ==================== */
+export function AirwallexPaymentPage() {
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const orderId = Number(searchParams.get('order_id') || 0)
+  const snap = readPaymentRecoverySnapshot()
+  const valid = Boolean(snap && snap.paymentType === 'airwallex' && snap.intentId && snap.clientSecret)
+
+  return (
+    <PearlWorkspaceShell>
+      <PaymentDocument
+        title={t('payment.airwallexPay')}
+        meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
+        actions={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
+              <ArrowLeft size={15} />
+              {t('payment.result.backToRecharge')}
+            </button>
+            {orderId > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void navigate(`/payment/result?order_id=${orderId}`)}
+              >
+                {t('payment.result.viewOrders')}
+                <ArrowUpRight size={15} />
+              </button>
+            )}
+          </>
+        }
+      >
+        {!valid ? (
+          <PaymentState
+            state="error"
+            title={t('payment.airwallexLoadFailed')}
+            description={t('payment.airwallexMissingParams')}
+          />
+        ) : (
+          <PaymentState
+            state="pending"
+            title={isZh ? 'Airwallex 支付处理中' : 'Airwallex Payment In Progress'}
+            description={t('payment.qr.payInNewWindowHint')}
+          />
+        )}
+      </PaymentDocument>
+    </PearlWorkspaceShell>
+  )
+}
+
+/* ==================== /payment/stripe-popup ==================== */
+export function StripePopupPage() {
+  const { t } = useLocale()
+  const [searchParams] = useSearchParams()
+  const amount = searchParams.get('amount') || ''
+  const orderId = searchParams.get('order_id') || ''
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.opener) {
+      window.opener.postMessage({ type: 'STRIPE_POPUP_READY' }, window.location.origin)
+    }
+    const timer = window.setTimeout(() => {
+      setError(t('payment.stripePopup.timeout'))
+    }, 15_000)
+    return () => window.clearTimeout(timer)
+  }, [t])
+
+  return (
+    <PaymentDocument
+      title={t('payment.stripePay')}
+      meta={orderId ? `#${orderId}` : undefined}
+      standalone
+      actions={
+        <button type="button" className="btn btn-secondary" onClick={() => window.close()}>
+          {t('common.close')}
+        </button>
+      }
+    >
+      {amount && (
+        <div className="pearl-payment-document-amount">
+          <strong>¥{amount}</strong>
+        </div>
+      )}
+      {error ? (
+        <PaymentState state="error" title={error} />
+      ) : (
+        <PaymentState state="loading" title={t('payment.stripePopup.redirecting')} />
+      )}
+    </PaymentDocument>
+  )
+}

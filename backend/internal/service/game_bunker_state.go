@@ -25,10 +25,35 @@ const (
 
 // BunkerActor identifies a bunker caller (authenticated Sub2API user or preview guest).
 type BunkerActor struct {
-	Key         string
-	UserID      int64
-	DisplayName string
-	SubsiteID   *int64
+	Key                    string
+	UserID                 int64
+	DisplayName            string
+	SubsiteID              *int64
+	StationWeeklyTokens    int64
+	PersonalWeeklyTokens   int64
+	PersonalLifetimeTokens int64
+	ActiveModels           []BunkerActiveModel
+}
+
+func (a BunkerActor) tokenContext(overrideStation int64) BunkerTokenContext {
+	st := a.StationWeeklyTokens
+	if overrideStation > 0 {
+		st = overrideStation
+	}
+	return BunkerTokenContext{
+		StationWeeklyTokens:    st,
+		PersonalWeeklyTokens:   a.PersonalWeeklyTokens,
+		PersonalLifetimeTokens: a.PersonalLifetimeTokens,
+		ActiveModels:           a.ActiveModels,
+	}
+}
+
+// BunkerTokenContext passes authoritative server-side Sub2API token metrics into bunker computations.
+type BunkerTokenContext struct {
+	StationWeeklyTokens    int64
+	PersonalWeeklyTokens   int64
+	PersonalLifetimeTokens int64
+	ActiveModels           []BunkerActiveModel
 }
 
 type bunkerFlexString string
@@ -132,13 +157,22 @@ type BunkerCoreState struct {
 	Stats                BunkerStatsSave             `json:"stats"`
 	ClaimedAchievements  []string                    `json:"claimedAchievements"`
 	VIPAffinity          map[string]int              `json:"vipAffinity"`
-	AdvisorVIPID         string                      `json:"advisorVipId"`
-	FeverUntil           int64                       `json:"feverUntil"`
-	AlchemyCodex         map[string]int              `json:"alchemyCodex"`
-	AlchemyBuffUntil     int64                       `json:"alchemyBuffUntil"`
-	AlchemyBuffPct       int                         `json:"alchemyBuffPct"`
-	ClaimedWonderTiers   map[string][]int            `json:"claimedWonderTiers"`
-	NeighborLogs         []string                    `json:"neighborLogs"`
+	AdvisorVIPID          string                      `json:"advisorVipId"`
+	FeverUntil            int64                       `json:"feverUntil"`
+	FeverMultiplier       float64                     `json:"feverMultiplier,omitempty"`
+	FeverDrillPending     bool                        `json:"feverDrillPending,omitempty"`
+	FeverDrillExpiresAt   int64                       `json:"feverDrillExpiresAt,omitempty"`
+	AlchemyCodex          map[string]int              `json:"alchemyCodex"`
+	AlchemyCombos         map[string]string           `json:"alchemyCombos,omitempty"`
+	AlchemyBuffUntil      int64                       `json:"alchemyBuffUntil"`
+	AlchemyBuffPct        int                         `json:"alchemyBuffPct"`
+	ClaimedWonderTiers    map[string][]int            `json:"claimedWonderTiers"`
+	NeighborLogs          []string                    `json:"neighborLogs"`
+	CoreOverdriveRank     int                         `json:"coreOverdriveRank,omitempty"`
+	LastAirdropTokens     int64                       `json:"lastAirdropTokens,omitempty"`
+	AirdropBaselineInit   bool                        `json:"airdropBaselineInit,omitempty"`
+	ClaimedSiteMilestones []string                    `json:"claimedSiteMilestones,omitempty"`
+	EconomyVersion        int                         `json:"economyVersion,omitempty"`
 }
 
 type BunkerDailySave struct {
@@ -154,6 +188,7 @@ type BunkerDailySave struct {
 	VIPGiftCount       int              `json:"vipGiftCount"`
 	RandomVIPGreets    int              `json:"randomVipGreets"`
 	WonderContribCount int              `json:"wonderContribCount"`
+	AirdropClaimsToday int              `json:"airdropClaimsToday,omitempty"`
 	NeighborHelps      []string         `json:"neighborHelps"`
 }
 
@@ -173,6 +208,7 @@ type BunkerUserRecord struct {
 	WeekKey     string
 	WeekBest    int
 	Blob        *BunkerUserBlob
+	Squished    bool
 }
 
 type BunkerWeeklyWonderState struct {
@@ -294,6 +330,7 @@ type BunkerWonderTierView struct {
 type BunkerFloorView struct {
 	BunkerFloorDef
 	Unlocked             bool                 `json:"unlocked"`
+	EraLocked            bool                 `json:"eraLocked"`
 	Level                int                  `json:"level"`
 	MilestoneMult        float64              `json:"milestoneMult"`
 	NextMilestone        *BunkerNextMilestone `json:"nextMilestone"`
@@ -308,12 +345,27 @@ type BunkerFloorView struct {
 }
 
 type BunkerGachaView struct {
-	Tickets    int   `json:"tickets"`
-	SingleCost int64 `json:"singleCost"`
-	TenCost    int64 `json:"tenCost"`
-	TotalRolls int   `json:"totalRolls"`
-	PitySr     int   `json:"pitySr"`
-	PitySsr    int   `json:"pitySsr"`
+	Tickets     int   `json:"tickets"`
+	SingleCost  int64 `json:"singleCost"`
+	TenCost     int64 `json:"tenCost"`
+	FiftyCost   int64 `json:"fiftyCost"`
+	HundredCost int64 `json:"hundredCost"`
+	TotalRolls  int   `json:"totalRolls"`
+	PitySr      int   `json:"pitySr"`
+	PitySrCap   int   `json:"pitySrCap"`
+	PitySsr     int   `json:"pitySsr"`
+	PitySsrCap  int   `json:"pitySsrCap"`
+}
+
+type BunkerRulesView struct {
+	BossPokeHits           int   `json:"bossPokeHits"`
+	PracticePassScore      int   `json:"practicePassScore"`
+	StressMaxScore         int   `json:"stressMaxScore"`
+	VIPMaxBatchInvite      int   `json:"vipMaxBatchInvite"`
+	SiteMilestoneB5Points  int64 `json:"siteMilestoneB5Points"`
+	SiteMilestoneB10Points int64 `json:"siteMilestoneB10Points"`
+	SiteMilestoneAscendPts int64 `json:"siteMilestoneAscendPoints"`
+	SiteMilestoneAlchPts   int64 `json:"siteMilestoneAlchemyPoints"`
 }
 
 type BunkerCodexView struct {
@@ -330,17 +382,64 @@ type BunkerCodexView struct {
 }
 
 type BunkerPrestigeView struct {
-	Era                  int               `json:"era"`
-	EraTitle             string            `json:"eraTitle"`
-	StarCores            int               `json:"starCores"`
-	TotalStarCoresEarned int               `json:"totalStarCoresEarned"`
-	StarCoreBonusPct     int               `json:"starCoreBonusPct"`
-	CanAscend            bool              `json:"canAscend"`
-	ReqProsperity        int               `json:"reqProsperity"`
-	ReqUnderground       int               `json:"reqUnderground"`
-	AscendRewardCores    int               `json:"ascendRewardCores"`
-	CritChancePct        int               `json:"critChancePct"`
-	Relics               []BunkerRelicView `json:"relics"`
+	Era                      int               `json:"era"`
+	EraTitle                 string            `json:"eraTitle"`
+	NextEraTitle             string            `json:"nextEraTitle"`
+	NextEraNewFloors         []string          `json:"nextEraNewFloors"`
+	StarCores                int               `json:"starCores"`
+	TotalStarCoresEarned     int               `json:"totalStarCoresEarned"`
+	StarCoreBonusPct         int               `json:"starCoreBonusPct"`
+	CanAscend                bool              `json:"canAscend"`
+	ReqProsperity            int               `json:"reqProsperity"`
+	ReqUnderground           int               `json:"reqUnderground"`
+	UnlockedUnderground      int               `json:"unlockedUnderground"`
+	ReqCapstoneFloorID       string            `json:"reqCapstoneFloorId"`
+	ReqCapstoneCode          string            `json:"reqCapstoneCode"`
+	ReqCapstoneLevel         int               `json:"reqCapstoneLevel"`
+	CurCapstoneLevel         int               `json:"curCapstoneLevel"`
+	ReqB10Level              int               `json:"reqB10Level"`
+	CurB10Level              int               `json:"curB10Level"`
+	ReqTotalUndergroundLevel int               `json:"reqTotalUndergroundLevel"`
+	CurTotalUndergroundLevel int               `json:"curTotalUndergroundLevel"`
+	EraCostMult              float64           `json:"eraCostMult"`
+	AscendRewardCores        int               `json:"ascendRewardCores"`
+	CritChancePct            int               `json:"critChancePct"`
+	Relics                   []BunkerRelicView `json:"relics"`
+}
+
+type BunkerOverclockView struct {
+	PersonalTokens  int64   `json:"personalTokens"`
+	TierIndex       int     `json:"tierIndex"`
+	BadgeTitle      string  `json:"badgeTitle"`
+	Multiplier      float64 `json:"multiplier"`
+	ChipBonus       float64 `json:"chipBonus"`
+	TotalMultiplier float64 `json:"totalMultiplier"`
+	NextTierTokens  *int64  `json:"nextTierTokens"`
+	NextBadgeTitle  string  `json:"nextBadgeTitle"`
+	ProgressPct     int     `json:"progressPct"`
+}
+
+type BunkerTokenAirdropView struct {
+	LifetimeTokens  int64 `json:"lifetimeTokens"`
+	TokensPerCrate  int64 `json:"tokensPerCrate"`
+	PendingTokens   int64 `json:"pendingTokens"`
+	ClaimableCrates int   `json:"claimableCrates"`
+	ClaimedToday    int   `json:"claimedToday"`
+	MaxDailyCrates  int   `json:"maxDailyCrates"`
+	PointsPerCrate  int64 `json:"pointsPerCrate"`
+	NextCratePct    int   `json:"nextCratePct"`
+	Ready           bool  `json:"ready"`
+}
+
+type BunkerCoreOverdriveView struct {
+	Rank            int    `json:"rank"`
+	MaxRank         int    `json:"maxRank"`
+	Unlocked        bool   `json:"unlocked"`
+	UnlockHint      string `json:"unlockHint"`
+	NextCost        *int64 `json:"nextCost"`
+	YieldBonusPct   int    `json:"yieldBonusPct"`
+	ProsperityBonus int    `json:"prosperityBonus"`
+	BadgeTitle      string `json:"badgeTitle"`
 }
 
 type BunkerStreakView struct {
@@ -413,27 +512,31 @@ type BunkerAchievementsView struct {
 }
 
 type BunkerFeverView struct {
-	Active              bool   `json:"active"`
-	Until               int64  `json:"until"`
-	RemainingSec        int64  `json:"remainingSec"`
-	Multiplier          int    `json:"multiplier"`
-	StressTestsToday    int    `json:"stressTestsToday"`
-	MaxDailyStressTests int    `json:"maxDailyStressTests"`
-	FreeAvailable       bool   `json:"freeAvailable"`
-	NextCost            *int64 `json:"nextCost"`
+	Active              bool    `json:"active"`
+	Until               int64   `json:"until"`
+	RemainingSec        int64   `json:"remainingSec"`
+	Multiplier          float64 `json:"multiplier"`
+	DrillPending        bool    `json:"drillPending"`
+	DrillExpiresAt      int64   `json:"drillExpiresAt"`
+	StressTestsToday    int     `json:"stressTestsToday"`
+	MaxDailyStressTests int     `json:"maxDailyStressTests"`
+	FreeAvailable       bool    `json:"freeAvailable"`
+	NextCost            *int64  `json:"nextCost"`
 }
 
 type BunkerAlchemyView struct {
-	BrewsToday      int                       `json:"brewsToday"`
-	MaxDailyBrews   int                       `json:"maxDailyBrews"`
-	FreeAvailable   bool                      `json:"freeAvailable"`
-	NextCost        int64                     `json:"nextCost"`
-	ActiveBuffUntil int64                     `json:"activeBuffUntil"`
-	ActiveBuffPct   int                       `json:"activeBuffPct"`
-	DiscoveredCount int                       `json:"discoveredCount"`
-	TotalRecipes    int                       `json:"totalRecipes"`
-	CodexBonusPct   int                       `json:"codexBonusPct"`
-	Recipes         []BunkerAlchemyRecipeView `json:"recipes"`
+	BrewsToday        int                       `json:"brewsToday"`
+	MaxDailyBrews     int                       `json:"maxDailyBrews"`
+	FreeAvailable     bool                      `json:"freeAvailable"`
+	NextCost          int64                     `json:"nextCost"`
+	ActiveBuffUntil   int64                     `json:"activeBuffUntil"`
+	ActiveBuffPct     int                       `json:"activeBuffPct"`
+	DiscoveredCount   int                       `json:"discoveredCount"`
+	TotalRecipes      int                       `json:"totalRecipes"`
+	CodexBonusPct     int                       `json:"codexBonusPct"`
+	MasterBonusActive bool                      `json:"masterBonusActive"`
+	TriedCombos       map[string]string         `json:"triedCombos"`
+	Recipes           []BunkerAlchemyRecipeView `json:"recipes"`
 }
 
 type BunkerWonderView struct {
@@ -455,14 +558,15 @@ type BunkerSocialView struct {
 }
 
 type BunkerLeaderboardRow struct {
-	Rank        int    `json:"rank"`
-	UserID      any    `json:"userId"`
-	Name        string `json:"name"`
-	DeepestCode string `json:"deepestCode"`
-	TotalLevel  int    `json:"totalLevel"`
-	Prosperity  int    `json:"prosperity"`
-	Era         int    `json:"era"`
-	Self        bool   `json:"self,omitempty"`
+	Rank              int    `json:"rank"`
+	UserID            any    `json:"userId"`
+	Name              string `json:"name"`
+	DeepestCode       string `json:"deepestCode"`
+	TotalLevel        int    `json:"totalLevel"`
+	Prosperity        int    `json:"prosperity"`
+	Era               int    `json:"era"`
+	CoreOverdriveRank int    `json:"coreOverdriveRank,omitempty"`
+	Self              bool   `json:"self,omitempty"`
 }
 
 type BunkerPracticeRow struct {
@@ -480,49 +584,61 @@ type BunkerDecorView struct {
 }
 
 type BunkerMetricsView struct {
-	Floors             []BunkerFloorView      `json:"floors"`
-	UnlockedCount      int                    `json:"unlockedCount"`
-	TotalFloors        int                    `json:"totalFloors"`
-	TotalLevel         int                    `json:"totalLevel"`
-	DeepestCode        string                 `json:"deepestCode"`
-	Prosperity         int                    `json:"prosperity"`
-	BaseHourlyYield    int64                  `json:"baseHourlyYield"`
-	HourlyYield        int64                  `json:"hourlyYield"`
-	OfflineCapHours    float64                `json:"offlineCapHours"`
-	PendingCollect     int64                  `json:"pendingCollect"`
-	VIPInvites         int                    `json:"vipInvites"`
-	ActiveVIPBuffUntil int64                  `json:"activeVipBuffUntil"`
-	ActiveVIPBuffPct   int                    `json:"activeVipBuffPct"`
-	OverclockChipBonus float64                `json:"overclockChipBonus"`
-	Crew               []BunkerCrewView       `json:"crew"`
-	Chips              []BunkerChipView       `json:"chips"`
-	Tech               []BunkerTechView       `json:"tech"`
-	VIPs               []BunkerVIPView        `json:"vips"`
-	Gacha              BunkerGachaView        `json:"gacha"`
-	Codex              BunkerCodexView        `json:"codex"`
-	ClaimedMilestones  []string               `json:"claimedMilestones"`
-	Leaderboard        []BunkerLeaderboardRow `json:"leaderboard"`
-	Prestige           BunkerPrestigeView     `json:"prestige"`
-	Streak             BunkerStreakView       `json:"streak"`
-	Season             BunkerSeasonView       `json:"season"`
-	Expeditions        BunkerExpeditionsView  `json:"expeditions"`
-	Achievements       BunkerAchievementsView `json:"achievements"`
-	AdvisorVIPID       string                 `json:"advisorVipId"`
-	VIPGiftCost        int64                  `json:"vipGiftCost"`
-	VIPGiftsToday      int                    `json:"vipGiftsToday"`
-	MaxDailyVIPGifts   int                    `json:"maxDailyVipGifts"`
-	Fever              BunkerFeverView        `json:"fever"`
-	ChipSets           []BunkerChipSetView    `json:"chipSets"`
-	Synergies          []BunkerSynergyView    `json:"synergies"`
-	Alchemy            BunkerAlchemyView      `json:"alchemy"`
-	Wonder             BunkerWonderView       `json:"wonder"`
-	Social             BunkerSocialView       `json:"social"`
-	NightOwlActive     bool                   `json:"nightOwlActive"`
+	Floors                  []BunkerFloorView       `json:"floors"`
+	UnlockedCount           int                     `json:"unlockedCount"`
+	TotalFloors             int                     `json:"totalFloors"`
+	TotalLevel              int                     `json:"totalLevel"`
+	DeepestCode             string                  `json:"deepestCode"`
+	Prosperity              int                     `json:"prosperity"`
+	BaseHourlyYield         int64                   `json:"baseHourlyYield"`
+	PreOverclockHourlyYield int64                   `json:"preOverclockHourlyYield"`
+	HourlyYield             int64                   `json:"hourlyYield"`
+	RawBonusPct             int                     `json:"rawBonusPct"`
+	EffectiveBonusPct       int                     `json:"effectiveBonusPct"`
+	OfflineCapHours         float64                 `json:"offlineCapHours"`
+	PendingCollect          int64                   `json:"pendingCollect"`
+	VIPInvites              int                     `json:"vipInvites"`
+	ActiveVIPBuffUntil      int64                   `json:"activeVipBuffUntil"`
+	ActiveVIPBuffPct        int                     `json:"activeVipBuffPct"`
+	OverclockChipBonus      float64                 `json:"overclockChipBonus"`
+	Overclock               BunkerOverclockView     `json:"overclock"`
+	TokenAirdrop            BunkerTokenAirdropView  `json:"tokenAirdrop"`
+	CoreOverdrive           BunkerCoreOverdriveView `json:"coreOverdrive"`
+	ActiveModels            []BunkerActiveModel     `json:"activeModels"`
+	ModelHubBonusPct        int                     `json:"modelHubBonusPct"`
+	EconomyVersion          int                     `json:"economyVersion"`
+	Rules                   BunkerRulesView         `json:"rules"`
+	Crew                    []BunkerCrewView        `json:"crew"`
+	Chips                   []BunkerChipView        `json:"chips"`
+	Tech                    []BunkerTechView        `json:"tech"`
+	VIPs                    []BunkerVIPView         `json:"vips"`
+	Gacha                   BunkerGachaView         `json:"gacha"`
+	Codex                   BunkerCodexView         `json:"codex"`
+	ClaimedMilestones       []string                `json:"claimedMilestones"`
+	Leaderboard             []BunkerLeaderboardRow  `json:"leaderboard"`
+	Prestige                BunkerPrestigeView      `json:"prestige"`
+	Streak                  BunkerStreakView        `json:"streak"`
+	Season                  BunkerSeasonView        `json:"season"`
+	Expeditions             BunkerExpeditionsView   `json:"expeditions"`
+	Achievements            BunkerAchievementsView  `json:"achievements"`
+	AdvisorVIPID            string                  `json:"advisorVipId"`
+	VIPGiftCost             int64                   `json:"vipGiftCost"`
+	VIPGiftsToday           int                     `json:"vipGiftsToday"`
+	MaxDailyVIPGifts        int                     `json:"maxDailyVipGifts"`
+	Fever                   BunkerFeverView         `json:"fever"`
+	ChipSets                []BunkerChipSetView     `json:"chipSets"`
+	Synergies               []BunkerSynergyView     `json:"synergies"`
+	Alchemy                 BunkerAlchemyView       `json:"alchemy"`
+	Wonder                  BunkerWonderView        `json:"wonder"`
+	Social                  BunkerSocialView        `json:"social"`
+	NightOwlActive          bool                    `json:"nightOwlActive"`
 }
 
 type bunkerComputedBonuses struct {
 	EventPointsBonus   int
 	OverclockChipBonus float64
+	OverclockTotalMult float64
+	EraCostMult        float64
 	VIPBonusPct        int
 	TechGachaLuck      float64
 	DrillingDiscount   float64
@@ -536,6 +652,7 @@ type bunkerComputedBonuses struct {
 	SocialMult         float64
 	SeasonXPMult       float64
 	CollectFlatBonus   int64
+	MaxDailyAlchemy    int
 }
 
 type BunkerView struct {
@@ -576,13 +693,17 @@ type NeighborBunkerView struct {
 }
 
 type bunkerExtraCtx struct {
-	StressTestsToday    int
-	AlchemyToday        int
-	VIPGiftsToday       int
-	WonderContribsToday int
-	HelpedTargetsToday  []string
-	WonderProgress      int64
-	MyWonderContributed int64
+	StressTestsToday       int
+	AlchemyToday           int
+	VIPGiftsToday          int
+	WonderContribsToday    int
+	AirdropClaimsToday     int
+	HelpedTargetsToday     []string
+	WonderProgress         int64
+	MyWonderContributed    int64
+	PersonalWeeklyTokens   int64
+	PersonalLifetimeTokens int64
+	ActiveModels           []BunkerActiveModel
 }
 
 func bunkerDefaultEquippedDecor() map[string]string {
@@ -592,7 +713,7 @@ func bunkerDefaultEquippedDecor() map[string]string {
 func defaultBunkerCoreState(nowMs int64) *BunkerCoreState {
 	floors := make(map[string]*BunkerFloorSave, len(BunkerFloorCatalog))
 	for _, f := range BunkerFloorCatalog {
-		open := f.ID == "surface" || f.ID == "b1" || f.ID == "b2"
+		open := f.ID == "surface" || f.ID == "m1" || f.ID == "b1" || f.ID == "b2"
 		lv := 0
 		if open {
 			lv = 1
@@ -624,11 +745,14 @@ func defaultBunkerCoreState(nowMs int64) *BunkerCoreState {
 		Streak:              BunkerStreakSave{},
 		Season:              BunkerSeasonSave{MonthKey: bunkerShanghaiMonthKey(time.UnixMilli(nowMs)), ClaimedLevels: []int{}},
 		Stats:               BunkerStatsSave{LifetimePoints: 80},
-		ClaimedAchievements: []string{},
-		VIPAffinity:         map[string]int{},
-		AlchemyCodex:        map[string]int{},
-		ClaimedWonderTiers:  map[string][]int{},
-		NeighborLogs:        []string{},
+		ClaimedAchievements:   []string{},
+		VIPAffinity:           map[string]int{},
+		AlchemyCodex:          map[string]int{},
+		AlchemyCombos:         map[string]string{},
+		ClaimedWonderTiers:    map[string][]int{},
+		NeighborLogs:          []string{},
+		ClaimedSiteMilestones: []string{},
+		EconomyVersion:        BunkerEconomyVersion,
 	}
 }
 
@@ -647,9 +771,16 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 		if prev == nil {
 			prev = def.Floors[f.ID]
 		}
+		unlocked := prev.Unlocked
+		if f.ID == "surface" || f.ID == "m1" {
+			unlocked = true
+		}
+		if bunkerFloorMinEra(f) > era {
+			unlocked = false
+		}
 		capLv := bunkerFloorMaxLevelForEra(f.MaxLevel, era)
 		lv := 0
-		if prev.Unlocked {
+		if unlocked {
 			lv = prev.Level
 			if lv < 1 {
 				lv = 1
@@ -664,7 +795,7 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 				chips = append(chips, cid)
 			}
 		}
-		floors[f.ID] = &BunkerFloorSave{Unlocked: prev.Unlocked, Level: lv, Chips: chips}
+		floors[f.ID] = &BunkerFloorSave{Unlocked: unlocked, Level: lv, Chips: chips}
 	}
 	tech := make(map[string]int, len(BunkerTechCatalog))
 	for _, t := range BunkerTechCatalog {
@@ -741,6 +872,10 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 	if alchemyCodex == nil {
 		alchemyCodex = map[string]int{}
 	}
+	alchemyCombos := raw.AlchemyCombos
+	if alchemyCombos == nil {
+		alchemyCombos = map[string]string{}
+	}
 	claimedWonder := raw.ClaimedWonderTiers
 	if claimedWonder == nil {
 		claimedWonder = map[string][]int{}
@@ -750,6 +885,23 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 		logs = []string{}
 	} else if len(logs) > 8 {
 		logs = logs[:8]
+	}
+	claimedSiteMs := raw.ClaimedSiteMilestones
+	if claimedSiteMs == nil {
+		claimedSiteMs = []string{}
+	}
+	overdriveRank := max(0, min(BunkerCoreOverdriveMaxRank, raw.CoreOverdriveRank))
+	feverMult := raw.FeverMultiplier
+	if feverMult < 1.15 || feverMult > 1.60 {
+		if raw.FeverUntil > nowMs {
+			if feverMult > 1.60 {
+				feverMult = 1.60
+			} else {
+				feverMult = 1.15
+			}
+		} else {
+			feverMult = 0
+		}
 	}
 	lifetime := raw.Stats.LifetimePoints
 	if lifetime <= 0 {
@@ -798,16 +950,74 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 			EventsTotal:     max(0, raw.Stats.EventsTotal),
 			VIPsTotal:       max(0, raw.Stats.VIPsTotal),
 		},
-		ClaimedAchievements: claimedAch,
-		VIPAffinity:         vipAff,
-		AdvisorVIPID:        raw.AdvisorVIPID,
-		FeverUntil:          bunkerMax64(int64(0), raw.FeverUntil),
-		AlchemyCodex:        alchemyCodex,
-		AlchemyBuffUntil:    bunkerMax64(int64(0), raw.AlchemyBuffUntil),
-		AlchemyBuffPct:      max(0, raw.AlchemyBuffPct),
-		ClaimedWonderTiers:  claimedWonder,
-		NeighborLogs:        logs,
+		ClaimedAchievements:   claimedAch,
+		VIPAffinity:           vipAff,
+		AdvisorVIPID:          raw.AdvisorVIPID,
+		FeverUntil:            bunkerMax64(int64(0), raw.FeverUntil),
+		FeverMultiplier:       feverMult,
+		FeverDrillPending:     raw.FeverDrillPending && raw.FeverDrillExpiresAt > nowMs,
+		FeverDrillExpiresAt:   bunkerMax64(int64(0), raw.FeverDrillExpiresAt),
+		AlchemyCodex:          alchemyCodex,
+		AlchemyCombos:         alchemyCombos,
+		AlchemyBuffUntil:      bunkerMax64(int64(0), raw.AlchemyBuffUntil),
+		AlchemyBuffPct:        max(0, raw.AlchemyBuffPct),
+		ClaimedWonderTiers:    claimedWonder,
+		NeighborLogs:          logs,
+		CoreOverdriveRank:     overdriveRank,
+		LastAirdropTokens:     bunkerMax64(int64(0), raw.LastAirdropTokens),
+		AirdropBaselineInit:   raw.AirdropBaselineInit,
+		ClaimedSiteMilestones: claimedSiteMs,
+		EconomyVersion:        max(0, raw.EconomyVersion),
 	}
+}
+
+// squishLegacyBunkerRecord performs a one-time non-punitive numeric compression (EconomyVersion -> 2)
+// on pre-squish saves so already-inflated hoards compress cleanly into the unified 10~50k economy
+// while preserving 100% of player floors, eras, crew, stars, chips, tech, relics, and achievements.
+func squishLegacyBunkerRecord(rec *BunkerUserRecord) bool {
+	if rec == nil || rec.Blob == nil || rec.Blob.Bunker == nil {
+		return false
+	}
+	b := rec.Blob.Bunker
+	if b.EconomyVersion >= BunkerEconomyVersion {
+		return false
+	}
+	b.EconomyVersion = BunkerEconomyVersion
+
+	if rec.GamePoints > 5000 {
+		excess := float64(rec.GamePoints - 5000)
+		squished := int64(5000) + int64(math.Round(math.Sqrt(excess)*40.0))
+		if squished > 60000 {
+			squished = 60000
+		}
+		rec.GamePoints = squished
+	}
+	if b.StarCores > 25 {
+		b.StarCores = min(120, 25+int(math.Round(float64(b.StarCores-25)*0.25)))
+	}
+	if b.TotalStarCoresEarned > 40 {
+		b.TotalStarCoresEarned = max(b.StarCores, min(240, 40+int(math.Round(float64(b.TotalStarCoresEarned-40)*0.25))))
+	}
+	if b.Gacha.Tickets > 50 {
+		b.Gacha.Tickets = min(300, 50+int(math.Round(float64(b.Gacha.Tickets-50)*0.30)))
+	}
+	if b.VIPInvites > 30 {
+		b.VIPInvites = min(150, 30+int(math.Round(float64(b.VIPInvites-30)*0.30)))
+	}
+	if b.Stats.LifetimePoints > 5000 {
+		b.Stats.LifetimePoints = 5000 + int64(math.Round(float64(b.Stats.LifetimePoints-5000)*0.15))
+	}
+	for _, ch := range b.Chips {
+		if ch != nil && ch.Count > 99 {
+			ch.Count = 99
+		}
+	}
+	for _, cr := range b.Crew {
+		if cr != nil && cr.Shards > 60 {
+			cr.Shards = 60
+		}
+	}
+	return true
 }
 
 func normalizeBunkerUserBlob(raw *BunkerUserBlob, nowMs int64) *BunkerUserBlob {
@@ -923,7 +1133,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	}
 	chipEffectMult := 1.0
 	if advisorID == "kmei" {
-		chipEffectMult = 1.25
+		chipEffectMult = 1.15
 	}
 
 	techList := make([]BunkerTechView, 0, len(BunkerTechCatalog))
@@ -933,17 +1143,17 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		if lv > 0 {
 			switch def.ID {
 			case "drilling":
-				eff = fmt.Sprintf("建造成本 -%d%%", lv*3)
+				eff = fmt.Sprintf("建造成本 -%d%%", lv*2)
 			case "battery":
-				eff = fmt.Sprintf("离线蓄能 +%.1fh", float64(lv)*1.5)
+				eff = fmt.Sprintf("离线蓄能 +%dh", lv)
 			case "compound":
-				eff = fmt.Sprintf("全堡产出 +%d%%", lv*8)
+				eff = fmt.Sprintf("全堡产出 +%d%%", lv*4)
 			case "elevator":
-				eff = fmt.Sprintf("岗位共鸣 +%d%%", lv*5)
+				eff = fmt.Sprintf("岗位共鸣 +%d%%", lv*3)
 			case "vip_magnet":
-				eff = fmt.Sprintf("天团奖励 +%d%%", lv*10)
+				eff = fmt.Sprintf("天团奖励 +%d%%", lv*5)
 			case "gacha_luck":
-				eff = fmt.Sprintf("高阶掉率 +%.1f%%", float64(lv)*1.2)
+				eff = fmt.Sprintf("高阶掉率 +%.1f%%", float64(lv)*0.6)
 			}
 		}
 		techList = append(techList, BunkerTechView{
@@ -961,17 +1171,17 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		if lv > 0 {
 			switch def.ID {
 			case "relic_drill":
-				eff = fmt.Sprintf("飞升初始 +%d 积分，造价 -%d%%", lv*120, lv*2)
+				eff = fmt.Sprintf("飞升初始 +%d 积分，造价 -%d%%", lv*80, lv)
 			case "relic_crit":
-				eff = fmt.Sprintf("2x 暴击概率 %d%%", min(100, lv*5))
+				eff = fmt.Sprintf("2x 暴击概率 %d%%", min(60, lv*3))
 			case "relic_battery":
-				eff = fmt.Sprintf("离线蓄能 +%.1fh", float64(lv)*2.4)
+				eff = fmt.Sprintf("离线蓄能 +%.1fh", float64(lv)*1.5)
 			case "relic_expedition":
-				eff = fmt.Sprintf("耗时 -%.1f%%，奖励 +%d%%", float64(lv)*2.5, lv*10)
+				eff = fmt.Sprintf("耗时 -%d%%，奖励 +%d%%", lv*2, lv*5)
 			case "relic_troupe":
-				eff = fmt.Sprintf("天团收益 +%d%%", lv*12)
+				eff = fmt.Sprintf("天团收益 +%d%%", lv*6)
 			case "relic_singularity":
-				eff = fmt.Sprintf("全堡永久产速 +%d%%", lv*18)
+				eff = fmt.Sprintf("全堡永久产速 +%d%%", lv*4)
 			}
 		}
 		relicList = append(relicList, BunkerRelicView{
@@ -989,22 +1199,23 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	relicTroupeLv := bunker.Relics["relic_troupe"]
 	relicSingularityLv := bunker.Relics["relic_singularity"]
 
-	drillingDiscount := float64(bunker.Tech["drilling"])*0.03 + float64(relicDrillLv)*0.02
+	drillingDiscount := float64(bunker.Tech["drilling"])*0.02 + float64(relicDrillLv)*0.01
 	if advisorID == "cmei" {
-		drillingDiscount += 0.08
+		drillingDiscount += 0.05
 	}
-	if drillingDiscount > 0.65 {
-		drillingDiscount = 0.65
+	if drillingDiscount > 0.36 {
+		drillingDiscount = 0.36
 	}
-	techOfflineHours := float64(bunker.Tech["battery"])*1.5 + float64(relicBatteryLv)*2.4
+	eraCostMult := bunkerEraCostMultiplier(era)
+	techOfflineHours := float64(bunker.Tech["battery"])*1.0 + float64(relicBatteryLv)*1.5
 	if advisorID == "dafeiyu" {
-		techOfflineHours += 8
+		techOfflineHours += 4
 	}
-	techCompoundPct := bunker.Tech["compound"] * 8
-	techResonancePct := bunker.Tech["elevator"] * 5
-	techVIPPct := bunker.Tech["vip_magnet"]*10 + relicTroupeLv*12
-	techGachaLuck := float64(bunker.Tech["gacha_luck"]) * 0.012
-	critChancePct := min(100, relicCritLv*5)
+	techCompoundPct := bunker.Tech["compound"] * 4
+	techResonancePct := bunker.Tech["elevator"] * 3
+	techVIPPct := bunker.Tech["vip_magnet"]*5 + relicTroupeLv*6
+	techGachaLuck := float64(bunker.Tech["gacha_luck"]) * 0.006
+	critChancePct := min(60, relicCritLv*3)
 
 	equippedMap := make(map[string][]BunkerChipEquipLoc)
 	equippedSetIDs := map[string]map[string]struct{}{
@@ -1012,15 +1223,16 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		"slacker":     {},
 		"singularity": {},
 	}
+	seenGlobalChips := make(map[string]struct{})
 	globalChipPct := 0
 	offlineHoursBonus := 0.0
 	eventPointsBonus := 0
 	if advisorID == "luna-lab" {
-		eventPointsBonus = 3
+		eventPointsBonus = 2
 	}
 	overclockChipBonus := 0.0
 	if advisorID == "gmei" {
-		overclockChipBonus = 0.25
+		overclockChipBonus = 0.15
 	}
 	vipBonusPct := techVIPPct
 	globalCrewResonanceBonus := techResonancePct
@@ -1042,14 +1254,18 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			if !ok || ownedRec == nil || ownedRec.Count <= 0 {
 				continue
 			}
-			lvl := max(1, min(5, ownedRec.Level))
-			scale := bunkerChipScaleForLevel(lvl) * chipEffectMult
-			globalChipPct += int(math.Round(float64(cdef.GlobalPct) * scale))
-			offlineHoursBonus += cdef.OfflineHoursBonus
-			eventPointsBonus += cdef.EventPointsBonus
-			overclockChipBonus += math.Round(cdef.OverclockBonus*scale*100) / 100
-			vipBonusPct += int(math.Round(float64(cdef.VIPBonusPct) * scale))
-			globalCrewResonanceBonus += int(math.Round(float64(cdef.CrewResonancePct) * scale))
+			// Deduplicate global-scope chip passives by unique chip ID so slotting copies across 15 floors never explodes stats!
+			if _, counted := seenGlobalChips[cid]; !counted {
+				seenGlobalChips[cid] = struct{}{}
+				lvl := max(1, min(5, ownedRec.Level))
+				scale := bunkerChipScaleForLevel(lvl) * chipEffectMult
+				globalChipPct += int(math.Round(float64(cdef.GlobalPct) * scale))
+				offlineHoursBonus += cdef.OfflineHoursBonus
+				eventPointsBonus += cdef.EventPointsBonus
+				overclockChipBonus += math.Round(cdef.OverclockBonus*scale*100) / 100
+				vipBonusPct += int(math.Round(float64(cdef.VIPBonusPct) * scale))
+				globalCrewResonanceBonus += int(math.Round(float64(cdef.CrewResonancePct) * scale))
+			}
 			if setM, exists := equippedSetIDs[cdef.SetID]; exists {
 				setM[cid] = struct{}{}
 			}
@@ -1065,30 +1281,30 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		switch s.ID {
 		case "cryo":
 			if t2 {
-				critChancePct = min(100, critChancePct+15)
-				globalChipPct += 12
+				critChancePct = min(60, critChancePct+8)
+				globalChipPct += 6
 			}
 			if t4 {
-				critChancePct = min(100, critChancePct+15)
-				globalChipPct += 16
+				critChancePct = min(60, critChancePct+8)
+				globalChipPct += 8
 			}
 		case "slacker":
 			if t2 {
-				offlineHoursBonus += 6
-				globalChipPct += 12
+				offlineHoursBonus += 3
+				globalChipPct += 6
 			}
 			if t4 {
-				offlineHoursBonus += 8
-				eventPointsBonus += 4
+				offlineHoursBonus += 4
+				eventPointsBonus += 2
 			}
 		case "singularity":
 			if t2 {
-				globalCrewResonanceBonus += 20
-				globalChipPct += 15
+				globalCrewResonanceBonus += 10
+				globalChipPct += 8
 			}
 			if t4 {
-				globalCrewResonanceBonus += 20
-				globalChipPct += 25
+				globalCrewResonanceBonus += 10
+				globalChipPct += 10
 			}
 		}
 		summary := s.Tier2Desc
@@ -1103,6 +1319,44 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			Tier4Active:   t4,
 			BonusSummary:  summary,
 		})
+	}
+	if globalCrewResonanceBonus > 100 {
+		globalCrewResonanceBonus = 100
+	}
+	if vipBonusPct > 100 {
+		vipBonusPct = 100
+	}
+	if overclockChipBonus > 0.25 {
+		overclockChipBonus = 0.25
+	}
+	if globalChipPct > 80 {
+		globalChipPct = 80
+	}
+
+	// Precompute synergy-shared resonance: when two synergy partners share a floor and at least one
+	// matches their specialty floor, both gain full resonance so pairing synergies never penalizes stats.
+	synergySharedResonance := make(map[string]bool)
+	for _, syn := range BunkerCrewSynergyCatalog {
+		r1 := bunker.Crew[syn.CrewIDs[0]]
+		r2 := bunker.Crew[syn.CrewIDs[1]]
+		if r1 == nil || r2 == nil || r1.AssignedFloor == "" || r1.AssignedFloor != r2.AssignedFloor {
+			continue
+		}
+		fl := bunker.Floors[r1.AssignedFloor]
+		if fl == nil || !fl.Unlocked {
+			continue
+		}
+		d1, ok1 := bunkerFindCrew(syn.CrewIDs[0])
+		d2, ok2 := bunkerFindCrew(syn.CrewIDs[1])
+		if !ok1 || !ok2 {
+			continue
+		}
+		match1 := r1.AssignedFloor == d1.SpecialtyFloor || d1.ID == "star_admiral"
+		match2 := r2.AssignedFloor == d2.SpecialtyFloor || d2.ID == "star_admiral"
+		if match1 || match2 {
+			synergySharedResonance[d1.ID] = true
+			synergySharedResonance[d2.ID] = true
+		}
 	}
 
 	busyCrew := make(map[string]struct{}, len(bunker.Expeditions))
@@ -1124,11 +1378,11 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 				assignedFloor = rec.AssignedFloor
 			}
 		}
-		resonating := assignedFloor != "" && (assignedFloor == def.SpecialtyFloor || def.ID == "star_admiral")
+		resonating := assignedFloor != "" && (assignedFloor == def.SpecialtyFloor || def.ID == "star_admiral" || synergySharedResonance[def.ID])
 		powerPct := def.SpecialtyBonus
 		if owned {
-			starMult := 1.0 + float64(stars-1)*0.25
-			resMult := 0.55
+			starMult := 1.0 + float64(stars-1)*0.15
+			resMult := 0.60
 			if resonating {
 				resMult = 1.0 + float64(globalCrewResonanceBonus)/100.0
 			}
@@ -1213,7 +1467,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			activeFloor = c1.AssignedFloor
 			floorSynergyPct[activeFloor] += syn.BonusPct
 			if syn.ID == "syn_tea_code" {
-				eventPointsBonus += 2
+				eventPointsBonus += 1
 			}
 		}
 		name1 := c1.Name
@@ -1256,18 +1510,18 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			vipsMet++
 		}
 		if v.AffinityLevel > 1 {
-			affinityBonusPct += (v.AffinityLevel - 1) * 2
+			affinityBonusPct += v.AffinityLevel - 1
 		}
 	}
 	codexSetBonuses := 0
 	if crewCollected == len(BunkerCrewCatalog) {
-		codexSetBonuses += 20
+		codexSetBonuses += 8
 	}
 	if chipsCollected == len(BunkerChipCatalog) {
-		codexSetBonuses += 20
+		codexSetBonuses += 8
 	}
 	if vipsMet == len(BunkerAISquadCatalog) {
-		codexSetBonuses += 25
+		codexSetBonuses += 10
 	}
 
 	alchemyRecipes := make([]BunkerAlchemyRecipeView, 0, len(BunkerAlchemyRecipeCatalog))
@@ -1284,11 +1538,11 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			Discovered:             disc,
 		})
 	}
-	alchemyCodexPct := alchemyDiscovered * 2
+	alchemyCodexPct := alchemyDiscovered
 	activeAlchemyBuffPct := 0
 	activeAlchemyBuffUntil := int64(0)
 	if bunker.AlchemyBuffUntil > nowMs {
-		activeAlchemyBuffPct = bunker.AlchemyBuffPct
+		activeAlchemyBuffPct = min(30, bunker.AlchemyBuffPct)
 		activeAlchemyBuffUntil = bunker.AlchemyBuffUntil
 	}
 
@@ -1319,58 +1573,112 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	advisorYieldPct := 0
 	switch advisorID {
 	case "gmei":
-		advisorYieldPct = 18
+		advisorYieldPct = 10
 	case "hajimi", "cmei", "doubao", "kmei":
-		advisorYieldPct = 15
+		advisorYieldPct = 8
 	case "luna-lab":
-		advisorYieldPct = 12
+		advisorYieldPct = 6
 	}
 	nightOwlActive := bunkerIsShanghaiNightOwl(now)
 	nightOwlPct := 0
 	if nightOwlActive {
-		nightOwlPct = 15
+		nightOwlPct = 10
 	}
 
-	achievementBonusPct := len(bunker.ClaimedAchievements) * 2
-	medalBonusPct := bunker.Streak.MonthlyMedals*5 + bunker.Season.CompletedSeasons*8
-	starCoreBonusPct := bunker.StarCores*10 + relicSingularityLv*18
-	permanentBonusPct := (crewCollected+chipsCollected+vipsMet)*3 +
+	alchemyMasterActive := alchemyDiscovered >= len(BunkerAlchemyRecipeCatalog)
+	alchemyMasterPct := 0
+	maxDailyAlchemy := BunkerMaxDailyAlchemy
+	if alchemyMasterActive {
+		alchemyMasterPct = 6
+		maxDailyAlchemy = BunkerMaxDailyAlchemy + 1
+	}
+
+	overdriveYieldPct := bunker.CoreOverdriveRank * 2
+	overdriveProsperity := bunker.CoreOverdriveRank * 80
+
+	achievementBonusPct := len(bunker.ClaimedAchievements)
+	medalBonusPct := bunker.Streak.MonthlyMedals*3 + bunker.Season.CompletedSeasons*5
+	starCoreBonusPct := bunkerStarCoreBonusPct(bunker.StarCores) + relicSingularityLv*4
+	permanentBonusPct := (crewCollected + chipsCollected + vipsMet) +
 		codexSetBonuses +
 		achievementBonusPct +
 		medalBonusPct +
 		starCoreBonusPct +
 		alchemyCodexPct +
-		affinityBonusPct
+		alchemyMasterPct +
+		affinityBonusPct +
+		overdriveYieldPct
 
 	activeVIPBuffPct := 0
 	activeVIPBuffUntil := int64(0)
 	if bunker.ActiveVIPBuffUntil > nowMs {
-		activeVIPBuffPct = bunker.ActiveVIPBuffPct
+		activeVIPBuffPct = min(30, bunker.ActiveVIPBuffPct)
 		activeVIPBuffUntil = bunker.ActiveVIPBuffUntil
 	}
 	feverActive := bunker.FeverUntil > nowMs
 	feverMult := 1.0
-	feverMultInt := 1
 	feverUntil := int64(0)
 	feverRemSec := int64(0)
 	if feverActive {
-		feverMult = 2.0
-		feverMultInt = 2
+		feverMult = bunker.FeverMultiplier
+		if feverMult < 1.15 {
+			feverMult = 1.15
+		}
+		if feverMult > 1.60 {
+			feverMult = 1.60
+		}
 		feverUntil = bunker.FeverUntil
 		feverRemSec = bunkerMax64(int64(0), int64(math.Ceil(float64(bunker.FeverUntil-nowMs)/1000.0)))
 	}
 
+	ocChipBonusRounded := math.Round(overclockChipBonus*100) / 100
+	ocTierIdx, ocBadge, ocBaseMult, ocTotalMult, ocNextTokens, ocNextBadge, ocProgPct := bunkerComputeOverclock(extra.PersonalWeeklyTokens, ocChipBonusRounded)
+	overclockView := BunkerOverclockView{
+		PersonalTokens:  bunkerMax64(int64(0), extra.PersonalWeeklyTokens),
+		TierIndex:       ocTierIdx,
+		BadgeTitle:      ocBadge,
+		Multiplier:      ocBaseMult,
+		ChipBonus:       ocChipBonusRounded,
+		TotalMultiplier: ocTotalMult,
+		NextTierTokens:  ocNextTokens,
+		NextBadgeTitle:  ocNextBadge,
+		ProgressPct:     ocProgPct,
+	}
+
+	activeModels := make([]BunkerActiveModel, 0, len(extra.ActiveModels))
+	modelHubBonusPct := 0
+	for i, am := range extra.ActiveModels {
+		if i >= 6 {
+			break
+		}
+		activeModels = append(activeModels, am)
+		if i < 5 {
+			modelHubBonusPct += 5
+			if am.ActiveNow {
+				modelHubBonusPct += 5
+			}
+		}
+	}
+
+	reqCapstoneFloorID, reqCapstoneCode, reqUnderground := bunkerEraCapstoneSpec(era)
 	unlockedCount := 0
 	unlockedUnderground := 0
 	totalLevel := 0
+	totalUndergroundLevel := 0
+	b10Level := 0
+	curCapstoneLevel := 0
 	baseHourlyYield := int64(0)
+	preOverclockHourlyYield := int64(0)
 	hourlyYield := int64(0)
 	deepestCode := "B1"
+	globalRawBonusPct := globalChipPct + techCompoundPct + permanentBonusPct + activeVIPBuffPct + activeAlchemyBuffPct + advisorYieldPct + wonderYieldPct + nightOwlPct
+	globalEffectiveBonusPct := bunkerSoftCapYieldBonusPct(globalRawBonusPct)
 
 	floors := make([]BunkerFloorView, 0, len(BunkerFloorCatalog))
 	for _, def := range BunkerFloorCatalog {
+		eraLocked := bunkerFloorMinEra(def) > era
 		cur := bunker.Floors[def.ID]
-		unlocked := cur != nil && cur.Unlocked
+		unlocked := !eraLocked && cur != nil && cur.Unlocked
 		maxLv := bunkerFloorMaxLevelForEra(def.MaxLevel, era)
 		lv := 0
 		if unlocked {
@@ -1407,9 +1715,16 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		effectiveYield := int64(0)
 		if unlocked {
 			unlockedCount++
-			if def.ID != "surface" {
+			if bunkerIsDiggableStratum(def) {
 				unlockedUnderground++
+				totalUndergroundLevel += lv
 				deepestCode = def.Code
+			}
+			if def.ID == "b10" {
+				b10Level = lv
+			}
+			if def.ID == reqCapstoneFloorID {
+				curCapstoneLevel = lv
 			}
 			totalLevel += lv
 			floorBase := int64(math.Round(float64(lv*def.YieldPerLevel) * milestoneMult))
@@ -1423,10 +1738,21 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 				}
 				localChipPct += int(math.Round(float64(cdef.FloorPct) * bunkerChipScaleForLevel(rec.Level) * chipEffectMult))
 			}
-			totalMult := 1.0 + float64(crewPct+localChipPct+globalChipPct+techCompoundPct+permanentBonusPct+activeVIPBuffPct+activeAlchemyBuffPct+advisorYieldPct+wonderYieldPct+nightOwlPct)/100.0
-			eff := int64(math.Round(float64(floorBase) * totalMult * feverMult))
-			if eff < floorBase {
-				eff = floorBase
+			liveModelPct := 0
+			if def.IsModelHub {
+				liveModelPct = modelHubBonusPct
+			}
+			floorRawPct := crewPct + localChipPct + liveModelPct + globalRawBonusPct
+			floorEffPct := bunkerSoftCapYieldBonusPct(floorRawPct)
+			totalMult := 1.0 + float64(floorEffPct)/100.0
+			preOC := int64(math.Round(float64(floorBase) * totalMult * feverMult))
+			if preOC < floorBase {
+				preOC = floorBase
+			}
+			preOverclockHourlyYield += preOC
+			eff := int64(math.Round(float64(preOC) * ocTotalMult))
+			if eff < preOC {
+				eff = preOC
 			}
 			effectiveYield = eff
 			hourlyYield += eff
@@ -1435,22 +1761,26 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		var nextUpCost *int64
 		if unlocked && lv < maxLv {
 			rawCost := bunkerFloorUpgradeCostForLevel(def, lv)
-			c := bunkerMax64(int64(10), int64(math.Round(float64(rawCost)*(1.0-drillingDiscount))))
+			c := bunkerMax64(int64(10), int64(math.Round(float64(rawCost)*eraCostMult*(1.0-drillingDiscount))))
 			nextUpCost = &c
 		}
 		discUnlock := int64(0)
 		if def.UnlockCost > 0 {
-			discUnlock = bunkerMax64(int64(10), int64(math.Round(float64(def.UnlockCost)*(1.0-drillingDiscount))))
+			discUnlock = bunkerMax64(int64(10), int64(math.Round(float64(def.UnlockCost)*eraCostMult*(1.0-drillingDiscount))))
 		}
 		tierName := "未开挖岩层"
-		if unlocked && len(def.TierNames) > 0 {
+		if eraLocked {
+			tierName = fmt.Sprintf("纪元 %d 飞升解锁", bunkerFloorMinEra(def))
+		} else if unlocked && len(def.TierNames) > 0 {
 			tierName = def.TierNames[min(len(def.TierNames)-1, lv-1)]
 		}
 		defCopy := def
 		defCopy.MaxLevel = maxLv
+		defCopy.MinEra = bunkerFloorMinEra(def)
 		floors = append(floors, BunkerFloorView{
 			BunkerFloorDef:       defCopy,
 			Unlocked:             unlocked,
+			EraLocked:            eraLocked,
 			Level:                lv,
 			MilestoneMult:        milestoneMult,
 			NextMilestone:        nextMs,
@@ -1473,19 +1803,81 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	for _, t := range techList {
 		techSum += t.Level
 	}
-	prosperity := unlockedCount*40 + totalLevel*35 + starSum*25 + chipsCollected*20 + vipsMet*30 + techSum*20
-	offlineCapHours := math.Min(72.0, math.Round((8.0+offlineHoursBonus+techOfflineHours)*10.0)/10.0)
+	prosperity := unlockedCount*40 + totalLevel*35 + starSum*25 + chipsCollected*20 + vipsMet*30 + techSum*20 + overdriveProsperity
+	offlineCapHours := math.Min(48.0, math.Round((8.0+offlineHoursBonus+techOfflineHours)*10.0)/10.0)
 	elapsedHours := math.Max(0, math.Min(offlineCapHours, float64(nowMs-bunker.LastCollectAt)/3600000.0))
 	pendingCollect := bunkerMax64(int64(0), int64(math.Floor(elapsedHours*float64(hourlyYield))))
 
-	reqProsperity := 1800 + (era-1)*900
-	reqUnderground := min(10, 8+(era-1)/2)
-	canAscend := prosperity >= reqProsperity || unlockedUnderground >= reqUnderground
+	// Strict 4-condition ascension gate scaled dynamically per Era (Era 1: B1..B10, Era 2: B1..B12, Era 3: B1..B13, Era 4: B1..B14, Era 5+: B1..B15).
+	reqCapstoneLevel := bunkerFloorMaxLevelForEra(10, era)
+	reqTotalUndergroundLevel := int(math.Round(float64(reqUnderground*reqCapstoneLevel) * 0.70))
+	reqProsperity := 2800 + (era-1)*1800
+	canAscend := unlockedUnderground >= reqUnderground &&
+		curCapstoneLevel >= reqCapstoneLevel &&
+		totalUndergroundLevel >= reqTotalUndergroundLevel &&
+		prosperity >= reqProsperity
 	ascendRewardCores := 0
 	if canAscend {
-		ascendRewardCores = max(3, prosperity/180+unlockedUnderground+era)
+		// Meaningful steady star core yield scaled to Era & depth without flooding relics.
+		depthBonus := max(0, (totalUndergroundLevel-reqTotalUndergroundLevel)/15)
+		ascendRewardCores = max(3, 2+era+depthBonus+bunker.CoreOverdriveRank/5)
 	}
 	eraTitle := BunkerEraTitles[min(len(BunkerEraTitles)-1, era-1)]
+	nextEraTitle := BunkerEraTitles[min(len(BunkerEraTitles)-1, era)]
+	nextEraNewFloors := bunkerNextEraUnlockLabels(era)
+
+	// B10 Endgame Core Overdrive view
+	overdriveUnlocked := unlockedUnderground >= 10 && b10Level >= 10
+	var overdriveNextCost *int64
+	if bunker.CoreOverdriveRank < BunkerCoreOverdriveMaxRank {
+		c := bunkerCoreOverdriveCost(bunker.CoreOverdriveRank)
+		overdriveNextCost = &c
+	}
+	overdriveBadge := "未启动"
+	if bunker.CoreOverdriveRank > 0 {
+		overdriveBadge = fmt.Sprintf("超频阶位 +%d", bunker.CoreOverdriveRank)
+	}
+	coreOverdriveView := BunkerCoreOverdriveView{
+		Rank:            bunker.CoreOverdriveRank,
+		MaxRank:         BunkerCoreOverdriveMaxRank,
+		Unlocked:        overdriveUnlocked,
+		UnlockHint:      "开挖全部 10 层并将 B10 升至 Lv.10 后激活终局调谐",
+		NextCost:        overdriveNextCost,
+		YieldBonusPct:   overdriveYieldPct,
+		ProsperityBonus: overdriveProsperity,
+		BadgeTitle:      overdriveBadge,
+	}
+
+	// Real Sub2API Token Supply Airdrop calculation
+	lifetimeTokens := bunkerMax64(int64(0), extra.PersonalLifetimeTokens)
+	remainingDailyCrates := max(0, BunkerAirdropMaxDailyCrates-extra.AirdropClaimsToday)
+	var pendingTokens int64
+	if !bunker.AirdropBaselineInit {
+		// Welcome crates for existing Sub2API users (capped at 2 crates on first claim, then tracks incremental delta)
+		pendingTokens = min(lifetimeTokens, BunkerAirdropTokensPerCrate*2)
+	} else if lifetimeTokens > bunker.LastAirdropTokens {
+		pendingTokens = lifetimeTokens - bunker.LastAirdropTokens
+	}
+	rawCrates := int(pendingTokens / BunkerAirdropTokensPerCrate)
+	claimableCrates := min(remainingDailyCrates, rawCrates)
+	remTokens := pendingTokens % BunkerAirdropTokensPerCrate
+	nextCratePct := 0
+	if claimableCrates > 0 {
+		nextCratePct = 100
+	} else if remainingDailyCrates > 0 {
+		nextCratePct = max(0, min(99, int(math.Round(float64(remTokens)/float64(BunkerAirdropTokensPerCrate)*100.0))))
+	}
+	tokenAirdropView := BunkerTokenAirdropView{
+		LifetimeTokens:  lifetimeTokens,
+		TokensPerCrate:  BunkerAirdropTokensPerCrate,
+		PendingTokens:   pendingTokens,
+		ClaimableCrates: claimableCrates,
+		ClaimedToday:    extra.AirdropClaimsToday,
+		MaxDailyCrates:  BunkerAirdropMaxDailyCrates,
+		PointsPerCrate:  BunkerAirdropPointsPerCrate,
+		NextCratePct:    nextCratePct,
+		Ready:           claimableCrates > 0,
+	}
 
 	seasonLevel := min(BunkerSeasonMaxLevel, bunker.Season.XP/BunkerSeasonXPPerLevel)
 	seasonCurXP := bunker.Season.XP % BunkerSeasonXPPerLevel
@@ -1545,16 +1937,16 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	if relicExpLv >= 4 {
 		maxExpSlots = 3
 	}
-	expDurMult := 1.0 - float64(relicExpLv)*0.025
+	expDurMult := 1.0 - float64(relicExpLv)*0.02
 	if advisorID == "xiaoman" {
-		expDurMult *= 0.8
+		expDurMult *= 0.85
 	}
-	if expDurMult < 0.4 {
-		expDurMult = 0.4
+	if expDurMult < 0.5 {
+		expDurMult = 0.5
 	}
-	expRewMult := 1.0 + float64(relicExpLv)*0.1
+	expRewMult := 1.0 + float64(relicExpLv)*0.05
 	if advisorID == "xiaoman" {
-		expRewMult += 0.2
+		expRewMult += 0.12
 	}
 
 	activeExps := make([]BunkerActiveExpeditionView, 0, len(bunker.Expeditions))
@@ -1608,53 +2000,83 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		stressNextCost = &c
 	}
 	alchemyNextCost := bunkerAlchemyCosts[len(bunkerAlchemyCosts)-1]
-	if extra.AlchemyToday < len(bunkerAlchemyCosts) {
+	if alchemyMasterActive && extra.AlchemyToday <= 1 {
+		alchemyNextCost = 0
+	} else if extra.AlchemyToday < len(bunkerAlchemyCosts) {
 		alchemyNextCost = bunkerAlchemyCosts[extra.AlchemyToday]
 	}
 
-	ssrPityCap := 30
+	triedCombosCopy := make(map[string]string, len(bunker.AlchemyCombos))
+	for k, v := range bunker.AlchemyCombos {
+		triedCombosCopy[k] = v
+	}
+
+	ssrPityCap := BunkerGachaSSRPityCap
 	if advisorID == "hajimi" {
-		ssrPityCap = 24
+		ssrPityCap = BunkerGachaHajimiSSRPityCap
 	}
 	socialMult := 1.0
 	if advisorID == "doubao" {
-		socialMult = 1.5
+		socialMult = 1.25
 	}
 	seasonXPMult := 1.0
 	if advisorID == "kmei" {
-		seasonXPMult = 1.2
+		seasonXPMult = 1.15
 	}
 	collectFlatBonus := int64(0)
 	if advisorID == "dafeiyu" {
-		collectFlatBonus = 15
+		collectFlatBonus = 8
 	}
 
 	view := BunkerMetricsView{
-		Floors:             floors,
-		UnlockedCount:      unlockedCount,
-		TotalFloors:        len(BunkerFloorCatalog),
-		TotalLevel:         totalLevel,
-		DeepestCode:        deepestCode,
-		Prosperity:         prosperity,
-		BaseHourlyYield:    baseHourlyYield,
-		HourlyYield:        hourlyYield,
-		OfflineCapHours:    offlineCapHours,
-		PendingCollect:     pendingCollect,
-		VIPInvites:         bunker.VIPInvites,
-		ActiveVIPBuffUntil: activeVIPBuffUntil,
-		ActiveVIPBuffPct:   activeVIPBuffPct,
-		OverclockChipBonus: math.Round(overclockChipBonus*100) / 100,
-		Crew:               crewList,
-		Chips:              chipList,
-		Tech:               techList,
-		VIPs:               vips,
+		Floors:                  floors,
+		UnlockedCount:           unlockedCount,
+		TotalFloors:             len(BunkerFloorCatalog),
+		TotalLevel:              totalLevel,
+		DeepestCode:             deepestCode,
+		Prosperity:              prosperity,
+		BaseHourlyYield:         baseHourlyYield,
+		PreOverclockHourlyYield: preOverclockHourlyYield,
+		HourlyYield:             hourlyYield,
+		RawBonusPct:             globalRawBonusPct,
+		EffectiveBonusPct:       globalEffectiveBonusPct,
+		OfflineCapHours:         offlineCapHours,
+		PendingCollect:          pendingCollect,
+		VIPInvites:              bunker.VIPInvites,
+		ActiveVIPBuffUntil:      activeVIPBuffUntil,
+		ActiveVIPBuffPct:        activeVIPBuffPct,
+		OverclockChipBonus:      ocChipBonusRounded,
+		Overclock:               overclockView,
+		TokenAirdrop:            tokenAirdropView,
+		CoreOverdrive:           coreOverdriveView,
+		ActiveModels:            activeModels,
+		ModelHubBonusPct:        modelHubBonusPct,
+		EconomyVersion:          bunker.EconomyVersion,
+		Rules: BunkerRulesView{
+			BossPokeHits:           BossPokeHitsThreshold,
+			PracticePassScore:      PracticePassScoreThreshold,
+			StressMaxScore:         BunkerStressGradeTable[0].MinScore,
+			VIPMaxBatchInvite:      BunkerVIPMaxBatchInvite,
+			SiteMilestoneB5Points:  BunkerSiteMilestoneB5Points,
+			SiteMilestoneB10Points: BunkerSiteMilestoneB10Points,
+			SiteMilestoneAscendPts: BunkerSiteMilestoneAscendPts,
+			SiteMilestoneAlchPts:   BunkerSiteMilestoneAlchemyPts,
+		},
+		Crew:                    crewList,
+		Chips:                   chipList,
+		Tech:                    techList,
+		VIPs:                    vips,
 		Gacha: BunkerGachaView{
-			Tickets:    bunker.Gacha.Tickets,
-			SingleCost: BunkerGachaSingleCost,
-			TenCost:    BunkerGachaTenCost,
-			TotalRolls: bunker.Gacha.TotalRolls,
-			PitySr:     bunker.Gacha.PitySr,
-			PitySsr:    bunker.Gacha.PitySsr,
+			Tickets:     bunker.Gacha.Tickets,
+			SingleCost:  BunkerGachaSingleCost,
+			TenCost:     BunkerGachaTenCost,
+			FiftyCost:   BunkerGachaFiftyCost,
+			HundredCost: BunkerGachaHundredCost,
+			TotalRolls:  bunker.Gacha.TotalRolls,
+			PitySr:      bunker.Gacha.PitySr,
+			PitySrCap:   BunkerGachaSRPityCap,
+			PitySsr:     bunker.Gacha.PitySsr,
+			PitySsrCap:  ssrPityCap,
 		},
 		Codex: BunkerCodexView{
 			CrewCollected:       crewCollected,
@@ -1671,17 +2093,29 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		ClaimedMilestones: claimedMs,
 		Leaderboard:       []BunkerLeaderboardRow{},
 		Prestige: BunkerPrestigeView{
-			Era:                  era,
-			EraTitle:             eraTitle,
-			StarCores:            bunker.StarCores,
-			TotalStarCoresEarned: bunker.TotalStarCoresEarned,
-			StarCoreBonusPct:     starCoreBonusPct,
-			CanAscend:            canAscend,
-			ReqProsperity:        reqProsperity,
-			ReqUnderground:       reqUnderground,
-			AscendRewardCores:    ascendRewardCores,
-			CritChancePct:        critChancePct,
-			Relics:               relicList,
+			Era:                      era,
+			EraTitle:                 eraTitle,
+			NextEraTitle:             nextEraTitle,
+			NextEraNewFloors:         nextEraNewFloors,
+			StarCores:                bunker.StarCores,
+			TotalStarCoresEarned:     bunker.TotalStarCoresEarned,
+			StarCoreBonusPct:         starCoreBonusPct,
+			CanAscend:                canAscend,
+			ReqProsperity:            reqProsperity,
+			ReqUnderground:           reqUnderground,
+			UnlockedUnderground:      unlockedUnderground,
+			ReqCapstoneFloorID:       reqCapstoneFloorID,
+			ReqCapstoneCode:          reqCapstoneCode,
+			ReqCapstoneLevel:         reqCapstoneLevel,
+			CurCapstoneLevel:         curCapstoneLevel,
+			ReqB10Level:              reqCapstoneLevel,
+			CurB10Level:              curCapstoneLevel,
+			ReqTotalUndergroundLevel: reqTotalUndergroundLevel,
+			CurTotalUndergroundLevel: totalUndergroundLevel,
+			EraCostMult:              math.Round(eraCostMult*100) / 100,
+			AscendRewardCores:        ascendRewardCores,
+			CritChancePct:            critChancePct,
+			Relics:                   relicList,
 		},
 		Streak: BunkerStreakView{
 			Current:          bunker.Streak.Current,
@@ -1722,7 +2156,9 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			Active:              feverActive,
 			Until:               feverUntil,
 			RemainingSec:        feverRemSec,
-			Multiplier:          feverMultInt,
+			Multiplier:          math.Round(feverMult*100) / 100,
+			DrillPending:        bunker.FeverDrillPending && bunker.FeverDrillExpiresAt > nowMs,
+			DrillExpiresAt:      bunker.FeverDrillExpiresAt,
 			StressTestsToday:    extra.StressTestsToday,
 			MaxDailyStressTests: BunkerMaxDailyStressTests,
 			FreeAvailable:       extra.StressTestsToday == 0,
@@ -1731,16 +2167,18 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		ChipSets:  chipSets,
 		Synergies: synergies,
 		Alchemy: BunkerAlchemyView{
-			BrewsToday:      extra.AlchemyToday,
-			MaxDailyBrews:   BunkerMaxDailyAlchemy,
-			FreeAvailable:   extra.AlchemyToday == 0,
-			NextCost:        alchemyNextCost,
-			ActiveBuffUntil: activeAlchemyBuffUntil,
-			ActiveBuffPct:   activeAlchemyBuffPct,
-			DiscoveredCount: alchemyDiscovered,
-			TotalRecipes:    len(BunkerAlchemyRecipeCatalog),
-			CodexBonusPct:   alchemyCodexPct,
-			Recipes:         alchemyRecipes,
+			BrewsToday:        extra.AlchemyToday,
+			MaxDailyBrews:     maxDailyAlchemy,
+			FreeAvailable:     alchemyNextCost == 0 && extra.AlchemyToday < maxDailyAlchemy,
+			NextCost:          alchemyNextCost,
+			ActiveBuffUntil:   activeAlchemyBuffUntil,
+			ActiveBuffPct:     activeAlchemyBuffPct,
+			DiscoveredCount:   alchemyDiscovered,
+			TotalRecipes:      len(BunkerAlchemyRecipeCatalog),
+			CodexBonusPct:     alchemyCodexPct + alchemyMasterPct,
+			MasterBonusActive: alchemyMasterActive,
+			TriedCombos:       triedCombosCopy,
+			Recipes:           alchemyRecipes,
 		},
 		Wonder: BunkerWonderView{
 			WeekKey:             weekKey,
@@ -1763,7 +2201,9 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 
 	bonuses := bunkerComputedBonuses{
 		EventPointsBonus:   eventPointsBonus,
-		OverclockChipBonus: math.Round(overclockChipBonus*100) / 100,
+		OverclockChipBonus: ocChipBonusRounded,
+		OverclockTotalMult: ocTotalMult,
+		EraCostMult:        eraCostMult,
 		VIPBonusPct:        vipBonusPct,
 		TechGachaLuck:      techGachaLuck,
 		DrillingDiscount:   drillingDiscount,
@@ -1777,6 +2217,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		SocialMult:         socialMult,
 		SeasonXPMult:       seasonXPMult,
 		CollectFlatBonus:   collectFlatBonus,
+		MaxDailyAlchemy:    maxDailyAlchemy,
 	}
 	return view, bonuses
 }
@@ -1885,7 +2326,7 @@ func loadBunkerProfileTx(ctx context.Context, db *dbent.Client, actorKey string,
 	} else {
 		uid = parseBunkerUserIDFromKey(actorKey)
 	}
-	return &BunkerUserRecord{
+	rec := &BunkerUserRecord{
 		ActorKey:    actorKey,
 		UserID:      uid,
 		DisplayName: displayName,
@@ -1894,7 +2335,9 @@ func loadBunkerProfileTx(ctx context.Context, db *dbent.Client, actorKey string,
 		WeekKey:     weekKey,
 		WeekBest:    max(0, weekBest),
 		Blob:        blob,
-	}, true, nil
+	}
+	rec.Squished = squishLegacyBunkerRecord(rec)
+	return rec, true, nil
 }
 
 func ensureBunkerProfileTx(ctx context.Context, db *dbent.Client, actor BunkerActor, now time.Time) (*BunkerUserRecord, error) {
@@ -2058,7 +2501,8 @@ func findStoredNeighborKeyTx(ctx context.Context, db *dbent.Client, rawTarget st
 
 func readBunkerLeaderboardTx(ctx context.Context, db *dbent.Client, currentKey string) ([]BunkerLeaderboardRow, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT actor_key, display_name, deepest_code, total_level, prosperity, era
+		SELECT actor_key, display_name, deepest_code, total_level, prosperity, era,
+		       COALESCE((state_json->'bunker'->>'coreOverdriveRank')::int, 0) AS overdrive_rank
 		FROM game_bunker_profiles
 		ORDER BY era DESC, prosperity DESC, total_level DESC, actor_key ASC
 		LIMIT 10
@@ -2071,19 +2515,20 @@ func readBunkerLeaderboardTx(ctx context.Context, db *dbent.Client, currentKey s
 	rank := 1
 	for rows.Next() {
 		var key, name, deepest string
-		var totalLv, prosp, era int
-		if err := rows.Scan(&key, &name, &deepest, &totalLv, &prosp, &era); err != nil {
+		var totalLv, prosp, era, odRank int
+		if err := rows.Scan(&key, &name, &deepest, &totalLv, &prosp, &era, &odRank); err != nil {
 			return nil, err
 		}
 		out = append(out, BunkerLeaderboardRow{
-			Rank:        rank,
-			UserID:      formatBunkerLeaderboardUserID(key),
-			Name:        sanitizeBunkerDisplayName(name, key, parseBunkerUserIDFromKey(key)),
-			DeepestCode: deepest,
-			TotalLevel:  totalLv,
-			Prosperity:  prosp,
-			Era:         era,
-			Self:        key == currentKey,
+			Rank:              rank,
+			UserID:            formatBunkerLeaderboardUserID(key),
+			Name:              sanitizeBunkerDisplayName(name, key, parseBunkerUserIDFromKey(key)),
+			DeepestCode:       deepest,
+			TotalLevel:        totalLv,
+			Prosperity:        prosp,
+			Era:               era,
+			CoreOverdriveRank: odRank,
+			Self:              key == currentKey,
 		})
 		rank++
 	}
@@ -2122,7 +2567,7 @@ func readBunkerPracticeLeaderboardTx(ctx context.Context, db *dbent.Client, week
 	return out, rows.Err()
 }
 
-func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRecord, now time.Time, stationTokens int64) (*BunkerView, error) {
+func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRecord, now time.Time, tokens BunkerTokenContext) (*BunkerView, error) {
 	day := bunkerShanghaiDayKey(now)
 	weekKey := bunkerShanghaiWeekKey(now)
 	daily := ensureBunkerDaily(rec.Blob, day)
@@ -2136,13 +2581,17 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 		return nil, err
 	}
 	extra := bunkerExtraCtx{
-		StressTestsToday:    daily.StressTestCount,
-		AlchemyToday:        daily.AlchemyCount,
-		VIPGiftsToday:       daily.VIPGiftCount,
-		WonderContribsToday: daily.WonderContribCount,
-		HelpedTargetsToday:  daily.NeighborHelps,
-		WonderProgress:      ww.TotalContributed + bunkerComputeWonderTokenBoost(stationTokens),
-		MyWonderContributed: ww.Contributors[rec.ActorKey],
+		StressTestsToday:       daily.StressTestCount,
+		AlchemyToday:           daily.AlchemyCount,
+		VIPGiftsToday:          daily.VIPGiftCount,
+		WonderContribsToday:    daily.WonderContribCount,
+		AirdropClaimsToday:     daily.AirdropClaimsToday,
+		HelpedTargetsToday:     daily.NeighborHelps,
+		WonderProgress:         ww.TotalContributed + bunkerComputeWonderTokenBoost(tokens.StationWeeklyTokens),
+		MyWonderContributed:    ww.Contributors[rec.ActorKey],
+		PersonalWeeklyTokens:   tokens.PersonalWeeklyTokens,
+		PersonalLifetimeTokens: tokens.PersonalLifetimeTokens,
+		ActiveModels:           tokens.ActiveModels,
 	}
 	metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, weekKey, extra)
 	lb, err := readBunkerLeaderboardTx(ctx, db, rec.ActorKey)
@@ -2159,14 +2608,15 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 	}
 	if !selfInLB && len(lb) < 10 {
 		lb = append(lb, BunkerLeaderboardRow{
-			Rank:        len(lb) + 1,
-			UserID:      formatBunkerLeaderboardUserID(rec.ActorKey),
-			Name:        rec.DisplayName,
-			DeepestCode: metrics.DeepestCode,
-			TotalLevel:  metrics.TotalLevel,
-			Prosperity:  metrics.Prosperity,
-			Era:         metrics.Prestige.Era,
-			Self:        true,
+			Rank:              len(lb) + 1,
+			UserID:            formatBunkerLeaderboardUserID(rec.ActorKey),
+			Name:              rec.DisplayName,
+			DeepestCode:       metrics.DeepestCode,
+			TotalLevel:        metrics.TotalLevel,
+			Prosperity:        metrics.Prosperity,
+			Era:               metrics.Prestige.Era,
+			CoreOverdriveRank: metrics.CoreOverdrive.Rank,
+			Self:              true,
 		})
 		sort.SliceStable(lb, func(i, j int) bool {
 			if lb[i].Era != lb[j].Era {
@@ -2189,10 +2639,11 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 	}
 
 	quests := []DailyQuestItem{
-		{Key: "checkin", Label: "每日开堡签到", Description: "连签逐日递增奖励 + 1 扭蛋币 + 120 赛季经验", RewardPoints: 15, Done: daily.Checkin},
+		{Key: "checkin", Label: "每日开堡签到", Description: "连签逐日递增 + 1 扭蛋币 + 120 经验，同步触发站内签到积分", RewardPoints: 15, Done: daily.Checkin},
 		{Key: "bunker_upgrade", Label: "建设升级一层", Description: "升级任意楼层或向下开挖（+10 积分 + 45 经验）", RewardPoints: 10, Done: daily.UpgradesToday > 0},
-		{Key: "boss_poke", Label: "汇报牛老板", Description: fmt.Sprintf("点击 B1 牛老板互动满 %d 次（+5 积分 + 35 经验）", BossPokeHitsThreshold), RewardPoints: 5, Done: daily.BossPoke},
-		{Key: "kudos_give", Label: "请同站喝咖啡", Description: "给榜上大佬送一杯冰红茶（+5 积分 + 35 经验）", RewardPoints: 5, Done: daily.KudosGive},
+		{Key: "practice_clear", Label: "极限压测抢修", Description: fmt.Sprintf("参与 30 秒压测救火达 %d 分（+15 地堡积分 + %d 站内积分）", PracticePassScoreThreshold, PracticeQuestRewardPoints), RewardPoints: 15, Done: daily.PracticeClear},
+		{Key: "boss_poke", Label: "汇报牛老板", Description: fmt.Sprintf("点击 B1 牛老板互动满 %d 次（+5 地堡积分 + %d 站内积分）", BossPokeHitsThreshold, BossPokeQuestRewardPoints), RewardPoints: 5, Done: daily.BossPoke},
+		{Key: "kudos_give", Label: "请同站喝咖啡", Description: fmt.Sprintf("给榜上大佬送一杯冰红茶（+5 地堡积分 + %d 站内积分）", KudosQuestRewardPoints), RewardPoints: 5, Done: daily.KudosGive},
 	}
 	completed := 0
 	for _, q := range quests {

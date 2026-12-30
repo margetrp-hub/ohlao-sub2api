@@ -72,7 +72,7 @@ export default {
         },
         reactRoutes: {
           title: 'Dual-Plane Frontend Hot Switch (React 19 / Vue 3)',
-          description: 'Hot-switch C-side routes to React 19 (CraftUI v1.45.1) without container restarts. Admin routes (/admin, /subsite-admin, /setup) remain permanently locked on Vue 3.',
+          description: 'Hot-switch C-side routes to React 19 (CraftUI v1.45.4) without container restarts. Admin routes (/admin, /subsite-admin, /setup) remain permanently locked on Vue 3.',
           statusVueOnly: '100% Vue 3',
           statusPartial: '{count} React 19 route(s) active',
           rollbackAllBtn: 'Rollback All to Vue',
@@ -85,6 +85,7 @@ export default {
           previewLink: 'Preview',
           routeCatalog: 'Catalog alias (/catalog)',
           routeLegal: 'Legal documents (/legal/*)',
+          routeHome: 'Home portal',
           customTitle: 'Advanced Custom C-side Route Prefixes',
           customPlaceholder: 'e.g. /available-channels',
           customAddBtn: 'Add Prefix',
@@ -93,8 +94,8 @@ export default {
           errInvalidFormat: 'Path cannot contain host, whitespace, wildcards, or query strings',
           errReservedRoute: 'Reserved for Vue Admin or backend endpoints and cannot be switched to React',
           errDuplicate: 'Route prefix is already enabled',
-          plannedTitle: 'Phase A Upcoming Batches (Planned)',
-          plannedBatches: 'Batch 2 (Monitor/Orders) · Batch 3 (User Workspace) · Batch 4 (Auth/OAuth) · Batch 5 (Payment) · Batch 6 (Home)',
+          plannedTitle: 'Phase A Migration Coverage (All Ready)',
+          plannedBatches: 'Batch 1 (Public) · Batch 2 (Monitor/Orders) · Batch 3 (User Workspace) · Batch 4 (Auth/OAuth) · Batch 5 (Payment) · Batch 6 (Home) are all ready for hot switching',
         },
         studioGame: {
           title: 'AI Creative Studio & Haolema Arena',

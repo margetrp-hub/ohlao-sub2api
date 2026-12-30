@@ -18,8 +18,8 @@ export interface DocsCatalog {
   byId: Map<string, DocPage>
 }
 
-export function getDocsCatalog(apiBase: string, isSubsite: boolean): DocsCatalog {
-  const pages = buildDocs(apiBase, { isSubsite })
+export function getDocsCatalog(apiBase: string, isSubsite: boolean, brandName?: string): DocsCatalog {
+  const pages = buildDocs(apiBase, { isSubsite, brandName })
   return { pages, byId: new Map(pages.map((p) => [p.id, p])) }
 }
 

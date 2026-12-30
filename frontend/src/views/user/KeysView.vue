@@ -533,7 +533,7 @@
 
           <template #cell-actions="{ row }">
             <div class="key-actions flex items-center gap-1.5" data-actions-layout="responsive">
-              <!-- Primary Action: One-Click Assistant Connect (main site) -->
+              <!-- Primary Action: One-Click Assistant Connect (main site) or Guided Connect (subsite) -->
               <button
                 v-if="!publicSettings?.is_subsite"
                 type="button"
@@ -545,16 +545,16 @@
                 <Icon name="bolt" size="xs" />
                 <span>{{ isZh ? '一键接入' : t('keys.connectToAssistant') }}</span>
               </button>
-              <!-- CLI / Client Manual Config -->
               <button
+                v-else
                 type="button"
-                @click="openUseKeyModal(row)"
+                @click="openConnectGuide(row)"
                 class="key-primary-action-btn inline-flex items-center gap-1 rounded-lg border border-ui-border bg-ui-surface px-2.5 py-1 text-xs font-medium text-ui-text-default transition-colors hover:border-primary-400 hover:bg-primary-50 hover:text-primary-700 dark:hover:border-primary-500 dark:hover:bg-primary-900/20 dark:hover:text-primary-300"
-                data-action="use"
-                :title="t('keys.useKey')"
+                data-action="connect-guide"
+                :title="t('connection.title')"
               >
-                <Icon name="terminal" size="xs" />
-                <span>{{ isZh ? 'CLI 配置' : t('keys.useKey') }}</span>
+                <Icon name="bolt" size="xs" />
+                <span>{{ isZh ? '接入向导' : t('connection.title') }}</span>
               </button>
               <!-- Inline Edit Button -->
               <button
@@ -567,25 +567,7 @@
                 <Icon name="edit" size="xs" />
                 <span>{{ t('common.edit') }}</span>
               </button>
-              <!-- Inline Toggle Status Button -->
-              <button
-                type="button"
-                @click="toggleKeyStatus(row)"
-                :class="[
-                  'key-inline-action-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors',
-                  row.status === 'active'
-                    ? 'border-ui-border bg-ui-surface text-amber-700 hover:border-amber-300 hover:bg-amber-50 dark:text-amber-300 dark:hover:border-amber-500/60 dark:hover:bg-amber-900/20'
-                    : 'border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100/70 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-900/30'
-                ]"
-                :data-action="row.status === 'active' ? 'disable' : 'enable'"
-                :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-              >
-                <Icon v-if="row.status === 'active'" name="ban" size="xs" />
-                <Icon v-else name="checkCircle" size="xs" />
-                <span>{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
-              </button>
-              <!-- Secondary Actions Menu (non-duplicated low-frequency operations) -->
+              <!-- Overflow Menu (guided connect, toggle status, usage, importers, delete) -->
               <div class="relative key-more-menu-root">
                 <button
                   type="button"
@@ -610,6 +592,33 @@
                   menu-class="key-row-dropdown w-44 overflow-y-auto rounded-xl border border-gray-200/95 bg-ui-surface p-1.5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/5 dark:border-dark-600 dark:shadow-[0_16px_36px_-4px_rgba(0,0,0,0.55)] dark:ring-white/10"
                   @close="closeRowActionMenu"
                 >
+                  <button
+                    v-if="!publicSettings?.is_subsite"
+                    type="button"
+                    role="menuitem"
+                    data-action="connect-guide"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ui-text-default transition-colors hover:bg-ui-soft"
+                    @click="closeRowActionMenu(); openConnectGuide(row)"
+                  >
+                    <Icon name="terminal" size="xs" />
+                    <span>{{ isZh ? '接入向导' : t('connection.title') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    :data-action="row.status === 'active' ? 'disable' : 'enable'"
+                    :class="[
+                      'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                      row.status === 'active'
+                        ? 'text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-900/20'
+                        : 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20'
+                    ]"
+                    @click="closeRowActionMenu(); toggleKeyStatus(row)"
+                  >
+                    <Icon v-if="row.status === 'active'" name="ban" size="xs" />
+                    <Icon v-else name="checkCircle" size="xs" />
+                    <span>{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -1403,7 +1412,7 @@
       :claude-code-only="selectedKey?.group?.claude_code_only || false"
       :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
       :can-bind-group="Boolean(selectedKey)"
-      :show-launchers="false"
+      :show-launchers="true"
       :is-subsite="Boolean(publicSettings?.is_subsite)"
       :hide-ccs-import="Boolean(publicSettings?.hide_ccs_import_button)"
       @close="closeUseKeyModal"
@@ -2211,6 +2220,13 @@ const loadPublicSettings = async () => {
   } catch (error) {
     console.error('Failed to load public settings:', error)
   }
+}
+
+const openConnectGuide = (key: ApiKey) => {
+  const query: Record<string, string> = {}
+  if (key.group_id) query.group = String(key.group_id)
+  if (key.id) query.key = String(key.id)
+  void router.push({ path: '/keys/connect', query })
 }
 
 const openUseKeyModal = (key: ApiKey) => {

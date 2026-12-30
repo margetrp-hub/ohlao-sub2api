@@ -1,0 +1,504 @@
+/*
+ * React-specific shell helpers supplementing verbatim pearl-core/pearl-shell.css:
+ * header command capsule, account balance popover, mobile bottom dock/drawer,
+ * PublicCopy, PearlHint, ModelIcon/PlatformIcon, and Markdown fallback.
+ */
+.pearl-nav-group-trigger[aria-expanded='true'] .pearl-nav-group-chevron {
+  transform: rotate(180deg);
+}
+.pearl-nav-children {
+  margin-left: 16px;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+.pearl-nav-collapsed .pearl-nav-children {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.pearl-header-appearance-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pearl-mode-cycle-btn {
+  display: none;
+}
+.pearl-mode-segment {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px;
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.45));
+}
+@container pearl-content (max-width: 640px) {
+  .pearl-mode-segment { display: none; }
+  .pearl-mode-cycle-btn { display: inline-flex; }
+}
+.pearl-mode-segment .pearl-mode-segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: max(3px, calc(var(--radius-control, 8px) - 4px));
+  background: transparent;
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.pearl-mode-segment-btn:hover { color: var(--text); }
+.pearl-mode-segment .pearl-mode-segment-btn.is-active {
+  background: var(--text);
+  color: var(--surface);
+}
+html:is(.dark, [data-theme='dark']) .pearl-mode-segment {
+  background: color-mix(in srgb, var(--surface) 88%, var(--canvas));
+  box-shadow: none;
+}
+html:is(.dark, [data-theme='dark']) .pearl-mode-segment .pearl-mode-segment-btn {
+  color: color-mix(in srgb, var(--text) 64%, transparent);
+}
+html:is(.dark, [data-theme='dark']) .pearl-mode-segment .pearl-mode-segment-btn:hover {
+  color: var(--text);
+}
+html:is(.dark, [data-theme='dark']) .pearl-mode-segment .pearl-mode-segment-btn.is-active {
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface-soft));
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+
+/* Harmonized sidebar brand monogram across dark mode & subsites */
+.pearl-brand-emblem {
+  background: var(--accent) !important;
+  color: var(--on-accent, #ffffff) !important;
+}
+
+/* Responsive page command bar: desktop keeps actions in sticky header, mobile docks cleanly into main */
+@media (min-width: 769px) {
+  .pearl-page-command-bar {
+    display: none;
+  }
+}
+@media (max-width: 768px) {
+  .pearl-header-page-actions {
+    display: none !important;
+  }
+  .pearl-page-command-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .pearl-page-command-bar .b3-row,
+  .pearl-page-command-bar .usage-command-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .pearl-page-command-bar .usage-records-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control, 8px);
+    background: var(--surface-soft);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+.pearl-header-cmd-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-btn-border, var(--border));
+  border-radius: var(--radius-control, 8px);
+  background: var(--ui-btn-bg, var(--surface));
+  box-shadow: var(--ui-btn-shadow, none);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* On desktop, the left sidebar already owns the Quick Jump trigger — avoid duplicate topbar search */
+@media (min-width: 1024px) {
+  .pearl-shell:not(.pearl-shell-fullscreen) .pearl-header-cmd-capsule {
+    display: none;
+  }
+}
+.pearl-header-cmd-capsule:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
+}
+.pearl-header-cmd-capsule kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.pearl-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pearl-account-trigger:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.pearl-account-popover-body {
+  width: min(280px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pearl-account-wallet-detail {
+  padding: 6px 0;
+}
+.pearl-account-wallet-detail > span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.pearl-account-wallet-detail > strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.25;
+  color: var(--text);
+}
+.pearl-account-wallet-detail dl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pearl-account-wallet-detail dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pearl-account-wallet-detail dd {
+  margin: 0;
+  color: var(--text);
+}
+.pearl-account-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.pearl-account-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  text-decoration: none;
+}
+.pearl-account-action-primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.pearl-mobile-dock {
+  display: none;
+}
+.pearl-mobile-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 23, 42, 0.45);
+}
+.pearl-mobile-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 121;
+  width: min(300px, calc(100vw - 32px));
+  padding: 18px 14px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+.pearl-mobile-drawer-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* PublicCopy button (shared with PublicDocs) */
+.public-copy {
+  position: relative;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 6px;
+  flex: none;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  color: var(--sh-muted, var(--site-muted, var(--muted)));
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.public-copy:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: var(--sh-accent, var(--site-red, var(--accent)));
+}
+.public-copy[data-state='done'] {
+  color: var(--site-red, var(--accent));
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.public-copy .copy-label {
+  display: grid;
+  place-items: center;
+  min-width: 3em;
+}
+.public-copy .copy-label::after {
+  content: attr(data-reserve);
+  height: 0;
+  visibility: hidden;
+  overflow: hidden;
+}
+
+/* PearlHint popover */
+.pearl-hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.pearl-hint-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.pearl-hint-trigger:hover,
+.pearl-hint-trigger[aria-expanded='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pearl-hint-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.25);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+  white-space: normal;
+}
+.pearl-hint-pop[data-align='left'] { left: 0; transform: none; }
+.pearl-hint-pop[data-align='right'] { left: auto; right: 0; transform: none; }
+.pearl-hint-title { display: block; margin-bottom: 3px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.pearl-hint-text { display: block; color: var(--muted); }
+
+/* Model & Platform icons */
+.model-icon { flex-shrink: 0; }
+.model-icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent, #ffffff);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.platform-icon-xs { width: 12px; height: 12px; flex-shrink: 0; }
+.platform-icon-sm { width: 14px; height: 14px; flex-shrink: 0; }
+.platform-icon-md { width: 16px; height: 16px; flex-shrink: 0; }
+.platform-icon-lg { width: 20px; height: 20px; flex-shrink: 0; }
+.platform-icon-xl { width: 92px; height: 92px; flex-shrink: 0; }
+
+@media (max-width: 900px) {
+  .pearl-header-cmd-label,
+  .pearl-header-cmd-capsule kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .pearl-mobile-dock {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: var(--ui-z-header, 60);
+    display: flex;
+    justify-content: center;
+    padding: 22px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    pointer-events: none;
+    overflow: visible;
+  }
+  .pearl-mobile-dock > .ui-bottom-nav {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 440px);
+    margin-top: 0;
+    pointer-events: auto;
+  }
+  .pearl-shell > .pearl-content > .pearl-main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.react-stack { display: flex; flex-direction: column; gap: 20px; }
+.react-markdown { line-height: 1.75; overflow-wrap: anywhere; color: inherit; }
+.react-markdown p { margin: 0 0 12px; }
+.react-markdown p:last-child { margin-bottom: 0; }
+.react-markdown ul { margin: 0 0 12px; padding-left: 22px; list-style: disc; }
+.react-markdown ol { margin: 0 0 12px; padding-left: 22px; list-style: decimal; }
+
+/* Sidebar Account Popover (1:1 Vue PearlNavigation profile menu) */
+.pearl-sidebar-account-popover,
+.pearl-profile-menu {
+  width: 248px;
+  max-width: calc(100vw - 24px);
+  padding: 8px !important;
+}
+.pearl-profile-menu-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+.pearl-profile-identity {
+  padding: 6px 10px 9px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--pearl-divider, var(--border));
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pearl-profile-menu .pearl-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-control-inner, 8px);
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 480;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.pearl-profile-menu .pearl-menu-item > svg {
+  color: var(--muted);
+  flex: none;
+}
+.pearl-profile-menu .pearl-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pearl-profile-menu .pearl-menu-item:hover > svg {
+  color: currentColor;
+}
+.pearl-profile-locale {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 4px 10px;
+  color: var(--text);
+}
+.pearl-profile-locale > svg {
+  color: var(--muted);
+  flex: none;
+}
+.pearl-profile-locale-label {
+  font-size: 12.5px;
+  color: var(--text);
+  margin-right: auto;
+  white-space: nowrap;
+}
+.pearl-profile-separator {
+  height: 1px;
+  margin: 5px 2px;
+  background: var(--pearl-divider, var(--border));
+}
+.pearl-profile-menu .pearl-profile-logout:hover {
+  background: color-mix(in srgb, var(--danger, #dc2626) 11%, transparent);
+  color: var(--danger, #dc2626);
+}

@@ -772,20 +772,22 @@ describe('user KeysView column settings', () => {
     limitedWrapper.unmount()
   })
 
-  it('exposes one-click connect, CLI config, edit, and disable inline while keeping secondary actions in dropdown', async () => {
+  it('keeps one-click connect and edit inline while moving connect guide, disable, usage, and delete into dropdown', async () => {
     const wrapper = await mountView()
     const actions = wrapper.get('[data-test="key-actions"]')
 
     expect(actions.find('button[data-action="ohlao-connect"]').exists()).toBe(true)
-    expect(actions.find('button[data-action="use"]').exists()).toBe(true)
     expect(actions.find('button[data-action="edit"]').exists()).toBe(true)
-    expect(actions.find('button[data-action="disable"]').exists()).toBe(true)
     expect(actions.find('button[data-action="more"]').exists()).toBe(true)
+    expect(actions.find('button[data-action="use"]').exists()).toBe(false)
+    expect(actions.find('button[data-action="disable"]').exists()).toBe(false)
     expect(actions.find('button[data-action="delete"]').exists()).toBe(false)
 
     await actions.get('button[data-action="more"]').trigger('click')
     const menuItems = actions.findAll('[role="menuitem"]')
     expect(menuItems.map((button) => button.attributes('data-action'))).toEqual([
+      'connect-guide',
+      'disable',
       'usage',
       'magpie-import',
       'import',

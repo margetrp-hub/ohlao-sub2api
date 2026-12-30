@@ -46,16 +46,36 @@ type gameUsageReader interface {
 	GetGlobalStats(context.Context, time.Time, time.Time) (*usagestats.UsageStats, error)
 }
 
+type personalTokenCacheEntry struct {
+	weekly    int64
+	lifetime  int64
+	fetchedAt time.Time
+}
+
+type personalModelsCacheEntry struct {
+	models    []BunkerActiveModel
+	fetchedAt time.Time
+}
+
 type GameService struct {
-	usage *UsageService
-	repo  gameUsageReader
-	mu    sync.Mutex
-	cache map[string]GameSnapshot
-	now   func() time.Time
+	usage               *UsageService
+	repo                gameUsageReader
+	mu                  sync.Mutex
+	cache               map[string]GameSnapshot
+	personalCache       map[int64]personalTokenCacheEntry
+	personalModelsCache map[int64]personalModelsCacheEntry
+	now                 func() time.Time
 }
 
 func NewGameService(usage *UsageService) *GameService {
-	return &GameService{usage: usage, repo: usage.usageRepo, cache: make(map[string]GameSnapshot), now: time.Now}
+	return &GameService{
+		usage:               usage,
+		repo:                usage.usageRepo,
+		cache:               make(map[string]GameSnapshot),
+		personalCache:       make(map[int64]personalTokenCacheEntry),
+		personalModelsCache: make(map[int64]personalModelsCacheEntry),
+		now:                 time.Now,
+	}
 }
 
 func gameRange(period string, now time.Time) (time.Time, string) {
@@ -315,6 +335,148 @@ func (s *GameService) WeeklyTotalTokens(ctx context.Context, subsiteID *int64) i
 		return 0
 	}
 	return board.TotalTokens
+}
+
+// PersonalTokenUsage returns authoritative (weekly7dTokens, lifetimeTokens) for an authenticated user.
+// Cached briefly per user so frequent bunker actions never hammer usage_logs.
+func (s *GameService) PersonalTokenUsage(ctx context.Context, userID int64) (weekly int64, lifetime int64) {
+	if s == nil || userID <= 0 || s.usage == nil {
+		return 0, 0
+	}
+	now := s.now()
+	s.mu.Lock()
+	if s.personalCache == nil {
+		s.personalCache = make(map[int64]personalTokenCacheEntry)
+	}
+	if entry, ok := s.personalCache[userID]; ok && now.Sub(entry.fetchedAt) < 20*time.Second {
+		s.mu.Unlock()
+		return entry.weekly, entry.lifetime
+	}
+	s.mu.Unlock()
+
+	start, _ := gameRange("week", now)
+	if s.usage.usageRepo != nil {
+		if stats, err := s.usage.GetStatsByUser(ctx, userID, start, now); err == nil && stats != nil {
+			weekly = bunkerMax64(int64(0), stats.TotalTokens)
+		}
+	}
+	lifetime = weekly
+	if s.usage.entClient != nil {
+		var total int64
+		if err := pointsOne(ctx, s.usage.entClient, `
+			SELECT COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens), 0)
+			FROM usage_logs
+			WHERE user_id = $1
+		`, []any{userID}, &total); err == nil && total > lifetime {
+			lifetime = total
+		}
+	}
+
+	s.mu.Lock()
+	if len(s.personalCache) > 2048 {
+		s.personalCache = make(map[int64]personalTokenCacheEntry)
+	}
+	s.personalCache[userID] = personalTokenCacheEntry{weekly: weekly, lifetime: lifetime, fetchedAt: now}
+	s.mu.Unlock()
+	return weekly, lifetime
+}
+
+// PersonalActiveModels returns the user's recently used Sub2API models (7d window, prioritized by 30m live activity & 24h tokens)
+// paired with their matching AI Squad character for the M1 Live Model Coding Floor.
+func (s *GameService) PersonalActiveModels(ctx context.Context, userID int64, limit int) []BunkerActiveModel {
+	if s == nil || userID <= 0 || s.usage == nil || s.usage.entClient == nil {
+		return nil
+	}
+	if limit <= 0 || limit > 8 {
+		limit = 5
+	}
+	now := s.now()
+	s.mu.Lock()
+	if s.personalModelsCache == nil {
+		s.personalModelsCache = make(map[int64]personalModelsCacheEntry)
+	}
+	if entry, ok := s.personalModelsCache[userID]; ok && now.Sub(entry.fetchedAt) < 20*time.Second {
+		cached := make([]BunkerActiveModel, len(entry.models))
+		copy(cached, entry.models)
+		s.mu.Unlock()
+		if len(cached) > limit {
+			return cached[:limit]
+		}
+		return cached
+	}
+	s.mu.Unlock()
+
+	since7d := now.Add(-7 * 24 * time.Hour)
+	since24h := now.Add(-24 * time.Hour)
+	sinceLive := now.Add(-30 * time.Minute)
+	rows, err := s.usage.entClient.QueryContext(ctx, `
+		SELECT
+			u.model,
+			COALESCE(SUM(CASE WHEN u.created_at >= $3 THEN u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens ELSE 0 END), 0) AS tokens_24h,
+			COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) AS tokens_7d,
+			COALESCE(SUM(CASE WHEN u.created_at >= $3 THEN 1 ELSE 0 END), 0) AS requests_24h,
+			MAX(u.created_at) AS last_used_at
+		FROM usage_logs u
+		WHERE u.user_id = $1 AND u.created_at >= $2 AND u.model <> ''
+		GROUP BY u.model
+		ORDER BY (MAX(u.created_at) >= $4) DESC, tokens_24h DESC, tokens_7d DESC
+		LIMIT 6
+	`, userID, since7d, since24h, sinceLive)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+
+	models := make([]BunkerActiveModel, 0, 6)
+	for rows.Next() {
+		var model string
+		var tok24h, tok7d, req24h int64
+		var lastUsed time.Time
+		if scanErr := rows.Scan(&model, &tok24h, &tok7d, &req24h, &lastUsed); scanErr != nil {
+			continue
+		}
+		model = strings.TrimSpace(model)
+		if model == "" {
+			continue
+		}
+		vipDef, family := ResolveModelSquadVIP(model)
+		activeNow := !lastUsed.IsZero() && now.Sub(lastUsed) <= 30*time.Minute
+		statusText := "本周在岗"
+		if activeNow {
+			statusText = "热敲中"
+		} else if tok24h > 0 || req24h > 0 {
+			statusText = "今日活跃"
+		}
+		models = append(models, BunkerActiveModel{
+			Model:       model,
+			DisplayName: bunkerShortModelDisplayName(model),
+			VIPID:       vipDef.ID,
+			VIPName:     vipDef.Name,
+			VIPTitle:    vipDef.Title,
+			SpriteIndex: vipDef.SpriteIndex,
+			AccentColor: vipDef.AccentColor,
+			Family:      family,
+			Tokens24h:   bunkerMax64(int64(0), tok24h),
+			Tokens7d:    bunkerMax64(int64(0), tok7d),
+			Requests24h: bunkerMax64(int64(0), req24h),
+			LastUsedAt:  lastUsed.UnixMilli(),
+			ActiveNow:   activeNow,
+			StatusText:  statusText,
+		})
+	}
+
+	s.mu.Lock()
+	if len(s.personalModelsCache) > 2048 {
+		s.personalModelsCache = make(map[int64]personalModelsCacheEntry)
+	}
+	stored := make([]BunkerActiveModel, len(models))
+	copy(stored, models)
+	s.personalModelsCache[userID] = personalModelsCacheEntry{models: stored, fetchedAt: now}
+	s.mu.Unlock()
+	if len(models) > limit {
+		return models[:limit]
+	}
+	return models
 }
 
 func (s *GameService) queryTopModel(ctx context.Context, userID int64, subsiteID *int64, start, end time.Time) string {

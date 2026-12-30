@@ -91,6 +91,253 @@
         </div>
       </div>
 
+      <!-- Batch 2: User Read-Only & Light Interactive Pages -->
+      <div class="rounded-xl border border-ui-border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-ui-text">
+              Batch 2 · {{ t('nav.availableChannels') }} / {{ t('nav.channelStatus') }} / {{ t('usage.title') }} / {{ t('nav.mySubscriptions') }} / {{ t('nav.myOrders') }}
+            </p>
+            <p class="mt-0.5 text-xs text-ui-muted">
+              {{ t('admin.settings.features.reactRoutes.batch1Hint') }}
+            </p>
+          </div>
+          <Toggle
+            :model-value="isBatch2AllEnabled"
+            aria-label="Toggle Batch 2 React routes"
+            data-testid="react-routes-batch2-toggle"
+            @update:model-value="toggleBatch2All"
+          />
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="item in BATCH_2_REACT_ROUTES"
+            :key="item.path"
+            class="flex items-center justify-between gap-2 rounded-lg border border-ui-border px-3 py-2"
+          >
+            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500"
+                :checked="isRouteEnabled(item.path)"
+                :data-testid="`react-route-check-${item.path}`"
+                @change="toggleRoute(item.path)"
+              />
+              <span class="min-w-0 truncate text-sm text-ui-text">
+                {{ t(item.labelKey) }}
+                <code class="ml-1 font-mono text-xs text-ui-muted">{{ item.path }}</code>
+              </span>
+            </label>
+            <a
+              :href="item.previewPath"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 text-xs text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.settings.features.reactRoutes.previewLink') }}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch 3: User Core Workbench -->
+      <div class="rounded-xl border border-ui-border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-ui-text">
+              Batch 3 · {{ t('dashboard.title') }} / {{ t('keys.title') }} / {{ t('nav.profile') }} / {{ t('nav.redeem') }} / {{ t('nav.tickets') }} / {{ t('nav.team') }}
+            </p>
+            <p class="mt-0.5 text-xs text-ui-muted">
+              {{ t('admin.settings.features.reactRoutes.batch1Hint') }}
+            </p>
+          </div>
+          <Toggle
+            :model-value="isBatch3AllEnabled"
+            aria-label="Toggle Batch 3 React routes"
+            data-testid="react-routes-batch3-toggle"
+            @update:model-value="toggleBatch3All"
+          />
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="item in BATCH_3_REACT_ROUTES"
+            :key="item.path"
+            class="flex items-center justify-between gap-2 rounded-lg border border-ui-border px-3 py-2"
+          >
+            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500"
+                :checked="isRouteEnabled(item.path)"
+                :data-testid="`react-route-check-${item.path}`"
+                @change="toggleRoute(item.path)"
+              />
+              <span class="min-w-0 truncate text-sm text-ui-text">
+                {{ t(item.labelKey) }}
+                <code class="ml-1 font-mono text-xs text-ui-muted">{{ item.path }}</code>
+              </span>
+            </label>
+            <a
+              :href="item.previewPath"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 text-xs text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.settings.features.reactRoutes.previewLink') }}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch 4: Auth & OAuth -->
+      <div class="rounded-xl border border-ui-border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-ui-text">
+              Batch 4 · {{ t('auth.signIn') }} / {{ t('auth.createAccount') }} / OAuth / MCP
+            </p>
+            <p class="mt-0.5 text-xs text-ui-muted">
+              {{ t('admin.settings.features.reactRoutes.batch1Hint') }}
+            </p>
+          </div>
+          <Toggle
+            :model-value="isBatch4AllEnabled"
+            aria-label="Toggle Batch 4 React routes"
+            data-testid="react-routes-batch4-toggle"
+            @update:model-value="toggleBatch4All"
+          />
+        </div>
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="item in BATCH_4_REACT_ROUTES"
+            :key="item.path"
+            class="flex items-center justify-between gap-2 rounded-lg border border-ui-border px-3 py-2"
+          >
+            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500"
+                :checked="isRouteEnabled(item.path)"
+                :data-testid="`react-route-check-${item.path}`"
+                @change="toggleRoute(item.path)"
+              />
+              <span class="min-w-0 truncate text-sm text-ui-text">
+                {{ t(item.labelKey) }}
+                <code class="ml-1 font-mono text-xs text-ui-muted">{{ item.path }}</code>
+              </span>
+            </label>
+            <a
+              :href="item.previewPath"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 text-xs text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.settings.features.reactRoutes.previewLink') }}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch 5: Payment -->
+      <div class="rounded-xl border border-ui-border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-ui-text">
+              Batch 5 · {{ t('payment.title') }} / {{ t('payment.result.title') }}
+            </p>
+            <p class="mt-0.5 text-xs text-ui-muted">
+              {{ t('admin.settings.features.reactRoutes.batch1Hint') }}
+            </p>
+          </div>
+          <Toggle
+            :model-value="isBatch5AllEnabled"
+            aria-label="Toggle Batch 5 React routes"
+            data-testid="react-routes-batch5-toggle"
+            @update:model-value="toggleBatch5All"
+          />
+        </div>
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="item in BATCH_5_REACT_ROUTES"
+            :key="item.path"
+            class="flex items-center justify-between gap-2 rounded-lg border border-ui-border px-3 py-2"
+          >
+            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500"
+                :checked="isRouteEnabled(item.path)"
+                :data-testid="`react-route-check-${item.path}`"
+                @change="toggleRoute(item.path)"
+              />
+              <span class="min-w-0 truncate text-sm text-ui-text">
+                {{ t(item.labelKey) }}
+                <code class="ml-1 font-mono text-xs text-ui-muted">{{ item.path }}</code>
+              </span>
+            </label>
+            <a
+              :href="item.previewPath"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 text-xs text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.settings.features.reactRoutes.previewLink') }}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch 6: Home Portal -->
+      <div class="rounded-xl border border-ui-border p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-ui-text">
+              Batch 6 · {{ t('admin.settings.features.reactRoutes.routeHome') }} (/) / (/home)
+            </p>
+            <p class="mt-0.5 text-xs text-ui-muted">
+              {{ t('admin.settings.features.reactRoutes.batch1Hint') }}
+            </p>
+          </div>
+          <Toggle
+            :model-value="isBatch6AllEnabled"
+            aria-label="Toggle Batch 6 React routes"
+            data-testid="react-routes-batch6-toggle"
+            @update:model-value="toggleBatch6All"
+          />
+        </div>
+        <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="item in BATCH_6_REACT_ROUTES"
+            :key="item.path"
+            class="flex items-center justify-between gap-2 rounded-lg border border-ui-border px-3 py-2"
+          >
+            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500"
+                :checked="isRouteEnabled(item.path)"
+                :data-testid="`react-route-check-${item.path}`"
+                @change="toggleRoute(item.path)"
+              />
+              <span class="min-w-0 truncate text-sm text-ui-text">
+                {{ t(item.labelKey) }}
+                <code class="ml-1 font-mono text-xs text-ui-muted">{{ item.path }}</code>
+              </span>
+            </label>
+            <a
+              :href="item.previewPath"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 text-xs text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {{ t('admin.settings.features.reactRoutes.previewLink') }}
+            </a>
+          </div>
+        </div>
+      </div>
+
       <!-- Custom C-side prefix input -->
       <div class="space-y-2">
         <label class="text-sm font-medium text-ui-text">
@@ -161,6 +408,11 @@ import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
   BATCH_1_REACT_ROUTES,
+  BATCH_2_REACT_ROUTES,
+  BATCH_3_REACT_ROUTES,
+  BATCH_4_REACT_ROUTES,
+  BATCH_5_REACT_ROUTES,
+  BATCH_6_REACT_ROUTES,
   normalizeFrontendReactRoutes,
   validateFrontendReactRoute,
 } from '@/utils/frontendPlane'
@@ -180,6 +432,12 @@ const customDraft = ref('')
 const customError = ref('')
 
 const batch1PathSet = new Set<string>(BATCH_1_REACT_ROUTES.map((r) => r.path))
+const batch2PathSet = new Set<string>(BATCH_2_REACT_ROUTES.map((r) => r.path))
+const batch3PathSet = new Set<string>(BATCH_3_REACT_ROUTES.map((r) => r.path))
+const batch4PathSet = new Set<string>(BATCH_4_REACT_ROUTES.map((r) => r.path))
+const batch5PathSet = new Set<string>(BATCH_5_REACT_ROUTES.map((r) => r.path))
+const batch6PathSet = new Set<string>(BATCH_6_REACT_ROUTES.map((r) => r.path))
+const presetPathSet = new Set<string>([...batch1PathSet, ...batch2PathSet, ...batch3PathSet, ...batch4PathSet, ...batch5PathSet, ...batch6PathSet])
 
 const activeRoutes = computed(() =>
   Array.isArray(props.modelValue) ? props.modelValue : [],
@@ -189,8 +447,28 @@ const isBatch1AllEnabled = computed(() =>
   BATCH_1_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
 )
 
+const isBatch2AllEnabled = computed(() =>
+  BATCH_2_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
+)
+
+const isBatch3AllEnabled = computed(() =>
+  BATCH_3_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
+)
+
+const isBatch4AllEnabled = computed(() =>
+  BATCH_4_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
+)
+
+const isBatch5AllEnabled = computed(() =>
+  BATCH_5_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
+)
+
+const isBatch6AllEnabled = computed(() =>
+  BATCH_6_REACT_ROUTES.every((r) => activeRoutes.value.includes(r.path)),
+)
+
 const customRoutes = computed(() =>
-  activeRoutes.value.filter((r) => !batch1PathSet.has(r)),
+  activeRoutes.value.filter((r) => !presetPathSet.has(r)),
 )
 
 function setRoutes(next: string[]) {
@@ -213,6 +491,51 @@ function toggleBatch1All(enabled: boolean) {
   const rest = activeRoutes.value.filter((item) => !batch1PathSet.has(item))
   if (enabled) {
     setRoutes([...BATCH_1_REACT_ROUTES.map((r) => r.path), ...rest])
+  } else {
+    setRoutes(rest)
+  }
+}
+
+function toggleBatch2All(enabled: boolean) {
+  const rest = activeRoutes.value.filter((item) => !batch2PathSet.has(item))
+  if (enabled) {
+    setRoutes([...rest, ...BATCH_2_REACT_ROUTES.map((r) => r.path)])
+  } else {
+    setRoutes(rest)
+  }
+}
+
+function toggleBatch3All(enabled: boolean) {
+  const rest = activeRoutes.value.filter((item) => !batch3PathSet.has(item))
+  if (enabled) {
+    setRoutes([...rest, ...BATCH_3_REACT_ROUTES.map((r) => r.path)])
+  } else {
+    setRoutes(rest)
+  }
+}
+
+function toggleBatch4All(enabled: boolean) {
+  const rest = activeRoutes.value.filter((item) => !batch4PathSet.has(item))
+  if (enabled) {
+    setRoutes([...rest, ...BATCH_4_REACT_ROUTES.map((r) => r.path)])
+  } else {
+    setRoutes(rest)
+  }
+}
+
+function toggleBatch5All(enabled: boolean) {
+  const rest = activeRoutes.value.filter((item) => !batch5PathSet.has(item))
+  if (enabled) {
+    setRoutes([...rest, ...BATCH_5_REACT_ROUTES.map((r) => r.path)])
+  } else {
+    setRoutes(rest)
+  }
+}
+
+function toggleBatch6All(enabled: boolean) {
+  const rest = activeRoutes.value.filter((item) => !batch6PathSet.has(item))
+  if (enabled) {
+    setRoutes([...rest, ...BATCH_6_REACT_ROUTES.map((r) => r.path)])
   } else {
     setRoutes(rest)
   }

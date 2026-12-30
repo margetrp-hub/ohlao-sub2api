@@ -1,0 +1,595 @@
+/* Shared Pearl materials. The six palettes supply color, not alternate layouts.
+   Root scoping also reaches Reka portals; business views share the same system. */
+:root[data-ui-theme='pearl'][data-palette] {
+  --canvas: color-mix(in srgb, var(--glow-primary) 1.5%, var(--material-canvas, #f1f4f5));
+  --surface: var(--material-surface, #fcfdfd);
+  --surface-soft: color-mix(in srgb, var(--glow-primary) 3%, var(--material-soft, #edf1f3));
+  --border: color-mix(in srgb, var(--glow-primary) 5%, var(--material-border, #d2dce1));
+  --text: var(--material-text, #283943);
+  --muted: var(--material-muted, #5c6e78);
+  --glass-highlight: #ffffffa8;
+  --glass-surface: var(--surface);
+  --pearl-reading: var(--surface);
+  --pearl-field: color-mix(in srgb, var(--glow-primary) 1.5%, var(--material-field, #f6f8f9));
+  --surface-inset: var(--pearl-field);
+  --pearl-divider: color-mix(in srgb, var(--border) 62%, var(--surface));
+  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 10%, transparent);
+  --pearl-control-sheen: none;
+  --pearl-edge: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  --panel-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px -8px rgba(15, 23, 42, .06);
+  --pearl-featured: var(--surface);
+  --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
+  --success-border: color-mix(in srgb, var(--success) 26%, var(--border));
+  --warning-soft: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  --warning-border: color-mix(in srgb, var(--warning) 28%, var(--border));
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --danger-border: color-mix(in srgb, var(--danger) 26%, var(--border));
+  --info-soft: color-mix(in srgb, var(--info) 10%, var(--surface));
+  --info-border: color-mix(in srgb, var(--info) 24%, var(--border));
+  --content-inset: 24px;
+  --section-gap: 24px;
+  /* One neutral ramp for inherited Tailwind utilities and Pearl materials. */
+  --pearl-neutral-50: #fafafa;
+  --pearl-neutral-100: #f2f2f4;
+  --pearl-neutral-200: #e4e4e7;
+  --pearl-neutral-300: #d0d0d5;
+  --pearl-neutral-400: #a6a6ae;
+  --pearl-neutral-500: #75757d;
+  --pearl-neutral-600: #52525b;
+  --pearl-neutral-700: #38383f;
+  --pearl-neutral-800: #26262b;
+  --pearl-neutral-900: #18181b;
+  --pearl-neutral-950: #101012;
+}
+
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] {
+  --canvas: color-mix(in srgb, var(--glow-primary) 1.5%, var(--material-canvas, #10191f));
+  --surface: color-mix(in srgb, var(--glow-primary) 2%, var(--material-surface, #1a2831));
+  --surface-soft: color-mix(in srgb, var(--glow-primary) 3.5%, var(--material-soft, #263640));
+  --border: color-mix(in srgb, var(--glow-primary) 6%, var(--material-border, #3b4d57));
+  --text: var(--material-text, #edf3f6);
+  --muted: var(--material-muted, #b0c0c9);
+  --glass-highlight: #ffffff0e;
+  --pearl-field: color-mix(in srgb, var(--glow-primary) 2%, var(--material-field, #25343f));
+  --surface-inset: var(--pearl-field);
+  --pearl-divider: color-mix(in srgb, var(--border) 68%, var(--surface));
+  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 8%, transparent);
+  --pearl-edge: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --pearl-control-sheen: none;
+  --panel-shadow: var(--pearl-edge), 0 1px 2px rgba(0, 0, 0, .28), 0 8px 20px -14px rgba(0, 0, 0, .45);
+  --pearl-featured: var(--surface);
+  --pearl-neutral-100: var(--text);
+  --pearl-neutral-300: color-mix(in srgb, var(--text) 65%, var(--muted));
+  --pearl-neutral-400: var(--muted);
+  --pearl-neutral-600: color-mix(in srgb, var(--border) 75%, var(--muted));
+  --pearl-neutral-700: var(--surface-soft);
+  --pearl-neutral-800: var(--surface);
+  --pearl-neutral-900: var(--canvas);
+  --pearl-neutral-950: color-mix(in srgb, var(--canvas) 80%, #000);
+}
+
+/* Preserve neutral-black pure monochrome canvas/surface without tint contamination */
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] {
+  --canvas: var(--material-canvas, #ffffff);
+  --surface: var(--material-surface, #ffffff);
+  --surface-soft: var(--material-soft, #f5f5f7);
+  --border: var(--material-border, #e1e1e6);
+  --pearl-field: var(--material-field, #f7f7f9);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] {
+  --canvas: var(--material-canvas, #050506);
+  --surface: var(--material-surface, #0d0d10);
+  --surface-soft: var(--material-soft, #151519);
+  --border: var(--material-border, #26262c);
+  --pearl-field: var(--material-field, #121216);
+}
+
+/* Quiet unified canvas on .pearl-shell so sidebar & main share one seamless texture with zero vertical seam. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-shell {
+  background-color: var(--canvas);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-content {
+  background: transparent;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-sidebar {
+  background: color-mix(in srgb, var(--surface) 84%, var(--canvas));
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-header {
+  background: var(--surface);
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item { border-radius: var(--radius-control, 8px); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  box-shadow: none;
+  font-weight: 560;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-dialog, .pearl-analytics-dialog) {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .08), 0 16px 40px -16px rgba(0, 0, 0, .22);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel) { border-radius: var(--radius-overlay, 12px); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog, .pearl-analytics-dialog) { border-radius: var(--radius-overlay, 12px); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-header { padding: 14px 22px; background: var(--surface); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-title { font-size: 17px; font-weight: 550; line-height: 1.5; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close { width: 32px; height: 32px; border-color: transparent; background: transparent; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close:hover { border-color: var(--border); background: var(--pearl-field); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-body { padding: 22px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-footer { padding: 12px 22px; background: var(--pearl-field); }
+@media (pointer: coarse) {
+  :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close { width: 44px; height: 44px; }
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-select-trigger, .pearl-range-trigger) {
+  background: var(--ui-btn-bg, var(--surface));
+  border-color: var(--ui-btn-border, var(--border));
+  border-radius: var(--radius-control, 8px);
+  box-shadow: var(--ui-btn-shadow, none);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.input, .po-custom-range input) {
+  background: var(--surface);
+  border-color: var(--ui-btn-border, var(--border));
+  border-radius: var(--radius-control, 8px);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-select-trigger, .pearl-range-trigger, .input, .po-custom-range input):is(:focus, :focus-within) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--surface);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+}
+
+/* Plan A Ceramic Keycap Secondary Buttons via upstream @ai-design-system theme-adaptive tokens.
+   Unified across .btn-secondary AND all page-header secondary controls (.po-button, .po-icon-button, .ops-pill, etc.)
+   with crisp 10.5% hairlines, tight bottom-lip micro-shadow, and zero noisy hover sheen. */
+:root[data-ui-theme='pearl'][data-palette] :is(
+  .btn-secondary,
+  .po-button:not(.po-primary),
+  .po-icon-button,
+  .pearl-header-page-actions .ops-pill:not(.is-alert),
+  .pearl-header-page-actions .usage-records-jump,
+  .pearl-header-page-actions .connection-link,
+  .pearl-header-page-actions .back-button,
+  .pearl-header-page-actions .speed-probe-btn
+) {
+  position: relative;
+  overflow: hidden;
+  background: var(--ui-btn-bg, var(--surface));
+  color: var(--text);
+  font-weight: 500;
+  border-color: var(--ui-btn-border, var(--border));
+  box-shadow: var(--ui-btn-shadow, none);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(
+  .btn-secondary,
+  .po-button:not(.po-primary),
+  .po-icon-button,
+  .pearl-header-page-actions .ops-pill:not(.is-alert),
+  .pearl-header-page-actions .usage-records-jump,
+  .pearl-header-page-actions .connection-link,
+  .pearl-header-page-actions .back-button,
+  .pearl-header-page-actions .speed-probe-btn
+):hover:not(:disabled) {
+  background: var(--ui-btn-bg-hover, var(--surface));
+  border-color: var(--ui-btn-border-hover, var(--border));
+  box-shadow: var(--ui-btn-shadow-hover, var(--ui-btn-shadow, none));
+}
+
+/* Shared reading planes inherit the same material across workspace page families & portaled dialogs. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border-color: var(--border);
+  border-radius: var(--radius-panel);
+  background-color: var(--surface);
+  box-shadow: var(--pearl-edge), var(--panel-shadow);
+  transition: border-color 180ms ease, box-shadow 220ms ease, background-color 180ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card):not([data-pearl-action='card']):hover {
+  transform: none;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) .bg-white:not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
+  background-color: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) .dark\:bg-dark-800:not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
+  background-color: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.bg-gray-50, .bg-gray-100):not(.btn, .badge, .pearl-chip, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
+  background-color: var(--surface-inset);
+}
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.dark\:bg-dark-900, .dark\:bg-dark-800\/50):not(.btn, .badge, .pearl-chip, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
+  background-color: var(--surface-inset);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.border-gray-100, .border-gray-200, .dark\:border-dark-700, .dark\:border-dark-600) {
+  border-color: var(--border);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.divide-gray-100, .divide-gray-200, .dark\:divide-dark-700) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.text-gray-900, .dark\:text-white, .dark\:text-gray-100) {
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.text-gray-500, .text-gray-600, .dark\:text-dark-400, .dark\:text-gray-400) {
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.text-primary-500, .text-primary-600, .text-primary-700, .dark\:text-primary-400) {
+  color: var(--accent);
+}
+/* L3 inset wells: nested cards inside panels or dialogs drop outer shadows to avoid double elevation. */
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) :is(.card .card, .pearl-dialog-body .card) {
+  background: var(--surface-inset);
+  border-color: var(--border);
+  border-radius: var(--radius-well);
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) :is(.card-header, .card-footer) {
+  border-color: var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.dashboard-analytics, .workspace-metrics) {
+  background: var(--pearl-featured);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui) :is(.input:not(textarea), .input-ring) {
+  background: var(--surface);
+  border-color: var(--ui-btn-border, var(--border));
+  border-radius: var(--radius-control);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui) textarea.input {
+  background: var(--surface);
+  border-color: var(--ui-btn-border, var(--border));
+  border-radius: min(var(--radius-control), 14px);
+}
+
+/* Unified C2 Vision Glaze badges & compact status chips (consumes upstream tokens). */
+:root[data-ui-theme='pearl'][data-palette] :is(.badge, .pearl-chip):not(.ui-badge) {
+  min-height: 24px;
+  line-height: 1.25;
+  font-size: var(--ui-font-caption, 12px);
+  border: 1px solid transparent;
+  border-radius: var(--ui-badge-radius, 7px);
+  box-shadow: var(--ui-badge-shadow, none);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-ui-theme='pearl'][data-palette] .badge-primary:not(.ui-badge) {
+  background: var(--ui-glaze-sheen, none), var(--ui-accent-fill, var(--accent-soft));
+  color: var(--accent);
+  border-color: var(--ui-accent-border, color-mix(in srgb, var(--accent) 24%, transparent));
+}
+:root[data-ui-theme='pearl'][data-palette] .badge-success:not(.ui-badge) {
+  background: var(--ui-glaze-sheen, none), var(--ui-success-fill, var(--success-soft));
+  color: var(--ui-success-ink, var(--success));
+  border-color: var(--ui-success-border, var(--success-border));
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-warning, .pearl-chip--warning):not(.ui-badge) {
+  background: var(--ui-glaze-sheen, none), var(--ui-warning-fill, var(--warning-soft));
+  color: var(--ui-warning-ink, var(--warning));
+  border-color: var(--ui-warning-border, var(--warning-border));
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-danger, .pearl-chip--danger):not(.ui-badge) {
+  background: var(--ui-glaze-sheen, none), var(--ui-danger-fill, var(--danger-soft));
+  color: var(--ui-danger-ink, var(--danger));
+  border-color: var(--ui-danger-border, var(--danger-border));
+}
+:root[data-ui-theme='pearl'][data-palette] .badge-gray:not(.ui-badge) {
+  background: var(--ui-glaze-sheen, none), var(--ui-neutral-fill, var(--surface-soft));
+  color: var(--muted);
+  border-color: var(--ui-neutral-border, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-purple, .pearl-chip--info):not(.ui-badge) {
+  background: var(--ui-glaze-sheen, none), var(--ui-info-fill, var(--info-soft));
+  color: var(--ui-info-ink, var(--info));
+  border-color: var(--ui-info-border, var(--info-border));
+}
+
+/* Unified Plan A bare-track floating ceramic segmented controls across charts, workspace toggles, governance, and billing views. */
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-control, 10px);
+  background: transparent;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) > :is(button, .tab) {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control-inner, 8px);
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) > :is(button, .tab):hover {
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
+  background: var(--ui-btn-bg, var(--surface));
+  color: var(--text);
+  font-weight: 500;
+  border-color: var(--ui-btn-border, var(--border));
+  box-shadow: var(--ui-btn-shadow, none);
+}
+
+/* Pearl KPI card hierarchy. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--pearl-edge), var(--panel-shadow);
+  transition: border-color 180ms ease, box-shadow 220ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  transform: none;
+}
+
+/* Restrained empty state halo & portaled model pricing popover. */
+:where(:root[data-ui-theme='pearl']) .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  padding: 40px 20px;
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  box-shadow: var(--pearl-edge), 0 0 0 6px color-mix(in srgb, var(--glow-primary) 10%, transparent);
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--accent);
+  opacity: .82;
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-description {
+  margin: 8px 0 0;
+  max-width: 24rem;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-model-popover {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--pearl-edge), 0 12px 34px -10px color-mix(in srgb, var(--text) 24%, transparent);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-model-popover-header {
+  border-bottom: 1px solid var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-model-popover-row {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified token-driven scrollbars for nested scrollable regions (tables, pickers, docs).
+   Root viewport & sidebar use Combo-3 floating hairline overlays (PearlHairlineScroll / PearlViewportHairline),
+   so html, body, .scrollbar-hide, and .ui-command-list stay free of native scrollbar tracks. */
+@supports selector(::-webkit-scrollbar) {
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-corner,
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+    border: 1.5px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+    background-color: color-mix(in srgb, var(--muted) 32%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--accent) 56%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-thumb:active {
+    border-width: 1px;
+    background-color: color-mix(in srgb, var(--accent) 78%, transparent);
+  }
+  @media (prefers-contrast: more) {
+    :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-thumb {
+      background-color: color-mix(in srgb, var(--text) 62%, transparent);
+    }
+    :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list)::-webkit-scrollbar-thumb:hover {
+      background-color: var(--accent);
+    }
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 36%, transparent) transparent;
+  }
+  @media (prefers-contrast: more) {
+    :root[data-ui-theme='pearl'][data-palette] *:not(body):not(.scrollbar-hide):not(.ui-command-list) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+}
+
+/* OPS: a compact service band, then the request and latency reading plane. */
+:root[data-ui-theme='pearl'][data-palette] .po-main { grid-template-columns: minmax(0, 1fr); }
+:root[data-ui-theme='pearl'][data-palette] .po-surface {
+  border-radius: var(--radius-panel, 12px);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .po-health {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(110px, .65fr) minmax(240px, 1.6fr);
+  gap: 4px 20px;
+  align-items: center;
+  padding: 11px 18px;
+}
+:root[data-ui-theme='pearl'][data-palette] .po-health > .po-section-heading { grid-column: 1; grid-row: 1; }
+:root[data-ui-theme='pearl'][data-palette] .po-health-state { grid-column: 1; grid-row: 2; margin: 0; }
+:root[data-ui-theme='pearl'][data-palette] .po-health-reading { grid-column: 2; grid-row: 1 / 3; margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 520; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks {
+  grid-column: 3; grid-row: 1 / 3;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  margin: 0; padding: 0 0 0 18px; border-left: 1px solid var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks > div + div { border-left: 1px solid var(--pearl-divider); padding-left: 16px; }
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks dd { font-size: 12px; white-space: nowrap; }
+:root[data-ui-theme='pearl'][data-palette] .po-diagnosis { grid-column: 1 / -1; margin-top: 2px; padding-top: 8px; }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger { grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr)); background: var(--pearl-reading); }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div { padding: 13px 16px; border-top: 0; }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div + div { border-left: 1px solid var(--pearl-divider); }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger strong { font-family: var(--font-display); font-size: 24px; font-weight: 540; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-ui-theme='pearl'][data-palette] :is(.po-performance, .po-resources) > .po-section-heading { padding-inline: 18px; }
+:root[data-ui-theme='pearl'][data-palette] .po-latency-ledger > section { padding-inline: 16px; }
+:root[data-ui-theme='pearl'][data-palette] .po-latency-ledger dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-ui-theme='pearl'][data-palette] .po-runtime-footer { border-radius: 0 0 calc(var(--radius-panel, 12px) - 1px) calc(var(--radius-panel, 12px) - 1px); }
+:root[data-ui-theme='pearl'][data-palette] .po-window-switch { padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-control, 10px); }
+:root[data-ui-theme='pearl'][data-palette] .po-window-switch button { border-radius: var(--radius-control-inner, 6px); }
+:root[data-ui-theme='pearl'][data-palette] .po-heading h1 { font-family: var(--font-display); font-weight: 590; letter-spacing: -.036em; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-ops-overview .text-emerald-600 { color: var(--success); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-ops-overview .text-yellow-600 { color: var(--warning); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-ops-overview .text-rose-600 { color: var(--danger); }
+
+/* Usage: luminous totals, quieter charts, one continuous ceramic record surface. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-analytics {
+  border-radius: var(--radius-panel, 12px);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-metrics { padding-top: 16px; }
+:root[data-ui-theme='pearl'][data-palette] .usage-granularity { width: auto; }
+:root[data-ui-theme='pearl'][data-palette] .usage-granularity:has(.pearl-select-trigger) { width: 108px; }
+:root[data-ui-theme='pearl'][data-palette] .analytics-totals { gap: 0; }
+:root[data-ui-theme='pearl'][data-palette] .metric-primary .metric-value { color: var(--text); }
+:root[data-ui-theme='pearl'][data-palette] .metric-cost { padding-top: 4px; }
+:root[data-ui-theme='pearl'][data-palette] .token-cache { font-weight: 600; }
+:root[data-ui-theme='pearl'][data-palette] .cache-rate { display: inline-flex; align-items: baseline; gap: 5px; margin-top: 2px; }
+:root[data-ui-theme='pearl'][data-palette] .cache-rate b { color: var(--token-cache); font-weight: 550; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-charts .analytics-carousel {
+  border-radius: var(--radius-well, 9px);
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-surface .card {
+  background: var(--pearl-reading);
+  border-radius: var(--radius-panel, 12px);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table th { background: transparent; color: var(--muted); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table td { padding-block: 10px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table tbody tr:hover td { background: color-mix(in srgb, var(--surface-soft) 68%, transparent); }
+
+/* Fine orbital doughnut ring, center telemetry readout & crisp image presentation. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-main img {
+  transition: opacity 260ms ease, filter 260ms ease;
+}
+
+@container (max-width: 760px) {
+  :root[data-ui-theme='pearl'][data-palette] .po-health { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 14px 16px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-service-checks { grid-column: 1 / -1; grid-row: 3; padding: 10px 0 0; margin-top: 2px; border-left: 0; border-top: 1px solid var(--border); }
+  :root[data-ui-theme='pearl'][data-palette] .po-service-checks > div { display: flex; justify-content: space-between; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div { padding: 14px 16px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div:nth-child(3) { border-left: 0; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div:nth-child(n+3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 550px) {
+  :root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog-header, .pearl-dialog-footer) { padding: 12px 16px; }
+  :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-body { padding: 16px; }
+  :root[data-ui-theme='pearl'][data-palette] { --content-inset: 16px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-health-reading { font-size: 34px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger strong { font-size: 24px; }
+  :root[data-ui-theme='pearl'][data-palette] :is(.po-performance, .po-resources) > .po-section-heading { padding-inline: 18px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-latency-ledger > section { padding-inline: 18px; }
+}
+
+/* Native Pearl wallet cards, semantic callouts, and workspace tables */
+:root[data-ui-theme='pearl'][data-palette] .pearl-wallet-card {
+  background: var(--wallet-surface);
+  color: var(--wallet-text);
+  border: 1px solid var(--wallet-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-wallet-card .pearl-wallet-muted {
+  color: var(--wallet-muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-well);
+  background: var(--surface-inset);
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--accent {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  color: var(--accent);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--success {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--warning {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table thead {
+  background: transparent;
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table tbody tr {
+  border-color: var(--pearl-divider);
+  transition: background-color 160ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-soft) 55%, transparent);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table td {
+  font-variant-numeric: tabular-nums;
+}

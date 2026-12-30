@@ -42,17 +42,24 @@ func TestComputeBunkerMetrics_DefaultAndSynergies(t *testing.T) {
 		MyWonderContributed: 200,
 	})
 
-	require.Equal(t, 3, metrics.UnlockedCount)
+	require.Equal(t, 4, metrics.UnlockedCount) // surface, m1, b1, b2
 	require.Equal(t, len(BunkerFloorCatalog), metrics.TotalFloors)
-	require.Equal(t, 3, metrics.TotalLevel)
+	require.Equal(t, 4, metrics.TotalLevel)
 	require.Equal(t, "B2", metrics.DeepestCode)
-	require.Equal(t, 295, metrics.Prosperity) // 3*40 + 3*35 + 2*25 + 1*20
+	require.Equal(t, 370, metrics.Prosperity) // 4*40 + 4*35 + 2*25 + 1*20
 	require.Equal(t, 8.0, metrics.OfflineCapHours)
 	require.False(t, metrics.NightOwlActive)
-	require.Equal(t, 5, metrics.Wonder.GlobalYieldPct)
+	require.Equal(t, 3, metrics.Wonder.GlobalYieldPct)
 	require.True(t, metrics.Wonder.Tiers[0].Claimable)
 	require.Greater(t, metrics.HourlyYield, metrics.BaseHourlyYield)
 	require.Equal(t, 30, bonuses.SSRPityCap)
+	require.Equal(t, BunkerGachaSRPityCap, metrics.Gacha.PitySrCap)
+	require.Equal(t, BunkerGachaSSRPityCap, metrics.Gacha.PitySsrCap)
+	require.Equal(t, int64(BunkerGachaFiftyCost), metrics.Gacha.FiftyCost)
+	require.Equal(t, int64(BunkerGachaHundredCost), metrics.Gacha.HundredCost)
+	require.Equal(t, BunkerVIPMaxBatchInvite, metrics.Rules.VIPMaxBatchInvite)
+	require.Equal(t, int64(500_000), metrics.TokenAirdrop.TokensPerCrate)
+	require.Equal(t, BunkerSiteMilestoneB10Points, metrics.Rules.SiteMilestoneB10Points)
 
 	// Night owl window (02:00 Asia/Shanghai = 18:00 UTC previous day)
 	nightNow := time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)
@@ -74,11 +81,206 @@ func TestComputeBunkerMetrics_DefaultAndSynergies(t *testing.T) {
 	synergyMetrics, synBonuses := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 	require.Equal(t, "hajimi", synergyMetrics.AdvisorVIPID)
 	require.Equal(t, 24, synBonuses.SSRPityCap)
-	require.Equal(t, 25, synBonuses.CritChancePct) // 2*5 + 15 (cryo 2pc)
+	require.Equal(t, BunkerGachaHajimiSSRPityCap, synergyMetrics.Gacha.PitySsrCap)
+	require.Equal(t, 14, synBonuses.CritChancePct) // 2*3 + 8 (cryo 2pc)
 	require.True(t, synergyMetrics.ChipSets[0].Tier2Active)
 	require.True(t, synergyMetrics.Synergies[0].Active)
 	require.Equal(t, "b2", synergyMetrics.Synergies[0].ActiveFloor)
-	require.InDelta(t, 0.18, synBonuses.DrillingDiscount, 1e-6) // 4*0.03 + 3*0.02
+	// Shared synergy resonance: cryo_chen (B5 specialty) gets full resonance when paired with wrench_qiang on B2!
+	for _, c := range synergyMetrics.Crew {
+		if c.ID == "cryo_chen" {
+			require.True(t, c.Resonating)
+		}
+	}
+	require.InDelta(t, 0.11, synBonuses.DrillingDiscount, 1e-6) // 4*0.02 + 3*0.01
+
+	// Global chip duplicate anti-explosion check: equipping singularity_amp & quantum_core on multiple floors
+	// must NOT stack their global overclock/globalPct bonuses per floor!
+	raw.Chips["singularity_amp"] = &BunkerChipSave{Count: 5, Level: 5}
+	raw.Chips["quantum_core"] = &BunkerChipSave{Count: 5, Level: 5}
+	raw.Floors["b1"].Level = 7
+	raw.Floors["b1"].Chips = []string{"singularity_amp", "quantum_core"}
+	raw.Floors["b2"].Chips = []string{"singularity_amp", "quantum_core"}
+	dupM, dupB := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	require.LessOrEqual(t, dupB.OverclockChipBonus, 0.25)
+	require.LessOrEqual(t, dupM.OverclockChipBonus, 0.25)
+	require.LessOrEqual(t, dupB.VIPBonusPct, 100)
+}
+
+func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
+	now := time.Date(2026, 12, 30, 6, 0, 0, 0, time.UTC)
+	raw := defaultBunkerCoreState(now.UnixMilli())
+
+	// 1. Real server-side token overclock actually boosts HourlyYield & PendingCollect.
+	baseM, _ := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+		PersonalWeeklyTokens:   0,
+		PersonalLifetimeTokens: 0,
+	})
+	ocM, _ := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+		PersonalWeeklyTokens:   50_000_000, // 1.25x tier
+		PersonalLifetimeTokens: 2_200_000,  // >= 2 welcome crates (capped at 2)
+	})
+	require.InDelta(t, 1.0, baseM.Overclock.TotalMultiplier, 1e-6)
+	require.InDelta(t, 1.25, ocM.Overclock.TotalMultiplier, 1e-6)
+	require.Greater(t, ocM.HourlyYield, baseM.HourlyYield)
+	require.Greater(t, ocM.PendingCollect, baseM.PendingCollect)
+	require.Equal(t, 2, ocM.TokenAirdrop.ClaimableCrates)
+	require.True(t, ocM.TokenAirdrop.Ready)
+
+	// 2. Strict ascension gate & Era-gated B11-B15 strata:
+	// In Era 1, B11-B15 MUST stay EraLocked even if mutated in raw state, and B10 Lv.5 MUST NOT allow ascension!
+	for _, f := range BunkerFloorCatalog {
+		raw.Floors[f.ID] = &BunkerFloorSave{Unlocked: true, Level: 5, Chips: []string{}}
+	}
+	midM, _ := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	require.False(t, midM.Prestige.CanAscend, "must not ascend when B10 is only Lv.5 and total underground level < 70")
+	require.False(t, midM.CoreOverdrive.Unlocked, "core overdrive requires B10 Lv.10")
+	require.Equal(t, "B10", midM.Prestige.ReqCapstoneCode)
+	require.Equal(t, 10, midM.Prestige.ReqUnderground)
+	require.Equal(t, []string{"B11 光子超导阵列", "B12 反物质引力井"}, midM.Prestige.NextEraNewFloors)
+	for _, fl := range midM.Floors {
+		if fl.ID == "b11" || fl.ID == "b12" || fl.ID == "b15" {
+			require.True(t, fl.EraLocked, "floor %s must be EraLocked in Era 1", fl.ID)
+			require.False(t, fl.Unlocked, "floor %s must not be unlocked in Era 1", fl.ID)
+		}
+	}
+
+	// 3. Maxing B10 to Lv.10 unlocks Core Overdrive, and meeting all 4 criteria unlocks Ascension.
+	for _, f := range BunkerFloorCatalog {
+		lv := 7
+		if f.ID == "b10" {
+			lv = 10
+		}
+		raw.Floors[f.ID] = &BunkerFloorSave{Unlocked: true, Level: lv, Chips: []string{}}
+	}
+	for _, c := range BunkerCrewCatalog {
+		raw.Crew[c.ID] = &BunkerCrewSave{Stars: 3, Shards: 0}
+	}
+	fullM, _ := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	require.True(t, fullM.CoreOverdrive.Unlocked)
+	require.Equal(t, 10, fullM.Prestige.CurB10Level)
+	require.Equal(t, 73, fullM.Prestige.CurTotalUndergroundLevel)
+	require.True(t, fullM.Prestige.CanAscend)
+
+	// 4. Era 2 unlocks B11 & B12 (raising capstone to B12 Lv.15), keeps B13-B15 locked, and applies compressed cost scaling + strict soft-cap.
+	raw.Era = 2
+	raw.StarCores = 100
+	raw.Relics["relic_singularity"] = 20 // +80% plus starCore +60% pushes rawBonusPct > 100% so soft-cap engages
+	era2M, era2B := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	require.InDelta(t, 1.35, era2B.EraCostMult, 1e-6)
+	require.LessOrEqual(t, bunkerStarCoreBonusPct(100), 60)
+	require.Greater(t, era2M.RawBonusPct, 100)
+	require.Less(t, era2M.EffectiveBonusPct, era2M.RawBonusPct)
+	require.LessOrEqual(t, era2M.EffectiveBonusPct, 250)
+
+	// 4a. Verify polynomial post-Lv.10 & Core Overdrive compression (no multi-billion explosion!)
+	b15Def, _, _ := bunkerFindFloor("b15")
+	require.Less(t, bunkerFloorUpgradeCostForLevel(b15Def, 34), int64(200_000))
+	require.Less(t, bunkerCoreOverdriveCost(50), int64(200_000))
+
+	// 4a-bis. Verify one-time EconomyVersion v2 save squish compresses inflated legacy hoards cleanly & idempotently!
+	whale := &BunkerUserRecord{
+		ActorKey:   "u:999",
+		GamePoints: 5_000_000,
+		Blob: &BunkerUserBlob{
+			Bunker: &BunkerCoreState{
+				EconomyVersion:       0,
+				StarCores:            400,
+				TotalStarCoresEarned: 600,
+				VIPInvites:           500,
+				Gacha:                BunkerGachaSave{Tickets: 800},
+				Stats:                BunkerStatsSave{LifetimePoints: 8_000_000},
+				Chips:                map[string]*BunkerChipSave{"copper_turbo": {Count: 999, Level: 5}},
+				Crew:                 map[string]*BunkerCrewSave{"wrench_qiang": {Stars: 5, Shards: 500}},
+			},
+		},
+	}
+	require.True(t, squishLegacyBunkerRecord(whale))
+	require.Equal(t, BunkerEconomyVersion, whale.Blob.Bunker.EconomyVersion)
+	require.Equal(t, int64(60000), whale.GamePoints)
+	require.Equal(t, 119, whale.Blob.Bunker.StarCores)
+	require.Equal(t, 275, whale.Blob.Bunker.Gacha.Tickets)
+	require.Equal(t, 150, whale.Blob.Bunker.VIPInvites)
+	require.Equal(t, 99, whale.Blob.Bunker.Chips["copper_turbo"].Count)
+	require.Equal(t, 60, whale.Blob.Bunker.Crew["wrench_qiang"].Shards)
+	// Running squish a second time MUST be a no-op (idempotent!)
+	require.False(t, squishLegacyBunkerRecord(whale))
+	require.Equal(t, int64(60000), whale.GamePoints)
+	require.Equal(t, "B12", era2M.Prestige.ReqCapstoneCode)
+	require.Equal(t, 12, era2M.Prestige.ReqUnderground)
+	require.Equal(t, 15, era2M.Prestige.ReqCapstoneLevel)
+	require.Equal(t, []string{"B13 曲率空间算力穹顶"}, era2M.Prestige.NextEraNewFloors)
+	require.False(t, era2M.Prestige.CanAscend, "Era 2 requires B12 Lv.15 and 126 underground levels")
+	for _, fl := range era2M.Floors {
+		if fl.ID == "b11" || fl.ID == "b12" {
+			require.False(t, fl.EraLocked, "floor %s must open in Era 2", fl.ID)
+		}
+		if fl.ID == "b13" || fl.ID == "b14" || fl.ID == "b15" {
+			require.True(t, fl.EraLocked, "floor %s must remain EraLocked in Era 2", fl.ID)
+		}
+	}
+
+	// 4b. Active Sub2API Models map to matching AI Squad characters and boost M1 Live Coding Floor yield!
+	cmeiDef, cmeiFam := ResolveModelSquadVIP("claude-sonnet-4-5")
+	require.Equal(t, "cmei", cmeiDef.ID)
+	require.Equal(t, "Claude", cmeiFam)
+	customDef, _ := ResolveModelSquadVIP("my-custom-vllm")
+	require.Equal(t, "xiaoman", customDef.ID)
+	m1Base := defaultBunkerCoreState(now.UnixMilli())
+	m1NoModels, _ := computeBunkerMetrics(m1Base, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	m1WithModels, _ := computeBunkerMetrics(m1Base, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+		ActiveModels: []BunkerActiveModel{
+			{Model: "claude-sonnet-4-5", DisplayName: "claude-sonnet-4-5", VIPID: "cmei", VIPName: "C 妹", SpriteIndex: 1, AccentColor: "#c97b63", ActiveNow: true},
+			{Model: "gpt-5-codex", DisplayName: "gpt-5-codex", VIPID: "hajimi", VIPName: "哈吉米", SpriteIndex: 0, AccentColor: "#ff70a6", ActiveNow: true},
+			{Model: "gemini-2.5-pro", DisplayName: "gemini-2.5-pro", VIPID: "gmei", VIPName: "G 妹", SpriteIndex: 2, AccentColor: "#5b8def", ActiveNow: false},
+		},
+	})
+	require.Equal(t, 25, m1WithModels.ModelHubBonusPct) // 3*5 + 2*5
+	require.Len(t, m1WithModels.ActiveModels, 3)
+	require.Greater(t, m1WithModels.Floors[1].EffectiveYield, m1NoModels.Floors[1].EffectiveYield)
+
+	// 4c. Gacha 50/100 batch specs and reward aggregation.
+	c50, u50, _ := bunkerGachaBatchSpec(50)
+	c100, u100, _ := bunkerGachaBatchSpec(100)
+	require.Equal(t, 50, c50)
+	require.Equal(t, int64(50), u50)
+	require.Equal(t, 100, c100)
+	require.Equal(t, int64(48), u100)
+	grp, sum := bunkerAggregateGachaRewards([]BunkerGachaRewardItem{
+		{Kind: "chip", ID: "copper_turbo", Name: "铜管", Rarity: "R"},
+		{Kind: "chip", ID: "copper_turbo", Name: "铜管", Rarity: "R"},
+		{Kind: "chip", ID: "gold_prism", Name: "黄金", Rarity: "SSR", IsNew: true},
+	})
+	require.Equal(t, 3, sum.TotalCount)
+	require.Equal(t, 1, sum.SSRCount)
+	require.Equal(t, 2, sum.RCount)
+	require.Equal(t, 1, sum.NewCount)
+	require.Len(t, grp, 2)
+	require.Equal(t, "SSR", grp[0].Rarity)
+	require.Equal(t, 2, grp[1].Count)
+
+	// 5. All 8 alchemy pills are deterministically reachable across the 18 knob combos.
+	seen := map[string]bool{}
+	for _, temp := range []string{"strict", "balanced", "wild"} {
+		for _, ctxMode := range []string{"32k", "128k", "2m"} {
+			for _, batch := range []string{"steady", "overclock"} {
+				p, highSota := bunkerAlchemyPrimaryFormula(temp, ctxMode, batch)
+				seen[p] = true
+				if highSota {
+					seen["pill_sota"] = true
+				}
+			}
+		}
+	}
+	require.Len(t, seen, len(BunkerAlchemyRecipeCatalog))
+
+	// 6. Stress drill grading table scales cleanly from B (1.15x) to SSS (1.60x).
+	require.Equal(t, "B", bunkerStressGradeForScore(120).Grade)
+	require.Equal(t, "A", bunkerStressGradeForScore(350).Grade)
+	require.Equal(t, "S", bunkerStressGradeForScore(720).Grade)
+	require.Equal(t, "SS", bunkerStressGradeForScore(1180).Grade)
+	require.Equal(t, "SSS", bunkerStressGradeForScore(1650).Grade)
+	require.InDelta(t, 1.60, bunkerStressGradeForScore(1650).FeverMult, 1e-6)
 }
 
 func TestBunkerLegacyEngagementJSONParseAndMasking(t *testing.T) {
@@ -142,14 +344,62 @@ func TestBunkerLegacyEngagementJSONParseAndMasking(t *testing.T) {
 	require.NotContains(t, masked, "@")
 	require.Equal(t, "玩家 1", masked)
 
-	// Normalized core state preserves Era 2 max level cap (10 + 5 = 15) and floors.
+	// Normalized core state preserves Era 2 max level cap (10 + 5 = 15), auto-unlocks M1, and preserves floors.
 	norm := normalizeBunkerCoreState(u1.Bunker, time.Now().UnixMilli())
 	require.Equal(t, 2, norm.Era)
 	require.Equal(t, 14, norm.StarCores)
+	require.True(t, norm.Floors["m1"].Unlocked)
+	require.Equal(t, 1, norm.Floors["m1"].Level)
 	require.True(t, norm.Floors["b5"].Unlocked)
 	require.Equal(t, 2, norm.Floors["b5"].Level)
 	require.False(t, norm.Floors["b6"].Unlocked)
 	require.Equal(t, 15, bunkerFloorMaxLevelForEra(10, norm.Era))
+}
+
+func TestBunkerAutoEquipChipsAndAutoAssignCrew(t *testing.T) {
+	nowMs := time.Now().UnixMilli()
+	core := defaultBunkerCoreState(nowMs)
+	core.Floors["b1"] = &BunkerFloorSave{Unlocked: true, Level: 5}
+	core.Floors["b2"] = &BunkerFloorSave{Unlocked: true, Level: 5}
+	core.Floors["b3"] = &BunkerFloorSave{Unlocked: true, Level: 5}
+	core.Floors["b4"] = &BunkerFloorSave{Unlocked: true, Level: 8}
+	core.Chips["gold_prism"] = &BunkerChipSave{Count: 4, Level: 3}
+	core.Chips["shield_429"] = &BunkerChipSave{Count: 5, Level: 3} // global-unique
+	core.Chips["cryo_matrix"] = &BunkerChipSave{Count: 3, Level: 2}
+	core.Chips["copper_turbo"] = &BunkerChipSave{Count: 4, Level: 2}
+
+	// Single-floor auto-equip fills all slots on B4 cleanly
+	changedOne, equippedOne := bunkerAutoEquipChipsForCore(core, "b4")
+	require.Equal(t, 1, changedOne)
+	require.GreaterOrEqual(t, equippedOne, 2)
+	require.Len(t, core.Floors["b4"].Chips, equippedOne)
+
+	// Whole-bunker auto-equip fills unlocked strata without duplicating global-unique chips across floors
+	changedAll, equippedAll := bunkerAutoEquipChipsForCore(core, "")
+	require.GreaterOrEqual(t, changedAll, 3)
+	require.GreaterOrEqual(t, equippedAll, 6)
+	shieldCount := 0
+	for fid, f := range core.Floors {
+		if fid == "surface" || !f.Unlocked {
+			continue
+		}
+		for _, cid := range f.Chips {
+			if cid == "shield_429" {
+				shieldCount++
+			}
+		}
+	}
+	require.LessOrEqual(t, shieldCount, 1, "global-unique chip must be equipped at most once across bunker")
+
+	// Auto-assign crew prioritizes Synergy pair (wrench_qiang + cryo_chen) on the same floor
+	core.Crew["wrench_qiang"] = &BunkerCrewSave{Stars: 3}
+	core.Crew["cryo_chen"] = &BunkerCrewSave{Stars: 3}
+	core.Crew["code_xiaoma"] = &BunkerCrewSave{Stars: 2}
+	assigned, synergies := bunkerAutoAssignCrewForCore(core)
+	require.Equal(t, len(core.Crew), assigned)
+	require.GreaterOrEqual(t, synergies, 1)
+	require.NotEmpty(t, core.Crew["wrench_qiang"].AssignedFloor)
+	require.Equal(t, core.Crew["wrench_qiang"].AssignedFloor, core.Crew["cryo_chen"].AssignedFloor)
 }
 
 func TestGameSnapshotGuestMode(t *testing.T) {

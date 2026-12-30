@@ -54,6 +54,7 @@ export function useStudioAuthAndProviders({
   authorizingOnEntry,
   initialSession,
   localRuntimeDetected,
+  embedded = false,
   settingsOpen,
   setSettingsOpen,
   setActiveWorkspace,
@@ -392,6 +393,10 @@ export function useStudioAuthAndProviders({
   async function handleRequireLogin() {
     const ready = await hydrateSession();
     if (ready) return;
+    if (embedded) {
+      setBootError('GATEWAY_AUTH_REQUIRED');
+      return;
+    }
     window.location.href = getLoginUrl();
   }
 
@@ -450,18 +455,20 @@ export function useStudioAuthAndProviders({
   useEffect(() => {
     if ((STUDIO_STANDALONE || STUDIO_GATEWAY_PROXY) && !session?.accessToken) {
       if (embeddedAuthStatus === 'pending') return;
-      if (typeof window !== 'undefined' && window.self !== window.top) {
+      if (embedded || (typeof window !== 'undefined' && window.self !== window.top)) {
         setBootError('GATEWAY_AUTH_REQUIRED');
-        try {
-          window.parent.postMessage({ type: 'ohlao:studio:auth-required' }, window.location.origin);
-        } catch {
-          // Ignore cross-origin postMessage restrictions.
+        if (typeof window !== 'undefined' && window.self !== window.top) {
+          try {
+            window.parent.postMessage({ type: 'ohlao:studio:auth-required' }, window.location.origin);
+          } catch {
+            // Ignore cross-origin postMessage restrictions.
+          }
         }
         return;
       }
       window.location.replace(getLoginUrl());
     }
-  }, [session?.accessToken, embeddedAuthStatus]);
+  }, [session?.accessToken, embeddedAuthStatus, embedded]);
 
   useEffect(() => {
     if ((!STUDIO_STANDALONE && !localRuntimeDetected) || firstRunOpen) return;

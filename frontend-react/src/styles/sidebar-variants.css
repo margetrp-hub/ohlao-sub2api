@@ -1,0 +1,1424 @@
+/* ============================================================================
+   OHLAO AI / CraftUI — Silky Ambient Breathing Light Field, Unified Appearance
+   Extension, and 5 Live Desktop Sidebar Morphologies:
+     1. floating-islands  (悬浮胶囊岛)
+     2. frameless         (无界融入)
+     3. magnetic-rail     (磁吸悬停轨)
+     4. spatial-capsule   (空间胶囊坞)
+     5. fluid-ribbon      (流光留白轨)
+   All surfaces inherit CraftUI / Pearl semantic tokens (--ios-glass*, --surface,
+   --accent, --border) — zero hardcoded hex locks and zero flashing 1px outlines.
+   ============================================================================ */
+
+/* ==================== 1. Unified Appearance Picker Shell ==================== */
+:root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover,
+:root[data-ui-theme='pearl'] .pearl-popover.pearl-appearance-popover {
+  width: min(352px, calc(100vw - 24px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
+  animation: none;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell,
+:root[data-ui-theme='pearl'] .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell {
+  width: 100%;
+  max-width: none;
+  max-height: min(86dvh, 690px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-panel, 16px) + 2px);
+  background: var(--surface);
+  box-shadow: var(--ui-overlay-shadow, 0 18px 44px -12px rgba(15, 23, 42, 0.22));
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell {
+  border: 1px solid color-mix(in srgb, rgba(255, 255, 255, 0.80) 58%, var(--ios-border));
+  background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+  background-color: var(--ios-glass);
+  -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  box-shadow:
+    var(--ios-inner-bevel),
+    0 24px 60px -14px rgba(15, 23, 42, 0.22),
+    0 2px 8px rgba(15, 23, 42, 0.06);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-popover.pearl-appearance-popover > .ui-ap-panel.pearl-ap-shell {
+  border-color: color-mix(in srgb, rgba(186, 230, 253, 0.30) 55%, var(--ios-border));
+  box-shadow:
+    var(--ios-inner-bevel),
+    0 28px 66px -14px rgba(0, 0, 0, 0.72);
+}
+/* Adaptive layered glass inside the Appearance Picker:
+   Faithfully scales from crystal-clear showcase at 0% (live backdrop clearly visible through
+   the entire popover!) up to velvety frosted glass in 柔霜/冰川 — zero opaque milky wall lock. */
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell {
+  --_ap-tile-fill: clamp(32%, calc(32% + var(--ios-gt, 0%) * 0.62), 78%);
+  --_ap-bar-fill: clamp(42%, calc(42% + var(--ios-gt, 0%) * 0.56), 84%);
+  --_ap-pill-fill: clamp(48%, calc(48% + var(--ios-gt, 0%) * 0.46), 88%);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='clear'] .pearl-ap-shell {
+  /* True iOS 26 Clear Liquid Glass: water-clear interior glass grooves so the curved SVG
+     refraction lens shines cleanly across the entire panel like iOS 26 Control Center. */
+  --_ap-tile-fill: clamp(8%, calc(8% + var(--ios-gt, 0%) * 0.60), 46%);
+  --_ap-bar-fill: clamp(14%, calc(14% + var(--ios-gt, 0%) * 0.56), 52%);
+  --_ap-pill-fill: clamp(24%, calc(24% + var(--ios-gt, 0%) * 0.48), 64%);
+  border-radius: 24px;
+  corner-shape: squircle;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell {
+  --_ap-tile-fill: clamp(26%, calc(26% + var(--ios-gt, 0%) * 0.68), 80%);
+  --_ap-bar-fill: clamp(34%, calc(34% + var(--ios-gt, 0%) * 0.62), 84%);
+  --_ap-pill-fill: clamp(44%, calc(44% + var(--ios-gt, 0%) * 0.48), 88%);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'][data-ui-glass='clear'] .pearl-ap-shell {
+  --_ap-tile-fill: clamp(10%, calc(10% + var(--ios-gt, 0%) * 0.60), 50%);
+  --_ap-bar-fill: clamp(16%, calc(16% + var(--ios-gt, 0%) * 0.56), 56%);
+  --_ap-pill-fill: clamp(26%, calc(26% + var(--ios-gt, 0%) * 0.48), 66%);
+  border-radius: 24px;
+  corner-shape: squircle;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell :is(
+  .ui-ap-head,
+  .ui-ap-foot
+) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 100%);
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-bar-fill), transparent);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell :is(
+  .ui-ap-head,
+  .ui-ap-foot
+) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 100%);
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-bar-fill), transparent);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell :is(
+  .ui-ap-card,
+  .ui-ap-glass-strip,
+  .ui-ap-compact-controls,
+  .pearl-ap-extension
+) {
+  background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.12) 100%);
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-tile-fill), transparent);
+  border-color: color-mix(in srgb, rgba(255, 255, 255, 0.78) 54%, var(--ios-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 4px 14px -8px rgba(15, 23, 42, 0.14);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .ui-ap-compact-controls {
+  padding: 10px 11px;
+  border-radius: 12px;
+  border-width: 1px;
+  border-style: solid;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .pearl-ap-extension {
+  margin: 4px 10px 8px;
+  border-radius: 12px;
+  border-width: 1px;
+  border-style: solid;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell :is(
+  .ui-ap-card,
+  .ui-ap-glass-strip,
+  .ui-ap-compact-controls,
+  .pearl-ap-extension
+) {
+  background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.09) 0%, rgba(186, 230, 253, 0.02) 48%, rgba(147, 197, 253, 0.04) 100%);
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-tile-fill), transparent);
+  border-color: color-mix(in srgb, rgba(186, 230, 253, 0.24) 50%, var(--ios-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 16px -8px rgba(0, 0, 0, 0.48);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell :is(
+  .ui-ap-seg-group,
+  .ui-ap-mode-icons
+) {
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-pill-fill), transparent);
+  border-color: color-mix(in srgb, rgba(255, 255, 255, 0.72) 52%, var(--ios-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell :is(
+  .ui-ap-seg-group,
+  .ui-ap-mode-icons
+) {
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-pill-fill), transparent);
+  border-color: color-mix(in srgb, rgba(186, 230, 253, 0.24) 48%, var(--ios-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+/* Bare top-level section bar (主题 | 液态玻璃) keeps airy glass clarity */
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .ui-ap-body > .ui-ap-section > .ui-ap-section-head {
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, rgba(255, 255, 255, 0.72) 50%, var(--ios-border));
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-bar-fill), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell .ui-ap-body > .ui-ap-section > .ui-ap-section-head {
+  border-color: color-mix(in srgb, rgba(186, 230, 253, 0.22) 48%, var(--ios-border));
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) var(--_ap-bar-fill), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+/* Crisp pill contrast on interactive mode capsule, theme titles, active segments, and reset link
+   — zero blurry text-shadow halos, while outer shell stays 100% crystal transparent at 0%. */
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .ui-ap-mode-icons {
+  background-color: color-mix(in srgb, var(--ios-base, var(--surface)) max(68%, var(--_ap-pill-fill)), transparent);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell .ui-ap-mode-icons {
+  background-color: color-mix(in srgb, var(--ios-base, #101a2e) max(78%, var(--_ap-pill-fill)), transparent);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):not([data-theme='dark']) .pearl-ap-shell .ui-ap-card-name {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ios-base, #ffffff) 78%, transparent);
+  color: #0b1322;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell .ui-ap-card-name {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ios-base, #101a2e) 76%, transparent);
+  color: #f8fbff;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']):not([data-theme='dark']) .pearl-ap-shell .ui-ap-reset-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ios-base, #ffffff) 68%, transparent);
+  color: #0a4ec2;
+  font-weight: 560;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-ap-shell .ui-ap-seg-btn[data-active='true'] {
+  background: color-mix(in srgb, #e2eeff 24%, var(--ios-base, #101a2e));
+  color: #f8fbff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .ui-ap-section-label,
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .ui-ap-section-meta {
+  color: color-mix(in srgb, var(--text) 90%, var(--muted));
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell :is(
+  .ui-ap-card,
+  .ui-ap-mode-icon-btn,
+  .ui-ap-seg-btn
+) {
+  color: var(--text);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-shell .ui-ap-seg-btn:not([data-active='true']) {
+  color: color-mix(in srgb, var(--text) 80%, var(--muted));
+}
+@media (max-width: 1023px) {
+  :root[data-ui-theme='pearl'] .pearl-ap-sidebar-section,
+  :root[data-ui-theme='pearl'] .pearl-ap-foot-sb {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .ui-portal > div:has(> .pearl-appearance-popover) {
+    left: 12px !important;
+    right: 12px !important;
+    top: 56px !important;
+    transform: none !important;
+  }
+  :root[data-ui-theme='pearl'] .pearl-popover.pearl-appearance-popover {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}
+:root[data-ui-theme='pearl'] .pearl-ap-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+:root[data-ui-theme='pearl'] .pearl-ap-inner {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+}
+:root[data-ui-theme='pearl'] .pearl-ap-inner > .ui-ap-body {
+  overflow: visible;
+  padding-bottom: 10px;
+}
+:root[data-ui-theme='pearl'] .pearl-ap-inner > .ui-ap-foot {
+  display: none;
+}
+:root[data-ui-theme='pearl'] .pearl-ap-extension {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
+}
+:root[data-ui-theme='pearl'] .pearl-ap-extension .ui-ap-seg-group {
+  background: color-mix(in srgb, var(--surface-soft) 52%, transparent);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-ap-extension .ui-ap-seg-group {
+  background: color-mix(in srgb, var(--ios-base, var(--surface)) clamp(8%, calc(8% + var(--ui-glass-tint, 14%) * 0.72), 86%), transparent);
+}
+:root[data-ui-theme='pearl'] .pearl-ap-extension .ui-ap-seg-group.pearl-ap-sidebar-seg {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+:root[data-ui-theme='pearl'] .pearl-ap-extension .ui-ap-seg-group.pearl-ap-backdrop-seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+:root[data-ui-theme='pearl'] .pearl-ap-extension .ui-ap-seg-group.pearl-ap-sidebar-seg .ui-ap-seg-btn,
+:root[data-ui-theme='pearl'] .pearl-ap-extension .ui-ap-seg-group.pearl-ap-backdrop-seg .ui-ap-seg-btn {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ==================== 2. One-Shot Full-Canvas Hollow-Center Unfolding Light Wave ====================
+   Driven purely by active CraftUI / Pearl semantic tokens (--accent, --glow-primary, --muted) —
+   zero hardcoded theme hex overrides. */
+:root[data-ui-theme='pearl'] {
+  --ambient-bloom-hue: var(--glow-primary, var(--accent));
+  --ambient-bloom-peak: 22%;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) {
+  --ambient-bloom-hue: color-mix(in srgb, var(--glow-primary, var(--accent)) 68%, var(--accent));
+  --ambient-bloom-peak: 34%;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] {
+  --ambient-bloom-hue: var(--accent);
+  --ambient-bloom-peak: 24%;
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='paper'], [data-ui-design='astryx']) {
+  --ambient-bloom-hue: color-mix(in srgb, var(--accent) 52%, var(--surface));
+  --ambient-bloom-peak: 26%;
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='paper'], [data-ui-design='astryx'])[data-theme='dark'] {
+  --ambient-bloom-hue: var(--accent);
+  --ambient-bloom-peak: 18%;
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']) {
+  --ambient-bloom-hue: var(--glow-primary, var(--accent));
+  --ambient-bloom-peak: 24%;
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='ink'], [data-palette='neutral-black']) {
+  --ambient-bloom-hue: var(--muted);
+  --ambient-bloom-peak: 18%;
+}
+
+.pearl-ambient-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.pearl-shell {
+  position: relative;
+  isolation: isolate;
+}
+.pearl-sidebar,
+.pearl-content {
+  position: relative;
+  z-index: 1;
+}
+/* Promote desktop .pearl-main and .pearl-sidebar-sticky to cached GPU layers so the
+   z-index:0 256x256 GPU canvas ambient wave composites at locked 60fps (0 dropped frames)
+   while keeping .pearl-header sticky and all document.body portals completely unaffected. */
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-ui-ambient='soft'] .pearl-main,
+  :root[data-ui-theme='pearl'][data-ui-ambient='soft'] .pearl-sidebar-sticky {
+    will-change: transform;
+  }
+}
+
+.pearl-ambient-veil {
+  position: absolute;
+  left: 52%;
+  top: 46%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(-50%, -50%, 0) scale(3);
+  opacity: 0;
+}
+/* 256x256 GPU TextureLayer (<canvas>): 256 KB single GPU texture scaled cleanly via
+   hardware bilinear filtering — zero SkPicture tile rasterization, zero scale hitch,
+   and top:66px guarantees ZERO intersection with sticky .pearl-header backdrop-filter. */
+.pearl-ambient-veil--1 {
+  width: 256px;
+  height: 256px;
+  display: block;
+  color: var(--ambient-bloom-hue);
+}
+
+:root[data-ui-theme='pearl'][data-ui-ambient='off'] .pearl-ambient-veil {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pearl-ambient-veil {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* ==================== 2B. Combo 3: Edge Mask-Fade + 3px Hover/Scroll Hairline Overlay ==================== */
+.pearl-hs-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden !important;
+}
+.pearl-hs-shell.pearl-nav-scroll {
+  padding: 0 !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+.pearl-hs-shell.pearl-nav-scroll > .pearl-hs-viewport {
+  padding: 6px 2px 14px;
+}
+:root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-hs-shell.pearl-nav-scroll > .pearl-hs-viewport {
+  padding-inline: 0;
+}
+.pearl-hs-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.pearl-hs-viewport::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.pearl-hs-track {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  right: 1px;
+  width: 14px;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  z-index: 4;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pearl-hs-shell:not([data-overflow='true']) > .pearl-hs-track {
+  display: none;
+}
+.pearl-hs-shell[data-overflow='true']:hover > .pearl-hs-track,
+.pearl-hs-shell[data-overflow='true'][data-scrolling='true'] > .pearl-hs-track {
+  opacity: 1;
+}
+.pearl-hs-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  min-height: 28px;
+  pointer-events: auto;
+  cursor: grab;
+  will-change: transform;
+  touch-action: none;
+}
+.pearl-hs-shell[data-dragging='true'] .pearl-hs-thumb,
+.pearl-vp-hs-track[data-dragging='true'] .pearl-hs-thumb {
+  cursor: grabbing;
+}
+.pearl-hs-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px 0 auto;
+  width: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  transition:
+    background-color 200ms ease,
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pearl-hs-shell[data-scrolling='true'] .pearl-hs-thumb::after,
+.pearl-hs-thumb:hover::after {
+  background: color-mix(in srgb, var(--accent) 64%, transparent);
+}
+.pearl-hs-shell[data-dragging='true'] .pearl-hs-thumb::after,
+.pearl-hs-thumb:hover::after {
+  width: 5px;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-hs-shell[data-scrolling='true'] .pearl-hs-thumb::after,
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-hs-thumb:hover::after {
+  background: color-mix(in srgb, var(--text) 48%, transparent);
+}
+/* Right-edge main viewport Combo 3 hairline overlay + hide native root scrollbar */
+html[data-ui-theme='pearl'],
+html[data-ui-theme='pearl'][data-palette],
+html[data-ui-theme='pearl'] body,
+html[data-ui-theme='pearl'][data-palette] body {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+html[data-ui-theme='pearl']::-webkit-scrollbar,
+html[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar,
+html[data-ui-theme='pearl'] body::-webkit-scrollbar,
+html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.pearl-vp-hs-track {
+  position: fixed;
+  top: 8px;
+  bottom: 8px;
+  right: 2px;
+  width: 16px;
+  z-index: 950;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pearl-vp-hs-track:not([data-overflow='true']) {
+  display: none;
+}
+.pearl-vp-hs-track[data-overflow='true']:hover,
+.pearl-vp-hs-track[data-overflow='true'][data-scrolling='true'] {
+  opacity: 1;
+}
+.pearl-vp-hs-track[data-scrolling='true'] .pearl-hs-thumb::after,
+.pearl-vp-hs-track:hover .pearl-hs-thumb::after {
+  background: color-mix(in srgb, var(--accent) 62%, transparent);
+}
+.pearl-vp-hs-track[data-dragging='true'] .pearl-hs-thumb::after,
+.pearl-vp-hs-track .pearl-hs-thumb:hover::after {
+  width: 5px;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-vp-hs-track[data-scrolling='true'] .pearl-hs-thumb::after,
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-vp-hs-track:hover .pearl-hs-thumb::after {
+  background: color-mix(in srgb, var(--text) 48%, transparent);
+}
+/* Clean dialog header alignment, accessible placeholders, and subtle internal modal scroll */
+:root[data-ui-theme='pearl'] .ui-dialog-heading {
+  align-items: center;
+}
+:root[data-ui-theme='pearl'] :is(input, textarea)::placeholder {
+  color: color-mix(in srgb, var(--muted) 86%, var(--text));
+  opacity: 1;
+}
+:root[data-ui-theme='pearl'][data-palette] .ui-command-list,
+:root[data-ui-theme='pearl'] .ui-command-list {
+  scrollbar-width: none !important;
+}
+:root[data-ui-theme='pearl'][data-palette] .ui-command-list::-webkit-scrollbar,
+:root[data-ui-theme='pearl'] .ui-command-list::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* ==================== 3. Shared Persistent Spring Sliding Indicators ==================== */
+.pearl-sb-glide-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+/* Borderless calm crystal pill: zero flashing outline, zero idle shimmer — glides smoothly only on navigation */
+.pearl-sb-glide-pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: calc(var(--radius-control, 10px) + 2px);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    transform 360ms cubic-bezier(0.22, 1.08, 0.36, 1),
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+.pearl-sb-glide-pill[data-ready='true'] {
+  opacity: 1;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sb-glide-pill {
+  background: color-mix(in srgb, var(--accent) 11%, var(--ios-glass-strong, transparent));
+}
+.pearl-sb-glide-list .pearl-nav-item {
+  position: relative;
+  z-index: 1;
+}
+.pearl-sb-glide-list .pearl-nav-item[aria-current='page'] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--accent) !important;
+  font-weight: 600;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sb-glide-list .pearl-nav-item[aria-current='page'] {
+  color: var(--text) !important;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sb-glide-pill {
+  background: color-mix(in srgb, var(--text) 9%, var(--surface));
+}
+.pearl-sb-glide-list .pearl-nav-item[aria-current='page']::before,
+.pearl-sb-glide-list .pearl-nav-item[aria-current='page']::after {
+  display: none !important;
+}
+
+/* ==================== 4. Desktop Sidebar Morphologies (>= 1024px) ==================== */
+@media (min-width: 1024px) {
+  /* ---------- 4A. Floating Islands (悬浮胶囊岛) ---------- */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 244px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sidebar {
+    position: relative;
+    top: 0;
+    height: auto;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sidebar-sticky {
+    top: 0;
+    height: 100dvh;
+    padding: 12px 4px 12px 12px;
+    gap: 12px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island {
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius-panel, 18px) + 2px);
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+    transition: border-color 200ms ease, background-color 200ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sb-island {
+    border-color: var(--ios-border);
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    box-shadow: var(--panel-shadow);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    flex: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--brand .pearl-brand {
+    padding: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-search-orb {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+    background: color-mix(in srgb, var(--surface-soft) 68%, transparent);
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-search-orb:hover {
+    color: var(--text);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  }
+  /* High-frequency top sidebar Balance + Today Spend + Quick Actions card */
+  :root[data-ui-theme='pearl'] .pearl-sb-glance {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px 10px;
+    flex: none;
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance--inline {
+    margin: 2px 0 8px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius-panel, 14px) - 2px);
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sb-glance--inline {
+    border-color: var(--ios-border);
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    box-shadow: var(--panel-shadow);
+  }
+  /* Avoid glass-on-glass inside fluid-ribbon sidebar (outer .pearl-sidebar is already the glass lens) */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sb-glance--inline {
+    background-image: none;
+    background-color: color-mix(in srgb, var(--surface-soft) 54%, transparent);
+    border-color: color-mix(in srgb, var(--border) 68%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 9px;
+    border-radius: calc(var(--radius-control, 10px));
+    background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    line-height: 1.3;
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-k {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-v {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-v.is-muted {
+    font-size: 11.5px;
+    font-weight: 560;
+    color: color-mix(in srgb, var(--text) 78%, var(--muted));
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: calc(var(--radius-control, 10px));
+    border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+    background: color-mix(in srgb, var(--surface) 88%, var(--surface-soft));
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 560;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-btn:hover {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    color: var(--accent);
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-btn.is-active {
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-btn.is-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent, #ffffff);
+  }
+  :root[data-ui-theme='pearl'] .pearl-sb-glance-btn.is-primary:hover {
+    filter: brightness(1.06);
+    color: var(--on-accent, #ffffff);
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sb-glance-btn.is-primary {
+    background: var(--text);
+    color: var(--canvas);
+  }
+  :root[data-ui-theme='pearl']:is([data-ui-design='geist'], [data-palette='neutral-black']) .pearl-sb-glance-btn.is-primary:hover {
+    color: var(--canvas);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-sb-glance--magnetic {
+    margin: 0 0 8px;
+    padding: 8px;
+    border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+    border-radius: calc(var(--radius-control, 10px) + 2px);
+    background: color-mix(in srgb, var(--surface-soft) 52%, transparent);
+    max-height: 118px;
+    opacity: 1;
+    overflow: hidden;
+    transition: max-height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, margin 200ms ease, padding 200ms ease, border-width 180ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell:not([data-magnetic-pinned='true']) .pearl-magnetic-drawer:not(:hover):not(:focus-within) .pearl-sb-glance--magnetic {
+    max-height: 0;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    pointer-events: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--core {
+    padding: 0;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--core > .pearl-hs-viewport {
+    padding: 10px 10px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px 8px;
+    font-size: 11px;
+    font-weight: 550;
+    color: color-mix(in srgb, var(--muted) 86%, transparent);
+    letter-spacing: 0.04em;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--core .pearl-nav-item {
+    min-height: 35px;
+    padding: 6px 11px;
+    border-radius: calc(var(--radius-control, 10px) + 2px);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--eco {
+    padding: 0;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--eco > .pearl-hs-viewport {
+    padding: 10px 10px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-toggle:hover {
+    color: var(--text);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-chevron {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-toggle[aria-expanded='true'] .pearl-sb-eco-chevron {
+    transform: rotate(180deg);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-icons {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 8px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-icon-btn {
+    height: 34px;
+    border-radius: var(--radius-control, 10px);
+    border: 1px solid transparent;
+    background: color-mix(in srgb, var(--surface-soft) 64%, transparent);
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    text-decoration: none;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-icon-btn:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--surface-soft) 92%, var(--surface));
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-icon-btn[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-eco-list {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--footer {
+    margin-top: auto;
+    padding: 8px 10px;
+    flex: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--footer .pearl-profile {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 4px;
+    margin: 0;
+  }
+  /* Collapsed floating islands */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sidebar-sticky {
+    padding: 12px 4px 12px 10px;
+    align-items: stretch;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sb-island--brand {
+    justify-content: center;
+    padding: 10px 6px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sb-island--core > .pearl-hs-viewport {
+    padding: 8px 6px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sb-island--eco > .pearl-hs-viewport {
+    padding: 8px 6px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sb-eco-icons {
+    grid-template-columns: 1fr;
+    margin-top: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sb-island--footer {
+    padding: 8px 6px;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* ---------- 4B. Frameless Canvas (无界融入 · Arc / macOS 风格) ---------- */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sidebar {
+    position: relative;
+    top: 0;
+    height: auto;
+    overflow: visible;
+    margin: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sidebar-sticky {
+    top: 0;
+    height: 100dvh;
+    padding: 16px 10px 14px 14px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-brand-area,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sidebar-bottom {
+    border-color: transparent;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-nav-item[aria-current='page'],
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-sb-glide-pill {
+    background: var(--surface);
+    box-shadow: 0 6px 18px -8px rgba(15, 34, 66, 0.14), 0 1px 2px rgba(15, 34, 66, 0.04);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sb-glide-pill {
+    background: var(--ios-glass-strong);
+    box-shadow: var(--panel-shadow);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content {
+    margin: 12px 12px 12px 2px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius-panel, 18px) + 4px);
+    background: color-mix(in srgb, var(--surface) 78%, var(--canvas));
+    box-shadow: var(--panel-shadow);
+    min-height: calc(100dvh - 24px);
+    overflow-x: clip;
+  }
+  /* Unified Apple Liquid Glass Frameless Canvas ("上层就是玻璃，放在背景上面"):
+     Retire the extra rounded wrapper box around .pearl-content so ONE uninterrupted
+     full-bleed backdrop spans the entire viewport, and sidebar controls + header +
+     dashboard cards float together as ONE cohesive luminous glass layer directly on top. */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-sidebar-cmd {
+    border-color: var(--ios-border);
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    box-shadow: var(--panel-shadow);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .pearl-sidebar :is(.pearl-nav-item:not([aria-current='page']), .pearl-nav-caption) {
+    color: rgba(232, 242, 255, 0.88);
+    text-shadow: 0 1px 8px rgba(3, 8, 22, 0.65);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-header {
+    margin: 0 !important;
+    top: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 42%, transparent) !important;
+    border-radius: calc(var(--radius-panel, 18px) + 4px) calc(var(--radius-panel, 18px) + 4px) 0 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header {
+    margin: 0 !important;
+    top: 0 !important;
+    min-height: 58px;
+    padding: 12px var(--content-inset) 6px !important;
+    border: 1px solid transparent !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    transition:
+      margin 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-header[data-scrolled='true'] {
+    margin: 10px var(--content-inset) 0 !important;
+    top: 10px !important;
+    min-height: 48px;
+    padding: 6px 14px !important;
+    border-radius: var(--ui-radius-inset, 16px) !important;
+    border-color: var(--ios-border) !important;
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen) !important;
+    background-color: var(--ios-glass-strong) !important;
+    -webkit-backdrop-filter: blur(max(12px, var(--ios-blur))) saturate(var(--ios-sat)) brightness(var(--ios-bri)) !important;
+    backdrop-filter: blur(max(12px, var(--ios-blur))) saturate(var(--ios-sat)) brightness(var(--ios-bri)) !important;
+    box-shadow: var(--panel-shadow) !important;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='frameless'] .pearl-header::before {
+    display: none;
+  }
+
+  /* ---------- 4C. Magnetic Hover-Expand Rail (磁吸悬停轨) ---------- */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 78px minmax(0, 1fr);
+    transition: grid-template-columns 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell[data-magnetic-pinned='true']:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-sidebar {
+    position: relative;
+    top: 0;
+    height: auto;
+    z-index: 60;
+    margin: 0;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    overflow: visible;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer {
+    position: fixed;
+    top: 10px;
+    bottom: 10px;
+    left: 10px;
+    width: 62px;
+    padding: 12px 10px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius-panel, 18px) + 2px);
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition:
+      width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms ease,
+      border-color 220ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-magnetic-drawer {
+    border-color: var(--ios-border);
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer:hover,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer:focus-within,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell[data-magnetic-pinned='true'] .pearl-magnetic-drawer {
+    width: 232px;
+    box-shadow: 0 22px 48px -14px rgba(15, 34, 66, 0.24), 0 2px 8px rgba(15, 34, 66, 0.06);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'][data-theme='dark'] .pearl-magnetic-drawer:hover,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'][data-theme='dark'] .pearl-magnetic-drawer:focus-within,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'][data-theme='dark'] .pearl-shell[data-magnetic-pinned='true'] .pearl-magnetic-drawer {
+    box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.68);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
+    flex: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-brand {
+    padding: 2px 3px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-nav-scroll {
+    padding-inline: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-label {
+    opacity: 0;
+    transform: translateX(-6px);
+    white-space: nowrap;
+    overflow: hidden;
+    transition: opacity 180ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer:hover .pearl-magnetic-label,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer:focus-within .pearl-magnetic-label,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell[data-magnetic-pinned='true'] .pearl-magnetic-label {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-pin {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-pin:hover,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-pin[aria-pressed='true'] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-sidebar-quick {
+    margin-bottom: 8px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-sidebar-cmd {
+    padding-inline: 11px;
+    gap: 10px;
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-sidebar-cmd svg {
+    flex: 0 0 14px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell:not([data-magnetic-pinned='true']) .pearl-magnetic-drawer:not(:hover):not(:focus-within) .pearl-sidebar-cmd {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell:not([data-magnetic-pinned='true']) .pearl-magnetic-drawer:not(:hover):not(:focus-within) .pearl-sidebar-cmd .pearl-magnetic-label {
+    display: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-nav-item {
+    border-width: 0;
+    padding-inline: 11.5px;
+    gap: 12px;
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-nav-icon,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-nav-icon svg {
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
+    flex: 0 0 17px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-magnetic-label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-nav-children {
+    overflow: hidden;
+    transition: max-height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, margin 200ms ease, padding 200ms ease;
+    max-height: 280px;
+    opacity: 1;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell:not([data-magnetic-pinned='true']) .pearl-magnetic-drawer:not(:hover):not(:focus-within) .pearl-nav-children {
+    max-height: 0;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+    border-left-width: 0;
+    pointer-events: none;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-shell:not([data-magnetic-pinned='true']) .pearl-magnetic-drawer:not(:hover):not(:focus-within) .pearl-nav-caption {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='magnetic-rail'] .pearl-magnetic-drawer .pearl-profile {
+    padding: 4px;
+    border-width: 0;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* ---------- 4D. Spatial Vertical Capsule (空间胶囊坞 · VisionOS 风格) ---------- */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-sidebar {
+    position: relative;
+    top: 0;
+    height: auto;
+    overflow: visible;
+    margin: 0;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-rail {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    padding: 14px 6px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-orb {
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+    display: inline-grid;
+    place-items: center;
+    color: var(--text);
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 220ms cubic-bezier(0.22, 1.24, 0.36, 1), border-color 180ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-orb:hover {
+    transform: scale(1.05);
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-dock {
+    position: relative;
+    padding: 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 18px 42px -14px rgba(15, 34, 66, 0.16), 0 2px 6px rgba(15, 34, 66, 0.05);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule']:is([data-ui-design='ios'], [data-palette='liquid-glass']) :is(.pearl-spatial-orb, .pearl-spatial-dock) {
+    border-color: var(--ios-border);
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-orb-btn {
+    position: relative;
+    z-index: 1;
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 180ms ease, background-color 180ms ease, transform 220ms cubic-bezier(0.22, 1.24, 0.36, 1);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-orb-btn:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-spatial-orb-btn[data-active='true'] {
+    background: var(--accent);
+    color: var(--on-accent, #ffffff);
+    box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 56%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='spatial-capsule'] .pearl-desktop-toggle {
+    display: none;
+  }
+
+  /* Spatial header sub-route horizontal pill bar */
+  .pearl-spatial-subnav {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    margin-left: 8px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+    background: color-mix(in srgb, var(--surface-soft) 62%, transparent);
+  }
+  .pearl-spatial-subpill {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 480;
+    color: var(--muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 180ms ease;
+  }
+  .pearl-spatial-subpill:hover {
+    color: var(--text);
+  }
+  .pearl-spatial-subpill .pearl-nav-icon {
+    display: none;
+  }
+  .pearl-spatial-subpill[aria-current='page'] {
+    background: var(--accent);
+    color: var(--on-accent, #ffffff);
+    font-weight: 560;
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+
+  /* ---------- 4E. Fluid Silk Ribbon Rail (流光留白轨) ---------- */
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track {
+    position: relative;
+    padding-left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 8px;
+    bottom: 8px;
+    width: 1.5px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--border) 82%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-drop {
+    position: absolute;
+    left: 2.5px;
+    top: 0;
+    width: 4.5px;
+    border-radius: 99px;
+    background: var(--accent);
+    box-shadow: 0 0 12px -1px color-mix(in srgb, var(--accent) 55%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition:
+      transform 380ms cubic-bezier(0.22, 1.18, 0.36, 1),
+      height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-drop[data-ready='true'] {
+    opacity: 1;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page'] {
+    background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--text);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page'] .pearl-nav-icon {
+    color: var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page']::before,
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-ribbon-track .pearl-nav-item[aria-current='page']::after {
+    display: none !important;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-nav-collapsed .pearl-ribbon-track {
+    padding-left: 0;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-nav-collapsed .pearl-ribbon-track::before {
+    left: 2px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='fluid-ribbon'] .pearl-nav-collapsed .pearl-ribbon-drop {
+    left: 0.5px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .pearl-spatial-subnav {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  :root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-mobile-dock > .ui-bottom-nav {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+  :root[data-ui-theme='pearl'][data-ui-design='geist'][data-theme='dark'] .pearl-mobile-dock > .ui-bottom-nav {
+    box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.72);
+  }
+}

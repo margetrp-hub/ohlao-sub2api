@@ -11,6 +11,17 @@ export interface LoginAgreementDocument {
   content_md: string
 }
 
+export interface CustomMenuItem {
+  id: string
+  label: string
+  url: string
+  icon_svg?: string
+  visibility?: 'user' | 'admin'
+  page_slug?: string
+  hide_open_button?: boolean
+  workspace?: string
+}
+
 export interface PublicSettings {
   site_name?: string
   site_logo?: string
@@ -23,9 +34,26 @@ export interface PublicSettings {
   model_plaza_enabled?: boolean
   model_plaza_require_auth?: boolean
   subscription_enabled?: boolean
+  payment_enabled?: boolean
+  ticket_enabled?: boolean
+  ticket_min_balance?: number
   is_subsite?: boolean
+  subsite_home_theme?: string
+  subsite_footer_text?: string
   subsite_default_theme_mode?: string
   subsite_default_theme_palette?: string
+  balance_low_notify_enabled?: boolean
+  balance_low_notify_threshold?: number
+  linuxdo_oauth_enabled?: boolean
+  dingtalk_oauth_enabled?: boolean
+  wechat_oauth_enabled?: boolean
+  wechat_oauth_open_enabled?: boolean
+  wechat_oauth_mp_enabled?: boolean
+  oidc_oauth_enabled?: boolean
+  oidc_oauth_provider_name?: string
+  passkey_enabled?: boolean
+  custom_menu_items?: CustomMenuItem[]
+  feature_flags?: Record<string, boolean>
   login_agreement_documents?: LoginAgreementDocument[]
   login_agreement_updated_at?: string
   login_agreement_content_deferred?: boolean

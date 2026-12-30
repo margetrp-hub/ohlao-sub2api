@@ -1,0 +1,105 @@
+html[data-ui-theme="pearl"][data-palette="black-gold"] {
+  --pearl-primary-50: 250 248 243;
+  --pearl-primary-100: 242 236 223;
+  --pearl-primary-200: 228 215 186;
+  --pearl-primary-300: 210 189 141;
+  --pearl-primary-400: 193 163 96;
+  --pearl-primary-500: 160 125 56;
+  --pearl-primary-600: 130 96 35;
+  --pearl-primary-700: 108 79 28;
+  --pearl-primary-800: 83 60 23;
+  --pearl-primary-900: 59 41 18;
+  --pearl-primary-950: 40 28 11;
+}
+html[data-ui-theme="pearl"][data-palette="liquid-glass"] {
+  --pearl-primary-50: 239 246 255;
+  --pearl-primary-100: 219 234 254;
+  --pearl-primary-200: 191 219 254;
+  --pearl-primary-300: 147 197 253;
+  --pearl-primary-400: 96 165 250;
+  --pearl-primary-500: 41 151 255;
+  --pearl-primary-600: 0 113 227;
+  --pearl-primary-700: 0 91 184;
+  --pearl-primary-800: 0 71 143;
+  --pearl-primary-900: 10 47 92;
+  --pearl-primary-950: 6 29 58;
+}
+html[data-ui-theme="pearl"][data-palette="wasteland-industrial"] {
+  --pearl-primary-50: 255 251 235;
+  --pearl-primary-100: 254 243 199;
+  --pearl-primary-200: 253 230 138;
+  --pearl-primary-300: 252 211 77;
+  --pearl-primary-400: 251 191 36;
+  --pearl-primary-500: 245 158 11;
+  --pearl-primary-600: 217 119 6;
+  --pearl-primary-700: 180 83 9;
+  --pearl-primary-800: 146 64 14;
+  --pearl-primary-900: 120 53 15;
+  --pearl-primary-950: 69 26 3;
+}
+html[data-ui-theme="pearl"][data-palette="neutral-black"] {
+  --pearl-primary-50: 250 250 250;
+  --pearl-primary-100: 244 244 245;
+  --pearl-primary-200: 228 228 231;
+  --pearl-primary-300: 212 212 216;
+  --pearl-primary-400: 161 161 170;
+  --pearl-primary-500: 113 113 122;
+  --pearl-primary-600: 82 82 91;
+  --pearl-primary-700: 63 63 70;
+  --pearl-primary-800: 39 39 42;
+  --pearl-primary-900: 24 24 27;
+  --pearl-primary-950: 9 9 11;
+}
+
+html[data-ui-theme="pearl"][data-palette="vermilion"] {
+  --pearl-primary-50: 253 243 241;
+  --pearl-primary-100: 247 230 225;
+  --pearl-primary-200: 238 197 187;
+  --pearl-primary-300: 224 152 136;
+  --pearl-primary-400: 206 101 82;
+  --pearl-primary-500: 184 56 40;
+  --pearl-primary-600: 158 45 31;
+  --pearl-primary-700: 130 37 26;
+  --pearl-primary-800: 103 31 23;
+  --pearl-primary-900: 82 27 21;
+  --pearl-primary-950: 46 13 9;
+}
+html[data-ui-theme="pearl"][data-palette="mineral"] {
+  --pearl-primary-50: 243 247 248;
+  --pearl-primary-100: 227 239 242;
+  --pearl-primary-200: 196 221 227;
+  --pearl-primary-300: 149 191 202;
+  --pearl-primary-400: 96 151 166;
+  --pearl-primary-500: 53 90 102;
+  --pearl-primary-600: 44 75 86;
+  --pearl-primary-700: 37 62 71;
+  --pearl-primary-800: 32 51 58;
+  --pearl-primary-900: 27 42 48;
+  --pearl-primary-950: 16 27 31;
+}
+html[data-ui-theme="pearl"][data-palette="cobalt"] {
+  --pearl-primary-50: 242 245 254;
+  --pearl-primary-100: 233 238 254;
+  --pearl-primary-200: 204 217 252;
+  --pearl-primary-300: 158 182 250;
+  --pearl-primary-400: 104 139 245;
+  --pearl-primary-500: 53 90 232;
+  --pearl-primary-600: 41 72 212;
+  --pearl-primary-700: 34 59 178;
+  --pearl-primary-800: 30 50 144;
+  --pearl-primary-900: 26 43 116;
+  --pearl-primary-950: 16 26 70;
+}
+html[data-ui-theme="pearl"][data-palette="iris"] {
+  --pearl-primary-50: 246 244 253;
+  --pearl-primary-100: 239 234 253;
+  --pearl-primary-200: 221 213 249;
+  --pearl-primary-300: 192 178 242;
+  --pearl-primary-400: 152 135 224;
+  --pearl-primary-500: 103 91 178;
+  --pearl-primary-600: 87 74 156;
+  --pearl-primary-700: 73 61 130;
+  --pearl-primary-800: 61 51 107;
+  --pearl-primary-900: 50 43 86;
+  --pearl-primary-950: 30 25 54;
+}

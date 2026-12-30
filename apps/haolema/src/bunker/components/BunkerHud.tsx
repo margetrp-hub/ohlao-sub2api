@@ -1,0 +1,723 @@
+import type { MouseEvent } from "react";
+import type { StressDrillSnapshot } from "../BunkerCanvas";
+import { STRESS_GRADE_TABLE, stressGradeForScore } from "../catalog";
+import { localizeModeLabel, useBunkerI18n } from "../i18n";
+import type {
+  BrandRuntimeConfig,
+  BunkerAppData,
+  BunkerRankingSnapshot,
+  GatewayCapabilities,
+  NeighborBunkerSnapshot,
+  OverclockState,
+} from "../types";
+import {
+  computeBunkerCultivationSummary,
+  fmtTokens,
+  getQuestClaimCounts,
+  type ActivePanel,
+  type BunkerRulesResolved,
+} from "../utils";
+import { BunkerIcon, CowBossMascot } from "./BunkerIcon";
+import { RollingNumber } from "./KineticWidgets";
+
+export function BunkerHud({
+  brand,
+  capabilities,
+  loadError,
+  appData,
+  ranking,
+  overclock,
+  activePanel,
+  busyAction,
+  muted,
+  isEmbedded,
+  nativeEmbedded,
+  tutorialStep,
+  onOpenPanel,
+  onToggleDock,
+  onClaimAirdrop,
+  onStartStressTest,
+  onCollectIdle,
+  onOpenTutorial,
+  onToggleSound,
+  onToggleFullscreen,
+  onZoom,
+}: {
+  brand: BrandRuntimeConfig;
+  capabilities: GatewayCapabilities;
+  loadError: string;
+  appData: BunkerAppData | null;
+  ranking: BunkerRankingSnapshot | null;
+  overclock: OverclockState;
+  activePanel: ActivePanel;
+  busyAction: boolean;
+  muted: boolean;
+  isEmbedded: boolean;
+  nativeEmbedded: boolean;
+  tutorialStep: number;
+  onOpenPanel: (panel: ActivePanel) => void;
+  onToggleDock: (panel: ActivePanel) => void;
+  onClaimAirdrop: (anchor: HTMLElement) => void;
+  onStartStressTest: (anchor: HTMLElement) => void;
+  onCollectIdle: (anchor: HTMLElement) => void;
+  onOpenTutorial: () => void;
+  onToggleSound: () => void;
+  onToggleFullscreen: () => void;
+  onZoom: (dir: "+" | "-" | "reset") => void;
+}) {
+  const { t, isEn, locale, fmtDur, tutorialSteps } = useBunkerI18n();
+  const b = appData?.bunker;
+  const boostedYield = b?.overclock ? b.hourlyYield : Math.round((b?.hourlyYield ?? 0) * overclock.totalMultiplier);
+  const rawUnit = brand.pointsLabel !== "积分" ? brand.pointsLabel : (appData?.pointsLabel ?? "积分");
+  const unitLabel = isEn && rawUnit === "积分" ? "pts" : rawUnit;
+  const displayTitle = isEn && brand.title === "薅乐马算力地堡" ? "Compute Bunker" : brand.title;
+  const modeLabel = localizeModeLabel(capabilities.mode, loadError, locale);
+
+  const ad = b?.tokenAirdrop;
+  const airdropReady = Boolean(ad && ad.ready && ad.claimableCrates > 0);
+  const airdropText = !ad
+    ? t("API 补给", "API Drop")
+    : airdropReady
+      ? isEn
+        ? `Airdrop ×${ad.claimableCrates}`
+        : `API 空投 ×${ad.claimableCrates}`
+      : ad.claimedToday >= ad.maxDailyCrates
+        ? t("补给已满", "Drops Max")
+        : isEn
+          ? `API Drop ${ad.nextCratePct}%`
+          : `API 补给 ${ad.nextCratePct}%`;
+
+  const fv = b?.fever;
+  const stressCapped = Boolean(fv && fv.nextCost === null);
+  const stressText = !fv
+    ? t("压测抢修", "429 Drill")
+    : fv.active
+      ? `Fever ${fv.multiplier.toFixed(1)}x ${fmtDur(fv.remainingSec)}`
+      : stressCapped
+        ? isEn
+          ? `Drill Max (${fv.stressTestsToday}/${fv.maxDailyStressTests})`
+          : `压测已满 (${fv.stressTestsToday}/${fv.maxDailyStressTests})`
+        : fv.freeAvailable
+          ? t("压测抢修 (免费)", "429 Drill (Free)")
+          : isEn
+            ? `429 Drill (${fv.nextCost})`
+            : `压测抢修 (${fv.nextCost})`;
+
+  const pending = b?.pendingCollect ?? 0;
+  const pendingCompact =
+    pending >= 100000
+      ? `${(pending / 1000).toFixed(0)}K`
+      : pending >= 10000
+        ? `${(pending / 1000).toFixed(1)}K`
+        : String(pending);
+  const cult = appData ? computeBunkerCultivationSummary(appData) : null;
+  const overallTier = cult?.overall.tier ?? "C";
+
+  const nextLocked = b?.floors.find((f) => !f.unlocked && !(f.eraLocked || (f.minEra ?? 1) > (b?.prestige.era ?? 1)));
+  const canDigNext = Boolean(nextLocked && (appData?.points ?? 0) >= nextLocked.discountedUnlockCost);
+  const buildBadgeCount = b ? (b.prestige.canAscend ? 1 : 0) + (canDigNext ? 1 : 0) : 0;
+  const questBadgeCount = appData ? getQuestClaimCounts(appData).total : 0;
+  const gachaBadgeCount = b?.gacha.tickets ?? 0;
+  const vipBadgeCount = b ? b.vipInvites + b.expeditions.readyCount : 0;
+
+  const tourTarget = tutorialStep >= 0 ? tutorialSteps[tutorialStep]?.target : undefined;
+  const tourCls = (sel: string) => (tourTarget === sel ? " is-tour-highlight" : "");
+
+  return (
+    <>
+      <header className="hud-top">
+        <div className="hud-group">
+          <div className="brass-panel craft-surface brand-plaque">
+            <span className="brand-emblem">{brand.emblem}</span>
+            <div className="brand-title">
+              <span className="brand-name">{displayTitle}</span>
+              <span className="brand-status">
+                <i className={`live-dot${!capabilities.live ? " is-demo" : ""}`} data-live-dot />
+                <span data-mode-text>{modeLabel}</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="brass-panel craft-surface gauge-strip">
+            <button
+              type="button"
+              className="gauge-cell hud-rank-cell"
+              data-open="crew"
+              title={t("综合战力评级与养成中心 (快捷键 2)", "Bunker Rank & Cultivation Hub (Hotkey 2)")}
+              onClick={() => onOpenPanel("crew")}
+            >
+              <span className={`rank-badge is-${overallTier.toLowerCase()}`} data-hud-rank>
+                {overallTier}
+              </span>
+              <span className="gauge-label hud-rank-label">{t("评级", "Rank")}</span>
+            </button>
+            <button
+              type="button"
+              className="gauge-cell"
+              data-open="build"
+              title={t("地堡积分与建设 (快捷键 1)", "Points & Build (Hotkey 1)")}
+              onClick={() => onOpenPanel("build")}
+            >
+              <BunkerIcon name="coin" size={15} />
+              <RollingNumber
+                value={String(appData?.points ?? 0)}
+                className="gauge-num"
+                dataAttrs={{ "data-hud-points": "" }}
+              />
+              <span className="gauge-label hud-unit-hide-sm" data-hud-unit>
+                {unitLabel}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="gauge-cell"
+              data-open="build"
+              title={t("地堡深度与繁荣度 (快捷键 1)", "Depth & Prosperity (Hotkey 1)")}
+              onClick={() => onOpenPanel("build")}
+            >
+              <BunkerIcon name="layers" size={15} />
+              <span className="gauge-num" data-hud-depth>
+                {b?.deepestCode ?? "B1"}
+              </span>
+              <span className="gauge-label">
+                <span className="hud-unit-hide-sm">{t("繁荣", "Prosp")} </span>
+                <RollingNumber
+                  value={String(b?.prosperity ?? 0)}
+                  dataAttrs={{ "data-hud-prosperity": "" }}
+                />
+              </span>
+            </button>
+            <button
+              type="button"
+              className="gauge-cell"
+              data-open="codex"
+              title={t("个人 Token 算力超频与荣誉工牌 (快捷键 6)", "Token Overclock & Codex (Hotkey 6)")}
+              onClick={() => onOpenPanel("codex")}
+            >
+              <BunkerIcon name="bolt" size={15} />
+              <span className="gauge-num is-cyan" data-hud-tokens>
+                {fmtTokens(overclock.personalTokens || ranking?.totalTokens || 0)}
+              </span>
+              <span className="overclock-pill" data-hud-overclock>
+                {overclock.totalMultiplier}x
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="hud-group">
+          <button
+            type="button"
+            className={`brass-panel craft-surface airdrop-hud-btn${airdropReady ? " is-ready" : ""}`}
+            data-airdrop-btn
+            title={t("真实 API Token 消耗换取算力补给箱", "Real API Token usage earns supply drops")}
+            onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimAirdrop(e.currentTarget)}
+          >
+            <BunkerIcon name="gift" size={14} />
+            <span data-airdrop-label>{airdropText}</span>
+          </button>
+          <button
+            type="button"
+            className={`brass-panel craft-surface fever-hud-btn${fv?.active ? " is-fever" : ""}`}
+            data-stress-btn
+            disabled={stressCapped && !fv?.active}
+            title={
+              isEn
+                ? `Launch 30s 429 Stress Drill (up to ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever)`
+                : `拉闸开启 30 秒 429 洪峰抢修战（最高飙至 ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever）`
+            }
+            onClick={(e: MouseEvent<HTMLButtonElement>) => onStartStressTest(e.currentTarget)}
+          >
+            <BunkerIcon name="flame" size={14} />
+            <span data-stress-label>{stressText}</span>
+          </button>
+          <button
+            type="button"
+            className={`collect-btn${tourCls("[data-collect-idle]")}`}
+            data-collect-idle
+            title={t("收取离线放置产出 (快捷键 Space)", "Collect offline yield (Space)")}
+            disabled={pending <= 0 || busyAction}
+            onClick={(e: MouseEvent<HTMLButtonElement>) => onCollectIdle(e.currentTarget)}
+          >
+            <BunkerIcon name="crate" size={15} />
+            <span data-collect-label>
+              {pending > 0
+                ? isEn
+                  ? `Collect +${pendingCompact}`
+                  : `收取 +${pendingCompact}`
+                : t("暂无产出", "Idle")}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="brass-panel craft-surface square-btn"
+            data-open-tutorial
+            title={t("新手教程", "Guide")}
+            aria-label={t("新手教程", "Guide")}
+            onClick={onOpenTutorial}
+          >
+            <BunkerIcon name="help" size={16} />
+          </button>
+          <button
+            type="button"
+            className="brass-panel craft-surface square-btn"
+            data-toggle-sound
+            title={t("开关音效", "Toggle Sound")}
+            aria-label={t("开关音效", "Toggle Sound")}
+            onClick={onToggleSound}
+          >
+            <BunkerIcon name={muted ? "soundOff" : "soundOn"} size={16} />
+          </button>
+          <button
+            type="button"
+            className="brass-panel craft-surface square-btn"
+            data-open="codex"
+            title={t("图鉴与超频工牌 (快捷键 6)", "Codex & Chips (Hotkey 6)")}
+            aria-label={t("图鉴与超频工牌", "Codex & Chips")}
+            onClick={() => onOpenPanel("codex")}
+          >
+            <BunkerIcon name="codex" size={16} />
+          </button>
+          {!nativeEmbedded && (
+            <button
+              type="button"
+              className="brass-panel craft-surface square-btn"
+              data-toggle-fullscreen
+              title={isEmbedded ? t("独立大屏打开", "Open Full Window") : t("切换全屏", "Fullscreen")}
+              aria-label={isEmbedded ? t("独立大屏打开", "Open Full Window") : t("切换全屏", "Fullscreen")}
+              onClick={onToggleFullscreen}
+            >
+              <BunkerIcon name="expand" size={15} />
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="brass-panel mobile-zoom-fab" role="group" aria-label={t("手机端视角缩放", "Mobile Zoom")}>
+        <button type="button" className="zoom-btn" data-zoom="-" aria-label={t("缩小", "Zoom Out")} onClick={() => onZoom("-")}>
+          <BunkerIcon name="zoomOut" size={14} />
+        </button>
+        <button type="button" className="zoom-btn" data-zoom="reset" aria-label={t("复位", "Reset View")} onClick={() => onZoom("reset")}>
+          <BunkerIcon name="reset" size={14} />
+        </button>
+        <button type="button" className="zoom-btn" data-zoom="+" aria-label={t("放大", "Zoom In")} onClick={() => onZoom("+")}>
+          <BunkerIcon name="zoomIn" size={14} />
+        </button>
+      </div>
+
+      <footer className="hud-bottom">
+        <div className="hud-bottom-left">
+          <div
+            className="brass-panel craft-surface telemetry-card"
+            data-open="quests"
+            onClick={() => onOpenPanel("quests")}
+          >
+            <div className="telemetry-row">
+              <span>{t("放置产出", "Idle Yield")}</span>
+              <RollingNumber
+                value={`+${boostedYield}/${t("时", "hr")}`}
+                className="telemetry-val"
+                dataAttrs={{ "data-stat-yield": "" }}
+              />
+            </div>
+            <div className="telemetry-row">
+              <span>{t("常驻倍率", "Codex Aura")}</span>
+              <span className="telemetry-val" data-stat-codex>
+                +{b?.codex.permanentBonusPct ?? 0}%
+              </span>
+            </div>
+            <div className="telemetry-row">
+              <span>{t("月度赛季", "Season Pass")}</span>
+              <span className="telemetry-val" data-stat-season>
+                {b ? `Lv.${b.season.level}/${b.season.maxLevel}` : "Lv.0/30"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <nav className="brass-panel craft-surface brass-dock" aria-label={t("地堡功能导航", "Bunker Navigation")}>
+          <button
+            type="button"
+            className={`dock-btn${activePanel === "build" ? " is-active" : ""}${tourCls('[data-dock="build"]')}`}
+            data-dock="build"
+            title={t("地堡建设与炼丹 (快捷键 1)", "Build, Tech & Ascension (1)")}
+            onClick={() => onToggleDock("build")}
+          >
+            <BunkerIcon name="pickaxe" size={18} />
+            <span>{t("建设", "Build")}</span>
+            <i className="dock-badge" data-build-badge hidden={buildBadgeCount === 0}>
+              {b?.prestige.canAscend ? t("升", "UP") : buildBadgeCount}
+            </i>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn${activePanel === "crew" ? " is-active" : ""}${tourCls('[data-dock="crew"]')}`}
+            data-dock="crew"
+            title={t("战力养成：小马、芯片、天团与远征 (快捷键 2)", "Cultivation: Crew, Chips, Squad & Expeditions (2)")}
+            onClick={() => onToggleDock("crew")}
+          >
+            <BunkerIcon name="crew" size={18} />
+            <span>{t("养成", "Grow")}</span>
+            <i className="dock-badge" data-vip-badge hidden={vipBadgeCount === 0}>
+              {vipBadgeCount}
+            </i>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn${activePanel === "gacha" ? " is-active" : ""}`}
+            data-dock="gacha"
+            title={t("B3 幸运扭蛋机 (快捷键 3)", "B3 Gacha Machine (3)")}
+            onClick={() => onToggleDock("gacha")}
+          >
+            <BunkerIcon name="gacha" size={18} />
+            <span>{t("扭蛋", "Gacha")}</span>
+            <i className="dock-badge" data-gacha-badge hidden={gachaBadgeCount === 0}>
+              {gachaBadgeCount}
+            </i>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn${activePanel === "ranking" ? " is-active" : ""}`}
+            data-dock="ranking"
+            title={t("全站榜单、串门与奇观共建 (快捷键 4)", "Rankings, Visits & Wonder (4)")}
+            onClick={() => onToggleDock("ranking")}
+          >
+            <BunkerIcon name="trophy" size={18} />
+            <span>{t("榜单", "Ranks")}</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn${activePanel === "quests" ? " is-active" : ""}${tourCls('[data-dock="quests"]')}`}
+            data-dock="quests"
+            title={t("每日连签、通行证与成就 (快捷键 5)", "Daily, Pass & Achievements (5)")}
+            onClick={() => onToggleDock("quests")}
+          >
+            <BunkerIcon name="tasks" size={18} />
+            <span>{t("任务", "Quests")}</span>
+            <i className="dock-badge" data-quest-badge hidden={questBadgeCount === 0}>
+              {questBadgeCount}
+            </i>
+          </button>
+        </nav>
+
+        <div className="hud-bottom-right">
+          <div className="brass-panel zoom-bar" role="group" aria-label={t("视角缩放", "Zoom Controls")}>
+            <button type="button" className="zoom-btn" data-zoom="-" aria-label={t("缩小", "Zoom Out")} onClick={() => onZoom("-")}>
+              <BunkerIcon name="zoomOut" size={15} />
+            </button>
+            <button type="button" className="zoom-btn" data-zoom="reset" aria-label={t("复位", "Reset View")} onClick={() => onZoom("reset")}>
+              <BunkerIcon name="reset" size={15} />
+            </button>
+            <button type="button" className="zoom-btn" data-zoom="+" aria-label={t("放大", "Zoom In")} onClick={() => onZoom("+")}>
+              <BunkerIcon name="zoomIn" size={15} />
+            </button>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+export function VisitBanner({
+  neighbor,
+  onHelp,
+  onExit,
+}: {
+  neighbor: NeighborBunkerSnapshot | null;
+  onHelp: () => void;
+  onExit: () => void;
+}) {
+  const { t, isEn, eraTitle } = useBunkerI18n();
+  if (!neighbor) return <div className="brass-panel craft-surface visit-banner" data-visit-banner hidden />;
+  const canHelp = !neighbor.helpedToday && neighbor.helpsRemainingToday > 0;
+  return (
+    <div className="brass-panel craft-surface visit-banner" data-visit-banner>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span className="floor-code">{t("串门参观", "Visiting")}</span>
+        <strong>{neighbor.name}</strong>
+        <span style={{ fontSize: "var(--fs-sm)", color: "var(--ui-text-secondary)" }}>
+          {eraTitle(neighbor.era, neighbor.eraTitle)} · {t("深度", "Depth")} {neighbor.deepestCode} ·{" "}
+          {t("繁荣", "Prosp")} {neighbor.prosperity}
+        </span>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <button
+          type="button"
+          className="action-btn is-gold is-sm"
+          data-visit-help
+          disabled={!canHelp}
+          onClick={onHelp}
+        >
+          <BunkerIcon name="coffee" size={13} />
+          <span>
+            {neighbor.helpedToday
+              ? t("今日已投喂", "Helped")
+              : neighbor.helpsRemainingToday > 0
+                ? isEn
+                  ? `Help (${neighbor.helpsRemainingToday} left)`
+                  : `投喂补给 (余${neighbor.helpsRemainingToday}次)`
+                : t("今日互助已满", "Daily Cap")}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="action-btn is-ghost is-sm"
+          data-visit-exit
+          onClick={onExit}
+        >
+          {t("返回自家", "Return Home")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function DrillHud({
+  snapshot,
+  rules,
+  onFinishEarly,
+}: {
+  snapshot: StressDrillSnapshot | null;
+  rules: BunkerRulesResolved;
+  onFinishEarly: () => void;
+}) {
+  const { t, isEn } = useBunkerI18n();
+  const active = Boolean(snapshot && snapshot.active);
+  if (!active || !snapshot) {
+    return <div className="brass-panel craft-surface drill-hud" data-drill-hud hidden />;
+  }
+  const spec = stressGradeForScore(snapshot.score);
+  const topSpec = STRESS_GRADE_TABLE[0];
+  const urgent = snapshot.remainingSec <= 10;
+
+  return (
+    <div className="brass-panel craft-surface drill-hud" data-drill-hud>
+      <div className="drill-hud-main">
+        <span className={`drill-grade-pill is-${spec.grade.toLowerCase()}`} data-drill-grade>
+          {spec.grade}
+        </span>
+        <div className="drill-stat-block">
+          <span className="drill-lbl">{t("429 抢修倒计时", "429 Drill Timer")}</span>
+          <strong className={`drill-val${urgent ? " is-urgent" : ""}`} data-drill-time>
+            {snapshot.remainingSec.toFixed(1)}s
+          </strong>
+        </div>
+        <div className="drill-stat-block">
+          <span className="drill-lbl">{t("当前得分", "Score")}</span>
+          <strong className="drill-val is-gold" data-drill-score>
+            {snapshot.score}
+          </strong>
+        </div>
+        <div className="drill-stat-block">
+          <span className="drill-lbl">{t("连击 / 预计倍率", "Combo / Fever")}</span>
+          <strong className="drill-val is-cyan" data-drill-combo>
+            {snapshot.combo > 1 ? (isEn ? `${snapshot.combo}x · ` : `${snapshot.combo} 连击 · `) : ""}
+            {spec.feverMult.toFixed(1)}x
+          </strong>
+        </div>
+        <button
+          type="button"
+          className="action-btn is-ghost is-sm"
+          data-drill-finish-early
+          onClick={onFinishEarly}
+        >
+          {t("提前结算", "Finish")}
+        </button>
+      </div>
+      <div className="drill-hud-hint">
+        {isEn
+          ? `Click 429 spikes, crawler moles & golden medkits on the canvas! ${rules.practicePassScore}+ awards site pts; ${rules.stressMaxScore}+ reaches ${topSpec.grade} (${topSpec.feverMult.toFixed(1)}x Fever).`
+          : `狂点画布上的 429 洪峰、爬虫地鼠与黄金满血包冲连击！${rules.practicePassScore} 分触发站内积分奖励，${rules.stressMaxScore} 分登顶 ${topSpec.grade} (${topSpec.feverMult.toFixed(1)}x Fever)`}
+      </div>
+    </div>
+  );
+}
+
+export function TutorialOverlay({
+  stepIndex,
+  resolveAssetUrl,
+  onSkip,
+  onPrev,
+  onNext,
+}: {
+  stepIndex: number;
+  resolveAssetUrl: (rel: string) => string;
+  onSkip: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  const { t, tutorialSteps } = useBunkerI18n();
+  if (stepIndex < 0 || stepIndex >= tutorialSteps.length) {
+    return <aside className="brass-panel craft-surface tour-card" data-tour-card role="dialog" aria-label={t("新手引导", "Guide")} hidden />;
+  }
+  const step = tutorialSteps[stepIndex];
+  const isLast = stepIndex === tutorialSteps.length - 1;
+  return (
+    <aside
+      className={`brass-panel craft-surface tour-card${step.position === "top" ? " is-top" : " is-bottom"}`}
+      data-tour-card
+      role="dialog"
+      aria-label={t("新手引导", "Guide")}
+    >
+      <div className="tour-head">
+        <div className="mascot-avatar" style={{ width: 40, height: 40, flexShrink: 0 }}>
+          <CowBossMascot size={36} src={resolveAssetUrl("bunker-aaa/troupe/cow-boss.webp")} />
+        </div>
+        <div className="tour-title">{step.title}</div>
+        <span className="tour-step-pill">
+          {stepIndex + 1} / {tutorialSteps.length}
+        </span>
+      </div>
+      <div className="tour-body">{step.body}</div>
+      <div className="tour-tip">{step.tip}</div>
+      <div className="tour-actions">
+        <button type="button" className="action-btn is-ghost" data-tour-skip onClick={onSkip}>
+          {t("跳过引导", "Skip")}
+        </button>
+        <div style={{ display: "flex", gap: 6 }}>
+          {stepIndex > 0 && (
+            <button type="button" className="action-btn is-ghost" data-tour-prev onClick={onPrev}>
+              {t("上一步", "Back")}
+            </button>
+          )}
+          <button type="button" className="action-btn is-gold" data-tour-next onClick={onNext}>
+            {isLast ? t("开始经营地堡", "Start Bunker") : t("下一步", "Next")}
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export function WelcomeReportModal({
+  visible,
+  closing,
+  appData,
+  ranking,
+  overclock,
+  busyAction,
+  onDismiss,
+  onClaimAll,
+}: {
+  visible: boolean;
+  closing: boolean;
+  appData: BunkerAppData | null;
+  ranking: BunkerRankingSnapshot | null;
+  overclock: OverclockState;
+  busyAction: boolean;
+  onDismiss: () => void;
+  onClaimAll: (anchor: HTMLElement) => void;
+}) {
+  const { t, isEn, eraTitle, vipText } = useBunkerI18n();
+  if (!visible || !appData) {
+    return (
+      <div className="modal-backdrop" data-welcome-backdrop hidden>
+        <div className="brass-panel craft-surface welcome-card" data-welcome-card role="dialog" aria-modal="true" aria-label={t("值守归来战报", "Welcome Back")} />
+      </div>
+    );
+  }
+  const b = appData.bunker;
+  const readyExps = b.expeditions.active.filter((a) => a.ready);
+  const qc = getQuestClaimCounts(appData);
+  const unchecked = qc.daily > 0;
+  const favVip = ranking?.favoriteVipId ? b.vips.find((v) => v.id === ranking.favoriteVipId) : null;
+  const favVipName = favVip ? vipText(favVip).name : "";
+  const hourly = b.overclock ? b.hourlyYield : Math.round(b.hourlyYield * overclock.totalMultiplier);
+
+  return (
+    <div
+      className={`modal-backdrop${closing ? " is-closing" : ""}`}
+      data-welcome-backdrop
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onDismiss();
+      }}
+    >
+      <div className="brass-panel craft-surface welcome-card" data-welcome-card role="dialog" aria-modal="true" aria-label={t("值守归来战报", "Welcome Back")}>
+        <div className="welcome-head">
+          <div className="welcome-title">
+            <BunkerIcon name="crate" size={17} />
+            <span>{t("值守归来战报", "Welcome Back Report")}</span>
+          </div>
+          <span className="floor-code">
+            {b.deepestCode} {eraTitle(b.prestige.era, b.prestige.eraTitle)}
+          </span>
+        </div>
+        <div className="hairline-ledger">
+          <div className="hairline-ledger-cell">
+            <span className="hairline-ledger-lbl">{t("离线已蓄能", "Offline Stored")}</span>
+            <span className="hairline-ledger-val is-gold">+{b.pendingCollect}</span>
+          </div>
+          <div className="hairline-ledger-cell">
+            <span className="hairline-ledger-lbl">{t("算力超频倍率", "Overclock")}</span>
+            <span className="hairline-ledger-val is-cyan">{overclock.totalMultiplier}x</span>
+          </div>
+          <div className="hairline-ledger-cell">
+            <span className="hairline-ledger-lbl">{t("返航远征 / 待办", "Exps / Claims")}</span>
+            <span className="hairline-ledger-val is-ok">
+              {isEn ? `${readyExps.length} / ${qc.total}` : `${readyExps.length} 队 / ${qc.total} 项`}
+            </span>
+          </div>
+        </div>
+        {favVip && (
+          <div className="welcome-model-bar">
+            <span>
+              {t("主力 API 模型", "Top API Model")}{" "}
+              <strong>{ranking?.favoriteModelFamily || ranking?.personalTopModel || ""}</strong>
+            </span>
+            <span style={{ color: "#ffe49c", fontWeight: 600 }}>
+              {isEn ? `${favVipName} +50% Gift & 2× Bond` : `「${favVipName}」+50% 礼盒与双倍羁绊`}
+            </span>
+          </div>
+        )}
+        <div className="row-meta" style={{ lineHeight: 1.55 }}>
+          {isEn
+            ? `Offline cap ${b.offlineCapHours}h · Live rate +${hourly}/hr${unchecked ? " · Daily check-in ready" : ""}.`
+            : `离线蓄能上限 ${b.offlineCapHours} 小时；当前全堡实时时产 +${hourly}/时${unchecked ? "，今日连签待打卡" : ""}。`}
+        </div>
+        <div className="welcome-actions">
+          <button type="button" className="action-btn is-ghost" data-welcome-dismiss onClick={onDismiss}>
+            {t("稍后再收", "Later")}
+          </button>
+          <button
+            type="button"
+            className="action-btn is-gold"
+            data-welcome-claim-all
+            disabled={busyAction || (b.pendingCollect <= 0 && readyExps.length === 0)}
+            onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimAll(e.currentTarget)}
+          >
+            <BunkerIcon name="spark" size={14} />
+            <span>
+              {readyExps.length > 0
+                ? isEn
+                  ? `Collect Yield & ${readyExps.length} Expeditions`
+                  : `一键全收产出与 ${readyExps.length} 队远征`
+                : isEn
+                  ? `Collect +${b.pendingCollect} pts`
+                  : `一键收取 +${b.pendingCollect} 积分`}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ToastBanner({
+  toast,
+}: {
+  toast: { id: number; text: string; leaving: boolean } | null;
+}) {
+  if (!toast) {
+    return <div className="brass-panel toast-banner" data-toast role="status" hidden />;
+  }
+  return (
+    <div
+      key={toast.id}
+      className={`brass-panel toast-banner${toast.leaving ? " is-leaving" : ""}`}
+      data-toast
+      role="status"
+    >
+      {toast.text}
+    </div>
+  );
+}

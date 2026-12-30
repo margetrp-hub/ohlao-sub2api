@@ -1107,8 +1107,10 @@ router.beforeEach(async (to, _from, next) => {
   // Dual-plane cross-boundary handoff: routes enabled on the React 19 C-side
   // plane perform a full-page load so Go FrontendServer serves dist/react/index.html.
   // Admin/subsite-admin/setup are permanently blocked inside matchesFrontendReactRoute.
+  // Respect explicit ?__plane=vue override for side-by-side comparison.
   if (
     typeof window !== 'undefined' &&
+    String(to.query.__plane || '').toLowerCase() !== 'vue' &&
     appStore.frontendReactRoutes.length > 0 &&
     matchesFrontendReactRoute(to.path, appStore.frontendReactRoutes)
   ) {

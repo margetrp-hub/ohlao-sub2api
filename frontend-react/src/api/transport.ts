@@ -66,7 +66,12 @@ export interface TransportOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** JSON body (serialized here) or a pre-built BodyInit via rawBody. */
   body?: unknown
-  params?: Record<string, string | number | boolean | undefined | null>
+  /** Raw BodyInit (e.g. FormData). Skips JSON serialization and Content-Type header. */
+  rawBody?: BodyInit
+  params?: Record<
+    string,
+    string | number | boolean | readonly (string | number | boolean)[] | undefined | null
+  >
   headers?: Record<string, string>
   signal?: AbortSignal
   timeoutMs?: number
@@ -103,7 +108,7 @@ async function rawFetch(
 ): Promise<Response> {
   const method = options.method ?? 'GET'
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(options.rawBody ? {} : { 'Content-Type': 'application/json' }),
     'Accept-Language': getLocale(),
     ...options.headers,
   }
@@ -115,7 +120,14 @@ async function rawFetch(
   const params = new URLSearchParams()
   if (options.params) {
     for (const [k, v] of Object.entries(options.params)) {
-      if (v !== undefined && v !== null) params.set(k, String(v))
+      if (v === undefined || v === null) continue
+      if (Array.isArray(v)) {
+        for (const item of v) {
+          if (item !== undefined && item !== null && item !== '') params.append(k, String(item))
+        }
+      } else {
+        params.set(k, String(v))
+      }
     }
   }
   if (method === 'GET' && !params.has('timezone')) params.set('timezone', getUserTimezone())
@@ -140,7 +152,12 @@ async function rawFetch(
       method,
       credentials: 'include',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body:
+        options.rawBody !== undefined
+          ? options.rawBody
+          : options.body === undefined
+            ? undefined
+            : JSON.stringify(options.body),
       signal: controller.signal,
     })
   } catch (err) {
@@ -396,4 +413,64 @@ export async function gatewayRequest<T>(
     } satisfies ApiError
   }
   return payload as T
+}
+
+/** Authenticated API request returning raw Blob (CSV exports, ticket attachments). */
+export async function apiBlobRequest(
+  path: string,
+  options: TransportOptions = {},
+): Promise<Blob> {
+  const bearer = options.anonymous ? null : localStorage.getItem(AUTH_TOKEN_KEY)
+  const url = buildApiUrl(path)
+  const response = await rawFetch(url, options, bearer)
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as Envelope | null
+    const errMsg = payload?.message || payload?.detail || `Request failed (${response.status})`
+    throw {
+      status: response.status,
+      code: payload?.code ?? response.status,
+      message: errMsg,
+      retry_after_seconds: parseRetryAfterSeconds(response.headers),
+    } satisfies ApiError
+  }
+  return response.blob()
+}
+
+/**
+ * Defensively normalizes list payloads whether the backend returns a bare array,
+ * a paginated `{ items: [...] }` wrapper, or an empty object/null.
+ */
+export function extractList<T>(raw: unknown): T[] {
+  if (Array.isArray(raw)) return raw as T[]
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>
+    if (Array.isArray(obj.items)) return obj.items as T[]
+    if (Array.isArray(obj.list)) return obj.list as T[]
+    if (Array.isArray(obj.groups)) return obj.groups as T[]
+    if (Array.isArray(obj.data)) return obj.data as T[]
+  }
+  return []
+}
+
+/** Gateway request returning raw Blob (batch-image ZIP / item binary). */
+export async function gatewayBlobRequest(
+  path: string,
+  options: TransportOptions & { bearer: string },
+): Promise<Blob> {
+  const url = buildGatewayUrl(path)
+  const response = await rawFetch(url, { ...options, anonymous: true }, options.bearer)
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: { message?: string }; message?: string }
+      | null
+    const errMsg =
+      payload?.error?.message || payload?.message || `Request failed (${response.status})`
+    throw {
+      status: response.status,
+      code: response.status,
+      message: errMsg,
+      retry_after_seconds: parseRetryAfterSeconds(response.headers),
+    } satisfies ApiError
+  }
+  return response.blob()
 }

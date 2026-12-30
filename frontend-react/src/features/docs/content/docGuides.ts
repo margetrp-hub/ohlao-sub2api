@@ -1,6 +1,7 @@
 // Ported verbatim (copy unchanged) from ohlao-sub2api frontend/src/ui/public/docGuides.ts
 // Pure TS content builder — no Vue dependency. Do not edit wording here; sync from Vue source.
 import type { DocPage, DocSection } from './docs'
+import { SITE_DEFAULTS } from '@/config/brand'
 
 const link = (label: string, id: string) => ({ label, to: '/docs/' + id })
 const section = (id: string, title: string, text: string[], extra: Partial<DocSection> = {}): DocSection => ({ id, title, text, ...extra })
@@ -226,11 +227,13 @@ export function workspaceDocs(isSubsite = false): DocPage[] {
   ]
 }
 
+const RELEASE_BASE = SITE_DEFAULTS.assistantReleaseBase.replace(/\/+$/, '')
+
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v3.0.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v3.0.0-win-x64.zip', filename: 'OHLAO-Assistant-v3.0.0-win-x64.zip', meta: '绿色免安装 · 约 8.4 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v3.0.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v3.0.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v3.0.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.7 MB' },
-  { label: '下载 macOS Intel（v3.0.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v3.0.0-mac-x64.zip', filename: 'OHLAO-Assistant-v3.0.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 8.2 MB' },
-  { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
+  { label: '下载 Windows 64 位（v3.0.0 ZIP）', href: `${RELEASE_BASE}/OHLAO-Assistant-v3.0.0-win-x64.zip`, filename: 'OHLAO-Assistant-v3.0.0-win-x64.zip', meta: '绿色免安装 · 约 8.4 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v3.0.0 ZIP）', href: `${RELEASE_BASE}/OHLAO-Assistant-v3.0.0-mac-arm64.zip`, filename: 'OHLAO-Assistant-v3.0.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.7 MB' },
+  { label: '下载 macOS Intel（v3.0.0 ZIP）', href: `${RELEASE_BASE}/OHLAO-Assistant-v3.0.0-mac-x64.zip`, filename: 'OHLAO-Assistant-v3.0.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 8.2 MB' },
+  { label: '查看 / 下载 SHA-256 校验文件', href: `${RELEASE_BASE}/SHA256SUMS.txt`, filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
 export function toolDocs(base: string, isSubsite = false): DocPage[] {
