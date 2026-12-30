@@ -302,11 +302,12 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const resolveAssetUrl = useCallback(
     (rel: string): string => {
       const cleanRel = rel.replace(/^\/+/, "");
+      const suffix = cleanRel.includes("?") ? "" : "?v=3a2";
       if (nativeHost.assetBase) {
-        return `${nativeHost.assetBase.replace(/\/?$/, "/")}${cleanRel}`;
+        return `${nativeHost.assetBase.replace(/\/?$/, "/")}${cleanRel}${suffix}`;
       }
       const base = (import.meta.env?.BASE_URL || "/").replace(/\/?$/, "/");
-      return `${base}assets/${cleanRel}`;
+      return `${base}assets/${cleanRel}${suffix}`;
     },
     [nativeHost.assetBase],
   );

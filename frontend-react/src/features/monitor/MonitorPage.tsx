@@ -36,6 +36,7 @@ import {
   monitorObservedSuccessRate,
   monitorOutcomeStatus,
   monitorOutcomeThresholds,
+  monitorRowDisplayStatus,
 } from '@/lib/monitorPresentation'
 import { platformLabel } from '@/lib/platforms'
 
@@ -60,17 +61,19 @@ const PLATFORM_ORDER = [
 function Sparkline({
   buckets,
   mode,
+  idleLabel,
 }: {
   buckets: MonitorMatrixBucket[]
   mode: 'ttft' | 'tps'
+  idleLabel: string
 }) {
   const values = buckets
     .map((b) => (mode === 'ttft' ? b.metrics.ttft.avg_ms ?? b.metrics.ttft.p50_ms : b.metrics.tpm / 60))
     .filter((v): v is number => v != null && Number.isFinite(v) && v > 0)
   if (values.length < 2) {
     return (
-      <div className="monitor-pending-band" style={{ fontSize: 'var(--fs-xs)' }}>
-        —
+      <div className="monitor-idle-band" style={{ fontSize: 'var(--fs-xs)' }}>
+        {idleLabel}
       </div>
     )
   }
@@ -155,8 +158,12 @@ function localStatusShort(status: string, isZh: boolean): string {
 function buildTimelineSlots(
   buckets: MonitorMatrixBucket[],
   coverage: { requested_start?: string; requested_end?: string; bucket_seconds?: number } | null,
-): Array<{ key: string; bucket?: MonitorMatrixBucket }> {
+  idleBucketStarts?: string[],
+): Array<{ key: string; bucket?: MonitorMatrixBucket; isIdle: boolean }> {
   const byStart = new Map(buckets.map((b) => [new Date(b.bucket_start).getTime(), b]))
+  const idleSet = new Set(
+    (idleBucketStarts ?? []).map((s) => Date.parse(s)).filter((ts) => Number.isFinite(ts)),
+  )
   const bucketMs = Math.max(60_000, (coverage?.bucket_seconds || 300) * 1000)
   const reqStart = coverage?.requested_start ? new Date(coverage.requested_start).getTime() : NaN
   const reqEnd = coverage?.requested_end ? new Date(coverage.requested_end).getTime() : NaN
@@ -164,11 +171,16 @@ function buildTimelineSlots(
   const end = Number.isFinite(reqEnd) ? reqEnd : Number.isFinite(maxKey) ? maxKey + bucketMs : NaN
   const start = Number.isFinite(reqStart) ? reqStart : Number.isFinite(end) ? end - 18 * bucketMs : NaN
   if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
-    return Array.from({ length: 18 }, (_, i) => ({ key: `empty-${i}` }))
+    return Array.from({ length: 18 }, (_, i) => ({ key: `empty-${i}`, isIdle: true }))
   }
-  const slots: Array<{ key: string; bucket?: MonitorMatrixBucket }> = []
+  const slots: Array<{ key: string; bucket?: MonitorMatrixBucket; isIdle: boolean }> = []
   for (let ts = start; ts < end; ts += bucketMs) {
-    slots.push({ key: new Date(ts).toISOString(), bucket: byStart.get(ts) })
+    const bucket = byStart.get(ts)
+    slots.push({
+      key: new Date(ts).toISOString(),
+      bucket,
+      isIdle: !bucket && idleSet.has(ts),
+    })
   }
   return slots.length > 24 ? slots.slice(-24) : slots
 }
@@ -300,11 +312,32 @@ export function MonitorPage() {
   const outcomeThresholds = monitorOutcomeThresholds(snapshot?.health?.thresholds)
   const dataIsStale = monitorDataIsStale(coverage, snapshot?.config?.refresh_interval_seconds || 300)
 
-  const statusOfRow = (row: MonitorMatrixRow): HealthState =>
+  const rawOutcomeOfRow = (row: MonitorMatrixRow): HealthState =>
     monitorOutcomeStatus(row.metrics, row.health, {
       warning_error_rate: outcomeThresholds.warning,
       critical_error_rate: outcomeThresholds.critical,
     })
+
+  const statusOfRow = (row: MonitorMatrixRow): HealthState =>
+    monitorRowDisplayStatus(row, {
+      warning_error_rate: outcomeThresholds.warning,
+      critical_error_rate: outcomeThresholds.critical,
+    })
+
+  const slotDisplayStatus = (
+    slot: { bucket?: MonitorMatrixBucket; isIdle: boolean },
+    rowStatus: HealthState,
+  ): HealthState => {
+    if (slot.bucket) {
+      const outcome = monitorOutcomeStatus(slot.bucket.metrics, slot.bucket.health, {
+        warning_error_rate: outcomeThresholds.warning,
+        critical_error_rate: outcomeThresholds.critical,
+      })
+      return outcome === 'unknown' ? 'healthy' : outcome
+    }
+    if (slot.isIdle || rowStatus === 'healthy') return 'healthy'
+    return rowStatus
+  }
 
   const overviewStats = useMemo(() => {
     const counts = { healthy: 0, warning: 0, critical: 0, unknown: 0 }
@@ -647,7 +680,7 @@ export function MonitorPage() {
             </div>
             <div className="ribbon-metric-cell">
               <span className="ribbon-metric-label">
-                {t('channelMonitorV2.history.status.healthy')}
+                {t('channelMonitorV2.status.healthy')}
               </span>
               <strong className="ribbon-metric-value monitor-value-healthy">
                 {overviewStats.healthy}
@@ -772,13 +805,15 @@ export function MonitorPage() {
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-              {(['healthy', 'warning', 'critical', 'unknown'] as const).map((st) => (
+              {(['healthy', 'warning', 'critical', ...(overviewStats.unknown > 0 ? (['unknown'] as const) : [])] as const).map((st) => (
                 <span key={st} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <span
                     className={`health-${st}`}
                     style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }}
                   />
-                  {t(`channelMonitorV2.history.status.${st}`)}{' '}
+                  {st === 'healthy'
+                    ? t('channelMonitorV2.status.healthy')
+                    : t(`channelMonitorV2.history.status.${st}`)}{' '}
                   <strong style={{ color: 'var(--text)' }}>{overviewStats[st]}</strong>
                 </span>
               ))}
@@ -884,6 +919,8 @@ export function MonitorPage() {
             <tbody>
               {rows.map((row, idx) => {
                 const st = statusOfRow(row)
+                const filteredRate = monitorFilteredSuccessRate(row.metrics, row.health)
+                const slots = buildTimelineSlots(row.buckets, coverage, row.idle_bucket_starts)
                 return (
                   <tr key={`${row.platform}-${row.group_id ?? ''}-${row.model ?? ''}-${idx}`}>
                     <td>
@@ -893,8 +930,13 @@ export function MonitorPage() {
                       </div>
                     </td>
                     <td>
-                      <span className={`monitor-status-badge monitor-status-${st}`}>
-                        {formatMonitorPercent(monitorFilteredSuccessRate(row.metrics, row.health))}
+                      <span
+                        className={`monitor-status-badge monitor-status-${st}`}
+                        title={filteredRate == null ? t('channelMonitorV2.history.idle') : undefined}
+                      >
+                        {filteredRate != null
+                          ? formatMonitorPercent(filteredRate)
+                          : t('channelMonitorV2.status.healthy')}
                       </span>
                     </td>
                     <td style={{ fontFamily: 'var(--font-mono)' }}>
@@ -910,35 +952,37 @@ export function MonitorPage() {
                       {formatObservedCache(row.metrics, row.health)}
                     </td>
                     <td style={{ minWidth: 180 }}>
-                      {row.buckets.length === 0 ? (
-                        <div className="monitor-pending-band">—</div>
-                      ) : (
-                        <div
-                          className="timeline-grid"
-                          style={{
-                            gridTemplateColumns: `repeat(${Math.min(row.buckets.length, 24)}, minmax(0, 1fr))`,
-                          }}
-                        >
-                          {row.buckets.slice(-24).map((b) => {
-                            const bStatus = monitorOutcomeStatus(b.metrics, b.health, {
-                              warning_error_rate: outcomeThresholds.warning,
-                              critical_error_rate: outcomeThresholds.critical,
-                            })
-                            return (
+                      <div
+                        className="timeline-grid"
+                        style={{
+                          gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))`,
+                        }}
+                      >
+                        {slots.map((slot) => {
+                          const bStatus = slotDisplayStatus(slot, st)
+                          const timePrefix = slot.bucket
+                            ? new Date(slot.bucket.bucket_start).toLocaleString()
+                            : slot.key.startsWith('empty-')
+                              ? ''
+                              : new Date(slot.key).toLocaleString()
+                          const statusLabel =
+                            slot.bucket || bStatus !== 'healthy'
+                              ? t(`channelMonitorV2.history.status.${bStatus}`)
+                              : t('channelMonitorV2.history.idle')
+                          return (
+                            <span
+                              key={slot.key}
+                              className="timeline-cell"
+                              title={timePrefix ? `${timePrefix} · ${statusLabel}` : statusLabel}
+                            >
                               <span
-                                key={b.bucket_start}
-                                className="timeline-cell"
-                                title={`${new Date(b.bucket_start).toLocaleString()} · ${t(`channelMonitorV2.history.status.${bStatus}`)}`}
-                              >
-                                <span
-                                  className={`timeline-bar health-${bStatus}`}
-                                  style={{ height: monitorBarHeight(bStatus) }}
-                                />
-                              </span>
-                            )
-                          })}
-                        </div>
-                      )}
+                                className={`timeline-bar health-${bStatus}`}
+                                style={{ height: monitorBarHeight(bStatus) }}
+                              />
+                            </span>
+                          )
+                        })}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -961,7 +1005,10 @@ export function MonitorPage() {
 
               <div className="platform-card-grid">
                 {section.items.map((row, idx) => {
+                  const rawOutcome = rawOutcomeOfRow(row)
                   const st = statusOfRow(row)
+                  const isIdleDefault = rawOutcome === 'unknown' && st === 'healthy'
+                  const filteredRate = monitorFilteredSuccessRate(row.metrics, row.health)
                   const mult = row.group_id != null ? rateByGroupId.get(row.group_id) : undefined
                   return (
                     <article
@@ -988,8 +1035,13 @@ export function MonitorPage() {
                             ) : null}
                           </div>
                         </div>
-                        <span className={`monitor-status-badge monitor-status-${st}`}>
-                          {t(`channelMonitorV2.history.status.${st}`)}
+                        <span
+                          className={`monitor-status-badge monitor-status-${st}`}
+                          title={isIdleDefault ? t('channelMonitorV2.history.idle') : undefined}
+                        >
+                          {isIdleDefault
+                            ? t('channelMonitorV2.status.healthy')
+                            : t(`channelMonitorV2.history.status.${st}`)}
                         </span>
                       </div>
 
@@ -998,10 +1050,8 @@ export function MonitorPage() {
                           <p className="monitor-rate-label">
                             {t('channelMonitorV2.history.filteredSuccessRate')}
                           </p>
-                          <p className={`monitor-rate-num monitor-value-${st}`}>
-                            {formatMonitorPercent(
-                              monitorFilteredSuccessRate(row.metrics, row.health),
-                            )}
+                          <p className={`monitor-rate-num monitor-value-${filteredRate != null ? st : 'unknown'}`}>
+                            {formatMonitorPercent(filteredRate)}
                           </p>
                         </div>
                         <div className="monitor-rate-cell-observed">
@@ -1058,13 +1108,9 @@ export function MonitorPage() {
                       </div>
 
                       <div className="monitor-timeline-box">
-                        {row.buckets.length === 0 ? (
-                          <div className="monitor-pending-band">
-                            {t('channelMonitorV2.status.unknown')}
-                          </div>
-                        ) : chartMode === 'bars' ? (
+                        {chartMode === 'bars' ? (
                           (() => {
-                            const slots = buildTimelineSlots(row.buckets, coverage)
+                            const slots = buildTimelineSlots(row.buckets, coverage, row.idle_bucket_starts)
                             return (
                               <div
                                 className="timeline-grid"
@@ -1073,25 +1119,21 @@ export function MonitorPage() {
                                 }}
                               >
                                 {slots.map((slot) => {
-                                  if (!slot.bucket) {
-                                    return (
-                                      <span
-                                        key={slot.key}
-                                        className="timeline-cell is-empty"
-                                        title={slot.key.startsWith('empty-') ? '' : new Date(slot.key).toLocaleString()}
-                                      />
-                                    )
-                                  }
-                                  const b = slot.bucket
-                                  const bStatus = monitorOutcomeStatus(b.metrics, b.health, {
-                                    warning_error_rate: outcomeThresholds.warning,
-                                    critical_error_rate: outcomeThresholds.critical,
-                                  })
+                                  const bStatus = slotDisplayStatus(slot, st)
+                                  const timePrefix = slot.bucket
+                                    ? new Date(slot.bucket.bucket_start).toLocaleString()
+                                    : slot.key.startsWith('empty-')
+                                      ? ''
+                                      : new Date(slot.key).toLocaleString()
+                                  const statusLabel =
+                                    slot.bucket || bStatus !== 'healthy'
+                                      ? t(`channelMonitorV2.history.status.${bStatus}`)
+                                      : t('channelMonitorV2.history.idle')
                                   return (
                                     <span
                                       key={slot.key}
                                       className="timeline-cell"
-                                      title={`${new Date(b.bucket_start).toLocaleString()} · ${t(`channelMonitorV2.history.status.${bStatus}`)}`}
+                                      title={timePrefix ? `${timePrefix} · ${statusLabel}` : statusLabel}
                                     >
                                       <span
                                         className={`timeline-bar health-${bStatus}`}
@@ -1104,7 +1146,11 @@ export function MonitorPage() {
                             )
                           })()
                         ) : (
-                          <Sparkline buckets={row.buckets} mode={chartMode} />
+                          <Sparkline
+                            buckets={row.buckets}
+                            mode={chartMode}
+                            idleLabel={t('channelMonitorV2.history.idle')}
+                          />
                         )}
                       </div>
                     </article>

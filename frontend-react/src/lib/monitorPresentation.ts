@@ -2,6 +2,7 @@ import type {
   HealthState,
   MonitorCoverage,
   MonitorHealth,
+  MonitorMatrixRow,
   MonitorMetric,
 } from '@/api/contracts/monitor'
 
@@ -116,6 +117,17 @@ export function monitorOutcomeStatus(
   if (rate == null) return 'unknown'
   const { warning, critical } = monitorOutcomeThresholds(thresholds)
   return rate <= 1 - critical ? 'critical' : rate <= 1 - warning ? 'warning' : 'healthy'
+}
+
+export function monitorRowDisplayStatus(
+  row: Pick<MonitorMatrixRow, 'metrics' | 'health'>,
+  thresholds: Partial<NonNullable<MonitorHealth['thresholds']>> | undefined = row.health?.thresholds,
+): HealthState {
+  const outcome = monitorOutcomeStatus(row.metrics, row.health, thresholds)
+  if (outcome !== 'unknown') return outcome
+  const fallback = monitorStatus(row.health, false, row.metrics)
+  if (fallback === 'warning' || fallback === 'critical') return fallback
+  return 'healthy'
 }
 
 export function monitorDataIsStale(

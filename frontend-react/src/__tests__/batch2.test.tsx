@@ -308,4 +308,121 @@ describe('Batch 2 user pages 1:1 parity', () => {
     expect(screen.getByText('0.2x')).toBeInTheDocument()
     expect(screen.getAllByText(/99\.0%/).length).toBeGreaterThanOrEqual(2)
   })
+
+  it('MonitorPage defaults zero-traffic idle channels to all-green while keeping real failures critical', async () => {
+    useAuthStore.setState({ isAuthenticated: false, isAdmin: false, user: null })
+    vi.spyOn(monitorDomain, 'getDimensions').mockResolvedValueOnce({
+      platforms: [
+        { value: 'anthropic', label: 'Anthropic', request_count: 0 },
+        { value: 'openai', label: 'OpenAI', request_count: 10 },
+      ],
+      groups: [],
+      models: [],
+    })
+    const coverage = {
+      requested_start: '2026-12-30T10:35:00Z',
+      requested_end: '2026-12-30T12:05:00Z',
+      coverage_start: '2026-12-30T10:35:00Z',
+      data_through: '2026-12-30T12:02:00Z',
+      computed_at: '2026-12-30T12:02:41Z',
+      aggregation_lag_seconds: 41,
+      coverage_complete: true,
+      bucket_seconds: 300,
+    }
+    vi.spyOn(monitorDomain, 'getSnapshot').mockResolvedValueOnce({
+      config: { version: 2, enabled: true, refresh_interval_seconds: 60 },
+      coverage,
+      metrics: {
+        success_requests: 5,
+        error_requests: 5,
+        request_count: 10,
+        token_count: 1000,
+        rpm: 1,
+        tpm: 100,
+        error_rate: 0.5,
+        success_rate: 0.5,
+        cache_rate: 0,
+        cache_rate_numerator: 0,
+        cache_rate_denominator: 0,
+        ttft: { sample_count: 5, p50_ms: 400, p95_ms: 600, avg_ms: 420 },
+        duration: { sample_count: 5, p50_ms: 1000, p95_ms: 1500, avg_ms: 1100 },
+      },
+      health: { overall: 'critical', error_rate: 'critical', ttft: 'healthy', minimum_sample: 5 },
+      trend: [],
+    })
+    vi.spyOn(monitorDomain, 'getMatrix').mockResolvedValueOnce({
+      coverage,
+      group_by: 'platform_group',
+      items: [
+        {
+          platform: 'anthropic',
+          group_id: 1,
+          group_name: 'CC MAX',
+          metrics: {
+            success_requests: 0,
+            error_requests: 0,
+            request_count: 0,
+            token_count: 0,
+            rpm: 0,
+            tpm: 0,
+            error_rate: 0,
+            success_rate: 0,
+            cache_rate: 0,
+            cache_rate_numerator: 0,
+            cache_rate_denominator: 0,
+            ttft: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null },
+            duration: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null },
+          },
+          health: { overall: 'unknown', error_rate: 'unknown', ttft: 'unknown', minimum_sample: 50 },
+          buckets: [],
+          idle_bucket_starts: ['2026-12-30T10:35:00Z', '2026-12-30T10:40:00Z'],
+        },
+        {
+          platform: 'openai',
+          group_id: 2,
+          group_name: 'OpenAI Degraded',
+          metrics: {
+            success_requests: 5,
+            error_requests: 5,
+            request_count: 10,
+            token_count: 1000,
+            rpm: 1,
+            tpm: 100,
+            error_rate: 0.5,
+            success_rate: 0.5,
+            cache_rate: 0,
+            cache_rate_numerator: 0,
+            cache_rate_denominator: 0,
+            ttft: { sample_count: 5, p50_ms: 400, p95_ms: 600, avg_ms: 420 },
+            duration: { sample_count: 5, p50_ms: 1000, p95_ms: 1500, avg_ms: 1100 },
+          },
+          health: { overall: 'critical', error_rate: 'critical', ttft: 'healthy', minimum_sample: 5 },
+          buckets: [],
+        },
+      ],
+    })
+    vi.spyOn(monitorDomain, 'getPublicGroups').mockResolvedValueOnce([
+      { id: 1, name: 'CC MAX', platform: 'anthropic', rate_multiplier: 1.2 },
+    ])
+    vi.spyOn(monitorDomain, 'getTelemetryOverview').mockResolvedValueOnce({
+      generated_at: '2026-12-30T12:02:41Z',
+      health_state: 'healthy',
+      window_minutes: 60,
+      providers: [],
+      verification: {},
+      group_verification: {},
+    })
+
+    const { container } = renderPage('/monitor', <MonitorPage />)
+    const idleTitle = await screen.findByText('CC MAX')
+    const idleCard = idleTitle.closest('article.pearl-monitor-card')
+    expect(idleCard).toHaveAttribute('data-status', 'healthy')
+    expect(idleCard?.querySelectorAll('.timeline-bar.health-healthy').length).toBe(18)
+    expect(idleCard?.querySelector('.monitor-pending-band')).toBeNull()
+
+    const criticalCard = screen.getByText('OpenAI Degraded').closest('article.pearl-monitor-card')
+    expect(criticalCard).toHaveAttribute('data-status', 'critical')
+    expect(criticalCard?.querySelectorAll('.timeline-bar.health-critical').length).toBe(18)
+    expect(container.querySelector('.monitor-pending-band')).toBeNull()
+  })
 })

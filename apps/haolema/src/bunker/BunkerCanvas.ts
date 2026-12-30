@@ -261,12 +261,14 @@ type RoomKey =
 const MAX_CANVAS_DPR = 1.5;
 
 function assetUrl(rel: string, assetBaseOverride?: string): string {
+  const cleanRel = rel.replace(/^\/+/, "");
+  const suffix = cleanRel.includes("?") ? "" : "?v=3a2";
   if (assetBaseOverride) {
     const cleanBase = assetBaseOverride.replace(/\/?$/, "/");
-    return `${cleanBase}${rel.replace(/^\/+/, "")}`;
+    return `${cleanBase}${cleanRel}${suffix}`;
   }
   const base = (import.meta.env?.BASE_URL || "/").replace(/\/?$/, "/");
-  return `${base}assets/${rel.replace(/^\/+/, "")}`;
+  return `${base}assets/${cleanRel}${suffix}`;
 }
 
 function loadImg(rel: string, assetBaseOverride?: string): Promise<HTMLImageElement> {
