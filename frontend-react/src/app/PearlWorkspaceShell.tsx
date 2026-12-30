@@ -20,6 +20,7 @@ import {
   ArrowUpRight,
   Award,
   BarChart3,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   Crown,
@@ -1026,7 +1027,7 @@ function PearlWorkspaceShellChrome({
       <div className={`pearl-sb-glance${variantClass ? ` ${variantClass}` : ''}`}>
         {variantClass.includes('pearl-sb-island') ||
         (variantClass.includes('pearl-sb-glance--inline') && sidebarVariant === 'frameless') ? (
-          <PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />
+          <PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />
         ) : null}
         <div className="pearl-sb-glance-metrics">
           <div className="pearl-sb-glance-row">
@@ -1064,7 +1065,7 @@ function PearlWorkspaceShellChrome({
         <div className="pearl-sidebar-sticky">
           {/* Island 1: Brand + Quick Jump Orb */}
           <div className="pearl-sb-island pearl-sb-island--brand">
-            <PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />
+            <PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />
             <PlaneLink className="pearl-brand" to="/dashboard" aria-label={siteName}>
               {logoSrc ? (
                 <img src={logoSrc} alt={siteName} />
@@ -1093,7 +1094,7 @@ function PearlWorkspaceShellChrome({
           <PearlHairlineScroll
             as="nav"
             className="pearl-sb-island pearl-sb-island--core"
-            backdrop={<PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />}
+            backdrop={<PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />}
             shellProps={{ 'aria-label': isZh ? '核心工作台' : 'Core workspace' }}
           >
             {!sidebarCollapsed ? (
@@ -1122,7 +1123,7 @@ function PearlWorkspaceShellChrome({
           {/* Island 3: Expandable Channels & Ecosystem Micro-Island */}
           <PearlHairlineScroll
             className="pearl-sb-island pearl-sb-island--eco"
-            backdrop={<PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />}
+            backdrop={<PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />}
           >
             {!sidebarCollapsed ? (
               <button
@@ -1151,10 +1152,31 @@ function PearlWorkspaceShellChrome({
             )}
           </PearlHairlineScroll>
 
-          {/* Island 4: Account Profile Island */}
+          {/* Island 4: Account Profile Island + Symmetrical Quick Action Orbs */}
           <div className="pearl-sb-island pearl-sb-island--footer">
-            <PearlLiquidLens depth={0.34} bend={0.78} zoom={1.12} />
+            <PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />
             {renderProfileMenu(false)}
+            {user && !sidebarCollapsed ? (
+              <div className="pearl-sb-footer-orbs">
+                <PlaneLink
+                  to={docUrl || '/docs'}
+                  className="pearl-sb-footer-orb"
+                  aria-label={t('nav.docs')}
+                  title={t('nav.docs')}
+                >
+                  <BookOpen size={13} aria-hidden="true" />
+                </PlaneLink>
+                <button
+                  type="button"
+                  className="pearl-sb-footer-orb pearl-sb-footer-orb--lang"
+                  aria-label={isZh ? '切换为英文' : 'Switch to Chinese'}
+                  title={isZh ? '切换为英文 (EN)' : 'Switch to Chinese (中文)'}
+                  onClick={() => setLocale(isZh ? 'en' : 'zh')}
+                >
+                  <span>{isZh ? '中' : 'EN'}</span>
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       )
@@ -1163,7 +1185,7 @@ function PearlWorkspaceShellChrome({
     if (sidebarVariant === 'magnetic-rail') {
       return (
         <div className="pearl-magnetic-drawer">
-          <PearlLiquidLens depth={0.36} bend={0.80} zoom={1.12} />
+          <PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />
           <div className="pearl-magnetic-head">
             <PlaneLink className="pearl-brand" to="/dashboard" aria-label={siteName}>
               {logoSrc ? (
@@ -1427,7 +1449,7 @@ function PearlWorkspaceShellChrome({
 
         <aside className="pearl-sidebar" aria-label={isZh ? '主导航' : 'Sidebar'}>
           {sidebarVariant === 'fluid-ribbon' ? (
-            <PearlLiquidLens depth={0.36} bend={0.80} zoom={1.12} />
+            <PearlLiquidLens depth={0.44} bend={1.08} zoom={1.36} />
           ) : null}
           {renderDesktopSidebar()}
         </aside>
@@ -1438,7 +1460,7 @@ function PearlWorkspaceShellChrome({
             data-scrolled={headerScrolled ? 'true' : undefined}
           >
             {sidebarVariant !== 'frameless' || headerScrolled ? (
-              <PearlLiquidLens depth={0.30} bend={0.70} zoom={1.10} />
+              <PearlLiquidLens depth={0.38} bend={0.94} zoom={1.28} />
             ) : null}
             <div className="pearl-header-context">
               <button

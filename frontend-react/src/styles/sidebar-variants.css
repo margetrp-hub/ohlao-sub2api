@@ -901,13 +901,67 @@ html[data-ui-theme='pearl'][data-palette] body::-webkit-scrollbar {
     margin-top: auto;
     padding: 8px 10px;
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--footer > :has(.pearl-profile) {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
   }
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--footer .pearl-profile {
     border: 0;
     background: transparent;
     box-shadow: none;
-    padding: 4px;
+    padding: 3px 2px;
     margin: 0;
+    gap: 7px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-island--footer .pearl-profile-chevron {
+    margin-left: 0;
+    opacity: 0.52;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-footer-orbs {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    margin-left: auto;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-footer-orb {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+    background: color-mix(in srgb, var(--surface-soft) 64%, transparent);
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-footer-orb--lang {
+    font-size: 10.5px;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-sb-footer-orb:hover {
+    color: var(--text);
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) .pearl-sb-footer-orb {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.10);
+    color: rgba(248, 250, 252, 0.88);
+  }
+  :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands']:is([data-ui-design='ios'], [data-palette='liquid-glass']):is([data-ui-liquid-bg='fluid'], [data-ui-liquid-bg='obsidian'], [data-ui-liquid-bg='nature']) .pearl-sb-footer-orb:hover {
+    background: rgba(255, 255, 255, 0.20);
+    border-color: rgba(255, 255, 255, 0.42);
+    color: #ffffff;
   }
   /* Collapsed floating islands */
   :root[data-ui-theme='pearl'][data-ui-sidebar='floating-islands'] .pearl-nav-collapsed .pearl-sidebar-sticky {

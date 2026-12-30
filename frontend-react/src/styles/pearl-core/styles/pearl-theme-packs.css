@@ -148,19 +148,19 @@
 /* Tactile material personalities across 清透 (clear) / 柔霜 (regular) / 冰川 (tinted) */
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='clear'] {
   /* Authentic Apple iOS 26 Clear Liquid Glass:
-     - Razor-sharp optical lens clarity (0.4px @0% -> 2.4px @14% so 1.18x convex magnification pops!)
-     - Neutral color fidelity (saturate 1.24, zero neon cyan shift!)
+     - Razor-sharp optical lens clarity (0px @0% -> 1.0px @15% -> 7px @100%) so 1.36x convex magnification & rim bending pop cleanly
+     - Vivid neutral refraction fidelity (saturate 1.32, zero milky haze)
      - Unified crystal fill across all floating controls */
   --ios-frost-grain: none;
-  --ios-blur: calc(0.4px + var(--_ios-f) * 14px);
-  --ios-sat: 1.24;
-  --ios-bri: 1.03;
-  --ios-gt: clamp(8%, calc((12 + var(--_ios-f) * 28 + var(--_ios-f2) * 32) * 1%), 58%);
-  --ios-glass-strong: color-mix(in srgb, var(--ios-base) clamp(12%, calc((16 + var(--_ios-f) * 30 + var(--_ios-f2) * 28) * 1%), 62%), transparent);
-  --ios-lens-fill: color-mix(in srgb, #ffffff clamp(10%, calc(10% + var(--_ios-f) * 34%), 44%), transparent);
+  --ios-blur: calc(var(--_ios-f) * 7px);
+  --ios-sat: 1.32;
+  --ios-bri: 1.04;
+  --ios-gt: clamp(6%, calc((8 + var(--_ios-f) * 24 + var(--_ios-f2) * 30) * 1%), 52%);
+  --ios-glass-strong: color-mix(in srgb, var(--ios-base) clamp(8%, calc((10 + var(--_ios-f) * 26 + var(--_ios-f2) * 26) * 1%), 56%), transparent);
+  --ios-lens-fill: color-mix(in srgb, #ffffff clamp(6%, calc(6% + var(--_ios-f) * 28%), 34%), transparent);
   --ios-glass-sheen:
-    radial-gradient(ellipse 88% 42% at 50% 0%, rgba(255, 255, 255, calc(0.28 + var(--_ios-f) * 0.14)), transparent 62%),
-    linear-gradient(148deg, rgba(255, 255, 255, calc(0.22 + var(--_ios-f) * 0.16)) 0%, rgba(255, 255, 255, 0.03) 32%, transparent 60%, rgba(255, 255, 255, calc(0.10 + var(--_ios-f) * 0.10)) 100%);
+    radial-gradient(ellipse 88% 42% at 50% 0%, rgba(255, 255, 255, calc(0.24 + var(--_ios-f) * 0.14)), transparent 62%),
+    linear-gradient(148deg, rgba(255, 255, 255, calc(0.18 + var(--_ios-f) * 0.14)) 0%, rgba(255, 255, 255, 0.02) 32%, transparent 60%, rgba(255, 255, 255, calc(0.08 + var(--_ios-f) * 0.08)) 100%);
   --ios-rim: rgba(255, 255, 255, 0.86);
   --ios-border: rgba(255, 255, 255, 0.56);
   --ios-inner-bevel:
@@ -170,12 +170,12 @@
     inset 0 0 16px rgba(255, 255, 255, 0.08);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'][data-ui-glass='clear'] {
-  --ios-sat: 1.28;
-  --ios-bri: 1.04;
-  /* Apple HIG ~35% dimming layer on dark clear glass for crisp light icons & text over bright backdrops */
-  --ios-gt: clamp(18%, calc((28 + var(--_ios-f) * 30 + var(--_ios-f2) * 24) * 1%), 68%);
-  --ios-glass-strong: color-mix(in srgb, #0a0e18 clamp(20%, calc((32 + var(--_ios-f) * 28 + var(--_ios-f2) * 24) * 1%), 70%), transparent);
-  --ios-lens-fill: color-mix(in srgb, #0a0e18 clamp(18%, calc(30% + var(--_ios-f) * 28%), 58%), transparent);
+  --ios-sat: 1.34;
+  --ios-bri: 1.05;
+  /* Apple HIG dimming layer on dark clear glass for crisp light icons & text over bright backdrops */
+  --ios-gt: clamp(16%, calc((24 + var(--_ios-f) * 28 + var(--_ios-f2) * 24) * 1%), 64%);
+  --ios-glass-strong: color-mix(in srgb, #0a0e18 clamp(18%, calc((26 + var(--_ios-f) * 26 + var(--_ios-f2) * 24) * 1%), 66%), transparent);
+  --ios-lens-fill: color-mix(in srgb, #0a0e18 clamp(16%, calc(22% + var(--_ios-f) * 28%), 52%), transparent);
   --ios-glass-sheen:
     radial-gradient(ellipse 88% 42% at 50% 0%, rgba(255, 255, 255, 0.14), transparent 62%),
     linear-gradient(148deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 34%, transparent 62%, rgba(255, 255, 255, 0.06) 100%);
@@ -216,8 +216,8 @@
   pointer-events: none;
   background-image: var(--ios-glass-sheen);
   background-color: var(--ios-lens-fill, rgba(255, 255, 255, 0.12));
-  -webkit-backdrop-filter: blur(var(--ios-blur, 0.5px)) var(--ui-refraction, blur(0)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
-  backdrop-filter: blur(var(--ios-blur, 0.5px)) var(--ui-refraction, blur(0)) saturate(var(--ios-sat, 1.24)) brightness(var(--ios-bri, 1.03));
+  -webkit-backdrop-filter: var(--ui-refraction, blur(0)) blur(var(--ios-blur, 0px)) saturate(var(--ios-sat, 1.32)) brightness(var(--ios-bri, 1.04));
+  backdrop-filter: var(--ui-refraction, blur(0)) blur(var(--ios-blur, 0px)) saturate(var(--ios-sat, 1.32)) brightness(var(--ios-bri, 1.04));
   /* Single soft optical caustic depth — no duplicate hard inset 1px white border */
   box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.05);
 }
