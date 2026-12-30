@@ -7,6 +7,7 @@ import { PurchasePage } from '@/features/payment/PurchasePage'
 import { PaymentResultPage } from '@/features/payment/PaymentSubPages'
 import { paymentDomain } from '@/api/domains/payment'
 import { subscriptionsDomain } from '@/api/domains/subscriptions'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { setLocale } from '@/i18n'
 
@@ -25,6 +26,31 @@ describe('Batch 5 payment pages 1:1 parity', () => {
   beforeEach(() => {
     localStorage.clear()
     setLocale('zh')
+    useAppStore.setState({
+      isSubsite: false,
+      paymentEnabled: true,
+      subscriptionEnabled: true,
+      publicSettings: {
+        subscription_enabled: true,
+        payment_enabled: true,
+        custom_menu_items: [
+          {
+            id: 'backup-1',
+            label: '在线充值（备用）',
+            url: 'https://example.com/shop/ohlao',
+            visibility: 'user',
+            sort_order: 0,
+          },
+          {
+            id: 'custom-tool-1',
+            label: '智商检测（点新窗口打开）',
+            url: 'https://example.com/tool',
+            visibility: 'user',
+            sort_order: 1,
+          },
+        ],
+      },
+    })
     useAuthStore.setState({
       isAuthenticated: true,
       isAdmin: false,
@@ -63,6 +89,11 @@ describe('Batch 5 payment pages 1:1 parity', () => {
       balance_recharge_multiplier: 1,
       subscription_usd_to_cny_rate: 7.2,
       recharge_fee_rate: 0,
+      recharge_bonus_tiers: [
+        { min_amount: 100, bonus_percent: 2 },
+        { min_amount: 500, bonus_percent: 4 },
+        { min_amount: 1000, bonus_percent: 5 },
+      ],
       help_text: '',
       help_image_url: '',
       stripe_publishable_key: '',
@@ -72,7 +103,24 @@ describe('Batch 5 payment pages 1:1 parity', () => {
     renderPage('/purchase?amount=100', <PurchasePage />)
     expect(await screen.findByText('支付宝')).toBeInTheDocument()
     expect(screen.queryByText('已停用渠道')).not.toBeInTheDocument()
-    expect(screen.getByTestId('recharge-credited-row')).toHaveTextContent('$100.00')
+    // Preset cards show plain numbers + bonus only (no currency symbol or ≈)
+    const btn100 = screen.getByTestId('quick-amount-100')
+    expect(btn100).toHaveTextContent('100')
+    expect(btn100).toHaveTextContent('赠 2 (+2%)')
+    expect(btn100.textContent).not.toMatch(/[¥$≈]/)
+    const btn50 = screen.getByTestId('quick-amount-50')
+    expect(btn50.textContent?.trim()).toBe('50')
+    // Custom amount input defaults to empty with placeholder
+    const customInput = screen.getByPlaceholderText('自定义金额') as HTMLInputElement
+    expect(customInput.value).toBe('')
+    expect(screen.getByTestId('recharge-credited-row')).toHaveTextContent('$102.00')
+    // Subscription tab renders whenever subscriptionEnabled is true (even when plans list is empty)
+    expect(screen.getByRole('tab', { name: '订阅' })).toBeInTheDocument()
+    // External backup recharge link renders beside checkout tabs, while non-purchase custom item renders in sidebar
+    const extLink = screen.getByTestId('backup-recharge-link')
+    expect(extLink).toHaveTextContent('在线充值（备用）')
+    expect(extLink).toHaveAttribute('href', 'https://example.com/shop/ohlao')
+    expect(screen.getByText('智商检测（点新窗口打开）')).toBeInTheDocument()
   })
 
   it('PaymentResultPage verifies completed order and renders connect CTA', async () => {

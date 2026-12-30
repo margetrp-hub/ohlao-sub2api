@@ -7,15 +7,16 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
   CircleAlert,
   CreditCard,
+  Gift,
   Layers3,
   LoaderCircle,
   ReceiptText,
+  ShoppingBag,
   Wallet,
 } from 'lucide-react'
-import { UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
+import { UiDialog, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -31,9 +32,46 @@ import { subscriptionsDomain } from '@/api/domains/subscriptions'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
 import { formatUsd } from '@/lib/format'
 import { sanitizeUrl } from '@/lib/url'
+import { resolveBackupRechargeLinks } from '@/lib/workspaceNav'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
 const PRESET_AMOUNTS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+
+function formatPlainNumber(n: number): string {
+  if (!Number.isFinite(n)) return '0'
+  const rounded = Math.round(n * 100) / 100
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded)
+}
+
+function quoteBonusForAmount(
+  amount: number,
+  checkout:
+    | {
+        recharge_bonus_ineligible_b2b?: boolean
+        recharge_bonus_tiers?: Array<{ min_amount: number; bonus_percent: number }>
+        recharge_bonus_mode?: string
+      }
+    | undefined,
+  multiplier: number,
+): { percent: number; bonusUsd: number; discount: number; mode: 'bonus' | 'discount' } {
+  const mode: 'bonus' | 'discount' =
+    (checkout?.recharge_bonus_mode || 'bonus').toLowerCase() === 'discount' ? 'discount' : 'bonus'
+  if (checkout?.recharge_bonus_ineligible_b2b || amount <= 0) {
+    return { percent: 0, bonusUsd: 0, discount: 0, mode }
+  }
+  const tiers = [...(checkout?.recharge_bonus_tiers ?? [])].sort((a, b) => b.min_amount - a.min_amount)
+  const matched = tiers.find((tier) => amount >= tier.min_amount)
+  if (!matched || matched.bonus_percent <= 0) {
+    return { percent: 0, bonusUsd: 0, discount: 0, mode }
+  }
+  if (mode === 'discount') {
+    const discount = Math.round(amount * (matched.bonus_percent / 100) * 100) / 100
+    return { percent: matched.bonus_percent, bonusUsd: 0, discount, mode }
+  }
+  const bonusUsd = Math.round(amount * multiplier * (matched.bonus_percent / 100) * 100) / 100
+  return { percent: matched.bonus_percent, bonusUsd, discount: 0, mode }
+}
 
 function methodDisplayName(key: string, displayName: string | undefined, isZh: boolean): string {
   if (displayName) return displayName
@@ -52,6 +90,10 @@ function PurchaseContent() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
+  const publicSettings = useAppStore((s) => s.publicSettings)
+  const isSubsite = useAppStore((s) => s.isSubsite)
+  const subscriptionEnabled = useAppStore((s) => s.subscriptionEnabled) && !isSubsite
+  const [previewImage, setPreviewImage] = useState('')
 
   const [tab, setTab] = useState<'recharge' | 'subscription' | 'redeem'>(() => {
     const q = searchParams.get('tab')
@@ -59,9 +101,19 @@ function PurchaseContent() {
     if (q === 'redeem') return 'redeem'
     return 'recharge'
   })
-  const [amountInput, setAmountInput] = useState(() => {
+  const [selectedPreset, setSelectedPreset] = useState<number | null>(() => {
     const q = Number(searchParams.get('amount'))
-    return Number.isFinite(q) && q > 0 ? String(q) : '100'
+    if (Number.isFinite(q) && q > 0) {
+      return PRESET_AMOUNTS.includes(q) ? q : null
+    }
+    return 100
+  })
+  const [customAmountInput, setCustomAmountInput] = useState(() => {
+    const q = Number(searchParams.get('amount'))
+    if (Number.isFinite(q) && q > 0 && !PRESET_AMOUNTS.includes(q)) {
+      return String(q)
+    }
+    return ''
   })
   const [selectedMethod, setSelectedMethod] = useState('')
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null)
@@ -91,15 +143,25 @@ function PurchaseContent() {
   }, [methodEntries, selectedMethod])
 
   useEffect(() => {
-    if (checkout?.balance_disabled && (checkout.plans?.length ?? 0) > 0) {
+    if (checkout?.balance_disabled && subscriptionEnabled) {
       setTab('subscription')
+    } else if (tab === 'subscription' && !subscriptionEnabled) {
+      setTab('recharge')
+      setSelectedPlan(null)
     }
-  }, [checkout?.balance_disabled, checkout?.plans?.length])
+  }, [checkout?.balance_disabled, subscriptionEnabled, tab])
 
   const currentMethod = selectedMethod ? checkout?.methods?.[selectedMethod] : undefined
   const currency = normalizePaymentCurrency(currentMethod?.currency)
   const multiplier = checkout?.balance_recharge_multiplier || 1
-  const parsedAmount = Math.max(0, Number(amountInput) || 0)
+  const parsedAmount = useMemo(() => {
+    const raw = customAmountInput.trim()
+    if (raw !== '') {
+      const n = Number(raw)
+      return Number.isFinite(n) && n > 0 ? n : 0
+    }
+    return selectedPreset ?? 0
+  }, [customAmountInput, selectedPreset])
   const feeRate = (() => {
     const methodFee = Number(currentMethod?.fee_rate)
     if (Number.isFinite(methodFee) && methodFee > 0) return methodFee
@@ -107,20 +169,10 @@ function PurchaseContent() {
     return Number.isFinite(globalFee) && globalFee > 0 ? globalFee : 0
   })()
 
-  const bonusQuote = useMemo(() => {
-    if (checkout?.recharge_bonus_ineligible_b2b) return { percent: 0, bonusUsd: 0, discount: 0 }
-    const tiers = [...(checkout?.recharge_bonus_tiers ?? [])].sort((a, b) => b.min_amount - a.min_amount)
-    const matched = tiers.find((tier) => parsedAmount >= tier.min_amount)
-    if (!matched || matched.bonus_percent <= 0) return { percent: 0, bonusUsd: 0, discount: 0 }
-    const mode = (checkout?.recharge_bonus_mode || 'bonus').toLowerCase()
-    if (mode === 'discount') {
-      const discount = Math.round(parsedAmount * (matched.bonus_percent / 100) * 100) / 100
-      return { percent: matched.bonus_percent, bonusUsd: 0, discount }
-    }
-    const baseUsd = parsedAmount * multiplier
-    const bonusUsd = Math.round(baseUsd * (matched.bonus_percent / 100) * 100) / 100
-    return { percent: matched.bonus_percent, bonusUsd, discount: 0 }
-  }, [checkout, multiplier, parsedAmount])
+  const bonusQuote = useMemo(
+    () => quoteBonusForAmount(parsedAmount, checkout, multiplier),
+    [checkout, multiplier, parsedAmount],
+  )
 
   const payableBase = Math.max(0, parsedAmount - bonusQuote.discount)
   const feeAmount =
@@ -130,6 +182,10 @@ function PurchaseContent() {
 
   const minAmt = currentMethod?.single_min || checkout?.global_min || 1
   const maxAmt = currentMethod?.single_max || checkout?.global_max || 0
+  const visiblePresets = useMemo(
+    () => PRESET_AMOUNTS.filter((a) => (minAmt <= 0 || a >= minAmt) && (maxAmt <= 0 || a <= maxAmt)),
+    [minAmt, maxAmt],
+  )
   const amountError = useMemo(() => {
     if (parsedAmount <= 0) return isZh ? '请输入有效金额' : 'Enter a valid amount'
     if (minAmt > 0 && parsedAmount < minAmt) {
@@ -234,28 +290,68 @@ function PurchaseContent() {
 
   const plans = checkout?.plans ?? []
   const safeHelpImg = sanitizeUrl(checkout?.help_image_url || '', { allowRelative: true })
+  const backupRechargeLinks = useMemo(
+    () => resolveBackupRechargeLinks(publicSettings, isSubsite, t('payment.tabBackupRecharge')),
+    [isSubsite, publicSettings, t],
+  )
   const tabOptions = useMemo(() => {
     const opts: Array<{ value: 'recharge' | 'subscription' | 'redeem'; label: string }> = []
     if (!checkout?.balance_disabled) {
       opts.push({ value: 'recharge', label: t('payment.tabTopUp') })
     }
-    if (plans.length > 0) {
+    if (subscriptionEnabled) {
       opts.push({ value: 'subscription', label: t('payment.tabSubscribe') })
     }
-    opts.push({ value: 'redeem', label: t('nav.redeem') })
+    opts.push({ value: 'redeem', label: t('payment.tabRedeem') })
     return opts
-  }, [checkout?.balance_disabled, plans.length, t])
+  }, [checkout?.balance_disabled, subscriptionEnabled, t])
 
   return (
     <PearlAccountPage title={t('payment.title')} actions={headerActions}>
       <div className="pearl-checkout-page b3-stack">
-        {!selectedPlan && tabOptions.length > 1 && (
-          <UiSegmentedControl
-            value={tab}
-            label={t('payment.title')}
-            options={tabOptions}
-            onValueChange={(v) => setTab(String(v) as 'recharge' | 'subscription' | 'redeem')}
-          />
+        {!selectedPlan && (tabOptions.length > 1 || backupRechargeLinks.length > 0) && (
+          <div className="pearl-checkout-tabs" role="tablist" aria-label={t('payment.title')}>
+            {tabOptions.map((opt) => {
+              const active = tab === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-active={active ? 'true' : undefined}
+                  className={`pearl-checkout-tab${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setTab(opt.value)
+                    if (opt.value !== 'subscription') setSelectedPlan(null)
+                  }}
+                >
+                  {opt.value === 'recharge' ? (
+                    <Wallet size={15} />
+                  ) : opt.value === 'subscription' ? (
+                    <Layers3 size={15} />
+                  ) : (
+                    <Gift size={15} />
+                  )}
+                  <span>{opt.label}</span>
+                </button>
+              )
+            })}
+            {backupRechargeLinks.map((link) => (
+              <a
+                key={link.id}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pearl-checkout-tab-external"
+                data-testid="backup-recharge-link"
+              >
+                <ShoppingBag size={14} />
+                <span>{link.label}</span>
+                <ArrowUpRight size={13} className="pearl-checkout-tab-external-arrow" />
+              </a>
+            ))}
+          </div>
         )}
 
         {tab === 'redeem' ? (
@@ -338,42 +434,90 @@ function PurchaseContent() {
                         <Wallet size={17} />
                         <h2>{t('payment.tabTopUp')}</h2>
                       </header>
-                      {checkout?.recharge_bonus_notice && !checkout.recharge_bonus_ineligible_b2b && (
+                      {checkout?.recharge_bonus_ineligible_b2b ? (
+                        <div className="pearl-checkout-promotion" data-testid="recharge-bonus-b2b-hint">
+                          <p style={{ margin: 0, color: 'var(--muted)' }}>
+                            {t('payment.rechargeBonus.ineligibleB2bHint')}
+                          </p>
+                        </div>
+                      ) : checkout?.recharge_bonus_notice ? (
                         <div className="pearl-checkout-promotion" data-testid="recharge-bonus-notice">
                           <Markdown source={checkout.recharge_bonus_notice} />
                         </div>
-                      )}
+                      ) : null}
                       <div className="pearl-checkout-amount">
+                        <div className="pearl-checkout-field-heading">
+                          <span>{t('payment.quickAmounts')}</span>
+                          <small>{currency}</small>
+                        </div>
                         <div className="pearl-checkout-amount-options">
-                          {PRESET_AMOUNTS.map((val) => {
-                            const active = parsedAmount === val
+                          {visiblePresets.map((val) => {
+                            const active = customAmountInput.trim() === '' && selectedPreset === val
+                            const tierQuote = quoteBonusForAmount(val, checkout, multiplier)
+                            const bonusLabel =
+                              tierQuote.percent > 0
+                                ? tierQuote.mode === 'discount'
+                                  ? isZh
+                                    ? `省 ${formatPlainNumber(tierQuote.discount)} (-${formatPlainNumber(tierQuote.percent)}%)`
+                                    : `Save ${formatPlainNumber(tierQuote.discount)} (-${formatPlainNumber(tierQuote.percent)}%)`
+                                  : isZh
+                                    ? `赠 ${formatPlainNumber(tierQuote.bonusUsd)} (+${formatPlainNumber(tierQuote.percent)}%)`
+                                    : `Bonus ${formatPlainNumber(tierQuote.bonusUsd)} (+${formatPlainNumber(tierQuote.percent)}%)`
+                                : ''
                             return (
                               <button
                                 key={val}
                                 type="button"
                                 className="pearl-checkout-amount-option"
+                                data-testid={`quick-amount-${val}`}
                                 aria-pressed={active}
-                                onClick={() => setAmountInput(String(val))}
+                                onClick={() => {
+                                  setSelectedPreset(val)
+                                  setCustomAmountInput('')
+                                }}
                               >
-                                <span className="pearl-checkout-amount-value">
-                                  {formatPaymentAmount(val, currency)}
-                                </span>
-                                <span className="pearl-checkout-amount-credit">
-                                  ≈ ${(val * multiplier).toFixed(2)}
-                                </span>
+                                <span className="pearl-checkout-amount-value">{val}</span>
+                                {bonusLabel ? (
+                                  <span
+                                    className="pearl-checkout-bonus"
+                                    data-testid="quick-amount-bonus-badge"
+                                  >
+                                    {bonusLabel}
+                                  </span>
+                                ) : null}
                               </button>
                             )
                           })}
                         </div>
+                        <label htmlFor="pearl-custom-amount" className="pearl-checkout-field-heading">
+                          <span>{t('payment.customAmount')}</span>
+                          {minAmt > 0 || maxAmt > 0 ? (
+                            <small>
+                              {minAmt > 0 && maxAmt > 0
+                                ? `${minAmt} - ${maxAmt}`
+                                : minAmt > 0
+                                  ? `≥ ${minAmt}`
+                                  : `≤ ${maxAmt}`}
+                            </small>
+                          ) : null}
+                        </label>
                         <div className="pearl-checkout-custom-amount">
-                          <span>{currency === 'USD' ? '$' : '¥'}</span>
                           <input
-                            type="number"
-                            min={minAmt}
-                            step="any"
-                            value={amountInput}
-                            aria-label={t('payment.paymentAmount')}
-                            onChange={(e) => setAmountInput(e.target.value)}
+                            id="pearl-custom-amount"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder={isZh ? '自定义金额' : 'Custom amount'}
+                            value={customAmountInput}
+                            aria-label={t('payment.customAmount')}
+                            onChange={(e) => {
+                              const next = e.target.value
+                              if (!/^\d*(\.\d{0,2})?$/.test(next)) return
+                              setCustomAmountInput(next)
+                              if (next.trim() !== '') {
+                                setSelectedPreset(null)
+                              }
+                            }}
                           />
                           <small>{currency}</small>
                         </div>
@@ -455,6 +599,14 @@ function PurchaseContent() {
                             <dd>${creditedUsd.toFixed(2)}</dd>
                           </div>
                         </dl>
+                        {multiplier !== 1 && (
+                          <p className="pearl-checkout-rate">
+                            {t('payment.rechargeRatePreview', {
+                              currency,
+                              usd: formatPlainNumber(multiplier),
+                            })}
+                          </p>
+                        )}
                       </div>
 
                       <button
@@ -472,13 +624,19 @@ function PurchaseContent() {
                       </button>
 
                       {(checkout?.help_text || safeHelpImg) && (
-                        <details open className="pearl-checkout-help">
-                          <summary>
-                            {t('common.info')}
-                            <ChevronDown size={14} />
-                          </summary>
+                        <details open className="pearl-checkout-help pearl-checkout-help-inline">
+                          <summary>{t('common.info')}</summary>
                           <div className="pearl-checkout-help-body">
-                            {safeHelpImg && <img src={safeHelpImg} alt="" style={{ maxWidth: 110, borderRadius: 8 }} />}
+                            {safeHelpImg && (
+                              <button
+                                type="button"
+                                className="pearl-checkout-help-image"
+                                aria-label={t('common.expand')}
+                                onClick={() => setPreviewImage(safeHelpImg)}
+                              >
+                                <img src={safeHelpImg} alt="" />
+                              </button>
+                            )}
                             {checkout?.help_text && <Markdown source={checkout.help_text} />}
                           </div>
                         </details>
@@ -620,11 +778,40 @@ function PurchaseContent() {
                     ))}
                   </section>
                 )}
+
+                {(checkout?.help_text || safeHelpImg) && (
+                  <details className="pearl-checkout-help">
+                    <summary>{t('common.info')}</summary>
+                    <div className="pearl-checkout-help-body">
+                      {safeHelpImg && (
+                        <button
+                          type="button"
+                          className="pearl-checkout-help-image"
+                          aria-label={t('common.expand')}
+                          onClick={() => setPreviewImage(safeHelpImg)}
+                        >
+                          <img src={safeHelpImg} alt="" />
+                        </button>
+                      )}
+                      {checkout?.help_text && <Markdown source={checkout.help_text} />}
+                    </div>
+                  </details>
+                )}
               </div>
             )}
           </>
         )}
       </div>
+
+      <UiDialog
+        open={Boolean(previewImage)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewImage('')
+        }}
+        title={t('common.info')}
+      >
+        {previewImage ? <img src={previewImage} alt="" className="pearl-checkout-preview-image" /> : null}
+      </UiDialog>
     </PearlAccountPage>
   )
 }

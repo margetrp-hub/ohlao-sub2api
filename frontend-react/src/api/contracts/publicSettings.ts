@@ -17,6 +17,7 @@ export interface CustomMenuItem {
   url: string
   icon_svg?: string
   visibility?: 'user' | 'admin'
+  sort_order?: number
   page_slug?: string
   hide_open_button?: boolean
   workspace?: string
@@ -33,13 +34,23 @@ export interface PublicSettings {
   backend_mode_enabled?: boolean
   model_plaza_enabled?: boolean
   model_plaza_require_auth?: boolean
+  available_channels_enabled?: boolean
+  channel_monitor_enabled?: boolean
   subscription_enabled?: boolean
   payment_enabled?: boolean
+  payment_balance_disabled?: boolean
+  purchase_subscription_enabled?: boolean
+  purchase_subscription_url?: string
+  studio_enabled?: boolean
+  game_enabled?: boolean
+  affiliate_enabled?: boolean
+  mcp_enabled?: boolean
   ticket_enabled?: boolean
   ticket_min_balance?: number
   subsite_enabled?: boolean
   subsite_self_apply_enabled?: boolean
   team_enabled?: boolean
+  team_self_apply_enabled?: boolean
   is_subsite?: boolean
   subsite_home_theme?: string
   subsite_footer_text?: string

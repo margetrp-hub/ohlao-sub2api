@@ -17,6 +17,7 @@ import {
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
+  AppWindow,
   ArrowUpRight,
   Award,
   BarChart3,
@@ -27,6 +28,7 @@ import {
   Gamepad2,
   Gem,
   Globe,
+  Image,
   KeyRound,
   Languages,
   LogOut,
@@ -35,6 +37,7 @@ import {
   PanelLeftOpen,
   Pin,
   PinOff,
+  Plug,
   RefreshCw,
   Search,
   Server,
@@ -70,7 +73,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppearanceStore } from '@/stores/appearance'
 import { usePearlCraftEffects } from '@/hooks/usePearlCraftEffects'
 import { sanitizeUrl } from '@/lib/url'
+import { resolveSidebarCustomMenuItems } from '@/lib/workspaceNav'
 import { dashboardDomain } from '@/api/domains/dashboard'
+import { keysDomain } from '@/api/domains/keys'
 import { membershipDomain } from '@/api/domains/membership'
 import { subsiteApplyDomain } from '@/api/domains/subsiteApply'
 import { RouteProgressFallback } from '@/components/StateViews'
@@ -97,7 +102,7 @@ interface NavEntry {
   path: string
   label: string
   icon: UiIconName
-  customIcon?: 'gamepad' | 'globe' | 'server' | 'users'
+  customIcon?: 'gamepad' | 'globe' | 'server' | 'users' | 'image' | 'plug' | 'app'
 }
 
 interface NavGroup {
@@ -238,6 +243,25 @@ function PearlWorkspaceShellChrome({
     staleTime: 60_000,
     retry: false,
   })
+
+  const batchImageKeysQuery = useQuery({
+    queryKey: ['shell', 'batch-image-access', user?.id ?? 0],
+    queryFn: ({ signal }) => keysDomain.list(1, 100, { status: 'active' }, signal),
+    enabled: Boolean(user?.id && user.id > 0),
+    staleTime: 120_000,
+    retry: false,
+  })
+  const canUseBatchImage = useMemo(
+    () =>
+      (batchImageKeysQuery.data?.items ?? []).some(
+        (k) =>
+          k.status === 'active' &&
+          k.group?.platform === 'gemini' &&
+          (k.group as { allow_batch_image_generation?: boolean } | undefined)
+            ?.allow_batch_image_generation === true,
+      ),
+    [batchImageKeysQuery.data?.items],
+  )
 
   const subsiteAccessQuery = useQuery({
     queryKey: ['subsite-application-status'],
@@ -509,9 +533,20 @@ function PearlWorkspaceShellChrome({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  // 1:1 mirror of Vue user sidebar navigation order (workspace-navigation.ts)
+  // 1:1 mirror of Vue user sidebar navigation order (workspace-navigation.ts + AppSidebar.vue)
   const navGroups = useMemo<NavGroup[]>(() => {
     const list: NavGroup[] = []
+    const modelPlazaEnabled = publicSettings?.model_plaza_enabled !== false
+    const availableChannelsEnabled = publicSettings?.available_channels_enabled !== false
+    const channelMonitorEnabled = publicSettings?.channel_monitor_enabled !== false
+    const studioEnabled =
+      publicSettings?.studio_enabled !== false && (!isSubsite || publicSettings?.studio_enabled === true)
+    const gameEnabled =
+      publicSettings?.game_enabled !== false && (!isSubsite || publicSettings?.game_enabled === true)
+    const pointsActivityEnabled = !isSubsite || gameEnabled
+    const ticketEnabled = publicSettings?.ticket_enabled !== false
+    const mcpEnabled = publicSettings?.mcp_enabled === true
+
     if (paymentEnabled) {
       list.push({
         id: 'purchase',
@@ -522,29 +557,58 @@ function PearlWorkspaceShellChrome({
       { id: 'overview', items: [{ path: '/dashboard', label: t('nav.dashboard'), icon: 'grid' }] },
       { id: 'keys', items: [{ path: '/keys', label: t('nav.apiKeys'), icon: 'key' }] },
       { id: 'usage', items: [{ path: '/usage', label: t('nav.usage'), icon: 'chart' }] },
-      {
+    )
+    const modelChannelItems: NavEntry[] = []
+    if (modelPlazaEnabled) {
+      modelChannelItems.push({ path: '/model-plaza', label: t('nav.modelPlaza'), icon: 'grid' })
+    }
+    if (availableChannelsEnabled) {
+      modelChannelItems.push({ path: '/available-channels', label: t('availableChannels.title'), icon: 'layers' })
+    }
+    if (channelMonitorEnabled) {
+      modelChannelItems.push({ path: '/monitor', label: t('nav.channelStatus'), icon: 'activity' })
+    }
+    if (modelChannelItems.length >= 2) {
+      list.push({
         id: 'models-menu',
         label: isZh ? '模型中心' : 'Model Hub',
         icon: 'layers',
-        items: [
-          { path: '/model-plaza', label: t('nav.modelPlaza'), icon: 'grid' },
-          { path: '/available-channels', label: t('availableChannels.title'), icon: 'layers' },
-          { path: '/monitor', label: t('nav.channelStatus'), icon: 'activity' },
-        ],
-      },
-    )
-    if (!isSubsite) {
-      list.push(
-        { id: 'creation', items: [{ path: '/studio', label: t('nav.creativeStudio'), icon: 'sparkles' }] },
-        { id: 'activities', items: [{ path: '/activities', label: t('nav.activityCenter'), icon: 'calendar' }] },
-        {
-          id: 'game-center',
-          items: [{ path: '/activities/game', label: t('nav.haolema'), icon: 'sparkles', customIcon: 'gamepad' }],
-        },
-      )
+        items: modelChannelItems,
+      })
+    } else if (modelChannelItems.length === 1) {
+      list.push({ id: 'models-single', items: modelChannelItems })
     }
+
+    const creationItems: NavEntry[] = []
+    if (canUseBatchImage) {
+      creationItems.push({
+        path: '/batch-image',
+        label: t('nav.batchImage'),
+        icon: 'sparkles',
+        customIcon: 'image',
+      })
+    }
+    if (studioEnabled) {
+      creationItems.push({ path: '/studio', label: t('nav.creativeStudio'), icon: 'sparkles' })
+    }
+    if (creationItems.length > 0) {
+      list.push({ id: 'creation', items: creationItems })
+    }
+    if (pointsActivityEnabled) {
+      list.push({
+        id: 'activities',
+        items: [{ path: '/activities', label: t('nav.activityCenter'), icon: 'calendar' }],
+      })
+    }
+    if (gameEnabled) {
+      list.push({
+        id: 'game-center',
+        items: [{ path: '/activities/game', label: t('nav.haolema'), icon: 'sparkles', customIcon: 'gamepad' }],
+      })
+    }
+
     const billingItems: NavEntry[] = []
-    if (subscriptionEnabled) {
+    if (subscriptionEnabled && !isSubsite) {
       billingItems.push({ path: '/subscriptions', label: t('userSubscriptions.title'), icon: 'credit-card' })
     }
     if (paymentEnabled) {
@@ -560,7 +624,9 @@ function PearlWorkspaceShellChrome({
     } else if (billingItems.length === 1) {
       list.push({ id: 'billing', items: billingItems })
     }
-    list.push({ id: 'tickets', items: [{ path: '/tickets', label: t('nav.tickets'), icon: 'message' }] })
+    if (ticketEnabled) {
+      list.push({ id: 'tickets', items: [{ path: '/tickets', label: t('nav.tickets'), icon: 'message' }] })
+    }
     if (ownsSubsite) {
       list.push({
         id: 'subsite-workspace',
@@ -599,6 +665,24 @@ function PearlWorkspaceShellChrome({
         ],
       })
     }
+    if (mcpEnabled) {
+      list.push({
+        id: 'mcp',
+        items: [{ path: '/settings/mcp', label: t('mcp.title'), icon: 'layers', customIcon: 'plug' }],
+      })
+    }
+    const sidebarCustomItems = resolveSidebarCustomMenuItems(publicSettings, paymentEnabled, gameEnabled)
+    if (sidebarCustomItems.length > 0) {
+      list.push({
+        id: 'applications',
+        items: sidebarCustomItems.map((cm) => ({
+          path: `/custom/${cm.id}`,
+          label: cm.label,
+          icon: 'grid' as UiIconName,
+          customIcon: 'app' as const,
+        })),
+      })
+    }
     if (isAdmin) {
       list.push({
         id: 'admin-jump',
@@ -606,7 +690,19 @@ function PearlWorkspaceShellChrome({
       })
     }
     return list
-  }, [canShowSubsiteApply, canShowTeam, isAdmin, isSubsite, isZh, ownsSubsite, paymentEnabled, subscriptionEnabled, t])
+  }, [
+    canShowSubsiteApply,
+    canShowTeam,
+    canUseBatchImage,
+    isAdmin,
+    isSubsite,
+    isZh,
+    ownsSubsite,
+    paymentEnabled,
+    publicSettings,
+    subscriptionEnabled,
+    t,
+  ])
 
   const allNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups])
 
@@ -708,6 +804,15 @@ function PearlWorkspaceShellChrome({
     }
     if (item.customIcon === 'users') {
       return <Users size={size} className="pearl-nav-icon" />
+    }
+    if (item.customIcon === 'image') {
+      return <Image size={size} className="pearl-nav-icon" />
+    }
+    if (item.customIcon === 'plug') {
+      return <Plug size={size} className="pearl-nav-icon" />
+    }
+    if (item.customIcon === 'app') {
+      return <AppWindow size={size} className="pearl-nav-icon" />
     }
     return <UiIcon name={item.icon} size={size} className="pearl-nav-icon" />
   }, [])
@@ -823,8 +928,10 @@ function PearlWorkspaceShellChrome({
         ),
       },
     ]
-    const eco = allNavItems.filter((i) =>
-      ['/studio', '/activities/game', '/activities'].includes(i.path),
+    const eco = allNavItems.filter(
+      (i) =>
+        ['/studio', '/batch-image', '/activities/game', '/activities'].includes(i.path) ||
+        i.path.startsWith('/custom/'),
     )
     if (eco.length > 0) {
       domains.push({
@@ -835,7 +942,9 @@ function PearlWorkspaceShellChrome({
       })
     }
     const billing = allNavItems.filter((i) =>
-      ['/purchase', '/subscriptions', '/orders', '/tickets', '/subsite-apply', '/team'].includes(i.path),
+      ['/purchase', '/subscriptions', '/orders', '/tickets', '/subsite-apply', '/team', '/settings/mcp'].includes(
+        i.path,
+      ),
     )
     if (billing.length > 0) {
       domains.push({

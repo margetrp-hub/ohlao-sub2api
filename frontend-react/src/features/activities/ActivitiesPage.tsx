@@ -2,7 +2,7 @@
  * /activities, /activities/checkin, /activities/game (/activities/haolema) —
  * 1:1 mirror of Vue ActivityCenterView, DailyCheckinView, PearlPointsAccount & PearlGameView.
  */
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Check, Coins, Copy, Link2, RefreshCw, Sparkles, Unlink } from 'lucide-react'
 import { UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
@@ -19,6 +19,7 @@ import {
 } from '@/api/domains/points'
 import { AffiliatePanel } from '@/features/affiliate/AffiliatePage'
 import { AffiliateRebatesPanel } from '@/features/affiliate/AffiliateRebatesPage'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/lib/format'
 
@@ -466,34 +467,53 @@ function ActivitiesContent() {
   const { t } = useLocale()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const publicSettings = useAppStore((s) => s.publicSettings)
+  const isSubsite = useAppStore((s) => s.isSubsite)
+  const affiliateEnabled = Boolean(publicSettings?.affiliate_enabled) && !isSubsite
+  const gameEnabled =
+    publicSettings?.game_enabled !== false && (!isSubsite || publicSettings?.game_enabled === true)
+
   const rawTab = (searchParams.get('tab') || 'checkin').toLowerCase()
-  const activeTab = rawTab === 'affiliate' || rawTab === 'rebates' ? rawTab : 'checkin'
+  const activeTab =
+    affiliateEnabled && (rawTab === 'affiliate' || rawTab === 'rebates') ? rawTab : 'checkin'
+
+  const tabOptions = useMemo(() => {
+    const opts = [{ value: 'checkin', label: t('nav.dailyCheckin') }]
+    if (affiliateEnabled) {
+      opts.push(
+        { value: 'affiliate', label: t('nav.affiliate') },
+        { value: 'rebates', label: t('nav.cashbackHistory') },
+      )
+    }
+    return opts
+  }, [affiliateEnabled, t])
 
   return (
     <PearlAccountPage title={t('nav.activityCenter')}>
       <div className="b3-stack">
-        <UiSegmentedControl
-          value={activeTab}
-          label={t('nav.activityCenter')}
-          block="responsive"
-          options={[
-            { value: 'checkin', label: t('nav.dailyCheckin') },
-            { value: 'affiliate', label: t('nav.affiliate') },
-            { value: 'rebates', label: t('nav.cashbackHistory') },
-          ]}
-          onValueChange={(v) => {
-            const next = String(v)
-            if (next === 'checkin') setSearchParams({})
-            else setSearchParams({ tab: next })
-          }}
-        />
-        {activeTab === 'checkin' && (
-          <PointsAccountPanel embedded onOpenGame={() => void navigate('/activities/game')} />
+        {tabOptions.length > 1 && (
+          <UiSegmentedControl
+            value={activeTab}
+            label={t('nav.activityCenter')}
+            block="responsive"
+            options={tabOptions}
+            onValueChange={(v) => {
+              const next = String(v)
+              if (next === 'checkin') setSearchParams({})
+              else setSearchParams({ tab: next })
+            }}
+          />
         )}
-        {activeTab === 'affiliate' && (
+        {activeTab === 'checkin' && (
+          <PointsAccountPanel
+            embedded
+            onOpenGame={gameEnabled ? () => void navigate('/activities/game') : undefined}
+          />
+        )}
+        {activeTab === 'affiliate' && affiliateEnabled && (
           <AffiliatePanel onOpenRebates={() => setSearchParams({ tab: 'rebates' })} />
         )}
-        {activeTab === 'rebates' && <AffiliateRebatesPanel />}
+        {activeTab === 'rebates' && affiliateEnabled && <AffiliateRebatesPanel />}
       </div>
     </PearlAccountPage>
   )

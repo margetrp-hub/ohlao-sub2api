@@ -732,29 +732,29 @@ function DashboardContent() {
                 <Compass size={15} />
               </div>
               <nav className="ecosystem-links">
-                {!isSubsite && (
-                  <>
-                    <PlaneLink to="/activities/game" className="ecosystem-link">
-                      <span>{isZh ? '游戏中心' : 'Game Center'}</span>
-                      <ArrowUpRight size={13} />
-                    </PlaneLink>
-                    <Link to="/studio" className="ecosystem-link">
-                      <span>{isZh ? 'AI 创作工坊' : 'AI Studio'}</span>
-                      <ArrowUpRight size={13} />
-                    </Link>
-                  </>
+                {(publicSettings?.game_enabled !== false && (!isSubsite || publicSettings?.game_enabled === true)) && (
+                  <PlaneLink to="/activities/game" className="ecosystem-link">
+                    <span>{isZh ? '游戏中心' : 'Game Center'}</span>
+                    <ArrowUpRight size={13} />
+                  </PlaneLink>
                 )}
-                {isSubsite && (
-                  <>
-                    <PlaneLink to="/model-plaza" className="ecosystem-link">
-                      <span>{t('nav.modelPlaza')}</span>
-                      <ArrowUpRight size={13} />
-                    </PlaneLink>
-                    <PlaneLink to="/available-channels" className="ecosystem-link">
-                      <span>{t('availableChannels.title')}</span>
-                      <ArrowUpRight size={13} />
-                    </PlaneLink>
-                  </>
+                {(publicSettings?.studio_enabled !== false && (!isSubsite || publicSettings?.studio_enabled === true)) && (
+                  <Link to="/studio" className="ecosystem-link">
+                    <span>{isZh ? 'AI 创作工坊' : 'AI Studio'}</span>
+                    <ArrowUpRight size={13} />
+                  </Link>
+                )}
+                {isSubsite && plazaEnabled && (
+                  <PlaneLink to="/model-plaza" className="ecosystem-link">
+                    <span>{t('nav.modelPlaza')}</span>
+                    <ArrowUpRight size={13} />
+                  </PlaneLink>
+                )}
+                {isSubsite && publicSettings?.available_channels_enabled !== false && (
+                  <PlaneLink to="/available-channels" className="ecosystem-link">
+                    <span>{t('availableChannels.title')}</span>
+                    <ArrowUpRight size={13} />
+                  </PlaneLink>
                 )}
                 <PlaneLink to="/profile" className="ecosystem-link">
                   <span>
@@ -768,7 +768,7 @@ function DashboardContent() {
                   </span>
                   <ArrowUpRight size={13} />
                 </PlaneLink>
-                {!isSubsite && (
+                {(!isSubsite || publicSettings?.game_enabled === true) && (
                   <PlaneLink to="/activities/checkin" className="ecosystem-link">
                     <span>{isZh ? '签到积分' : 'Check-In Points'}</span>
                     <ArrowUpRight size={13} />
