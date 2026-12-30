@@ -161,6 +161,27 @@ func (s *gameBunkerStub) BunkerSubmitPractice(_ context.Context, actor service.B
 func (s *gameBunkerStub) BunkerUnlockOrEquipDecor(_ context.Context, actor service.BunkerActor, itemID, action string) (map[string]any, error) {
 	return s.record(actor, "decor:"+action+":"+itemID), nil
 }
+func (s *gameBunkerStub) StarshipLaunch(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "starship_launch"), nil
+}
+func (s *gameBunkerStub) StarshipUnlockDeck(_ context.Context, actor service.BunkerActor, deckID string) (map[string]any, error) {
+	return s.record(actor, "starship_deck_unlock:"+deckID), nil
+}
+func (s *gameBunkerStub) StarshipUpgradeDeck(_ context.Context, actor service.BunkerActor, deckID string) (map[string]any, error) {
+	return s.record(actor, "starship_deck_upgrade:"+deckID), nil
+}
+func (s *gameBunkerStub) StarshipAssignSeat(_ context.Context, actor service.BunkerActor, seatIndex int, vipID string) (map[string]any, error) {
+	return s.record(actor, "starship_seat_assign:"+vipID), nil
+}
+func (s *gameBunkerStub) StarshipCollectYield(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "starship_collect"), nil
+}
+func (s *gameBunkerStub) StarshipStartVoyage(_ context.Context, actor service.BunkerActor, routeID string) (map[string]any, error) {
+	return s.record(actor, "starship_voyage_start:"+routeID), nil
+}
+func (s *gameBunkerStub) StarshipClaimVoyage(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "starship_voyage_claim"), nil
+}
 
 type gameWeeklySnapshotStub struct {
 	gameSnapshotStub
@@ -229,6 +250,13 @@ func bunkerTestRouter(h *GameHandler, authenticated bool) *gin.Engine {
 	r.POST("/bunker/visit/help", h.BunkerVisitHelp)
 	r.POST("/bunker/wonder/contribute", h.BunkerWonderContribute)
 	r.POST("/bunker/wonder/claim", h.BunkerWonderClaim)
+	r.POST("/starship/launch", h.StarshipLaunch)
+	r.POST("/starship/deck/unlock", h.StarshipDeckUnlock)
+	r.POST("/starship/deck/upgrade", h.StarshipDeckUpgrade)
+	r.POST("/starship/seat/assign", h.StarshipSeatAssign)
+	r.POST("/starship/collect", h.StarshipCollect)
+	r.POST("/starship/voyage/start", h.StarshipVoyageStart)
+	r.POST("/starship/voyage/claim", h.StarshipVoyageClaim)
 	return r
 }
 
@@ -351,6 +379,13 @@ func TestBunkerCapabilitiesAuthAndAuthoritativeTokens(t *testing.T) {
 		{"/bunker/visit/help", `{"targetUserId":101,"targetName":"邻居家"}`},
 		{"/bunker/wonder/contribute", `{"stationTokens":1000}`},
 		{"/bunker/wonder/claim", `{"tier":1,"stationTokens":1000}`},
+		{"/starship/launch", `{}`},
+		{"/starship/deck/unlock", `{"deckId":"observatory"}`},
+		{"/starship/deck/upgrade", `{"deckId":"bridge"}`},
+		{"/starship/seat/assign", `{"seatIndex":0,"vipId":"hajimi"}`},
+		{"/starship/collect", `{}`},
+		{"/starship/voyage/start", `{"routeId":"moon_relay"}`},
+		{"/starship/voyage/claim", `{}`},
 	}
 	for _, rt := range routes {
 		res := bunkerCall(rAuth, "POST", rt.path, rt.body, "http://example.com", "")

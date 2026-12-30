@@ -66,6 +66,18 @@ import {
   starCoreBonusPctForCount,
   stressGradeForScore,
 } from "./catalog";
+import {
+  STARSHIP_DECK_CATALOG,
+  STARSHIP_LAUNCH_COST,
+  STARSHIP_ROUTE_CATALOG,
+  STARSHIP_SEAT_CATALOG,
+  STARSHIP_UNLOCK_MIN_UNDERGROUND,
+  computeLocalStarshipBunkerBonus,
+  computeLocalStarshipView,
+  defaultLocalStarshipSave,
+  starshipDeckUpgradeCost,
+  type LocalStarshipSave,
+} from "./starshipCatalog";
 import type {
   ActiveModelCoder,
   BrandRuntimeConfig,
@@ -84,6 +96,9 @@ import type {
   NeighborBunkerSnapshot,
   Rarity,
   RankingPeriod,
+  StarshipDeckId,
+  StarshipRouteId,
+  StarshipState,
   UndergroundFloorId,
 } from "./types";
 
@@ -200,6 +215,7 @@ interface LocalBunkerSave {
   claimedWonderTiers: Record<string, number[]>;
   coreOverdriveRank: number;
   economyVersion: number;
+  starship?: LocalStarshipSave;
 }
 
 function shanghaiDayKey(nowMs = Date.now()): string {
@@ -319,6 +335,7 @@ function makeDefaultLocal(): LocalBunkerSave {
     claimedWonderTiers: {},
     coreOverdriveRank: 0,
     economyVersion: ECONOMY_VERSION,
+    starship: defaultLocalStarshipSave(),
   };
 }
 
@@ -403,6 +420,19 @@ function loadLocal(): LocalBunkerSave {
       claimedWonderTiers: p.claimedWonderTiers ?? {},
       coreOverdriveRank: Math.max(0, Math.min(CORE_OVERDRIVE_MAX_RANK, Number(p.coreOverdriveRank || 0))),
       economyVersion: Number(p.economyVersion || 0),
+      starship: p.starship
+        ? {
+            ...defaultLocalStarshipSave(),
+            ...p.starship,
+            decks: { ...defaultLocalStarshipSave().decks, ...(p.starship.decks ?? {}) },
+            seats: [
+              p.starship.seats?.[0] ?? "",
+              p.starship.seats?.[1] ?? "",
+              p.starship.seats?.[2] ?? "",
+              p.starship.seats?.[3] ?? "",
+            ],
+          }
+        : defaultLocalStarshipSave(),
     });
   } catch {
     return defaults;
@@ -897,6 +927,7 @@ export class BunkerGatewayClient {
       overdriveYieldPct;
     const activeVipBuffPct = this.local.activeVipBuffUntil > nowMs ? Math.min(30, this.local.activeVipBuffPct) : 0;
     const demoOverclock = computeOverclock(2_496_500, Number(overclockChipBonus.toFixed(2)));
+    const starshipBunkerBonusPct = computeLocalStarshipBunkerBonus(this.local.starship, this.local.vipAffinity);
     const globalRawBonusPct =
       globalChipPct +
       (this.local.tech.compound || 0) * 4 +
@@ -905,7 +936,8 @@ export class BunkerGatewayClient {
       activeAlchemyBuffPct +
       advisorYieldPct +
       wonderYieldPct +
-      nightOwlPct;
+      nightOwlPct +
+      starshipBunkerBonusPct;
     const globalEffectiveBonusPct = softCapYieldBonusPct(globalRawBonusPct);
 
     const demoActiveModels: ActiveModelCoder[] = [
@@ -1360,6 +1392,16 @@ export class BunkerGatewayClient {
         },
         nightOwlActive,
       },
+      starship: computeLocalStarshipView({
+        raw: this.local.starship,
+        curUnderground: unlockedUnderground,
+        era,
+        points: this.local.points,
+        overclockMult: demoOverclock.totalMultiplier,
+        vipsMet: this.local.vipsMet,
+        vipAffinity: this.local.vipAffinity,
+        nowMs,
+      }),
     };
   }
 
@@ -1406,6 +1448,7 @@ export class BunkerGatewayClient {
       eventsHandledToday: Number(d.eventsHandledToday ?? 0),
       maxDailyEvents: Number(d.maxDailyEvents ?? 15),
       bunker: b,
+      starship: (d.starship as StarshipState | undefined) ?? fallback.starship,
     };
   }
 
@@ -3047,5 +3090,349 @@ export class BunkerGatewayClient {
     this.addLocalSeasonXp(55);
     saveLocal(this.local);
     return { ok: true, message: `领取奇观宝箱：${tDef.rewardSummary}`, data: this.buildLocalAppData() };
+  }
+
+  // ==================== Independent Starship Realm APIs ====================
+
+  private ensureLocalStarship(): LocalStarshipSave {
+    if (!this.local.starship) {
+      this.local.starship = defaultLocalStarshipSave();
+    }
+    return this.local.starship;
+  }
+
+  async launchStarship(): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/launch", {});
+      if (!ok) return { ok: false, message: String(body.message || "星舰启航失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: "独立星舰基地正式启航！S1 曲率引擎舱与 S3 星舰舰桥已上线",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    if (st.launched) return { ok: false, message: "独立星舰已启航，无需重复建造", data: cur };
+    const unlockedUg = cur.bunker.floors.filter((f) => f.unlocked && f.id !== "surface" && !f.isModelHub).length;
+    if (unlockedUg < STARSHIP_UNLOCK_MIN_UNDERGROUND && this.local.era < 2) {
+      return { ok: false, message: `需先掘通至少 ${STARSHIP_UNLOCK_MIN_UNDERGROUND} 层地堡或飞升至纪元 II`, data: cur };
+    }
+    if (this.local.points < STARSHIP_LAUNCH_COST) {
+      return { ok: false, message: `积分不足，星舰启航需 ${STARSHIP_LAUNCH_COST} 积分`, data: cur };
+    }
+    const nowMs = Date.now();
+    this.local.points -= STARSHIP_LAUNCH_COST;
+    st.launched = true;
+    st.launchedAt = nowMs;
+    st.lastCollectAt = nowMs;
+    st.decks.bridge = { unlocked: true, level: 1 };
+    st.decks.warp_core = { unlocked: true, level: 1 };
+    if (this.local.advisorVipId) {
+      st.seats[0] = this.local.advisorVipId;
+    }
+    this.addLocalSeasonXp(80);
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: "独立星舰基地正式启航！S1 曲率引擎舱与 S3 星舰舰桥已上线",
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async unlockStarshipDeck(deckId: StarshipDeckId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/deck/unlock", { deckId });
+      if (!ok) return { ok: false, message: String(body.message || "启用舱室失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const def = STARSHIP_DECK_CATALOG.find((x) => x.id === deckId);
+      return {
+        ok: true,
+        message: `已启用星舰舱室 ${def ? `${def.code} ${def.name}` : deckId}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    const def = STARSHIP_DECK_CATALOG.find((x) => x.id === deckId);
+    if (!def) return { ok: false, message: "无效的星舰舱室", data: cur };
+    if (!st.launched) return { ok: false, message: "请先启航建造星舰", data: cur };
+    if (st.decks[deckId]?.unlocked) return { ok: false, message: "该舱室已启用", data: cur };
+    if (this.local.points < def.unlockCost) {
+      return { ok: false, message: `积分不足，开启 ${def.name} 需 ${def.unlockCost} 积分`, data: cur };
+    }
+    this.local.points -= def.unlockCost;
+    st.decks[deckId] = { unlocked: true, level: 1 };
+    this.addLocalSeasonXp(35);
+    saveLocal(this.local);
+    return { ok: true, message: `已启用星舰舱室 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
+  }
+
+  async upgradeStarshipDeck(deckId: StarshipDeckId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/deck/upgrade", { deckId });
+      if (!ok) return { ok: false, message: String(body.message || "升级舱室失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const def = STARSHIP_DECK_CATALOG.find((x) => x.id === deckId);
+      return {
+        ok: true,
+        message: `${def ? `${def.code} ${def.name}` : deckId} 升级至 Lv.${d.level ?? ""}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    const def = STARSHIP_DECK_CATALOG.find((x) => x.id === deckId);
+    if (!def) return { ok: false, message: "无效的星舰舱室", data: cur };
+    if (!st.launched) return { ok: false, message: "请先启航建造星舰", data: cur };
+    const slot = st.decks[deckId];
+    if (!slot?.unlocked) return { ok: false, message: "请先启用该星舰舱室", data: cur };
+    const cost = starshipDeckUpgradeCost(def, slot.level);
+    if (cost === null) return { ok: false, message: "该舱室已升至满级", data: cur };
+    if (this.local.points < cost) {
+      return { ok: false, message: `积分不足，升级 ${def.name} 需 ${cost} 积分`, data: cur };
+    }
+    this.local.points -= cost;
+    slot.level += 1;
+    this.addLocalSeasonXp(25);
+    saveLocal(this.local);
+    return { ok: true, message: `${def.code} ${def.name} 升级至 Lv.${slot.level}`, data: this.buildLocalAppData() };
+  }
+
+  async assignStarshipSeat(seatIndex: number, vipId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/seat", { seatIndex, vipId });
+      if (!ok) return { ok: false, message: String(body.message || "驻舰派驻失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const sdef = STARSHIP_SEAT_CATALOG[seatIndex];
+      const vdef = AI_SQUAD_CATALOG.find((v) => v.id === vipId);
+      return {
+        ok: true,
+        message: vipId
+          ? `已派驻 ${vdef?.name ?? vipId} 担任${sdef?.role ?? "舰桥官"}`
+          : `已清空${sdef?.role ?? "舰桥席位"}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    if (!st.launched) return { ok: false, message: "请先启航建造星舰", data: cur };
+    if (seatIndex < 0 || seatIndex >= 4) return { ok: false, message: "驻舰席位编号必须在 0~3 之间", data: cur };
+    if (vipId && !AI_SQUAD_CATALOG.some((v) => v.id === vipId)) {
+      return { ok: false, message: "无效的 AI 天团角色", data: cur };
+    }
+    if (vipId) {
+      for (let i = 0; i < 4; i += 1) {
+        if (st.seats[i] === vipId) st.seats[i] = "";
+      }
+    }
+    st.seats[seatIndex] = vipId;
+    saveLocal(this.local);
+    const sdef = STARSHIP_SEAT_CATALOG[seatIndex];
+    const vdef = AI_SQUAD_CATALOG.find((v) => v.id === vipId);
+    return {
+      ok: true,
+      message: vipId
+        ? `已派驻 ${vdef?.name ?? vipId} 担任${sdef?.role ?? "舰桥官"}`
+        : `已清空${sdef?.role ?? "舰桥席位"}`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async collectStarshipYield(): Promise<{ ok: boolean; collected: number; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/collect", {});
+      if (!ok) return { ok: false, collected: 0, message: String(body.message || "收取星舰收益失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const collected = Number(d.collected || 0);
+      return {
+        ok: true,
+        collected,
+        message: collected > 0 ? `星舰轨道产出入库 +${collected} 积分` : "当前星舰暂无待收取收益",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    if (!st.launched) return { ok: false, collected: 0, message: "请先启航建造星舰", data: cur };
+    const collected = cur.starship?.pendingCollect ?? 0;
+    if (collected > 0) {
+      this.addLocalPoints(collected);
+      this.addLocalSeasonXp(20);
+      st.totalStarshipPoints += collected;
+      st.lastCollectAt = Date.now();
+      saveLocal(this.local);
+    }
+    return {
+      ok: true,
+      collected,
+      message: collected > 0 ? `星舰轨道产出入库 +${collected} 积分` : "当前星舰暂无待收取收益",
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async startStarshipVoyage(routeId: StarshipRouteId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/voyage/start", { routeId });
+      if (!ok) return { ok: false, message: String(body.message || "启航巡航失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const rdef = STARSHIP_ROUTE_CATALOG.find((r) => r.id === routeId);
+      return {
+        ok: true,
+        message: `曲率引擎点火！星舰已驶向「${rdef?.name ?? routeId}」`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    if (!st.launched) return { ok: false, message: "请先启航建造星舰", data: cur };
+    if (st.activeVoyage) return { ok: false, message: "当前星舰正在巡航中，请待返航领取后再出发", data: cur };
+    const rState = cur.starship?.routes.find((r) => r.id === routeId);
+    if (!rState) return { ok: false, message: "无效的星际航线", data: cur };
+    if (!rState.unlocked) return { ok: false, message: rState.lockReason || "航线条件未满足", data: cur };
+    const nowMs = Date.now();
+    st.activeVoyage = {
+      id: `voy_${nowMs}`,
+      routeId,
+      startedAt: nowMs,
+      endsAt: nowMs + rState.effectiveDurationSec * 1000,
+    };
+    saveLocal(this.local);
+    return { ok: true, message: `曲率引擎点火！星舰已驶向「${rState.name}」`, data: this.buildLocalAppData() };
+  }
+
+  async claimStarshipVoyage(): Promise<{
+    ok: boolean;
+    points: number;
+    tickets: number;
+    shards: number;
+    starCores: number;
+    message: string;
+    data: BunkerAppData;
+  }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/voyage/claim", {});
+      if (!ok) {
+        return {
+          ok: false,
+          points: 0,
+          tickets: 0,
+          shards: 0,
+          starCores: 0,
+          message: String(body.message || "航线领奖失败"),
+          data: await this.fetchBunker(),
+        };
+      }
+      const d = body.data as Record<string, unknown>;
+      const pts = Number(d.points || 0);
+      const tickets = Number(d.tickets || 0);
+      const shards = Number(d.shards || 0);
+      const starCores = Number(d.starCores || 0);
+      const parts = [`+${pts} 积分`];
+      if (tickets > 0) parts.push(`+${tickets} 扭蛋币`);
+      if (shards > 0) parts.push(`+${shards} 碎片`);
+      if (starCores > 0) parts.push(`+${starCores} 星核`);
+      return {
+        ok: true,
+        points: pts,
+        tickets,
+        shards,
+        starCores,
+        message: `星舰返航卸载完毕：${parts.join(" · ")}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    if (!st.launched || !st.activeVoyage) {
+      return { ok: false, points: 0, tickets: 0, shards: 0, starCores: 0, message: "当前没有可领取的星际航线", data: cur };
+    }
+    if (Date.now() < st.activeVoyage.endsAt) {
+      return { ok: false, points: 0, tickets: 0, shards: 0, starCores: 0, message: "星舰尚未返航，请稍后再领取", data: cur };
+    }
+    const rState = cur.starship?.routes.find((r) => r.id === st.activeVoyage!.routeId);
+    const pts = rState?.effectivePoints ?? 45;
+    const commsBonus = st.seats[3] ? 0.06 : 0;
+    const tickets = rState && (rState.ticketChance >= 1 || Math.random() < rState.ticketChance + commsBonus) ? 1 : 0;
+    const shards = rState && Math.random() < rState.shardChance + commsBonus ? 1 : 0;
+    const starCores = rState && rState.starCoreChance > 0 && Math.random() < rState.starCoreChance ? 1 : 0;
+    this.addLocalPoints(pts);
+    if (tickets > 0) this.local.gacha.tickets += tickets;
+    if (shards > 0) {
+      const cids = Object.keys(this.local.crew);
+      const cid = cids[Math.floor(Math.random() * cids.length)];
+      if (cid) this.local.crew[cid].shards += shards;
+    }
+    if (starCores > 0) {
+      this.local.starCores += starCores;
+      this.local.totalStarCoresEarned += starCores;
+    }
+    this.addLocalSeasonXp(45);
+    st.totalStarshipPoints += pts;
+    st.voyagesCompleted += 1;
+    st.activeVoyage = null;
+    saveLocal(this.local);
+    const parts = [`+${pts} 积分`];
+    if (tickets > 0) parts.push(`+${tickets} 扭蛋币`);
+    if (shards > 0) parts.push(`+${shards} 碎片`);
+    if (starCores > 0) parts.push(`+${starCores} 星核`);
+    return {
+      ok: true,
+      points: pts,
+      tickets,
+      shards,
+      starCores,
+      message: `星舰返航卸载完毕：${parts.join(" · ")}`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  /** Demo/QA-only helper to seed a launched Starship with 4 seated AI Bridge Officers & active warp voyage. */
+  seedDemoStarship(opts?: { launched?: boolean; warping?: boolean; readyToClaim?: boolean }): BunkerAppData {
+    if (this.capabilities.live) return this.buildLocalAppData();
+    const nowMs = Date.now();
+    // Ensure B1..B4 unlocked and enough points so both drydock & launched states are testable
+    for (const fid of ["b1", "b2", "b3", "b4"] as const) {
+      this.local.floors[fid] = { ...(this.local.floors[fid] ?? { chips: [] }), unlocked: true, level: Math.max(3, this.local.floors[fid]?.level || 3) };
+    }
+    this.local.points = Math.max(this.local.points, 2400);
+    const launched = opts?.launched ?? true;
+    const st = this.ensureLocalStarship();
+    if (!launched) {
+      st.launched = false;
+      st.activeVoyage = null;
+    } else {
+      st.launched = true;
+      st.launchedAt = nowMs - 3 * 3600_000;
+      st.lastCollectAt = nowMs - 2 * 3600_000;
+      st.decks = {
+        warp_core: { unlocked: true, level: 5 },
+        observatory: { unlocked: true, level: 4 },
+        bridge: { unlocked: true, level: 6 },
+        cargo_bay: { unlocked: true, level: 3 },
+        hydroponics: { unlocked: true, level: 4 },
+        hangar: { unlocked: true, level: 5 },
+      };
+      st.seats = ["hajimi", "cmei", "gmei", "doubao"];
+      for (const vid of st.seats) {
+        this.local.vipsMet[vid] = Math.max(1, this.local.vipsMet[vid] || 0);
+        this.local.vipAffinity[vid] = Math.max(60, this.local.vipAffinity[vid] || 0);
+      }
+      st.voyagesCompleted = Math.max(2, st.voyagesCompleted);
+      st.totalStarshipPoints = Math.max(1280, st.totalStarshipPoints);
+      if (opts?.warping) {
+        st.activeVoyage = {
+          id: `voy_demo_${nowMs}`,
+          routeId: "nebula_frontier",
+          startedAt: nowMs - 25 * 60_000,
+          endsAt: opts.readyToClaim ? nowMs - 5_000 : nowMs + 42 * 60_000,
+        };
+      } else {
+        st.activeVoyage = null;
+      }
+    }
+    saveLocal(this.local);
+    return this.buildLocalAppData();
   }
 }

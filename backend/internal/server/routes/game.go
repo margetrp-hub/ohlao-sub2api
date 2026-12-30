@@ -80,6 +80,15 @@ func RegisterGameRoutes(
 		opt.POST("/bunker/visit/help", h.Game.BunkerVisitHelp)
 		opt.POST("/bunker/wonder/contribute", h.Game.BunkerWonderContribute)
 		opt.POST("/bunker/wonder/claim", h.Game.BunkerWonderClaim)
+
+		// Independent Starship Realm (parallel multi-base endpoints)
+		opt.POST("/starship/launch", h.Game.StarshipLaunch)
+		opt.POST("/starship/deck/unlock", h.Game.StarshipDeckUnlock)
+		opt.POST("/starship/deck/upgrade", h.Game.StarshipDeckUpgrade)
+		opt.POST("/starship/seat/assign", h.Game.StarshipSeatAssign)
+		opt.POST("/starship/collect", h.Game.StarshipCollect)
+		opt.POST("/starship/voyage/start", h.Game.StarshipVoyageStart)
+		opt.POST("/starship/voyage/claim", h.Game.StarshipVoyageClaim)
 	}
 
 	// Strictly JWT-authenticated routes: site points ledger, balance/pass redemption, lottery, legacy engagement view.

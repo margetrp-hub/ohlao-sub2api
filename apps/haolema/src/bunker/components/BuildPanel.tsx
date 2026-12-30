@@ -1,10 +1,8 @@
 import { useState, type MouseEvent } from "react";
 import {
   ALCHEMY_RECIPES,
-  CIVILIZATION_STAGES,
   ERA_TITLES,
   STRESS_GRADE_TABLE,
-  getCivilizationStage,
   surfaceArtForEra,
 } from "../catalog";
 import { useBunkerI18n } from "../i18n";
@@ -45,6 +43,7 @@ export function BuildPanel({
   onUpgradeCoreOverdrive,
   onAscend,
   onUpgradeRelic,
+  onSwitchToStarship,
 }: {
   data: BunkerAppData;
   tab: BuildTab;
@@ -65,6 +64,7 @@ export function BuildPanel({
   onUpgradeCoreOverdrive: (anchor: HTMLElement) => void;
   onAscend: (anchor: HTMLElement) => void;
   onUpgradeRelic: (relicId: string, anchor: HTMLElement) => void;
+  onSwitchToStarship?: () => void;
 }) {
   const { t, isEn, fmtDur, floorText, techText, relicText, recipeText, eraTitle } = useBunkerI18n();
   const [ascendConfirm, setAscendConfirm] = useState(false);
@@ -100,43 +100,14 @@ export function BuildPanel({
   const activeModelsCount = (data.bunker.activeModels ?? []).length;
   const modelHubBonusPct = data.bunker.modelHubBonusPct ?? 0;
 
-  // Phase 3: Civilization Ladder (Bunker -> Starship -> Station -> Colony) & 4-Seat Bridge Deck
-  const curCiv = getCivilizationStage(pr.era);
+  // Underground Bunker Surface Era Evolution (E1-E6) + Independent Starship Parallel Base link
   const nextEraNum = Math.min(6, pr.era + 1);
-  const nextCiv = getCivilizationStage(nextEraNum);
+  const resolvedCurEraTitle = ERA_TITLES[Math.min(ERA_TITLES.length - 1, Math.max(0, pr.era - 1))] || pr.eraTitle;
   const resolvedNextEraTitle =
-    ERA_TITLES[Math.min(ERA_TITLES.length - 1, Math.max(0, nextEraNum - 1))] ||
-    pr.nextEraTitle ||
-    (isEn ? nextCiv.nameEn : nextCiv.nameZh);
+    ERA_TITLES[Math.min(ERA_TITLES.length - 1, Math.max(0, nextEraNum - 1))] || pr.nextEraTitle || `纪元 ${nextEraNum}`;
   const curSurfaceUrl = resolveAssetUrl(surfaceArtForEra(pr.era));
   const nextSurfaceUrl = resolveAssetUrl(surfaceArtForEra(nextEraNum));
-  const bridgeOfficers = (() => {
-    const out: Array<{ id: string; name: string; roleTag: string; live: boolean }> = [];
-    const seen = new Set<string>();
-    const vipsById = new Map((data.bunker.vips ?? []).map((v) => [v.id, v]));
-    const advisorId = data.bunker.advisorVipId;
-    if (advisorId && vipsById.has(advisorId)) {
-      const v = vipsById.get(advisorId)!;
-      seen.add(v.id);
-      out.push({ id: v.id, name: v.name, roleTag: t("首席顾问", "Advisor"), live: true });
-    }
-    for (const m of data.bunker.activeModels ?? []) {
-      if (out.length >= 4 || seen.has(m.vipId)) continue;
-      seen.add(m.vipId);
-      out.push({
-        id: m.vipId,
-        name: vipsById.get(m.vipId)?.name ?? m.vipName,
-        roleTag: t("M1 在岗", "M1 Live"),
-        live: true,
-      });
-    }
-    for (const v of data.bunker.vips ?? []) {
-      if (out.length >= 4 || seen.has(v.id) || !v.met) continue;
-      seen.add(v.id);
-      out.push({ id: v.id, name: v.name, roleTag: t("已邂逅", "Met"), live: false });
-    }
-    return out;
-  })();
+  const st = data.starship;
 
   const reqChecks = [
     {
@@ -560,24 +531,22 @@ export function BuildPanel({
           </div>
 
           <div className="civ-evolution-card" data-civ-evolution>
-            <div className="civ-rail" aria-label={t("文明阶梯", "Civilization Ladder")}>
-              {CIVILIZATION_STAGES.map((st) => {
-                const isCur = st.id === curCiv.id;
-                const isDone = st.index < curCiv.index;
+            <div className="civ-head-row">
+              <span className="floor-code">{t("地堡纪元地表进化", "Bunker Surface Evolution")}</span>
+              <span className="row-meta">{t("每次飞升同步进化地面建筑与开放更深岩层", "Each Ascension evolves surface architecture & opens deeper strata")}</span>
+            </div>
+
+            <div className="civ-rail civ-rail-6" aria-label={t("地堡纪元阶梯", "Bunker Era Ladder")}>
+              {[1, 2, 3, 4, 5, 6].map((eraNo) => {
+                const isCur = eraNo === Math.min(6, pr.era);
+                const isDone = eraNo < Math.min(6, pr.era);
                 return (
                   <div
-                    key={st.id}
+                    key={eraNo}
                     className={`civ-rail-node${isCur ? " is-current" : isDone ? " is-done" : ""}`}
                   >
                     <span className="civ-rail-dot" />
-                    <span className="civ-rail-lbl">{isEn ? st.shortEn : st.shortZh}</span>
-                    <span className="civ-rail-era">
-                      {st.minEra === st.maxEra
-                        ? `E${st.minEra}`
-                        : st.maxEra >= 99
-                          ? `E${st.minEra}+`
-                          : `E${st.minEra}-${st.maxEra}`}
-                    </span>
+                    <span className="civ-rail-lbl">E{eraNo}</span>
                   </div>
                 );
               })}
@@ -585,48 +554,47 @@ export function BuildPanel({
 
             <div className="civ-landmark-strip">
               <div className="civ-landmark-box">
-                <img src={curSurfaceUrl} alt={isEn ? curCiv.nameEn : curCiv.nameZh} loading="lazy" />
+                <img src={curSurfaceUrl} alt={eraTitle(pr.era, resolvedCurEraTitle)} loading="lazy" />
                 <div className="civ-landmark-cap">
                   <span>{t("当前地表", "Current")}</span>
-                  <strong>{isEn ? curCiv.nameEn : curCiv.nameZh}</strong>
+                  <strong>{eraTitle(pr.era, resolvedCurEraTitle)}</strong>
                 </div>
               </div>
               <div className="civ-landmark-arrow" aria-hidden="true">→</div>
               <div className="civ-landmark-box is-next">
-                <img src={nextSurfaceUrl} alt={isEn ? nextCiv.nameEn : nextCiv.nameZh} loading="lazy" />
+                <img src={nextSurfaceUrl} alt={eraTitle(nextEraNum, resolvedNextEraTitle)} loading="lazy" />
                 <div className="civ-landmark-cap">
-                  <span>{pr.era >= 6 ? t("终极形态", "Apex Form") : t(`纪元 ${nextEraNum} 进化`, `Era ${nextEraNum}`)}</span>
+                  <span>{pr.era >= 6 ? t("终极形态", "Apex Form") : t(`纪元 ${nextEraNum} 地表`, `Era ${nextEraNum}`)}</span>
                   <strong>{eraTitle(nextEraNum, resolvedNextEraTitle)}</strong>
                 </div>
               </div>
             </div>
 
-            <div className="civ-bridge-row">
-              <span className="civ-bridge-lbl">
-                {t(`天团驻舰席位 (${bridgeOfficers.length}/4)`, `Bridge Deck (${bridgeOfficers.length}/4)`)}
-              </span>
-              <div className="civ-bridge-seats">
-                {[0, 1, 2, 3].map((slot) => {
-                  const off = bridgeOfficers[slot];
-                  if (!off) {
-                    return (
-                      <div key={slot} className="civ-seat is-empty">
-                        <span>{t("空席", "Open")}</span>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={off.id} className={`civ-seat${off.live ? " is-live" : ""}`}>
-                      <img src={resolveAssetUrl(`bunker-aaa/troupe/${off.id}.webp`)} alt={off.name} loading="lazy" />
-                      <div className="civ-seat-meta">
-                        <strong>{off.name}</strong>
-                        <span>{off.roleTag}</span>
-                      </div>
-                    </div>
-                  );
-                })}
+            {st && onSwitchToStarship && (
+              <div className="civ-starship-link" data-civ-starship-link>
+                <div style={{ minWidth: 0 }}>
+                  <div className="row-title">
+                    <span className="floor-code">{t("独立并行基地", "Parallel Base")}</span>
+                    <strong>{t("OH-STARSHIP 星舰基地", "OH-STARSHIP Base")}</strong>
+                  </div>
+                  <div className="row-meta">
+                    {st.launched
+                      ? isEn
+                        ? `Online · ${st.seatedCount}/4 Bridge Officers · +${st.hourlyYield}/hr${st.bunkerSynergyBonusPct > 0 ? ` · Bunker +${st.bunkerSynergyBonusPct}%` : ""}`
+                        : `轨道运行中 · 天团驻舰 ${st.seatedCount}/4 · 时产 +${st.hourlyYield}/时${st.bunkerSynergyBonusPct > 0 ? ` · 反哺地堡 +${st.bunkerSynergyBonusPct}%` : ""}`
+                      : st.unlockHint}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="action-btn is-cyan is-sm"
+                  data-go-starship
+                  onClick={onSwitchToStarship}
+                >
+                  {st.launched ? t("进入星舰 →", "Open Starship →") : t("前往船坞 →", "Drydock →")}
+                </button>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="grouped-list">

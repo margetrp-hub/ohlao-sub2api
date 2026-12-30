@@ -24,9 +24,9 @@ import type { AlchemyParams } from "./components/BuildPanel";
 import { BunkerErrorBoundary } from "./components/BunkerErrorBoundary";
 import { BunkerHud, DrillHud, ToastBanner, TutorialOverlay, VisitBanner, WelcomeReportModal } from "./components/BunkerHud";
 import { BunkerAssetProvider, BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
-
-
 import { FloorInspector } from "./components/FloorInspector";
+import { StarshipOverlay } from "./components/StarshipOverlay";
+import { StarshipCanvas } from "./StarshipCanvas";
 
 
 
@@ -48,6 +48,7 @@ import {
 
 import { BunkerSoundEngine, vibrate } from "./sound";
 import type {
+  ActiveRealm,
   BunkerAppData,
   BunkerEventKind,
   BunkerRankingSnapshot,
@@ -58,6 +59,8 @@ import type {
   GatewayCapabilities,
   NeighborBunkerSnapshot,
   RankingPeriod,
+  StarshipDeckId,
+  StarshipRouteId,
   UndergroundFloorId,
 } from "./types";
 import {
@@ -108,6 +111,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stageHostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<BunkerCanvas | null>(null);
+  const starshipHostRef = useRef<HTMLDivElement | null>(null);
+  const starshipCanvasRef = useRef<StarshipCanvas | null>(null);
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
 
   const isEmbedded = Boolean(
@@ -125,6 +130,10 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const [period, setPeriod] = useState<RankingPeriod>("week");
   const [loadError, setLoadError] = useState("");
   const [busyAction, setBusyAction] = useState(false);
+
+  const [activeRealm, setActiveRealm] = useState<ActiveRealm>("bunker");
+  const [starshipMounted, setStarshipMounted] = useState(false);
+  const [selectedStarshipDeck, setSelectedStarshipDeck] = useState<StarshipDeckId | null>("bridge");
 
   const [activePanel, setActivePanel] = useState<ActivePanel>("none");
   const [modalClosing, setModalClosing] = useState(false);
@@ -164,6 +173,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     ranking,
     weeklyStationTokens,
     period,
+    activeRealm,
     activePanel,
     crewTab,
     visitingNeighbor,
@@ -180,6 +190,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     ranking,
     weeklyStationTokens,
     period,
+    activeRealm,
     activePanel,
     crewTab,
     visitingNeighbor,
@@ -249,6 +260,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
   useEffect(() => {
     canvasRef.current?.setLocale(locale);
+    starshipCanvasRef.current?.setLocale(locale);
   }, [locale]);
 
   const overclock = useMemo(() => {
@@ -745,10 +757,42 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     return () => { alive = false; };
   }, [activePanel, appData, brand, capabilities.siteName, codexTab, locale, overclock, ranking?.totalTokens]);
 
-  // Pause canvas rendering while a modal panel covers it (saves GPU/battery on mobile)
+  // Lazily mount independent StarshipCanvas on first visit to Starship realm
   useEffect(() => {
-    canvasRef.current?.setPaused(activePanel !== "none" || welcomeVisible);
-  }, [activePanel, welcomeVisible]);
+    if (!starshipMounted) return undefined;
+    const host = starshipHostRef.current;
+    if (!host) return undefined;
+    const sc = new StarshipCanvas(host, {
+      assetBase: nativeHost.assetBase,
+      onSelectDeck: (deckId) => {
+        sound.playClick();
+        setSelectedStarshipDeck(deckId);
+      },
+    });
+    starshipCanvasRef.current = sc;
+    sc.setLocale(stateRef.current.locale);
+    sc.setState(stateRef.current.appData?.starship ?? null);
+    return () => {
+      sc.destroy();
+      starshipCanvasRef.current = null;
+    };
+  }, [nativeHost.assetBase, sound, starshipMounted]);
+
+  // Sync StarshipCanvas state and selected deck
+  useEffect(() => {
+    starshipCanvasRef.current?.setState(appData?.starship ?? null);
+  }, [appData?.starship]);
+
+  useEffect(() => {
+    starshipCanvasRef.current?.setSelectedDeck(selectedStarshipDeck);
+  }, [selectedStarshipDeck]);
+
+  // Pause whichever Canvas is hidden or covered by a modal (zero wasted GPU!)
+  useEffect(() => {
+    const covered = activePanel !== "none" || welcomeVisible;
+    canvasRef.current?.setPaused(activeRealm !== "bunker" || covered);
+    starshipCanvasRef.current?.setPaused(activeRealm !== "starship" || covered);
+  }, [activePanel, activeRealm, welcomeVisible]);
 
   // Reset modal scroll position when switching tabs/panels
   useEffect(() => {
@@ -819,6 +863,32 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         }
       } else if (fv.active && fv.until <= Date.now()) {
         void refreshAll();
+      }
+      const av = cur.starship?.activeVoyage;
+      if (av && !av.ready) {
+        const now = Date.now();
+        if (av.endsAt <= now) {
+          void gateway.fetchBunker().then((d) => {
+            if (!cancelled) setAppData(d);
+          });
+        } else {
+          const remainingSec = Math.max(0, Math.ceil((av.endsAt - now) / 1000));
+          const totalMs = Math.max(1, av.endsAt - av.startedAt);
+          const progressPct = Math.min(100, Math.max(0, Math.round(((now - av.startedAt) * 100) / totalMs)));
+          if (remainingSec !== av.remainingSec) {
+            setAppData((prev) =>
+              prev?.starship?.activeVoyage
+                ? {
+                    ...prev,
+                    starship: {
+                      ...prev.starship,
+                      activeVoyage: { ...prev.starship.activeVoyage, remainingSec, progressPct },
+                    },
+                  }
+                : prev,
+            );
+          }
+        }
       }
       if (
         stateRef.current.activePanel === "crew" &&
@@ -1091,6 +1161,227 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     canvasRef.current?.resetCamera();
     showToast("已返回自家算力地堡");
   }, [showToast]);
+
+  const handleSelectRealm = useCallback(
+    (realm: ActiveRealm) => {
+      if (realm === "station") {
+        sound.playClick();
+        showToast(
+          stateRef.current.i18n.t(
+            "独立太空站基地筹备中 · 将在星舰全舱达 Lv.5 后作为多基地轨道枢纽开放",
+            "Independent Space Station base in development — next orbital hub after Starship",
+          ),
+        );
+        return;
+      }
+      if (realm === "colony") {
+        sound.playClick();
+        showToast(
+          stateRef.current.i18n.t(
+            "独立星际殖民基地筹备中 · 将作为终极多基地行星前哨开放",
+            "Independent Planetary Colony base in development — future frontier realm",
+          ),
+        );
+        return;
+      }
+      if (realm === "starship") {
+        if (stateRef.current.drillSnapshot?.active) {
+          showToast(stateRef.current.i18n.t("压测抢修中，请先完成本局再切换星舰", "Finish the active 429 Drill before switching to Starship"));
+          return;
+        }
+        setVisitingNeighbor(null);
+        closeInspector(true);
+        closePanel();
+        setStarshipMounted(true);
+        setActiveRealm("starship");
+        sound.playElevatorDing();
+        return;
+      }
+      closePanel();
+      setActiveRealm("bunker");
+      sound.playTabSwitch();
+    },
+    [closeInspector, closePanel, showToast, sound],
+  );
+
+  const handleLaunchStarship = useCallback(
+    async (anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.launchStarship();
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          starshipCanvasRef.current?.celebrateDeck("bridge", "OH-STARSHIP 启航！", "#ffd866");
+          if (viewportRef.current) {
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 10, "cyan");
+            showEvolutionRibbon(
+              viewportRef.current,
+              "独立星舰基地启航",
+              "OH-STARSHIP 01 驶入深空轨道",
+              "双基地并行产出已激活 · S1 曲率引擎舱与 S3 舰桥上线",
+              "cyan",
+            );
+          }
+        } else {
+          showToast(res.message);
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleUnlockStarshipDeck = useCallback(
+    async (deckId: StarshipDeckId, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.unlockStarshipDeck(deckId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          setSelectedStarshipDeck(deckId);
+          starshipCanvasRef.current?.celebrateDeck(deckId, "新舱室启用", "#67e8f9");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "新舱室上线", "cyan");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-starship-yield]", 7, "cyan");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleUpgradeStarshipDeck = useCallback(
+    async (deckId: StarshipDeckId, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.upgradeStarshipDeck(deckId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playUpgrade();
+          setSelectedStarshipDeck(deckId);
+          const dk = res.data.starship?.decks.find((x) => x.id === deckId);
+          starshipCanvasRef.current?.celebrateDeck(deckId, `Lv.${dk?.level ?? ""}`, "#ffd866");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, `${dk?.code ?? ""} Lv.${dk?.level ?? ""}`, "gold");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-starship-yield]", 5, "cyan");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleAssignStarshipSeat = useCallback(
+    async (seatIndex: number, vipId: string, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.assignStarshipSeat(seatIndex, vipId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playUpgrade();
+          const seat = res.data.starship?.seats[seatIndex];
+          if (seat && vipId) {
+            starshipCanvasRef.current?.celebrateDeck(seat.deckId, `${seat.vipName} 就位`, "#ffd866");
+          }
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, vipId ? "舰桥就位" : "席位已空", "gold");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleCollectStarshipYield = useCallback(
+    async (anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.collectStarshipYield();
+        setAppData(res.data);
+        if (res.ok && res.collected > 0) {
+          sound.playCoin();
+          starshipCanvasRef.current?.celebrateDeck("cargo_bay", `+${res.collected} 轨道产出`, "#67e8f9");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, `+${res.collected} 积分`, "cyan");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 8, "cyan");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleStartStarshipVoyage = useCallback(
+    async (routeId: StarshipRouteId, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.startStarshipVoyage(routeId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playFever();
+          starshipCanvasRef.current?.celebrateDeck("warp_core", "曲率引擎点火！", "#67e8f9");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "曲率巡航启航", "cyan");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleClaimStarshipVoyage = useCallback(
+    async (anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.claimStarshipVoyage();
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          starshipCanvasRef.current?.celebrateDeck("hangar", `航线满载 +${res.points}`, "#ffd866");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, `+${res.points} 积分`, "gold");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 9, "gold");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
 
   const handleAutoEquipChips = useCallback(
     async (floorId: UndergroundFloorId | "", anchor?: HTMLElement | null) => {
@@ -1405,8 +1696,19 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           era: cur?.bunker.prestige.era ?? 1,
           achievementsTotal: cur?.bunker.achievements.totalCount ?? 0,
           activeExpeditions: cur?.bunker.expeditions.active.length ?? 0,
+          activeRealm: stateRef.current.activeRealm,
+          starshipLaunched: cur?.starship?.launched ?? false,
+          starshipSeated: cur?.starship?.seatedCount ?? 0,
+          starshipYield: cur?.starship?.hourlyYield ?? 0,
           canvas: canvasRef.current?.getDebugSnapshot() ?? null,
+          starshipCanvas: starshipCanvasRef.current?.getDebugSnapshot() ?? null,
         };
+      },
+      switchRealm: (realm: ActiveRealm) => handleSelectRealm(realm),
+      seedStarshipDemo: (opts?: { launched?: boolean; warping?: boolean; readyToClaim?: boolean }) => {
+        if (gateway.getCapabilities().live) return;
+        const next = gateway.seedDemoStarship(opts);
+        setAppData(next);
       },
       openPanel: (p: ActivePanel) => openPanel(p),
       selectFloor: (f: FloorId) => {
@@ -1477,7 +1779,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     return () => {
       if (win.__bunkerDebug === hook) delete win.__bunkerDebug;
     };
-  }, [gateway, handleEnterVisitMode, handleExitVisitMode, openPanel, openWelcomeReport]);
+  }, [gateway, handleEnterVisitMode, handleExitVisitMode, handleSelectRealm, openPanel, openWelcomeReport]);
 
   const panelHeader = activePanel !== "none" ? PANEL_META[activePanel] : null;
   const panelHeaderTitle = panelHeader ? (i18n.isEn ? panelHeader.titleEn : panelHeader.titleZh) : i18n.t("地堡蓝图", "Blueprints");
@@ -1495,11 +1797,13 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       <BunkerAssetProvider resolveAssetUrl={resolveAssetUrl}>
       <div
         ref={viewportRef}
-        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}${activePanel !== "none" || welcomeVisible ? " has-modal" : ""}`}
+        className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}${activePanel !== "none" || welcomeVisible ? " has-modal" : ""}${activeRealm === "starship" ? " is-realm-starship" : ""}`}
         data-bunker-theme={nativeHost.theme ?? "dark"}
         data-bunker-locale={locale}
+        data-active-realm={activeRealm}
       >
-      <div ref={stageHostRef} className="bunker-stage-host" data-stage-host />
+      <div ref={stageHostRef} className={`bunker-stage-host${activeRealm !== "bunker" ? " is-realm-hidden" : ""}`} data-stage-host />
+      <div ref={starshipHostRef} className={`bunker-stage-host starship-stage-host${activeRealm !== "starship" ? " is-realm-hidden" : ""}`} data-starship-stage-host />
 
       <BunkerHud
         brand={brand}
@@ -1515,6 +1819,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         nativeEmbedded={Boolean(nativeHost.nativeEmbedded)}
         tutorialStep={tutorialStep}
         hideNextGoal={hideNextGoal}
+        activeRealm={activeRealm}
+        onSelectRealm={handleSelectRealm}
         onOpenPanel={(panel) => {
           sound.playClick();
           openPanel(panel);
@@ -1554,12 +1860,35 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         }}
         onZoom={(dir) => {
           sound.playClick();
-          if (dir === "+") canvasRef.current?.adjustZoom(0.18);
-          else if (dir === "-") canvasRef.current?.adjustZoom(-0.18);
-          else canvasRef.current?.resetCamera();
+          const target = activeRealm === "starship" ? starshipCanvasRef.current : canvasRef.current;
+          if (dir === "+") target?.adjustZoom(0.18);
+          else if (dir === "-") target?.adjustZoom(-0.18);
+          else target?.resetCamera();
         }}
       />
 
+      {activeRealm === "starship" && appData && (
+        <StarshipOverlay
+          data={appData}
+          selectedDeck={selectedStarshipDeck}
+          busyAction={busyAction}
+          resolveAssetUrl={resolveAssetUrl}
+          onSelectDeck={(did) => {
+            sound.playClick();
+            setSelectedStarshipDeck(did);
+          }}
+          onBackToBunker={() => handleSelectRealm("bunker")}
+          onLaunch={(anchor) => void handleLaunchStarship(anchor)}
+          onUnlockDeck={(did, anchor) => void handleUnlockStarshipDeck(did, anchor)}
+          onUpgradeDeck={(did, anchor) => void handleUpgradeStarshipDeck(did, anchor)}
+          onAssignSeat={(idx, vid, anchor) => void handleAssignStarshipSeat(idx, vid, anchor)}
+          onCollectYield={(anchor) => void handleCollectStarshipYield(anchor)}
+          onStartVoyage={(rid, anchor) => void handleStartStarshipVoyage(rid, anchor)}
+          onClaimVoyage={(anchor) => void handleClaimStarshipVoyage(anchor)}
+        />
+      )}
+
+      {activeRealm === "bunker" && (
       <FloorInspector
         selectedFloor={selectedFloor}
         closing={inspectorClosing}
@@ -1595,6 +1924,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         }}
         onAutoEquipChips={(fid, anchor) => void handleAutoEquipChips(fid, anchor)}
       />
+      )}
 
       <VisitBanner
         neighbor={visitingNeighbor}
@@ -1785,6 +2115,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                     showToast(res.message);
                   });
                 }}
+                onSwitchToStarship={() => handleSelectRealm("starship")}
               />
             )}
 

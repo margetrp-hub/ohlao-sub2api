@@ -584,6 +584,7 @@ func (s *UsageService) BunkerCollectIdleYield(ctx context.Context, actor BunkerA
 		metrics, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
 			PersonalWeeklyTokens:   tCtx.PersonalWeeklyTokens,
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
+			StarshipBunkerBonusPct: starshipBunkerBonusPct(rec.Blob.Starship, rec.Blob.Bunker),
 		})
 		collected := metrics.PendingCollect
 		critical := false

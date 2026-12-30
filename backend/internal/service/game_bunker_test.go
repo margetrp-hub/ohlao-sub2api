@@ -413,3 +413,57 @@ func TestGameSnapshotGuestMode(t *testing.T) {
 	require.False(t, snap.CurrentUser.Listed)
 	require.False(t, snap.CurrentUser.InTop)
 }
+
+func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
+	now := time.Date(2026, 12, 31, 4, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+	bunker := defaultBunkerCoreState(nowMs)
+	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	svLocked := computeStarshipView(nil, bunker, metrics, 500, now)
+	require.False(t, svLocked.Launched)
+	require.False(t, svLocked.CanLaunch)
+	require.Equal(t, 2, svLocked.CurUnderground)
+	require.Equal(t, StarshipUnlockMinUnderground, svLocked.ReqUnderground)
+
+	bunker.Floors["b3"] = &BunkerFloorSave{Unlocked: true, Level: 1}
+	bunker.Floors["b4"] = &BunkerFloorSave{Unlocked: true, Level: 1}
+	svReady := computeStarshipView(nil, bunker, metrics, 400, now)
+	require.True(t, svReady.CanLaunch)
+
+	st := normalizeStarshipCoreState(&StarshipCoreState{
+		Launched:      true,
+		LaunchedAt:    nowMs - 3*3600*1000,
+		LastCollectAt: nowMs - 2*3600*1000,
+		Seats:         [4]string{"hajimi", "cmei", "gmei", "doubao"},
+	}, nowMs)
+	st.Decks["observatory"] = &StarshipDeckSave{Unlocked: true, Level: 2}
+	st.Decks["cargo_bay"] = &StarshipDeckSave{Unlocked: true, Level: 2}
+	bunker.VIPAffinity["gmei"] = 250
+	crossBonus := starshipBunkerBonusPct(st, bunker)
+	require.GreaterOrEqual(t, crossBonus, 6)
+
+	mBase, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	mBuffed, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{StarshipBunkerBonusPct: crossBonus})
+	require.Greater(t, mBuffed.RawBonusPct, mBase.RawBonusPct)
+
+	sv := computeStarshipView(st, bunker, mBuffed, 400, now)
+	require.True(t, sv.Launched)
+	require.Equal(t, 4, sv.SeatedCount)
+	require.True(t, sv.FullCrewSynergyActive)
+	require.Equal(t, crossBonus, sv.BunkerSynergyBonusPct)
+	require.Greater(t, sv.HourlyYield, sv.BaseHourlyYield)
+	require.Equal(t, 11.0, sv.OfflineCapHours)
+	require.Equal(t, sv.HourlyYield*2, sv.PendingCollect)
+	require.True(t, sv.Routes[0].Unlocked)
+	require.True(t, sv.Routes[1].Unlocked)
+	require.False(t, sv.Routes[2].Unlocked)
+
+	blob := normalizeBunkerUserBlob(&BunkerUserBlob{Bunker: bunker, Starship: st}, nowMs)
+	rawBytes, err := json.Marshal(blob)
+	require.NoError(t, err)
+	var restored BunkerUserBlob
+	require.NoError(t, json.Unmarshal(rawBytes, &restored))
+	require.NotNil(t, restored.Starship)
+	require.True(t, restored.Starship.Launched)
+	require.Equal(t, [4]string{"hajimi", "cmei", "gmei", "doubao"}, restored.Starship.Seats)
+}

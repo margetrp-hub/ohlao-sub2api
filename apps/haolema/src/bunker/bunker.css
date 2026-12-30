@@ -4127,7 +4127,7 @@ select:focus-visible {
 
 .fx-evo-ribbon {
   position: absolute;
-  top: 72px;
+  top: 108px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
@@ -4861,4 +4861,802 @@ select:focus-visible {
     font-size: 10.5px;
     padding: 4px 10px;
   }
+}
+
+/* ============================================================================
+   Multi-Base Parallel Switcher & Independent Starship Realm
+   ============================================================================ */
+.bunker-stage-host.is-realm-hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.starship-stage-host {
+  transition: opacity 220ms ease;
+}
+
+.realm-switcher {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.bunker-viewport.is-realm-starship .toast-banner {
+  top: 108px;
+  bottom: auto;
+}
+
+.bunker-viewport.is-realm-starship .airdrop-hud-btn {
+  display: none !important;
+}
+
+.realm-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.realm-btn:hover {
+  color: var(--ui-text-primary);
+  background: var(--ui-surface-hover);
+}
+
+.realm-btn.is-active {
+  background: linear-gradient(180deg, rgba(243, 215, 155, 0.22) 0%, rgba(200, 148, 65, 0.14) 100%);
+  border-color: rgba(243, 215, 155, 0.62);
+  color: var(--ui-accent-gold-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.22);
+}
+
+.realm-btn[data-realm-btn="starship"].is-active {
+  background: linear-gradient(180deg, rgba(103, 232, 249, 0.22) 0%, rgba(36, 136, 178, 0.14) 100%);
+  border-color: rgba(103, 232, 249, 0.62);
+  color: #8beeff;
+}
+
+.realm-btn.is-soon {
+  opacity: 0.64;
+  padding: 0 10px;
+}
+
+.realm-sub {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(103, 232, 249, 0.16);
+  color: var(--ui-accent-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.realm-soon-tag {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ui-text-secondary);
+}
+
+.realm-dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.realm-dot.is-ok {
+  background: var(--ui-state-ok);
+  box-shadow: 0 0 8px rgba(93, 216, 153, 0.9);
+}
+
+.realm-dot.is-cyan {
+  background: var(--ui-accent-cyan);
+  box-shadow: 0 0 8px rgba(103, 232, 249, 0.95);
+}
+
+/* Ascension card update: 6-Era surface rail + Starship parallel base callout */
+.civ-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.civ-rail-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.civ-starship-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(103, 232, 249, 0.28);
+  background: linear-gradient(180deg, rgba(14, 30, 44, 0.72) 0%, rgba(10, 20, 32, 0.82) 100%);
+}
+
+/* Starship Drydock Pre-Launch Card */
+.starship-drydock-card {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 16;
+  width: min(720px, calc(100% - 28px));
+  padding: 16px 18px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.starship-drydock-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.starship-kicker {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ui-accent-cyan);
+  margin-bottom: 3px;
+}
+
+.starship-drydock-head h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.starship-gate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.starship-gate-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+
+.starship-gate-item strong {
+  color: var(--ui-text-primary);
+}
+
+.starship-gate-item.is-done {
+  border-color: rgba(93, 216, 153, 0.42);
+  background: rgba(93, 216, 153, 0.08);
+}
+
+.starship-gate-item.is-done strong {
+  color: var(--ui-state-ok);
+}
+
+.starship-drydock-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Launched Starship Bottom Command Console */
+.starship-console {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 16;
+  width: min(1080px, calc(100% - 28px));
+  max-height: min(39dvh, 286px);
+  padding: 10px 14px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.starship-console.is-collapsed {
+  max-height: none;
+  width: min(860px, calc(100% - 28px));
+}
+
+.starship-console-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.starship-console-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.starship-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11.5px;
+}
+
+.starship-metric-pill.is-gold {
+  border-color: rgba(243, 215, 155, 0.45);
+  background: rgba(243, 215, 155, 0.10);
+}
+
+.starship-metric-pill.is-ok {
+  border-color: rgba(93, 216, 153, 0.42);
+  background: rgba(93, 216, 153, 0.09);
+  color: var(--ui-state-ok);
+}
+
+.starship-metric-lbl {
+  color: var(--ui-text-secondary);
+}
+
+.starship-metric-val {
+  color: var(--ui-text-primary);
+  font-weight: 600;
+}
+
+.starship-metric-val.is-cyan {
+  color: var(--ui-accent-cyan);
+}
+
+.starship-console-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.starship-collect-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+
+.starship-tab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.starship-cap-hint {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+}
+
+/* Decks 3x2 grid */
+.starship-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.starship-deck-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.starship-deck-card:hover {
+  border-color: rgba(103, 232, 249, 0.48);
+}
+
+.starship-deck-card.is-selected {
+  border-color: rgba(243, 215, 155, 0.68);
+  background: rgba(243, 215, 155, 0.08);
+}
+
+.starship-deck-card.is-locked .starship-deck-thumb {
+  filter: grayscale(0.8) brightness(0.55);
+}
+
+.starship-deck-thumb {
+  width: 56px;
+  height: 40px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid rgba(218, 178, 108, 0.28);
+}
+
+.starship-deck-info {
+  min-width: 0;
+}
+
+.starship-deck-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.starship-deck-top strong {
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.starship-deck-lv {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--ui-accent-gold-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.starship-deck-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bridge 4-Seat AI Squad Grid */
+.starship-seats-wrap,
+.starship-voyages-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.starship-synergy-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(218, 178, 108, 0.24);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+}
+
+.starship-synergy-banner.is-active {
+  border-color: rgba(243, 215, 155, 0.56);
+  background: rgba(243, 215, 155, 0.11);
+  color: var(--ui-accent-gold-strong);
+}
+
+.starship-seats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starship-seat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.starship-seat-card.is-filled {
+  border-color: rgba(103, 232, 249, 0.34);
+  background: rgba(103, 232, 249, 0.06);
+}
+
+.starship-seat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.starship-seat-officer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.starship-seat-officer img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid rgba(243, 215, 155, 0.45);
+  flex-shrink: 0;
+}
+
+.starship-seat-officer > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.starship-seat-officer strong {
+  font-size: 12.5px;
+  color: var(--ui-text-primary);
+}
+
+.starship-seat-effect {
+  font-size: 10.5px;
+  color: var(--ui-accent-cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.starship-seat-empty {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+}
+
+.starship-vip-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ui-border-subtle);
+}
+
+.starship-vip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ui-text-primary);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.starship-vip-chip img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.starship-vip-chip.is-active {
+  border-color: var(--ui-accent-gold-strong);
+  background: rgba(243, 215, 155, 0.22);
+}
+
+.starship-vip-chip.is-elsewhere {
+  opacity: 0.72;
+}
+
+.starship-vip-chip.is-clear {
+  padding: 2px 8px;
+  color: var(--ui-text-secondary);
+}
+
+/* Warp Voyages */
+.starship-active-voyage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(103, 232, 249, 0.36);
+  background: rgba(103, 232, 249, 0.08);
+}
+
+.starship-active-voyage.is-ready {
+  border-color: rgba(243, 215, 155, 0.65);
+  background: rgba(243, 215, 155, 0.12);
+}
+
+.starship-route-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starship-route-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.starship-route-card.is-locked {
+  opacity: 0.72;
+}
+
+.starship-route-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.starship-route-sub {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  line-height: 1.35;
+}
+
+.starship-route-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.starship-route-loot {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-accent-gold-strong);
+}
+
+.starship-route-lock {
+  font-size: 10.5px;
+  color: var(--ui-state-warn);
+}
+
+/* Light Theme Parity for Multi-Base Switcher & Starship Console (WCAG AA+) */
+.bunker-viewport[data-bunker-theme="light"] .realm-btn {
+  color: #4a3d2f;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .realm-btn.is-soon {
+  opacity: 0.9;
+  color: #5a4c3d;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .realm-btn.is-active {
+  background: rgba(166, 116, 38, 0.18);
+  border-color: rgba(166, 116, 38, 0.62);
+  color: #6b3e04;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .realm-btn[data-realm-btn="starship"].is-active {
+  background: rgba(11, 100, 122, 0.15);
+  border-color: rgba(11, 100, 122, 0.58);
+  color: #085163;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .realm-sub {
+  background: rgba(11, 100, 122, 0.14);
+  color: #085163;
+  font-weight: 700;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .realm-soon-tag {
+  background: rgba(48, 34, 16, 0.11);
+  color: #4a3d2f;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .square-btn {
+  background: rgba(252, 249, 242, 0.94);
+  border-color: rgba(154, 114, 52, 0.34);
+  color: #3d2f1e;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .civ-starship-link {
+  background: rgba(11, 100, 122, 0.08);
+  border-color: rgba(11, 100, 122, 0.32);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card {
+  background: rgba(252, 249, 242, 0.95);
+  border-color: rgba(154, 114, 52, 0.36);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill,
+.bunker-viewport[data-bunker-theme="light"] .starship-deck-card,
+.bunker-viewport[data-bunker-theme="light"] .starship-seat-card,
+.bunker-viewport[data-bunker-theme="light"] .starship-route-card,
+.bunker-viewport[data-bunker-theme="light"] .starship-gate-item,
+.bunker-viewport[data-bunker-theme="light"] .starship-synergy-banner {
+  background: rgba(255, 253, 249, 0.94);
+  border-color: rgba(140, 102, 46, 0.28);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-active-voyage {
+  background: rgba(11, 100, 122, 0.09);
+  border-color: rgba(11, 100, 122, 0.38);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-deck-card.is-selected {
+  background: rgba(166, 116, 38, 0.14);
+  border-color: rgba(166, 116, 38, 0.62);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-seat-card.is-filled {
+  background: rgba(11, 100, 122, 0.08);
+  border-color: rgba(11, 100, 122, 0.38);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-val,
+.bunker-viewport[data-bunker-theme="light"] .starship-deck-top strong,
+.bunker-viewport[data-bunker-theme="light"] .starship-seat-officer strong,
+.bunker-viewport[data-bunker-theme="light"] .starship-route-top strong {
+  color: #1f170e;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-lbl,
+.bunker-viewport[data-bunker-theme="light"] .starship-cap-hint,
+.bunker-viewport[data-bunker-theme="light"] .starship-deck-sub,
+.bunker-viewport[data-bunker-theme="light"] .starship-route-sub,
+.bunker-viewport[data-bunker-theme="light"] .starship-seat-empty {
+  color: #4a3d2f;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-route-loot,
+.bunker-viewport[data-bunker-theme="light"] .starship-deck-lv {
+  color: #8a5407;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-seat-effect,
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-val.is-cyan,
+.bunker-viewport[data-bunker-theme="light"] .starship-kicker {
+  color: #0b647a;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-ok,
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-ok .starship-metric-val {
+  color: #166534;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-vip-chip {
+  background: rgba(255, 252, 246, 0.96);
+  border-color: rgba(154, 114, 52, 0.30);
+  color: #2b2116;
+}
+
+/* Mobile Responsive Layout for Switcher & Starship Console */
+@media (max-width: 960px) {
+  .starship-deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .starship-seats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .starship-route-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .fx-evo-ribbon {
+    top: calc(118px + env(safe-area-inset-top, 0px));
+    padding: 7px 12px;
+    font-size: 11.5px;
+  }
+  .bunker-viewport.is-realm-starship .toast-banner {
+    top: calc(118px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  .realm-switcher {
+    top: calc(82px + env(safe-area-inset-top, 0px));
+    padding: 3px;
+    gap: 2px;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .realm-switcher::-webkit-scrollbar { display: none; }
+  .realm-btn {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .realm-btn .ui-ico { display: none; }
+  .realm-soon-tag { display: none; }
+  .starship-drydock-card {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 16px);
+    padding: 13px;
+  }
+  .starship-gate-grid { grid-template-columns: 1fr; }
+  .starship-console {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 16px);
+    max-height: 36dvh;
+    padding: 8px 10px;
+    gap: 6px;
+    border-radius: 15px;
+  }
+  .starship-console-bar {
+    gap: 6px;
+  }
+  .starship-console-metrics {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100%;
+    gap: 5px;
+  }
+  .starship-console-metrics::-webkit-scrollbar { display: none; }
+  .starship-metric-pill {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+  .starship-console-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .starship-collect-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 10.5px;
+  }
+  .starship-hide-sm,
+  .starship-cap-hint { display: none; }
+  .starship-deck-grid { grid-template-columns: 1fr; gap: 6px; }
+  .starship-seats-grid { grid-template-columns: 1fr; gap: 6px; }
+  .civ-starship-link { flex-direction: column; align-items: stretch; }
 }

@@ -1,0 +1,508 @@
+import { useState, type MouseEvent } from "react";
+import { AI_SQUAD_CATALOG } from "../catalog";
+import { useBunkerI18n } from "../i18n";
+import type { BunkerAppData, StarshipDeckId, StarshipRouteId } from "../types";
+import { BunkerIcon } from "./BunkerIcon";
+import { RollingNumber, SpringSegmentedControl } from "./KineticWidgets";
+
+export type StarshipTab = "decks" | "seats" | "voyages";
+
+export function StarshipOverlay({
+  data,
+  selectedDeck,
+  busyAction,
+  resolveAssetUrl,
+  onSelectDeck,
+  onBackToBunker,
+  onLaunch,
+  onUnlockDeck,
+  onUpgradeDeck,
+  onAssignSeat,
+  onCollectYield,
+  onStartVoyage,
+  onClaimVoyage,
+}: {
+  data: BunkerAppData;
+  selectedDeck: StarshipDeckId | null;
+  busyAction: boolean;
+  resolveAssetUrl: (rel: string) => string;
+  onSelectDeck: (deckId: StarshipDeckId) => void;
+  onBackToBunker: () => void;
+  onLaunch: (anchor: HTMLElement) => void;
+  onUnlockDeck: (deckId: StarshipDeckId, anchor: HTMLElement) => void;
+  onUpgradeDeck: (deckId: StarshipDeckId, anchor: HTMLElement) => void;
+  onAssignSeat: (seatIndex: number, vipId: string, anchor: HTMLElement) => void;
+  onCollectYield: (anchor: HTMLElement) => void;
+  onStartVoyage: (routeId: StarshipRouteId, anchor: HTMLElement) => void;
+  onClaimVoyage: (anchor: HTMLElement) => void;
+}) {
+  const { t, isEn, fmtDur } = useBunkerI18n();
+  const [tab, setTab] = useState<StarshipTab>("decks");
+  const [collapsed, setCollapsed] = useState(false);
+  const [pickingSeat, setPickingSeat] = useState<number | null>(null);
+
+  const st = data.starship;
+  if (!st) return null;
+
+  const unitLabel = isEn && data.pointsLabel === "积分" ? "pts" : data.pointsLabel;
+
+  // Pre-launch Orbital Drydock onboarding panel
+  if (!st.launched) {
+    const depthOk = st.curUnderground >= st.reqUnderground || data.bunker.prestige.era >= 2;
+    const ptsOk = data.points >= st.launchCost;
+    return (
+      <section className="starship-drydock-card brass-panel craft-surface" data-starship-drydock>
+        <div className="starship-drydock-head">
+          <div>
+            <span className="starship-kicker">{t("独立基地 · 轨道船坞", "INDEPENDENT BASE · ORBITAL DRYDOCK")}</span>
+            <h2>{t("OH-STARSHIP 01 号独立星舰", "OH-STARSHIP 01 · Independent Starship")}</h2>
+            <p className="row-meta">
+              {t(
+                "启航后与地下算力地堡并行运作：双线离线产速互不冲突，支持 6 大独立舱室、AI 天团驻舰 4 席与深空曲率航线。",
+                "Runs in parallel with your Underground Bunker: dual idle timers, 6 independent decks, 4 AI Bridge Officers, and deep-space Warp Voyages.",
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="action-btn is-ghost is-sm"
+            onClick={onBackToBunker}
+          >
+            {t("← 返回地堡", "← Bunker")}
+          </button>
+        </div>
+
+        <div className="starship-gate-grid">
+          <div className={`starship-gate-item${depthOk ? " is-done" : ""}`}>
+            <span>{t("地堡基建门槛", "Bunker Depth Gate")}</span>
+            <strong>
+              {depthOk
+                ? t("已达标", "Ready")
+                : isEn
+                  ? `${st.curUnderground}/${st.reqUnderground} strata (or Era II)`
+                  : `已掘 ${st.curUnderground}/${st.reqUnderground} 层（或纪元 II）`}
+            </strong>
+          </div>
+          <div className={`starship-gate-item${ptsOk ? " is-done" : ""}`}>
+            <span>{t("船坞启航造价", "Launch Cost")}</span>
+            <strong>
+              {data.points.toLocaleString()} / {st.launchCost} {unitLabel}
+            </strong>
+          </div>
+        </div>
+
+        <div className="starship-drydock-actions">
+          <button
+            type="button"
+            className="action-btn is-gold"
+            data-starship-launch
+            disabled={!st.canLaunch || busyAction}
+            onClick={(e: MouseEvent<HTMLButtonElement>) => onLaunch(e.currentTarget)}
+          >
+            <BunkerIcon name="spark" size={14} />
+            <span>
+              {st.canLaunch
+                ? isEn
+                  ? `Launch Starship (${st.launchCost} ${unitLabel})`
+                  : `点火启航 · 建造独立星舰 (${st.launchCost} ${unitLabel})`
+                : t("条件未达标 · 请先在地堡积蓄战力", "Requirements Not Met")}
+            </span>
+          </button>
+          {!depthOk && (
+            <button type="button" className="action-btn is-tonal" onClick={onBackToBunker}>
+              {t("前往地堡继续掘进 →", "Dig Deeper in Bunker →")}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const seatedVipIds = new Set(st.seats.map((s) => s.vipId).filter(Boolean));
+  const pendingCompact =
+    st.pendingCollect >= 10000 ? `${(st.pendingCollect / 1000).toFixed(1)}K` : String(st.pendingCollect);
+
+  return (
+    <section
+      className={`starship-console brass-panel craft-surface${collapsed ? " is-collapsed" : ""}`}
+      data-starship-console
+    >
+      {/* Top telemetry & quick-collect strip */}
+      <div className="starship-console-bar">
+        <div className="starship-console-metrics">
+          <span className="starship-metric-pill">
+            <BunkerIcon name="bolt" size={13} />
+            <span className="starship-metric-lbl">{t("星舰时产", "Ship Yield")}</span>
+            <RollingNumber
+              value={`+${st.hourlyYield}/${t("时", "hr")}`}
+              className="starship-metric-val is-cyan"
+              dataAttrs={{ "data-starship-yield": "" }}
+            />
+          </span>
+          <span className={`starship-metric-pill${st.fullCrewSynergyActive ? " is-gold" : ""}`}>
+            <BunkerIcon name="crew" size={13} />
+            <span className="starship-metric-lbl">{t("驻舰", "Bridge")}</span>
+            <strong className="starship-metric-val" data-starship-seats-count>
+              {st.seatedCount}/4
+              {st.fullCrewSynergyActive ? t(" · 满编 +15%", " · Full +15%") : ""}
+            </strong>
+          </span>
+          {st.bunkerSynergyBonusPct > 0 && (
+            <span className="starship-metric-pill is-ok">
+              <span className="starship-metric-lbl">{t("反哺地堡", "Bunker Buff")}</span>
+              <strong className="starship-metric-val">+{st.bunkerSynergyBonusPct}%</strong>
+            </span>
+          )}
+          <span className="starship-metric-pill starship-hide-sm">
+            <span className="starship-metric-lbl">{t("舱室", "Decks")}</span>
+            <strong className="starship-metric-val">
+              {st.unlockedDeckCount}/{st.totalDecks}
+            </strong>
+          </span>
+        </div>
+
+        <div className="starship-console-right">
+          {st.activeVoyage && (
+            <button
+              type="button"
+              className={`action-btn is-sm ${st.activeVoyage.ready ? "is-gold" : "is-cyan"}`}
+              data-starship-voyage-pill
+              onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                if (st.activeVoyage?.ready) {
+                  onClaimVoyage(e.currentTarget);
+                } else {
+                  setCollapsed(false);
+                  setTab("voyages");
+                }
+              }}
+            >
+              {st.activeVoyage.ready
+                ? t("航线返航 · 领奖", "Voyage Ready · Claim")
+                : `${t("巡航", "Warp")} ${fmtDur(st.activeVoyage.remainingSec)}`}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`collect-btn starship-collect-btn${st.pendingCollect > 0 ? " is-ready" : ""}`}
+            data-starship-collect
+            disabled={st.pendingCollect <= 0 || busyAction}
+            onClick={(e: MouseEvent<HTMLButtonElement>) => onCollectYield(e.currentTarget)}
+          >
+            <BunkerIcon name="crate" size={14} />
+            <span>
+              {st.pendingCollect > 0
+                ? isEn
+                  ? `Ship +${pendingCompact}`
+                  : `收星舰 +${pendingCompact}`
+                : t("蓄能中", "Charging")}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="action-btn is-ghost is-sm"
+            data-starship-collapse
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            {collapsed ? t("展开指挥台", "Expand") : t("收起", "Hide")}
+          </button>
+        </div>
+      </div>
+
+      {!collapsed && (
+        <>
+          <div className="starship-tab-row">
+            <SpringSegmentedControl<StarshipTab>
+              id="starship"
+              value={tab}
+              onChange={(next) => {
+                setTab(next);
+                setPickingSeat(null);
+              }}
+              options={[
+                {
+                  value: "decks",
+                  label: (
+                    <>
+                      <BunkerIcon name="layers" size={13} />
+                      <span>{t(`舱室 S1–S6 (${st.unlockedDeckCount}/${st.totalDecks})`, `Decks (${st.unlockedDeckCount}/${st.totalDecks})`)}</span>
+                    </>
+                  ),
+                  dataAttr: { "data-stab": "decks" },
+                },
+                {
+                  value: "seats",
+                  label: (
+                    <>
+                      <BunkerIcon name="crew" size={13} />
+                      <span>{t(`驻舰 4 席 (${st.seatedCount}/4)`, `Bridge (${st.seatedCount}/4)`)}</span>
+                    </>
+                  ),
+                  dataAttr: { "data-stab": "seats" },
+                },
+                {
+                  value: "voyages",
+                  label: (
+                    <>
+                      <BunkerIcon name="spark" size={13} />
+                      <span>
+                        {st.activeVoyage?.ready
+                          ? t("星际航线 · 可领", "Voyages · Ready")
+                          : t(`星际航线 (${st.voyagesCompleted})`, `Voyages (${st.voyagesCompleted})`)}
+                      </span>
+                    </>
+                  ),
+                  dataAttr: { "data-stab": "voyages" },
+                },
+              ]}
+            />
+            <span className="starship-cap-hint">
+              {t(`独立离线蓄能上限 ${st.offlineCapHours.toFixed(1)}h · 全舰总加成 +${st.bonusPct}%`, `Offline cap ${st.offlineCapHours.toFixed(1)}h · Ship bonus +${st.bonusPct}%`)}
+            </span>
+          </div>
+
+          {/* TAB 1: 6 Independent Decks S1-S6 */}
+          {tab === "decks" && (
+            <div className="starship-deck-grid" data-starship-decks-pane>
+              {st.decks.map((d) => {
+                const isSel = selectedDeck === d.id;
+                const canAffordUnlock = !d.unlocked && data.points >= d.unlockCost;
+                const canAffordUpgrade = d.unlocked && d.nextUpgradeCost !== null && data.points >= d.nextUpgradeCost;
+                return (
+                  <div
+                    key={d.id}
+                    className={`starship-deck-card${isSel ? " is-selected" : ""}${!d.unlocked ? " is-locked" : ""}`}
+                    data-starship-deck={d.id}
+                    onClick={() => onSelectDeck(d.id)}
+                  >
+                    <img
+                      className="starship-deck-thumb"
+                      src={resolveAssetUrl(`bunker-aaa/room-${d.artBase}.webp`)}
+                      alt={isEn ? d.nameEn : d.name}
+                      loading="lazy"
+                    />
+                    <div className="starship-deck-info">
+                      <div className="starship-deck-top">
+                        <span className="floor-code">{d.code}</span>
+                        <strong>{isEn ? d.nameEn : d.name}</strong>
+                        <span className="starship-deck-lv">
+                          {d.unlocked ? `Lv.${d.level}/${d.maxLevel}` : t("待启", "Locked")}
+                        </span>
+                      </div>
+                      <div className="starship-deck-sub">
+                        {isEn ? d.effectTagEn : d.effectTag}
+                        {d.unlocked ? ` · +${d.effectiveYield}/${t("时", "h")}` : ""}
+                      </div>
+                    </div>
+                    <div className="starship-deck-act">
+                      {!d.unlocked ? (
+                        <button
+                          type="button"
+                          className="action-btn is-gold is-sm"
+                          data-deck-unlock={d.id}
+                          disabled={!canAffordUnlock || busyAction}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                            e.stopPropagation();
+                            onUnlockDeck(d.id, e.currentTarget);
+                          }}
+                        >
+                          {t("启用", "Open")} ({d.unlockCost})
+                        </button>
+                      ) : d.nextUpgradeCost !== null ? (
+                        <button
+                          type="button"
+                          className="action-btn is-cyan is-sm"
+                          data-deck-upgrade={d.id}
+                          disabled={!canAffordUpgrade || busyAction}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                            e.stopPropagation();
+                            onUpgradeDeck(d.id, e.currentTarget);
+                          }}
+                        >
+                          {t("升级", "Up")} ({d.nextUpgradeCost})
+                        </button>
+                      ) : (
+                        <span className="row-max-label">{t("满级", "MAX")}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* TAB 2: 4-Seat AI Squad Bridge Crew */}
+          {tab === "seats" && (
+            <div className="starship-seats-wrap" data-starship-seats-pane>
+              <div className={`starship-synergy-banner${st.fullCrewSynergyActive ? " is-active" : ""}`}>
+                <BunkerIcon name="star" size={14} />
+                <span>
+                  {st.fullCrewSynergyActive
+                    ? t(
+                        "天团满编共鸣已激活：星舰产速 +15% · 星际航线积分 +10% · 4 位角色正在舱室内实时巡逻值守！",
+                        "Full 4/4 Bridge Synergy Active: +15% Ship Yield · +10% Voyage Points!",
+                      )
+                    : t(
+                        `天团驻舰 4 席（已就位 ${st.seatedCount}/4）：集齐 4 位激活「满编共鸣 +15%」，轮机长席额外反哺地下地堡产速！`,
+                        `Bridge Crew (${st.seatedCount}/4): Fill all 4 seats for +15% Ship Yield; Chief Engineer also buffs Underground Bunker!`,
+                      )}
+                </span>
+              </div>
+
+              <div className="starship-seats-grid">
+                {st.seats.map((seat) => {
+                  const isOpen = pickingSeat === seat.index;
+                  return (
+                    <div
+                      key={seat.id}
+                      className={`starship-seat-card${seat.vipId ? " is-filled" : ""}${isOpen ? " is-picking" : ""}`}
+                      data-starship-seat={seat.index}
+                    >
+                      <div className="starship-seat-head">
+                        <span className="floor-code">{isEn ? seat.roleEn : seat.role}</span>
+                        <button
+                          type="button"
+                          className="action-btn is-tonal is-sm"
+                          data-pick-seat={seat.index}
+                          onClick={() => setPickingSeat(isOpen ? null : seat.index)}
+                        >
+                          {isOpen ? t("收起", "Done") : seat.vipId ? t("换人", "Swap") : t("指派", "Assign")}
+                        </button>
+                      </div>
+
+                      {seat.vipId ? (
+                        <div className="starship-seat-officer">
+                          <img
+                            src={resolveAssetUrl(`bunker-aaa/troupe/${seat.vipId}.webp`)}
+                            alt={seat.vipName}
+                            loading="lazy"
+                          />
+                          <div>
+                            <strong>{seat.vipName}</strong>
+                            <span className="starship-seat-effect">{seat.effectText}</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="starship-seat-empty">
+                          <span>{isEn ? seat.bonusEn : seat.bonusLabel}</span>
+                        </div>
+                      )}
+
+                      {isOpen && (
+                        <div className="starship-vip-picker" data-vip-picker={seat.index}>
+                          {AI_SQUAD_CATALOG.map((vip) => {
+                            const isHere = seat.vipId === vip.id;
+                            const isElsewhere = !isHere && seatedVipIds.has(vip.id);
+                            return (
+                              <button
+                                key={vip.id}
+                                type="button"
+                                className={`starship-vip-chip${isHere ? " is-active" : ""}${isElsewhere ? " is-elsewhere" : ""}`}
+                                data-assign-vip={`${seat.index}:${vip.id}`}
+                                disabled={busyAction}
+                                onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                                  onAssignSeat(seat.index, vip.id, e.currentTarget);
+                                  setPickingSeat(null);
+                                }}
+                              >
+                                <img src={resolveAssetUrl(`bunker-aaa/troupe/${vip.id}.webp`)} alt={vip.name} />
+                                <span>{vip.name}</span>
+                              </button>
+                            );
+                          })}
+                          {seat.vipId && (
+                            <button
+                              type="button"
+                              className="starship-vip-chip is-clear"
+                              disabled={busyAction}
+                              onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                                onAssignSeat(seat.index, "", e.currentTarget);
+                                setPickingSeat(null);
+                              }}
+                            >
+                              {t("撤下", "Clear")}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: Deep-Space Warp Voyages */}
+          {tab === "voyages" && (
+            <div className="starship-voyages-wrap" data-starship-voyages-pane>
+              {st.activeVoyage && (
+                <div className={`starship-active-voyage${st.activeVoyage.ready ? " is-ready" : ""}`}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="row-title">
+                      <span className="floor-code">{st.activeVoyage.ready ? t("已返航", "ARRIVED") : t("曲率巡航", "WARPING")}</span>
+                      <strong>{st.activeVoyage.routeName}</strong>
+                      <span className="row-meta">
+                        {st.activeVoyage.ready
+                          ? t("战利品已停泊星港，点击卸载入库", "Cargo docked — ready to claim")
+                          : `${t("剩余", "ETA")} ${fmtDur(st.activeVoyage.remainingSec)} (${st.activeVoyage.progressPct}%)`}
+                      </span>
+                    </div>
+                    <div className="hairline-bar" style={{ marginTop: 6 }}>
+                      <div className="hairline-fill" style={{ width: `${st.activeVoyage.progressPct}%` }} />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`action-btn is-sm ${st.activeVoyage.ready ? "is-gold" : "is-ghost"}`}
+                    data-starship-claim-voyage
+                    disabled={!st.activeVoyage.ready || busyAction}
+                    onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimVoyage(e.currentTarget)}
+                  >
+                    {st.activeVoyage.ready ? t("返航领奖", "Claim Loot") : t("巡航中…", "In Flight")}
+                  </button>
+                </div>
+              )}
+
+              <div className="starship-route-grid">
+                {st.routes.map((r) => {
+                  const canStart = r.unlocked && !st.activeVoyage && !busyAction;
+                  return (
+                    <div key={r.id} className={`starship-route-card${!r.unlocked ? " is-locked" : ""}`} data-starship-route={r.id}>
+                      <div className="starship-route-top">
+                        <strong>{isEn ? r.nameEn : r.name}</strong>
+                        <span className="floor-code">{fmtDur(r.effectiveDurationSec)}</span>
+                      </div>
+                      <div className="starship-route-sub">{isEn ? r.subtitleEn : r.subtitle}</div>
+                      <div className="starship-route-foot">
+                        <span className="starship-route-loot">
+                          +{r.effectivePoints} {unitLabel}
+                          {r.ticketChance > 0 ? ` · ${Math.round(r.ticketChance * 100)}% ${t("扭蛋币", "Tkt")}` : ""}
+                          {r.starCoreChance > 0 ? ` · ${Math.round(r.starCoreChance * 100)}% ${t("星核", "Core")}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          className="action-btn is-cyan is-sm"
+                          data-start-voyage={r.id}
+                          disabled={!canStart}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => onStartVoyage(r.id, e.currentTarget)}
+                        >
+                          {!r.unlocked
+                            ? t("待解锁", "Locked")
+                            : st.activeVoyage
+                              ? t("航行中", "Busy")
+                              : t("曲率启航", "Warp")}
+                        </button>
+                      </div>
+                      {!r.unlocked && r.lockReason && (
+                        <div className="starship-route-lock">{r.lockReason}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
