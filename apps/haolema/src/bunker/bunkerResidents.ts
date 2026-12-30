@@ -22,7 +22,15 @@ const VIP_DRAW_W = 144;
 const VIP_DRAW_H = 160;
 
 /** ASF Phase 1: 4x2 (512x368) animated AI Squad atlases (Row 0 = 4-frame walk, Row 1 = idle/codeA/codeB/wave). */
-export const ANIMATED_SQUAD_IDS = ["hajimi", "cmei", "gmei", "doubao"] as const;
+export const ANIMATED_SQUAD_IDS = [
+  "hajimi",
+  "cmei",
+  "gmei",
+  "dafeiyu",
+  "luna-lab",
+  "xiaoman",
+  "doubao",
+] as const;
 const SQUAD_ANIM_CELL_W = 128;
 const SQUAD_ANIM_CELL_H = 184;
 const SQUAD_ANIM_FOOT_RATIO = 180 / 184;
