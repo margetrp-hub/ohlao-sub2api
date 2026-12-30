@@ -249,6 +249,85 @@ export const ERA_TITLES = [
   "纪元 VI 永恒奇点帝国",
 ];
 
+export interface CivilizationStageDef {
+  id: "bunker" | "starship" | "station" | "colony";
+  index: 1 | 2 | 3 | 4;
+  minEra: number;
+  maxEra: number;
+  nameZh: string;
+  nameEn: string;
+  shortZh: string;
+  shortEn: string;
+  accent: string;
+  surfaceRel: string;
+}
+
+export const CIVILIZATION_STAGES: readonly CivilizationStageDef[] = [
+  {
+    id: "bunker",
+    index: 1,
+    minEra: 1,
+    maxEra: 2,
+    nameZh: "地堡时代",
+    nameEn: "Bunker Era",
+    shortZh: "地堡",
+    shortEn: "Bunker",
+    accent: "#e5b869",
+    surfaceRel: "bunker-aaa/room-surface.webp",
+  },
+  {
+    id: "starship",
+    index: 2,
+    minEra: 3,
+    maxEra: 4,
+    nameZh: "星舰港湾",
+    nameEn: "Starship Harbor",
+    shortZh: "星舰",
+    shortEn: "Starship",
+    accent: "#5ce6ff",
+    surfaceRel: "bunker-aaa/room-surface-e4.webp",
+  },
+  {
+    id: "station",
+    index: 3,
+    minEra: 5,
+    maxEra: 5,
+    nameZh: "轨道太空站",
+    nameEn: "Orbital Station",
+    shortZh: "太空站",
+    shortEn: "Station",
+    accent: "#b58dff",
+    surfaceRel: "bunker-aaa/room-surface-e5.webp",
+  },
+  {
+    id: "colony",
+    index: 4,
+    minEra: 6,
+    maxEra: 99,
+    nameZh: "星际殖民帝国",
+    nameEn: "Interstellar Colony",
+    shortZh: "殖民",
+    shortEn: "Colony",
+    accent: "#ffdf78",
+    surfaceRel: "bunker-aaa/room-surface-e6.webp",
+  },
+] as const;
+
+export function getCivilizationStage(era = 1): CivilizationStageDef {
+  const safeEra = Math.max(1, Math.trunc(era));
+  return (
+    CIVILIZATION_STAGES.find((s) => safeEra >= s.minEra && safeEra <= s.maxEra) ??
+    CIVILIZATION_STAGES[CIVILIZATION_STAGES.length - 1]
+  );
+}
+
+export function surfaceArtForEra(era = 1): string {
+  const safeEra = Math.max(1, Math.trunc(era));
+  if (safeEra >= 6) return "bunker-aaa/room-surface-e6.webp";
+  if (safeEra >= 2) return `bunker-aaa/room-surface-e${safeEra}.webp`;
+  return "bunker-aaa/room-surface.webp";
+}
+
 export const AI_SQUAD_CATALOG: AiVipDef[] = [
   { id: "hajimi", name: "哈吉米", title: "电子猫娘", spriteIndex: 0, accentColor: "#ff70a6", quote: "哼哼，今天线路全绿超丝滑喵！快夸夸哈吉米和我的四色星发夹", bondQuote: "既然给了草莓奶昔，本喵就坐镇 B1 帮你把欧气拉满喵！", favDrink: "草莓猫爪奶昔", advisorTitle: "欧气猫娘顾问", advisorPassive: "B3 扭蛋 SSR 保底降至 24 抽，全堡产速 +8%", rewardPoints: 12, rewardSummary: "12 积分与 10 分钟 +18% 产速" },
   { id: "cmei", name: "C 妹", title: "架构洁癖大小姐", spriteIndex: 1, accentColor: "#c97b63", quote: "红茶刚泡好，节点全绿。别拿凑合的 Prompt 敷衍我", bondQuote: "看在伯爵红茶温度刚好的份上，你的地堡工程预算我亲自重构。", favDrink: "皇家伯爵红茶", advisorTitle: "首席架构顾问", advisorPassive: "楼层与科技升级造价额外 -5%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 积分与 1 枚免费扭蛋币" },

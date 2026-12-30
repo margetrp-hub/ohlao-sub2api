@@ -1,6 +1,6 @@
 import { createBunkerI18n, localizeVisualTierText, type BunkerLocale } from "./i18n";
 import { ANIMATED_SQUAD_IDS, BunkerResidentManager, CREW_VARIANT_IDS } from "./bunkerResidents";
-import { BOSS_POKE_HITS_THRESHOLD } from "./catalog";
+import { BOSS_POKE_HITS_THRESHOLD, getCivilizationStage } from "./catalog";
 import type {
   ActiveModelCoder,
   AiVipState,
@@ -119,6 +119,8 @@ const SMASHABLE_SPRITE_KINDS: readonly SmashableSpriteKind[] = [
   "golden_surge",
 ];
 const FLOOR_NEAR_IDS: readonly UndergroundFloorId[] = ["m1", "b1", "b2", "b3", "b4", "b6", "b10"];
+const HIGH_ERA_NEAR_IDS: readonly UndergroundFloorId[] = ["b11", "b12", "b13", "b14", "b15"];
+const ALL_NEAR_IDS: readonly UndergroundFloorId[] = [...FLOOR_NEAR_IDS, ...HIGH_ERA_NEAR_IDS];
 const DRILL_SPRITE_CELL = 144;
 
 interface DrillShatterFx {
@@ -331,6 +333,7 @@ export class BunkerCanvas {
   private drillSprites: Partial<Record<SmashableSpriteKind, HTMLImageElement>> = {};
   private drillShatters: DrillShatterFx[] = [];
   private roomNearImgs: Partial<Record<UndergroundFloorId, HTMLImageElement>> = {};
+  private requestedNearIds = new Set<UndergroundFloorId>();
   private locale: BunkerLocale = "zh-CN";
   private ready = false;
   private destroyed = false;
@@ -452,7 +455,15 @@ export class BunkerCanvas {
       .catch(() => { this.requestedRooms.delete(key); });
   }
 
-  /** 按当前状态按需加载：已解锁层当前档 + 下一层预览 + 当前纪元地表，未解锁深层不下载。 */
+  private loadNearOnce(fid: UndergroundFloorId): void {
+    if (this.roomNearImgs[fid] || this.requestedNearIds.has(fid)) return;
+    this.requestedNearIds.add(fid);
+    void loadImg(`bunker-aaa/props/room-${fid}-near.webp`, this.callbacks.assetBase)
+      .then((img) => { this.roomNearImgs[fid] = img; })
+      .catch(() => { this.requestedNearIds.delete(fid); });
+  }
+
+  /** 按当前状态按需加载：已解锁层当前档 + 下一层预览 + 当前纪元地表 + 高纪元前景遮挡，未解锁深层不下载。 */
   private ensureAssetsForState(): void {
     if (!this.coreAssetsDone) return;
     const wanted = new Set<RoomKey>([this.currentSurfaceKey(), "b2", "b3", "deep"]);
@@ -464,6 +475,9 @@ export class BunkerCanvas {
         continue;
       }
       wanted.add(fl.id as RoomKey);
+      if (HIGH_ERA_NEAR_IDS.includes(fl.id as UndergroundFloorId)) {
+        this.loadNearOnce(fl.id as UndergroundFloorId);
+      }
       const tier = getFloorVisualTier(fl.id, fl.level);
       // 专属等级档图按需加载：只下当前档，未解锁/未达档的深层档图不下载
       if (tier >= 2) wanted.add(`${fl.id}_t${tier}` as RoomKey);
@@ -506,8 +520,7 @@ export class BunkerCanvas {
     idle(() => {
       if (this.destroyed) return;
       for (const fid of FLOOR_NEAR_IDS) {
-        void loadImg(`bunker-aaa/props/room-${fid}-near.webp`, assetBase)
-          .then((img) => { this.roomNearImgs[fid] = img; }).catch(() => undefined);
+        this.loadNearOnce(fid);
       }
       for (const stage of [1, 2, 3, 4] as const) {
         void loadImg(`bunker-aaa/props/wonder-s${stage}.webp`, assetBase)
@@ -1017,7 +1030,7 @@ export class BunkerCanvas {
       crewVariantsLoaded: this.residents.getCrewVariantCount(),
       drillSpritesLoaded: SMASHABLE_SPRITE_KINDS.filter((k) => Boolean(this.drillSprites[k])).length,
       m1NearReady: Boolean(this.roomNearImgs.m1),
-      roomNearLoaded: FLOOR_NEAR_IDS.filter((f) => Boolean(this.roomNearImgs[f])).length,
+      roomNearLoaded: ALL_NEAR_IDS.filter((f) => Boolean(this.roomNearImgs[f])).length,
       surfaceImgKey,
       activeModelCoders: Math.min(5, this.activeModels.length),
       residentCount: this.residents.list.length,
@@ -2249,6 +2262,7 @@ export class BunkerCanvas {
     const odRank = this.coreOverdriveRank;
     if (era <= 1 && odRank <= 0) return;
 
+    const civ = getCivilizationStage(era);
     const pulse = 0.65 + 0.35 * Math.sin(this.tick * 2.6);
     const eraColor =
       era >= 6 ? "#ffdf78" : era === 5 ? "#b58dff" : era === 4 ? "#ff9e58" : era === 3 ? "#5ce6ff" : "#66d4ff";
@@ -2272,54 +2286,87 @@ export class BunkerCanvas {
       ctx.restore();
     }
 
-    if (era >= 5) {
-      // Soft atmospheric orbital shimmer lights gliding high above the nebula skyline
+    // Phase 3: Era 3-4 Starship Harbor docking shuttle light-trails & Wonder-to-Orbit relay uplink
+    if (era >= 3) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 3; i += 1) {
-        const u = ((this.tick * 0.06 + i * 0.33) % 1 + 1) % 1;
-        const bx = 140 + (WORLD_W - 280) * u;
-        const by = 28 - Math.sin(u * Math.PI) * 18;
-        const orb = ctx.createRadialGradient(bx, by, 1, bx, by, 10);
-        orb.addColorStop(0, i === 1 ? "rgba(255, 224, 134, 0.72)" : "rgba(126, 238, 255, 0.65)");
-        orb.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = orb;
+      const shuttleCount = era >= 5 ? 3 : 2;
+      for (let i = 0; i < shuttleCount; i += 1) {
+        const dir = i % 2 === 0 ? 1 : -1;
+        const speed = 0.048 + i * 0.016;
+        const raw = ((this.tick * speed + i * 0.37) % 1 + 1) % 1;
+        const u = dir === 1 ? raw : 1 - raw;
+        const sx = 120 + (WORLD_W - 240) * u;
+        const sy = 22 + i * 16 - Math.sin(u * Math.PI) * 14;
+        const tailLen = 36 + i * 12;
+        const trail = ctx.createLinearGradient(sx, sy, sx - dir * tailLen, sy + 2);
+        trail.addColorStop(0, i === 1 ? "rgba(255, 224, 134, 0.78)" : "rgba(126, 238, 255, 0.76)");
+        trail.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.strokeStyle = trail;
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.arc(bx, by, 10, 0, Math.PI * 2);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - dir * tailLen, sy + 2);
+        ctx.stroke();
+
+        const core = ctx.createRadialGradient(sx, sy, 0.8, sx, sy, 7);
+        core.addColorStop(0, "#ffffff");
+        core.addColorStop(0.45, i === 1 ? "rgba(255, 214, 118, 0.75)" : "rgba(116, 238, 255, 0.75)");
+        core.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 7, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    if (era >= 6 || odRank >= 5) {
-      // Soft skyward golden-cyan aurora shafts (pure volumetric light, zero hard geometry)
+    // Phase 3: Era 5+ Orbital Station horizon telemetry arc
+    if (era >= 5) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      for (const ax of [340, 1020]) {
-        const pillar = ctx.createLinearGradient(0, SURFACE_H - 42, 0, 0);
-        pillar.addColorStop(0, `rgba(255, 223, 120, ${0.28 * pulse})`);
-        pillar.addColorStop(0.55, `rgba(92, 230, 255, ${0.14 * pulse})`);
-        pillar.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = pillar;
-        ctx.fillRect(ax - 10, 0, 20, SURFACE_H - 42);
+      ctx.strokeStyle = era >= 6 ? `rgba(255, 223, 128, ${0.24 * pulse})` : `rgba(181, 141, 255, ${0.26 * pulse})`;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([12, 16]);
+      ctx.lineDashOffset = -(this.tick * 24) % 28;
+      ctx.beginPath();
+      ctx.ellipse(WORLD_W * 0.52, SURFACE_H + 185, 620, 214, 0, Math.PI * 1.18, Math.PI * 1.82);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    if (era >= 6 || odRank >= 5) {
+      // Soft horizontally-feathered skyward golden-cyan Dyson aurora veils (ZERO hard edges)
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const ax of [360, 762, 1080]) {
+        const w = 34;
+        const hGrad = ctx.createLinearGradient(ax - w, 0, ax + w, 0);
+        hGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+        hGrad.addColorStop(0.5, `rgba(255, 223, 128, ${0.18 * pulse})`);
+        hGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = hGrad;
+        ctx.fillRect(ax - w, 8, w * 2, SURFACE_H - 48);
       }
       ctx.restore();
     }
 
-    // Crisp Craft-UI Era Monument Plaque over the elevator headhouse
+    // Crisp Craft-UI Civilization Era Monument Plaque perched cleanly on the elevator headhouse (below top HUD)
     const roman = ["I", "II", "III", "IV", "V", "VI"][era - 1] ?? String(era);
+    const stageLbl = this.locale === "en" ? civ.shortEn : civ.nameZh;
     const badge =
       this.locale === "en"
         ? odRank > 0
-          ? `Era ${roman} · Core +${odRank}`
-          : `Era ${roman} Hub`
+          ? `Era ${roman} · ${stageLbl} · OC +${odRank}`
+          : `Era ${roman} · ${stageLbl}`
         : odRank > 0
-          ? `纪元 ${roman} · 炉心 +${odRank}`
-          : `纪元 ${roman} 地面枢纽`;
+          ? `纪元 ${roman} · ${stageLbl} · 炉心 +${odRank}`
+          : `纪元 ${roman} · ${stageLbl}`;
     ctx.font = "600 11px 'PingFang SC', 'Microsoft YaHei UI', sans-serif";
-    const bw = ctx.measureText(badge).width + 18;
-    const bx = Math.max(12, SHAFT_X + SHAFT_W / 2 - bw / 2);
-    const by = 18;
+    const bw = ctx.measureText(badge).width + 20;
+    const bx = ROOM_X + 18;
+    const by = 78;
     ctx.fillStyle = "rgba(18, 14, 11, 0.88)";
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, 22, 6);
@@ -2602,31 +2649,84 @@ export class BunkerCanvas {
       ctx.drawImage(nearImg, r.x, r.y, r.w, r.h);
     }
 
-    // 5a2. Recessed Brass Elevator Arrival Indicator Lamp beside the shaft doorway
+    // 5a2. Phase 2/3: Dual-LED Floor Bulkhead Telemetry & Alarm Console beside the shaft doorway
     const elevProx = Math.max(0, 1 - Math.abs(this.elevatorY - r.elevatorY) / 115);
     const lampX = r.x + 11;
-    const lampY = r.y + 84;
+    const topLedY = r.y + 84;
+    const statusLedY = r.y + 100;
+    const floorAlert = this.drillActive
+      ? this.drillTargets.find((t) => t.floorId === id)
+      : this.events.find((e) => e.floorId === id);
+    const hasVipHere = Boolean(this.residents.activeVip && this.residents.activeVip.floorId === id);
+    const hasCrewHere = this.residents.list.some((res) => res.floorId === id);
+
+    let statusRgb = "62, 232, 165"; // steady emerald nominal production
+    let statusAlpha = 0.78;
+    let statusHalo = 0;
+    if (floorAlert) {
+      const k = floorAlert.kind;
+      statusRgb =
+        k === "golden_surge" ? "255, 212, 92" : k === "steam_vent" ? "104, 236, 255" : k === "crawler_mole" ? "198, 126, 255" : "255, 82, 58";
+      const strobe = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.tick * 11.0));
+      statusAlpha = strobe;
+      statusHalo = 0.52 * strobe;
+    } else if (hasVipHere) {
+      const breath = 0.62 + 0.38 * Math.sin(this.tick * 3.8);
+      statusRgb = "255, 224, 134";
+      statusAlpha = breath;
+      statusHalo = 0.34 * breath;
+    } else if (this.feverActive || this.overclockMult >= 1.5) {
+      const ocPulse = 0.6 + 0.4 * Math.sin(this.tick * 5.2 + r.y * 0.01);
+      statusRgb = "92, 236, 255";
+      statusAlpha = ocPulse;
+      statusHalo = 0.28 * ocPulse;
+    } else if (!hasCrewHere && id !== "m1") {
+      statusRgb = "226, 174, 92";
+      statusAlpha = 0.46;
+    }
+
     ctx.save();
-    ctx.fillStyle = "#261b12";
-    ctx.strokeStyle = elevProx > 0.25 ? "rgba(255, 224, 134, 0.85)" : "rgba(182, 144, 88, 0.42)";
-    ctx.lineWidth = 1.2;
+    // Recessed cast-iron & brass housing plate
+    ctx.fillStyle = "rgba(22, 16, 12, 0.92)";
+    ctx.strokeStyle = floorAlert ? `rgba(${statusRgb}, 0.78)` : "rgba(182, 144, 88, 0.46)";
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.arc(lampX, lampY, 5.2, 0, Math.PI * 2);
+    ctx.roundRect(lampX - 6.5, topLedY - 7.5, 13, 31, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = elevProx > 0.25 ? `rgba(255, 226, 132, ${0.55 + elevProx * 0.45})` : "rgba(196, 146, 76, 0.28)";
+
+    // Top LED: Elevator Arrival Indicator
+    ctx.fillStyle = elevProx > 0.25 ? `rgba(255, 226, 132, ${0.55 + elevProx * 0.45})` : "rgba(196, 146, 76, 0.24)";
     ctx.beginPath();
-    ctx.arc(lampX, lampY, 3.0, 0, Math.PI * 2);
+    ctx.arc(lampX, topLedY, 3.0, 0, Math.PI * 2);
     ctx.fill();
-    if (elevProx > 0.18) {
+
+    // Bottom LED: Real Telemetry & Alarm Status Light
+    ctx.fillStyle = `rgba(${statusRgb}, ${statusAlpha})`;
+    ctx.beginPath();
+    ctx.arc(lampX, statusLedY, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (elevProx > 0.18 || statusHalo > 0) {
       ctx.globalCompositeOperation = "lighter";
-      const lg = ctx.createRadialGradient(lampX, lampY, 1, lampX, lampY, 22 * elevProx + 6);
-      lg.addColorStop(0, `rgba(255, 218, 122, ${0.42 * elevProx})`);
-      lg.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.arc(lampX, lampY, 22 * elevProx + 6, 0, Math.PI * 2);
-      ctx.fill();
+      if (elevProx > 0.18) {
+        const lg = ctx.createRadialGradient(lampX, topLedY, 1, lampX, topLedY, 20 * elevProx + 6);
+        lg.addColorStop(0, `rgba(255, 218, 122, ${0.42 * elevProx})`);
+        lg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lampX, topLedY, 20 * elevProx + 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (statusHalo > 0) {
+        const sg = ctx.createRadialGradient(lampX, statusLedY, 1, lampX, statusLedY, 22);
+        sg.addColorStop(0, `rgba(${statusRgb}, ${statusHalo})`);
+        sg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(lampX, statusLedY, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
 
@@ -2838,34 +2938,92 @@ export class BunkerCanvas {
         }
       }
     } else if (id === "b11" || id === "b12" || id === "b13" || id === "b14" || id === "b15") {
-      // Phase 2/3: High-Era Starship / Orbital / Singularity dedicated warp conduits & zero-G stardust
-      const warpPhase = (this.tick * 120) % 140;
-      const isSingularity = id === "b14" || id === "b15";
-      ctx.strokeStyle = isSingularity ? "rgba(255, 212, 118, 0.34)" : "rgba(96, 236, 255, 0.34)";
-      ctx.lineWidth = 2.0;
-      ctx.setLineDash([28, 112]);
-      ctx.lineDashOffset = -warpPhase;
-      ctx.beginPath();
-      ctx.moveTo(r.x + 36, r.y + 34);
-      ctx.lineTo(r.x + r.w - 36, r.y + 34);
-      ctx.moveTo(r.x + 36, r.baselineY + 12);
-      ctx.lineTo(r.x + r.w - 36, r.baselineY + 12);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Subtle central orbital telemetry ring
+      // Phase 3: Bespoke High-Era Starship / Orbital / Singularity kinetic signatures per floor
       const ox = r.x + r.w * 0.50;
       const oy = r.y + r.h * 0.46;
-      const op = 0.14 + 0.08 * Math.sin(this.tick * 2.5 + r.y * 0.01);
-      const og = ctx.createRadialGradient(ox, oy, 6, ox, oy, 114);
-      og.addColorStop(0, isSingularity ? `rgba(255, 216, 126, ${op})` : `rgba(104, 236, 255, ${op})`);
-      og.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = og;
-      ctx.beginPath();
-      ctx.arc(ox, oy, 114, 0, Math.PI * 2);
-      ctx.fill();
+      if (id === "b11") {
+        // B11 Photonic Superconductor Array: dual high-speed cyan optical waveguide light packets
+        const warpPhase = (this.tick * 150) % 140;
+        ctx.strokeStyle = "rgba(96, 236, 255, 0.42)";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([32, 108]);
+        ctx.lineDashOffset = -warpPhase;
+        ctx.beginPath();
+        ctx.moveTo(r.x + 36, r.y + 34);
+        ctx.lineTo(r.x + r.w - 36, r.y + 34);
+        ctx.moveTo(r.x + 36, r.baselineY + 12);
+        ctx.lineTo(r.x + r.w - 36, r.baselineY + 12);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (id === "b12") {
+        // B12 Antimatter Gravity Well: crimson-violet magnetic containment rings rotating in counter-phase
+        const ap = 0.18 + 0.10 * Math.sin(this.tick * 3.4);
+        const ag = ctx.createRadialGradient(ox, oy, 6, ox, oy, 118);
+        ag.addColorStop(0, `rgba(255, 92, 168, ${ap})`);
+        ag.addColorStop(0.55, `rgba(154, 92, 255, ${ap * 0.48})`);
+        ag.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 118, 0, Math.PI * 2);
+        ctx.fill();
+        for (let ring = 0; ring < 2; ring += 1) {
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(this.tick * (ring === 0 ? 1.25 : -0.95) + ring * 1.2);
+          ctx.strokeStyle = ring === 0 ? "rgba(255, 112, 174, 0.44)" : "rgba(176, 126, 255, 0.38)";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 74 - ring * 14, 24 + ring * 10, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (id === "b13") {
+        // B13 Warp Space Compute Dome: curved spatial-folding refraction arcs
+        for (let a = 0; a < 3; a += 1) {
+          const rad = 64 + a * 34 + Math.sin(this.tick * 2.1 + a) * 6;
+          ctx.strokeStyle = `rgba(116, 236, 255, ${0.28 - a * 0.06})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(ox, oy + 20, rad, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        }
+      } else if (id === "b14") {
+        // B14 Hyperstring Compiler Bay: twin oscillating golden harmonic string waves
+        for (let s = 0; s < 2; s += 1) {
+          ctx.strokeStyle = s === 0 ? "rgba(255, 214, 118, 0.34)" : "rgba(255, 152, 92, 0.28)";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let x = r.x + 80; x <= r.x + r.w - 80; x += 28) {
+            const tNorm = (x - r.x) / r.w;
+            const yWave = oy + Math.sin(tNorm * Math.PI * 4 + this.tick * (2.6 + s * 0.8) + s * 1.5) * (22 + s * 8);
+            if (x === r.x + 80) ctx.moveTo(x, yWave); else ctx.lineTo(x, yWave);
+          }
+          ctx.stroke();
+        }
+      } else {
+        // B15 Eternal Singularity Consensus Throne: concentric golden imperial halo + rotating crown dashes
+        const sp = 0.22 + 0.10 * Math.sin(this.tick * 2.8);
+        const sg = ctx.createRadialGradient(ox, oy, 8, ox, oy, 136);
+        sg.addColorStop(0, `rgba(255, 226, 132, ${sp})`);
+        sg.addColorStop(0.6, `rgba(120, 236, 255, ${sp * 0.35})`);
+        sg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 136, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(this.tick * 0.65);
+        ctx.strokeStyle = "rgba(255, 226, 134, 0.42)";
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([16, 12]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 82, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
-      // Zero-G drifting stardust motes
+      // Zero-G drifting stardust motes across all high-era decks
       for (let s = 0; s < 6; s += 1) {
         const sx = r.x + 90 + (((s * 187 + this.tick * (10 + s * 2)) % (r.w - 180)) + (r.w - 180)) % (r.w - 180);
         const sy = r.y + 68 + ((s * 59) % 270) + Math.sin(this.tick * 1.6 + s * 1.3) * 14;

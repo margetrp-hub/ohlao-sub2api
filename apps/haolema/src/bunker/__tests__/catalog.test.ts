@@ -8,6 +8,7 @@ import {
   ALCHEMY_RECIPES,
   CHIP_CATALOG,
   CHIP_UPGRADE_COSTS,
+  CIVILIZATION_STAGES,
   CREW_CATALOG,
   ECONOMY_VERSION,
   EXPEDITION_DEFS,
@@ -34,12 +35,14 @@ import {
   floorMaxLevelForEra,
   floorMilestoneMultiplier,
   floorUpgradeCostForLevel,
+  getCivilizationStage,
   mapModelToSquadVip,
   nextEraUnlockLabels,
   nextFloorMilestone,
   seasonRewardForLevel,
   softCapYieldBonusPct,
   starCoreBonusPctForCount,
+  surfaceArtForEra,
   stressGradeForScore,
 } from "../catalog";
 import { dailyTitle } from "../dailyTitles";
@@ -342,5 +345,19 @@ describe("ASF Phase 1 & 2 animated sprite contracts", () => {
     for (const id of CREW_VARIANT_IDS) {
       expect(crewIds.has(id)).toBe(true);
     }
+  });
+
+  it("Phase 3 civilization ladder maps Era 1..6+ across Bunker -> Starship -> Station -> Colony", () => {
+    expect(CIVILIZATION_STAGES.map((s) => s.id)).toEqual(["bunker", "starship", "station", "colony"]);
+    expect(getCivilizationStage(1).id).toBe("bunker");
+    expect(getCivilizationStage(2).id).toBe("bunker");
+    expect(getCivilizationStage(3).id).toBe("starship");
+    expect(getCivilizationStage(4).id).toBe("starship");
+    expect(getCivilizationStage(5).id).toBe("station");
+    expect(getCivilizationStage(6).id).toBe("colony");
+    expect(getCivilizationStage(12).id).toBe("colony");
+    expect(surfaceArtForEra(1)).toBe("bunker-aaa/room-surface.webp");
+    expect(surfaceArtForEra(4)).toBe("bunker-aaa/room-surface-e4.webp");
+    expect(surfaceArtForEra(9)).toBe("bunker-aaa/room-surface-e6.webp");
   });
 });
