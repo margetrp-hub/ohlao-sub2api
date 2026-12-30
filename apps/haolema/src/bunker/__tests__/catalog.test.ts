@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ANIMATED_SQUAD_IDS } from "../bunkerResidents";
 import {
   ACHIEVEMENT_DEFS,
   AFFINITY_THRESHOLDS,
@@ -321,5 +322,16 @@ describe("paid daily actions pricing (optimization batch)", () => {
     expect(byId.pill_sota).toContain("+32 积分");
     expect(byId.pill_flash).toContain("+18 积分 + 1 小马碎片");
     expect(byId.pill_oom).toContain("+15 积分");
+  });
+});
+
+describe("ASF Phase 1 animated sprite contracts", () => {
+  it("every ANIMATED_SQUAD_IDS entry maps uniquely to AI_SQUAD_CATALOG", () => {
+    const vipIds = new Set(AI_SQUAD_CATALOG.map((v) => v.id));
+    expect(ANIMATED_SQUAD_IDS.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(ANIMATED_SQUAD_IDS).size).toBe(ANIMATED_SQUAD_IDS.length);
+    for (const id of ANIMATED_SQUAD_IDS) {
+      expect(vipIds.has(id)).toBe(true);
+    }
   });
 });

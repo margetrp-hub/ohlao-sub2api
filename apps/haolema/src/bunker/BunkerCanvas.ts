@@ -1,5 +1,5 @@
 import { createBunkerI18n, localizeVisualTierText, type BunkerLocale } from "./i18n";
-import { BunkerResidentManager } from "./bunkerResidents";
+import { ANIMATED_SQUAD_IDS, BunkerResidentManager } from "./bunkerResidents";
 import { BOSS_POKE_HITS_THRESHOLD } from "./catalog";
 import type {
   ActiveModelCoder,
@@ -110,6 +110,26 @@ interface ActiveEventBubble {
 }
 
 type DrillTargetKind = "overload_429" | "steam_vent" | "crawler_mole" | "golden_surge";
+type SmashableSpriteKind = DrillTargetKind;
+
+const SMASHABLE_SPRITE_KINDS: readonly SmashableSpriteKind[] = [
+  "overload_429",
+  "steam_vent",
+  "crawler_mole",
+  "golden_surge",
+];
+const DRILL_SPRITE_CELL = 144;
+
+interface DrillShatterFx {
+  kind: SmashableSpriteKind;
+  x: number;
+  y: number;
+  age: number;
+  hitStopDur: number;
+  shatterDur: number;
+  color: string;
+  size: number;
+}
 
 interface DrillTarget {
   id: number;
@@ -307,6 +327,8 @@ export class BunkerCanvas {
   private coreAssetsDone = false;
   private elevatorCageImg: HTMLCanvasElement | HTMLImageElement | null = null;
   private wonderSprites: Partial<Record<1 | 2 | 3 | 4, HTMLImageElement>> = {};
+  private drillSprites: Partial<Record<SmashableSpriteKind, HTMLImageElement>> = {};
+  private drillShatters: DrillShatterFx[] = [];
   private m1NearImg: HTMLImageElement | null = null;
   private locale: BunkerLocale = "zh-CN";
   private ready = false;
@@ -473,8 +495,12 @@ export class BunkerCanvas {
     this.coreAssetsDone = true;
     // 非首屏素材空闲时补：M1 前景、奇观、当前状态所需房间图
     const idle = (cb: () => void) => {
-      const ric = (window as unknown as { requestIdleCallback?: (fn: () => void) => void }).requestIdleCallback;
-      if (ric) ric(cb); else window.setTimeout(cb, 300);
+      const ric = (
+        window as unknown as {
+          requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => void;
+        }
+      ).requestIdleCallback;
+      if (ric) ric(cb, { timeout: 600 }); else window.setTimeout(cb, 200);
     };
     idle(() => {
       if (this.destroyed) return;
@@ -483,6 +509,14 @@ export class BunkerCanvas {
       for (const stage of [1, 2, 3, 4] as const) {
         void loadImg(`bunker-aaa/props/wonder-s${stage}.webp`, assetBase)
           .then((img) => { this.wonderSprites[stage] = img; }).catch(() => undefined);
+      }
+      for (const sid of ANIMATED_SQUAD_IDS) {
+        void loadImg(`bunker-aaa/squad-anim/${sid}.webp`, assetBase)
+          .then((img) => { this.residents.setSquadAnimAtlas(sid, img); }).catch(() => undefined);
+      }
+      for (const kind of SMASHABLE_SPRITE_KINDS) {
+        void loadImg(`bunker-aaa/props/drill-${kind}.webp`, assetBase)
+          .then((img) => { this.drillSprites[kind] = img; }).catch(() => undefined);
       }
       this.ensureAssetsForState();
     });
@@ -710,21 +744,27 @@ export class BunkerCanvas {
     const unlocked = UNDERGROUND_FLOORS.filter((id) => this.isFloorUnlocked(id));
     const visible = unlocked.filter((id) => {
       const r = FLOOR_RECTS[id];
-      return r.y + r.h * 0.25 >= viewTopY + 56 && r.y + r.h * 0.78 <= viewBottomY - 56;
+      return r.y + r.h * 0.56 >= viewTopY + 150 && r.y + r.h * 0.78 <= viewBottomY - 96;
     });
     const pool = visible.length > 0 ? visible : unlocked.slice(0, Math.min(3, unlocked.length));
     if (pool.length === 0) return;
 
     const floorId = pool[Math.floor(Math.random() * pool.length)];
     const r = FLOOR_RECTS[floorId];
+    const safeMinY = Math.max(r.y + r.h * 0.36, viewTopY + 178);
+    const safeMaxY = Math.min(r.y + r.h * 0.76, viewBottomY - 122);
+    const pickSafeY = () =>
+      safeMaxY > safeMinY
+        ? safeMinY + Math.random() * (safeMaxY - safeMinY)
+        : Math.max(viewTopY + 178, r.y + r.h * 0.62);
     let x = ROOM_X + ROOM_W * (0.18 + Math.random() * 0.64);
-    let y = r.y + r.h * (0.34 + Math.random() * 0.42);
+    let y = pickSafeY();
     // Avoid overlapping an existing drill target too closely
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const tooClose = this.drillTargets.some((t) => Math.hypot(t.x - x, t.y - y) < 105);
       if (!tooClose) break;
       x = ROOM_X + ROOM_W * (0.16 + Math.random() * 0.68);
-      y = r.y + r.h * (0.32 + Math.random() * 0.44);
+      y = pickSafeY();
     }
 
     const roll = Math.random();
@@ -905,6 +945,8 @@ export class BunkerCanvas {
     bespokeDeepReady: boolean;
     phase4AssetsReady: boolean;
     wonderSpritesReady: boolean;
+    animatedSquadLoaded: number;
+    drillSpritesLoaded: number;
     m1NearReady: boolean;
     surfaceImgKey: string;
     activeModelCoders: number;
@@ -962,6 +1004,8 @@ export class BunkerCanvas {
       bespokeDeepReady,
       phase4AssetsReady,
       wonderSpritesReady,
+      animatedSquadLoaded: this.residents.getAnimatedSquadCount(),
+      drillSpritesLoaded: SMASHABLE_SPRITE_KINDS.filter((k) => Boolean(this.drillSprites[k])).length,
       m1NearReady: Boolean(this.m1NearImg),
       surfaceImgKey,
       activeModelCoders: Math.min(5, this.activeModels.length),
@@ -1202,8 +1246,9 @@ export class BunkerCanvas {
           const comboMult = 1 + Math.min(3, Math.floor(this.drillCombo / 3)) * 0.5;
           const gained = Math.round(dtgt.baseScore * comboMult);
           this.drillScore += gained;
-          this.shakeMag = Math.max(this.shakeMag, dtgt.kind === "golden_surge" ? 4.2 : 2.2);
-          this.spawnBurst(dtgt.x, dtgt.y, dtgt.color, dtgt.kind === "golden_surge" ? 26 : 16);
+          this.shakeMag = Math.max(this.shakeMag, dtgt.kind === "golden_surge" ? 4.8 : 3.2);
+          this.spawnDrillShatter(dtgt.kind, dtgt.x, dtgt.y, dtgt.color, 96);
+          this.spawnBurst(dtgt.x, dtgt.y, dtgt.color, dtgt.kind === "golden_surge" ? 26 : 18);
           this.shockRings.push({
             x: dtgt.x,
             y: dtgt.y,
@@ -1247,8 +1292,10 @@ export class BunkerCanvas {
     // 2. Survival event bubble click
     for (let i = this.events.length - 1; i >= 0; i -= 1) {
       const ev = this.events[i];
-      if (Math.hypot(world.x - ev.x, world.y - ev.y) <= 44) {
+      if (Math.hypot(world.x - ev.x, world.y - ev.y) <= 48) {
         this.events.splice(i, 1);
+        const evColor = ev.kind === "steam_vent" ? "#5ce6ff" : ev.kind === "crawler_mole" ? "#f59e0b" : "#ff6b6b";
+        this.spawnDrillShatter(ev.kind, ev.x, ev.y, evColor, 82);
         this.callbacks.onTriggerEvent(ev.kind, ev.x, ev.y);
         return;
       }
@@ -1619,11 +1666,20 @@ export class BunkerCanvas {
       if (f.life <= 0) this.floaters.splice(i, 1);
     }
 
+    for (let i = this.drillShatters.length - 1; i >= 0; i -= 1) {
+      const sh = this.drillShatters[i];
+      sh.age += dt;
+      if (sh.age >= sh.hitStopDur + sh.shatterDur) {
+        this.drillShatters.splice(i, 1);
+      }
+    }
+
     this.events = this.events.filter((ev) => ev.expiresAt > this.tick);
     if (!this.isVisiting && this.advisorVipId === "luna-lab" && this.events.length > 0) {
       const autoEv = this.events.find((ev) => this.tick - ev.spawnedAt >= 1.6);
       if (autoEv) {
         this.events = this.events.filter((e) => e.id !== autoEv.id);
+        this.spawnDrillShatter(autoEv.kind, autoEv.x, autoEv.y, "#ff5c7c", 80);
         this.spawnBurst(autoEv.x, autoEv.y, "#ff5c7c", 18);
         this.callbacks.onTriggerEvent(autoEv.kind, autoEv.x, autoEv.y);
       }
@@ -1744,9 +1800,14 @@ export class BunkerCanvas {
     this.drawIndependentBrassElevator(ctx, viewTopY, viewBottomY);
     this.drawFloorMorphWaves(ctx);
     this.drawParticles(ctx, viewTopY, viewBottomY);
-    this.drawEventBubbles(ctx, viewTopY, viewBottomY);
+    if (!this.drillActive) {
+      this.drawEventBubbles(ctx, viewTopY, viewBottomY);
+    }
     if (this.drillActive && this.drillTargets.length > 0) {
       this.drawDrillTargets(ctx, viewTopY, viewBottomY);
+    }
+    if (this.drillShatters.length > 0) {
+      this.drawDrillShatters(ctx, viewTopY, viewBottomY);
     }
     this.drawFloaters(ctx, viewTopY, viewBottomY);
 
@@ -2497,10 +2558,12 @@ export class BunkerCanvas {
     // 4. Independent Living 3A Horse Crew patrolling this floor (true silhouette shadows + room-mood multiply lighting!)
     for (const res of this.residents.list) {
       if (res.phase !== "riding" && res.floorId === id) {
-        this.residents.drawResident(ctx, res, this.tick);
+        this.residents.drawResident(ctx, res, this.tick, this.drillActive);
       }
     }
-    this.residents.drawSynergyBanter(ctx, id, this.synergies, this.tick);
+    if (!this.drillActive) {
+      this.residents.drawSynergyBanter(ctx, id, this.synergies, this.tick);
+    }
 
     // 4b. Elevator arrival glowing Token Supply Crate pulse sliding into the floor
     for (const sp of this.supplyPulses) {
@@ -3341,6 +3404,76 @@ export class BunkerCanvas {
     ctx.restore();
   }
 
+  private spawnDrillShatter(kind: string, x: number, y: number, color: string, size: number): void {
+    if (kind !== "overload_429" && kind !== "steam_vent" && kind !== "crawler_mole" && kind !== "golden_surge") return;
+    if (!this.drillSprites[kind]) return;
+    this.drillShatters.push({
+      kind,
+      x,
+      y,
+      age: 0,
+      hitStopDur: 0.085,
+      shatterDur: 0.34,
+      color,
+      size,
+    });
+  }
+
+  private drawDrillShatters(ctx: CanvasRenderingContext2D, viewTopY: number, viewBottomY: number): void {
+    ctx.save();
+    for (const sh of this.drillShatters) {
+      if (sh.y < viewTopY - 110 || sh.y > viewBottomY + 110) continue;
+      const img = this.drillSprites[sh.kind];
+      if (!img) continue;
+      if (sh.age < sh.hitStopDur) {
+        // Frame 2: crisp fracture hit-stop flash + additive core burst
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const fg = ctx.createRadialGradient(sh.x, sh.y, 4, sh.x, sh.y, sh.size * 0.72);
+        fg.addColorStop(0, "rgba(255, 248, 212, 0.82)");
+        fg.addColorStop(0.55, sh.color);
+        fg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, sh.size * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        const drawSz = sh.size * 1.12;
+        ctx.drawImage(
+          img,
+          2 * DRILL_SPRITE_CELL,
+          0,
+          DRILL_SPRITE_CELL,
+          DRILL_SPRITE_CELL,
+          sh.x - drawSz / 2,
+          sh.y - drawSz / 2,
+          drawSz,
+          drawSz,
+        );
+      } else {
+        // Frame 3: expanding solid brass/crystal shatter debris burst
+        const p = Math.min(1, (sh.age - sh.hitStopDur) / sh.shatterDur);
+        const drawSz = sh.size * (0.98 + p * 0.46);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - p * 0.78);
+        ctx.drawImage(
+          img,
+          3 * DRILL_SPRITE_CELL,
+          0,
+          DRILL_SPRITE_CELL,
+          DRILL_SPRITE_CELL,
+          sh.x - drawSz / 2,
+          sh.y - drawSz / 2,
+          drawSz,
+          drawSz,
+        );
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawEventBubbles(ctx: CanvasRenderingContext2D, viewTopY: number, viewBottomY: number): void {
     ctx.save();
     for (const ev of this.events) {
@@ -3348,36 +3481,73 @@ export class BunkerCanvas {
       const isCrisis = ev.kind === "overload_429" || ev.kind === "crawler_mole";
       const bob = Math.sin(this.tick * (isCrisis ? 7.2 : 4.8) + ev.id) * 4;
       const y = ev.y + bob;
-      const pulseR = 28 + Math.sin(this.tick * (isCrisis ? 8.5 : 5.2)) * 5;
-      ctx.fillStyle = isCrisis ? "rgba(255, 92, 92, 0.28)" : "rgba(245, 206, 125, 0.22)";
-      ctx.beginPath();
-      ctx.arc(ev.x, y, pulseR, 0, Math.PI * 2);
-      ctx.fill();
+      const smashSprite =
+        ev.kind === "overload_429" || ev.kind === "steam_vent" || ev.kind === "crawler_mole"
+          ? this.drillSprites[ev.kind]
+          : undefined;
+      if (smashSprite) {
+        const col = Math.floor(this.tick * 5.2 + ev.id) % 2;
+        const glowColor =
+          ev.kind === "steam_vent"
+            ? "rgba(92, 230, 255, 0.34)"
+            : ev.kind === "crawler_mole"
+              ? "rgba(245, 178, 72, 0.34)"
+              : "rgba(255, 92, 72, 0.38)";
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createRadialGradient(ev.x, y, 6, ev.x, y, 48);
+        g.addColorStop(0, glowColor);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ev.x, y, 48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        const sz = 78;
+        ctx.drawImage(
+          smashSprite,
+          col * DRILL_SPRITE_CELL,
+          0,
+          DRILL_SPRITE_CELL,
+          DRILL_SPRITE_CELL,
+          ev.x - sz / 2,
+          y - sz / 2,
+          sz,
+          sz,
+        );
+      } else {
+        const pulseR = 28 + Math.sin(this.tick * (isCrisis ? 8.5 : 5.2)) * 5;
+        ctx.fillStyle = isCrisis ? "rgba(255, 92, 92, 0.28)" : "rgba(245, 206, 125, 0.22)";
+        ctx.beginPath();
+        ctx.arc(ev.x, y, pulseR, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.fillStyle = isCrisis ? "rgba(42, 16, 16, 0.95)" : "rgba(30, 21, 15, 0.94)";
-      ctx.beginPath();
-      ctx.arc(ev.x, y, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = isCrisis ? "#ff7878" : "#f2c66d";
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
+        ctx.fillStyle = isCrisis ? "rgba(42, 16, 16, 0.95)" : "rgba(30, 21, 15, 0.94)";
+        ctx.beginPath();
+        ctx.arc(ev.x, y, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isCrisis ? "#ff7878" : "#f2c66d";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
 
-      this.drawEventGlyph(ctx, ev.kind, ev.x, y);
+        this.drawEventGlyph(ctx, ev.kind, ev.x, y);
+      }
 
       const cap = `${ev.label} ${ev.rewardText}`;
       ctx.font = "600 12px 'PingFang SC', 'Microsoft YaHei UI', sans-serif";
       const cw = ctx.measureText(cap).width + 16;
+      const capTop = smashSprite ? y + 36 : y + 25;
       ctx.fillStyle = "rgba(26, 18, 13, 0.94)";
       ctx.beginPath();
-      ctx.roundRect(ev.x - cw / 2, y + 25, cw, 22, 6);
+      ctx.roundRect(ev.x - cw / 2, capTop, cw, 22, 6);
       ctx.fill();
-      ctx.strokeStyle = "rgba(217, 164, 78, 0.72)";
+      ctx.strokeStyle = isCrisis ? "rgba(255, 126, 108, 0.78)" : "rgba(217, 164, 78, 0.72)";
       ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.fillStyle = "#faecd0";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(cap, ev.x, y + 36.5);
+      ctx.fillText(cap, ev.x, capTop + 11.5);
     }
     ctx.restore();
   }
@@ -3388,32 +3558,83 @@ export class BunkerCanvas {
       if (t.y < viewTopY - 90 || t.y > viewBottomY + 90) continue;
       const age = this.tick - t.spawnedAt;
       const remainRatio = Math.max(0, Math.min(1, 1 - age / t.duration));
-      const pop = age < 0.15 ? 0.55 + (age / 0.15) * 0.45 : 1 + Math.sin(this.tick * 11 + t.id) * 0.05;
-      const r = (t.kind === "golden_surge" ? 30 : 27) * pop;
+      const pop = age < 0.15 ? 0.55 + (age / 0.15) * 0.45 : 1 + Math.sin(this.tick * 11 + t.id) * 0.04;
+      const smashSprite = this.drillSprites[t.kind];
+      let pillOffsetY = 0;
 
-      // Outer danger glow
-      ctx.fillStyle = t.kind === "golden_surge" ? "rgba(255, 216, 102, 0.28)" : "rgba(255, 92, 92, 0.24)";
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, r + 9, 0, Math.PI * 2);
-      ctx.fill();
+      if (smashSprite) {
+        const col = Math.floor(this.tick * 5.8 + t.id) % 2;
+        const hoverY = Math.sin(this.tick * 6.8 + t.id) * 3.8;
+        const sz = (t.kind === "golden_surge" ? 96 : 92) * pop;
+        const auraColor =
+          t.kind === "golden_surge"
+            ? "rgba(255, 218, 102, 0.42)"
+            : t.kind === "steam_vent"
+              ? "rgba(92, 230, 255, 0.36)"
+              : t.kind === "crawler_mole"
+                ? "rgba(245, 178, 72, 0.36)"
+                : col === 1
+                  ? "rgba(255, 118, 56, 0.44)"
+                  : "rgba(255, 72, 72, 0.32)";
 
-      // Core disc
-      ctx.fillStyle = "rgba(26, 14, 14, 0.96)";
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createRadialGradient(t.x, t.y + hoverY, 8, t.x, t.y + hoverY, 56 * pop);
+        g.addColorStop(0, auraColor);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y + hoverY, 56 * pop, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
-      // Countdown progress ring
-      ctx.strokeStyle = t.color;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remainRatio);
-      ctx.stroke();
+        ctx.drawImage(
+          smashSprite,
+          col * DRILL_SPRITE_CELL,
+          0,
+          DRILL_SPRITE_CELL,
+          DRILL_SPRITE_CELL,
+          t.x - sz / 2,
+          t.y - sz / 2 + hoverY,
+          sz,
+          sz,
+        );
 
-      // Inner glyph
-      const glyphKind: BunkerEventKind =
-        t.kind === "golden_surge" ? "mine_crystal" : t.kind;
-      this.drawEventGlyph(ctx, glyphKind, t.x, t.y);
+        // Crisp countdown ring around the 3A sprite
+        ctx.strokeStyle = t.color;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y + hoverY, 44 * pop, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remainRatio);
+        ctx.stroke();
+        pillOffsetY = 47 * pop;
+      } else {
+        const r = (t.kind === "golden_surge" ? 30 : 27) * pop;
+
+        // Outer danger glow
+        ctx.fillStyle = t.kind === "golden_surge" ? "rgba(255, 216, 102, 0.28)" : "rgba(255, 92, 92, 0.24)";
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, r + 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Core disc
+        ctx.fillStyle = "rgba(26, 14, 14, 0.96)";
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Countdown progress ring
+        ctx.strokeStyle = t.color;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remainRatio);
+        ctx.stroke();
+
+        // Inner glyph
+        const glyphKind: BunkerEventKind =
+          t.kind === "golden_surge" ? "mine_crystal" : t.kind;
+        this.drawEventGlyph(ctx, glyphKind, t.x, t.y);
+        pillOffsetY = r + 5;
+      }
 
       // Score pill label
       const cap = `${t.label} +${t.baseScore}`;
@@ -3421,7 +3642,7 @@ export class BunkerCanvas {
       const cw = ctx.measureText(cap).width + 16;
       ctx.fillStyle = "rgba(22, 13, 12, 0.95)";
       ctx.beginPath();
-      ctx.roundRect(t.x - cw / 2, t.y + r + 5, cw, 22, 6);
+      ctx.roundRect(t.x - cw / 2, t.y + pillOffsetY, cw, 22, 6);
       ctx.fill();
       ctx.strokeStyle = t.color;
       ctx.lineWidth = 1.3;
@@ -3429,7 +3650,7 @@ export class BunkerCanvas {
       ctx.fillStyle = t.color;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(cap, t.x, t.y + r + 16);
+      ctx.fillText(cap, t.x, t.y + pillOffsetY + 11);
     }
     ctx.restore();
   }
