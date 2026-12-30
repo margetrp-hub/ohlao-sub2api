@@ -183,10 +183,26 @@ html:is(.dark, [data-theme='dark']) .pearl-mode-segment .pearl-mode-segment-btn.
 }
 
 .pearl-account-popover-body {
-  width: min(280px, calc(100vw - 32px));
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.ui-popover:has(> .pearl-account-popover-body) {
+  width: min(312px, calc(100vw - 24px));
+  padding: 16px 18px;
+  overflow-x: hidden;
+  background: rgba(248, 251, 255, 0.94) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.35) !important;
+  backdrop-filter: blur(22px) saturate(1.35) !important;
+}
+html:is(.dark, [data-theme='dark']) .ui-popover:has(> .pearl-account-popover-body) {
+  background: rgba(13, 21, 37, 0.94) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.28) !important;
+  backdrop-filter: blur(22px) saturate(1.28) !important;
 }
 .pearl-account-wallet-detail {
   padding: 6px 0;

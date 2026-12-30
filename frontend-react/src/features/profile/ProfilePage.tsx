@@ -348,46 +348,27 @@ function ProfileContent() {
   return (
     <PearlAccountPage title={t('nav.profile')}>
       <div className="b3-stack" data-testid="profile-shell">
-        {/* Membership Tier & Consumption Overview Hero (1:1 parity with Vue PearlMembershipSummary) */}
+        {/* Membership Tier & Consumption Overview Hero */}
         <PearlMembershipSummary
           userId={user?.id}
-          identity={
-            <div className="b3-row" style={{ gap: 14 }}>
-              <span
-                style={{
-                  width: 46,
-                  height: 46,
-                  borderRadius: '50%',
-                  background: 'color-mix(in srgb, var(--wallet-text, var(--accent)) 14%, transparent)',
-                  color: 'var(--wallet-text, var(--accent))',
-                  border: '1px solid var(--wallet-border, var(--border))',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 'var(--fs-lg)',
-                  fontWeight: 650,
-                  flexShrink: 0,
-                }}
-              >
-                {(user?.username || user?.email || 'U').slice(0, 1).toUpperCase()}
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <h2 style={{ margin: 0, fontSize: 'var(--fs-lg)', color: 'inherit' }}>
-                  {user?.username || user?.email || '—'}
-                </h2>
-                <p
-                  style={{
-                    margin: '2px 0 0',
-                    fontSize: 'var(--fs-sm)',
-                    color: 'var(--wallet-muted, var(--muted))',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {user?.email || '—'} · ID #{user?.id ?? '—'}
-                </p>
+          identity={(() => {
+            const displayName = user?.username?.trim() || user?.email || '—'
+            const showEmailMeta = Boolean(user?.email && user.email !== displayName)
+            return (
+              <div className="pmc-id-row">
+                <span className="pmc-avatar" aria-hidden="true">
+                  {displayName.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="pmc-id-copy">
+                  <div className="pmc-id-title-row">
+                    <h2>{displayName}</h2>
+                    <span className="pmc-id-tag">ID #{user?.id ?? '—'}</span>
+                  </div>
+                  {showEmailMeta ? <p className="pmc-id-sub">{user?.email}</p> : null}
+                </div>
               </div>
-            </div>
-          }
+            )
+          })()}
           accountFacts={
             <>
               <div className="pmc-account-fact-item">
@@ -396,103 +377,128 @@ function ProfileContent() {
               </div>
               <div className="pmc-account-fact-item">
                 <span>{t('workbench.concurrency')}</span>
-                <strong>{user?.concurrency ?? '—'}</strong>
+                <strong>
+                  {user?.concurrency == null
+                    ? '—'
+                    : user.concurrency >= 999999
+                      ? isZh
+                        ? '不限'
+                        : 'Unlimited'
+                      : user.concurrency.toLocaleString()}
+                </strong>
               </div>
             </>
           }
         />
 
-        {/* Profile Basics & Support Card */}
-        <section className="pearl-account-surface b3-pad b3-stack">
-          <form onSubmit={(e) => void saveUsername(e)} className="b3-row" style={{ alignItems: 'flex-end' }}>
-            <div className="b3-field" style={{ flex: '1 1 220px', maxWidth: 320 }}>
-              <label>{isZh ? '昵称' : 'Username'}</label>
-              <input
-                type="text"
-                className="input"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
-            <button type="submit" className="btn btn-secondary" disabled={savingName}>
-              {savingName ? t('common.saving') : t('common.save')}
-            </button>
-          </form>
-
-          {contactInfo && (
-            <div className="pearl-profile-support b3-soft-box b3-row">
-              <MessageSquare size={16} />
+        {/* Two-column desktop workspace: Left (Profile Basics + Support), Right (Security Tabs + Active Panel) */}
+        <div className="pearl-profile-layout">
+          <aside className="pearl-profile-main-identity">
+            <section className="pearl-account-surface b3-pad b3-stack">
               <div>
-                <strong style={{ fontSize: 'var(--fs-body)' }}>{t('common.contactSupport')}</strong>
-                <p style={{ margin: '2px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>{contactInfo}</p>
+                <h3 style={{ margin: 0, fontSize: 'var(--fs-title)' }}>
+                  {isZh ? '基本资料' : 'Basic Profile'}
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+                  {isZh ? '自定义工作台显示昵称' : 'Customize your workspace display name'}
+                </p>
               </div>
-            </div>
-          )}
-        </section>
+              <form onSubmit={(e) => void saveUsername(e)} className="b3-stack">
+                <div className="b3-field">
+                  <label>{isZh ? '昵称' : 'Username'}</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder={user?.email || (isZh ? '输入显示昵称' : 'Enter display name')}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <button type="submit" className="btn btn-secondary" disabled={savingName}>
+                    {savingName ? t('common.saving') : t('common.save')}
+                  </button>
+                </div>
+              </form>
+            </section>
 
-        {/* Tabs */}
-        <nav className="pearl-profile-quicknav b3-tabs" role="tablist">
-          {tabs.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.key}
-              className={tab === item.key ? 'is-active' : ''}
-              onClick={() => selectTab(item.key)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+            {contactInfo && (
+              <div className="pearl-profile-support">
+                <MessageSquare size={16} />
+                <div>
+                  <h3>{t('common.contactSupport')}</h3>
+                  <p>{contactInfo}</p>
+                </div>
+              </div>
+            )}
+          </aside>
 
-        {/* Panel: Password */}
-        {tab === 'password' && (
-          <section className="pearl-account-surface b3-pad" role="tabpanel">
-            <h3 style={{ margin: '0 0 14px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-title)' }}>
-              <Lock size={16} />
-              {isZh ? '修改登录密码' : 'Change Password'}
-            </h3>
-            <form onSubmit={(e) => void handleChangePassword(e)} className="b3-stack" style={{ maxWidth: 440 }}>
-              <div className="b3-field">
-                <label>{isZh ? '当前密码' : 'Current password'}</label>
-                <input
-                  type="password"
-                  className="input"
-                  required
-                  value={oldPwd}
-                  onChange={(e) => setOldPwd(e.target.value)}
-                />
-              </div>
-              <div className="b3-field">
-                <label>{isZh ? '新密码' : 'New password'}</label>
-                <input
-                  type="password"
-                  className="input"
-                  required
-                  minLength={6}
-                  value={newPwd}
-                  onChange={(e) => setNewPwd(e.target.value)}
-                />
-              </div>
-              <div className="b3-field">
-                <label>{isZh ? '确认新密码' : 'Confirm new password'}</label>
-                <input
-                  type="password"
-                  className="input"
-                  required
-                  value={confirmPwd}
-                  onChange={(e) => setConfirmPwd(e.target.value)}
-                />
-              </div>
-              <div>
-                <button type="submit" className="btn btn-primary" disabled={savingPwd}>
-                  {savingPwd ? t('common.saving') : isZh ? '更新密码' : 'Update Password'}
+          <div className="pearl-profile-settings">
+            <nav className="pearl-profile-quicknav b3-tabs" role="tablist">
+              {tabs.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.key}
+                  className={tab === item.key ? 'is-active' : ''}
+                  onClick={() => selectTab(item.key)}
+                >
+                  {item.label}
                 </button>
-              </div>
-            </form>
-          </section>
-        )}
+              ))}
+            </nav>
+
+            <div className="pearl-profile-cards">
+              {/* Panel: Password */}
+              {tab === 'password' && (
+                <section className="pearl-account-surface b3-pad" role="tabpanel">
+                  <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-title)' }}>
+                    <Lock size={16} />
+                    {isZh ? '修改登录密码' : 'Change Password'}
+                  </h3>
+                  <form onSubmit={(e) => void handleChangePassword(e)} className="b3-stack">
+                    <div className="b3-field">
+                      <label>{isZh ? '当前密码' : 'Current password'}</label>
+                      <input
+                        type="password"
+                        className="input"
+                        required
+                        value={oldPwd}
+                        onChange={(e) => setOldPwd(e.target.value)}
+                      />
+                    </div>
+                    <div className="b3-grid-2">
+                      <div className="b3-field">
+                        <label>{isZh ? '新密码' : 'New password'}</label>
+                        <input
+                          type="password"
+                          className="input"
+                          required
+                          minLength={6}
+                          value={newPwd}
+                          onChange={(e) => setNewPwd(e.target.value)}
+                        />
+                      </div>
+                      <div className="b3-field">
+                        <label>{isZh ? '确认新密码' : 'Confirm new password'}</label>
+                        <input
+                          type="password"
+                          className="input"
+                          required
+                          value={confirmPwd}
+                          onChange={(e) => setConfirmPwd(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <button type="submit" className="btn btn-primary" disabled={savingPwd}>
+                        {savingPwd ? t('common.saving') : isZh ? '更新密码' : 'Update Password'}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              )}
 
         {/* Panel: Sign-in Bindings */}
         {tab === 'bindings' && (
@@ -897,6 +903,9 @@ function ProfileContent() {
             </div>
           </section>
         )}
+            </div>
+          </div>
+        </div>
       </div>
 
       <UiDialog

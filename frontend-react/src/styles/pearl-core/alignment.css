@@ -18,7 +18,10 @@
   align-items: stretch;
 }
 :root[data-ui-theme='pearl'] .pearl-profile-settings {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 :root[data-ui-theme='pearl'] .pearl-profile-main-identity {
   position: static;

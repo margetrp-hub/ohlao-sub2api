@@ -176,8 +176,9 @@ export function PearlMembershipSummary({
       {member ? (
         <>
           <div className="pmc-discount-row">
-            <p className="pmc-label" data-testid="membership-discount">
-              {text('消费折扣', 'Usage discount')} ×{(member.tier.discount ?? 1).toFixed(2)}
+            <p className="pmc-discount-pill" data-testid="membership-discount">
+              {text('消费折扣', 'Usage discount')}{' '}
+              <strong>×{(member.tier.discount ?? 1).toFixed(2)}</strong>
             </p>
             {showCheckinLink ? (
               <PlaneLink
@@ -233,7 +234,11 @@ export function PearlMembershipSummary({
                         <small>{formatDollars(tier.threshold)}</small>
                       </span>
                       {tier.level < member.tier.level ? (
-                        <Check className="pmc-tier-check" size={12} aria-hidden="true" />
+                        <span className="pmc-tier-check" aria-hidden="true">
+                          <Check size={10} strokeWidth={2.6} />
+                        </span>
+                      ) : tier.level === member.tier.level ? (
+                        <span className="pmc-tier-now" aria-hidden="true" />
                       ) : null}
                     </li>
                   )
