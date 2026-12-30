@@ -8,13 +8,10 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:economy": "node scripts/check-economy-parity.mjs"
   },
   "dependencies": {
-    "@ai-design-system/effects": "file:../../frontend/vendor/ai-design-system-effects-26.1230.4.tgz",
-    "@ai-design-system/styles": "file:../../frontend/vendor/ai-design-system-styles-26.1230.4.tgz",
-    "@ai-design-system/tokens": "file:../../frontend/vendor/ai-design-system-tokens-26.1230.4.tgz",
-    "lucide": "^1.41.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -1,0 +1,371 @@
+#!/usr/bin/env node
+/**
+ * Haolema economy parity check.
+ *
+ * The bunker economy numbers live twice: the frontend display/local-simulation
+ * catalog (src/bunker/catalog.ts) and the backend settlement catalog
+ * (backend/internal/service/game_bunker_catalog.go). The backend is the
+ * settlement authority (economy v2 anti-inflation); the frontend must mirror
+ * it exactly, otherwise the UI promises prices/rewards the server will not
+ * honour. This script parses both sides and fails on any drift.
+ *
+ * Run: npm run check:economy   (from apps/haolema, or anywhere — paths are
+ * resolved relative to this file). Wired into CI (haolema job).
+ *
+ * Changing economy numbers: edit BOTH catalogs in the same commit, then run
+ * this check. If you add a new catalog/field, extend the mappings below —
+ * an unmapped new field is exactly how drift starts.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, "..", "..", "..");
+const feCatalog = readFileSync(path.join(here, "..", "src", "bunker", "catalog.ts"), "utf8");
+const feGateway = readFileSync(path.join(here, "..", "src", "bunker", "gatewayClient.ts"), "utf8");
+const beCatalog = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "game_bunker_catalog.go"),
+  "utf8",
+);
+const beEngagement = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "haolema_engagement_service.go"),
+  "utf8",
+);
+
+const problems = [];
+let compared = 0;
+
+function num(raw) {
+  if (raw == null) return null;
+  let s = String(raw).trim().replace(/_/g, "");
+  s = s.replace(/^int64\((.*)\)$/, "$1").trim();
+  if (/^-?\d+(\.\d+)?\s*\*\s*-?\d+(\.\d+)?$/.test(s)) {
+    const [a, b] = s.split("*").map((x) => Number(x.trim()));
+    return a * b;
+  }
+  const n = Number(s);
+  return Number.isNaN(n) ? null : n;
+}
+
+function numArray(raw) {
+  if (raw == null) return null;
+  const inner = String(raw).replace(/^\[\](?:int64|int|string)\{/, "").replace(/^\[/, "").replace(/[\]}]$/, "");
+  if (!inner.trim()) return [];
+  return inner.split(",").map((x) => num(x));
+}
+
+function str(raw) {
+  if (raw == null) return null;
+  const m = String(raw).trim().match(/^"((?:[^"\\]|\\.)*)"$/);
+  return m ? m[1] : String(raw).trim();
+}
+
+function check(label, fe, be) {
+  compared += 1;
+  const a = JSON.stringify(fe);
+  const b = JSON.stringify(be);
+  if (a !== b) problems.push(`${label}: frontend=${a} backend=${b}`);
+}
+
+function mustFind(label, value) {
+  if (value == null) problems.push(`${label}: could not parse (mapping stale?)`);
+  return value;
+}
+
+// ---- scalar constants: [frontend name, backend name, backend source] ----
+const SCALARS = [
+  ["ECONOMY_VERSION", "BunkerEconomyVersion", beCatalog],
+  ["SEASON_MAX_LEVEL", "BunkerSeasonMaxLevel", beCatalog],
+  ["SEASON_XP_PER_LEVEL", "BunkerSeasonXPPerLevel", beCatalog],
+  ["GACHA_SINGLE_COST", "BunkerGachaSingleCost", beCatalog],
+  ["GACHA_TEN_COST", "BunkerGachaTenCost", beCatalog],
+  ["GACHA_FIFTY_COST", "BunkerGachaFiftyCost", beCatalog],
+  ["GACHA_HUNDRED_COST", "BunkerGachaHundredCost", beCatalog],
+  ["GACHA_SR_PITY_CAP", "BunkerGachaSRPityCap", beCatalog],
+  ["GACHA_SSR_PITY_CAP", "BunkerGachaSSRPityCap", beCatalog],
+  ["GACHA_HAJIMI_SSR_PITY_CAP", "BunkerGachaHajimiSSRPityCap", beCatalog],
+  ["BOSS_POKE_HITS_THRESHOLD", "BossPokeHitsThreshold", beEngagement],
+  ["PRACTICE_PASS_SCORE_THRESHOLD", "PracticePassScoreThreshold", beEngagement],
+  ["VIP_MAX_BATCH_INVITE", "BunkerVIPMaxBatchInvite", beCatalog],
+  ["MAX_DAILY_EVENTS", "BunkerMaxDailyEvents", beCatalog],
+  ["MAX_DAILY_NEIGHBOR_HELPS", "BunkerMaxDailyNeighborHelps", beCatalog],
+  ["SITE_MILESTONE_B5_POINTS", "BunkerSiteMilestoneB5Points", beCatalog],
+  ["SITE_MILESTONE_B10_POINTS", "BunkerSiteMilestoneB10Points", beCatalog],
+  ["SITE_MILESTONE_ASCEND_POINTS", "BunkerSiteMilestoneAscendPts", beCatalog],
+  ["SITE_MILESTONE_ALCHEMY_POINTS", "BunkerSiteMilestoneAlchemyPts", beCatalog],
+  ["VIP_GIFT_COST", "BunkerVIPGiftCost", beCatalog],
+  ["MAX_DAILY_VIP_GIFTS", "BunkerMaxDailyVIPGifts", beCatalog],
+  ["MAX_DAILY_STRESS_TESTS", "BunkerMaxDailyStressTests", beCatalog],
+  ["MAX_DAILY_ALCHEMY", "BunkerMaxDailyAlchemy", beCatalog],
+  ["MAX_DAILY_WONDER_CONTRIBS", "BunkerMaxDailyWonderContribs", beCatalog],
+  ["WONDER_CONTRIBUTE_COST", "BunkerWonderContributeCost", beCatalog],
+  ["AIRDROP_TOKENS_PER_CRATE", "BunkerAirdropTokensPerCrate", beCatalog],
+  ["AIRDROP_MAX_DAILY_CRATES", "BunkerAirdropMaxDailyCrates", beCatalog],
+  ["AIRDROP_POINTS_PER_CRATE", "BunkerAirdropPointsPerCrate", beCatalog],
+  ["CORE_OVERDRIVE_MAX_RANK", "BunkerCoreOverdriveMaxRank", beCatalog],
+];
+
+for (const [feName, beName, beSrc] of SCALARS) {
+  const fe = feCatalog.match(new RegExp(`export const ${feName} = ([^;]+);`));
+  const be = beSrc.match(new RegExp(`\\b${beName}\\s*=\\s*([^\\n]+)`));
+  check(
+    `const ${feName}`,
+    mustFind(`const ${feName} (frontend)`, fe && num(fe[1])),
+    mustFind(`const ${beName} (backend)`, be && num(be[1])),
+  );
+}
+
+// ---- cost/threshold arrays ----
+const ARRAYS = [
+  ["STRESS_TEST_COSTS", "bunkerStressTestCosts"],
+  ["ALCHEMY_COSTS", "bunkerAlchemyCosts"],
+  ["CHIP_UPGRADE_COSTS", "bunkerChipUpgradeCosts"],
+  ["AFFINITY_THRESHOLDS", "bunkerAffinityThresholds"],
+];
+for (const [feName, beName] of ARRAYS) {
+  const fe = feCatalog.match(new RegExp(`export const ${feName} = (\\[[^\\]]*\\]);`));
+  const be = beCatalog.match(new RegExp(`\\b${beName}\\s*=\\s*(\\[\\][a-z0-9]+\\{[^}]*\\})`));
+  check(
+    `array ${feName}`,
+    mustFind(`array ${feName} (frontend)`, fe && numArray(fe[1])),
+    mustFind(`array ${beName} (backend)`, be && numArray(be[1])),
+  );
+}
+// STAR_SHARDS lives in gatewayClient.ts on the frontend.
+{
+  const fe = feGateway.match(/const STAR_SHARDS = (\[[^\]]*\]);/);
+  const be = beCatalog.match(/\bbunkerStarShards\s*=\s*(\[\][a-z0-9]+\{[^}]*\})/);
+  check(
+    "array STAR_SHARDS",
+    mustFind("array STAR_SHARDS (frontend)", fe && numArray(fe[1])),
+    mustFind("array bunkerStarShards (backend)", be && numArray(be[1])),
+  );
+}
+
+// ---- catalog tables keyed by id ----
+// fields: [frontendField, backendField, kind] kind: n=number, s=string, a=numArray, b=bool
+const TABLES = [
+  ["FLOOR_CATALOG", "BunkerFloorCatalog", [
+    ["code", "Code", "s"], ["name", "Name", "s"], ["roomTheme", "RoomTheme", "s"],
+    ["unlockCost", "UnlockCost", "n"], ["maxLevel", "MaxLevel", "n"], ["minEra", "MinEra", "n"],
+    ["upgradeCosts", "UpgradeCosts", "a"], ["yieldPerLevel", "YieldPerLevel", "n"],
+  ]],
+  ["CREW_CATALOG", "BunkerCrewCatalog", [
+    ["name", "Name", "s"], ["rarity", "Rarity", "s"], ["spriteRow", "SpriteRow", "n"],
+    ["specialtyFloor", "SpecialtyFloor", "s"], ["specialtyBonus", "SpecialtyBonus", "n"],
+    ["recruitCost", "RecruitCost", "n"],
+  ]],
+  ["CHIP_CATALOG", "BunkerChipCatalog", [
+    ["name", "Name", "s"], ["rarity", "Rarity", "s"], ["setId", "SetID", "s"],
+    ["floorPct", "FloorPct", "n"], ["globalPct", "GlobalPct", "n"],
+    ["offlineHoursBonus", "OfflineHoursBonus", "n"], ["eventPointsBonus", "EventPointsBonus", "n"],
+    ["overclockBonus", "OverclockBonus", "n"], ["vipBonusPct", "VIPBonusPct", "n"],
+    ["crewResonancePct", "CrewResonancePct", "n"],
+  ]],
+  ["CREW_SYNERGY_DEFS", "BunkerCrewSynergyCatalog", [["name", "Name", "s"], ["bonusPct", "BonusPct", "n"]]],
+  ["ALCHEMY_RECIPES", "BunkerAlchemyRecipeCatalog", [
+    ["name", "Name", "s"], ["rarity", "Rarity", "s"], ["summary", "Summary", "s"],
+  ]],
+  ["WONDER_TIERS", "BunkerWonderTierCatalog", [
+    ["tier", "Tier", "n"], ["target", "Target", "n"], ["minContrib", "MinContrib", "n"],
+    ["points", "Points", "n"], ["tickets", "Tickets", "n"], ["starCores", "StarCores", "n"],
+    ["yieldPct", "YieldPct", "n"],
+  ], "tier"],
+  ["TECH_CATALOG", "BunkerTechCatalog", [
+    ["name", "Name", "s"], ["maxLevel", "MaxLevel", "n"], ["baseCost", "BaseCost", "n"],
+    ["costMult", "CostMult", "n"],
+  ]],
+  ["RELIC_CATALOG", "BunkerRelicCatalog", [
+    ["name", "Name", "s"], ["maxLevel", "MaxLevel", "n"], ["baseCost", "BaseCost", "n"],
+    ["costStep", "CostStep", "n"],
+  ]],
+  ["EXPEDITION_DEFS", "BunkerExpeditionCatalog", [
+    ["name", "Name", "s"], ["durationSec", "DurationSec", "n"], ["points", "Points", "n"],
+    ["seasonXp", "SeasonXP", "n"], ["tickets", "Tickets", "n"], ["invites", "Invites", "n"],
+    ["starCores", "StarCores", "n"], ["shardChance", "ShardChance", "n"],
+    ["ticketChance", "TicketChance", "n"], ["grantChip", "GrantChip", "b"],
+    ["summary", "Summary", "s"],
+  ]],
+  ["ACHIEVEMENT_DEFS", "BunkerAchievementCatalog", [
+    ["name", "Name", "s"], ["metric", "Metric", "s"], ["target", "Target", "n"],
+    ["points", "Points", "n"], ["tickets", "Tickets", "n"], ["starCores", "StarCores", "n"],
+  ]],
+  ["AI_SQUAD_CATALOG", "BunkerAISquadCatalog", [
+    ["name", "Name", "s"], ["title", "Title", "s"], ["spriteIndex", "SpriteIndex", "n"],
+    ["rewardPoints", "RewardPoints", "n"], ["rewardSummary", "RewardSummary", "s"],
+    ["advisorPassive", "AdvisorPassive", "s"],
+  ]],
+  ["STATION_MILESTONE_DEFS", "BunkerStationMilestoneCatalog", [
+    ["label", "Label", "s"], ["targetTokens", "TargetTokens", "n"],
+    ["minProsperity", "MinProsperity", "n"], ["points", "Points", "n"],
+    ["tickets", "Tickets", "n"], ["invites", "Invites", "n"],
+    ["rewardSummary", "RewardSummary", "s"],
+  ]],
+];
+
+function sliceTable(src, startRe, endRes) {
+  const start = src.search(startRe);
+  if (start < 0) return null;
+  let end = src.length;
+  for (const re of endRes) {
+    const idx = src.slice(start + 10).search(re);
+    if (idx >= 0) end = Math.min(end, start + 10 + idx);
+  }
+  return src.slice(start, end);
+}
+
+function parseRows(block, keyField, isGo) {
+  // Split into per-row segments at each `id: "..."` / `ID: "..."` (or tier: N).
+  const keyRe = keyField === "tier"
+    ? (isGo ? /\bTier:\s*(\d+)/g : /\btier:\s*(\d+)/g)
+    : (isGo ? /\bID:\s*"([^"]+)"/g : /\bid:\s*"([^"]+)"/g);
+  const hits = [...block.matchAll(keyRe)];
+  const rows = new Map();
+  hits.forEach((hit, i) => {
+    const seg = block.slice(hit.index, i + 1 < hits.length ? hits[i + 1].index : block.length);
+    rows.set(hit[1], seg);
+  });
+  return rows;
+}
+
+function fieldValue(seg, field, kind, isGo) {
+  if (seg == null) return null;
+  const re = new RegExp(`\\b${field}:\\s*(\\[\\][a-z0-9]+\\{[^}]*\\}|\\[[^\\]]*\\]|"(?:[^"\\\\]|\\\\.)*"|[^,}\\n]+)`);
+  const m = seg.match(re);
+  if (!m) {
+    // Go zero values are often omitted from struct literals.
+    return isGo ? (kind === "n" ? 0 : kind === "b" ? false : kind === "a" ? [] : "") : null;
+  }
+  const raw = m[1].trim();
+  if (kind === "n") return num(raw);
+  if (kind === "a") return numArray(raw);
+  if (kind === "b") return raw === "true";
+  return str(raw);
+}
+
+for (const [feName, beName, fields, keyField = "id"] of TABLES) {
+  const feBlock = sliceTable(feCatalog, new RegExp(`export const ${feName}\\b`), [/\nexport (const|function|interface)/]);
+  const beBlock = sliceTable(beCatalog, new RegExp(`var ${beName}\\b`), [/\nvar [A-Z(]/, /\nfunc /]);
+  if (!mustFind(`table ${feName} (frontend)`, feBlock) || !mustFind(`table ${beName} (backend)`, beBlock)) continue;
+  const feRows = parseRows(feBlock, keyField, false);
+  const beRows = parseRows(beBlock, keyField, true);
+  check(`table ${feName} row ids`, [...feRows.keys()].sort(), [...beRows.keys()].sort());
+  for (const [id, feSeg] of feRows) {
+    const beSeg = beRows.get(id);
+    if (!beSeg) continue;
+    for (const [feField, beField, kind] of fields) {
+      if (feField === keyField) continue;
+      check(
+        `${feName}[${id}].${feField}`,
+        fieldValue(feSeg, feField, kind, false),
+        fieldValue(beSeg, beField, kind, true),
+      );
+    }
+  }
+}
+
+// ---- stress grade table (keyed by grade) ----
+{
+  const feBlock = sliceTable(feCatalog, /export const STRESS_GRADE_TABLE\b/, [/\nexport (const|function)/]);
+  const beBlock = sliceTable(beCatalog, /var BunkerStressGradeTable\b/, [/\nvar [A-Z(]/, /\nfunc /]);
+  const feRows = new Map([...feBlock.matchAll(/\bgrade:\s*"([^"]+)"/g)].map((h, i, arr) => [
+    h[1], feBlock.slice(h.index, i + 1 < arr.length ? arr[i + 1].index : feBlock.length),
+  ]));
+  const beRows = new Map([...beBlock.matchAll(/\bGrade:\s*"([^"]+)"/g)].map((h, i, arr) => [
+    h[1], beBlock.slice(h.index, i + 1 < arr.length ? arr[i + 1].index : beBlock.length),
+  ]));
+  check("STRESS_GRADE_TABLE grades", [...feRows.keys()].sort(), [...beRows.keys()].sort());
+  for (const [grade, feSeg] of feRows) {
+    const beSeg = beRows.get(grade);
+    if (!beSeg) continue;
+    for (const [f, b] of [["minScore", "MinScore"], ["feverMult", "FeverMult"], ["bonusPoints", "BonusPoints"], ["bonusTickets", "BonusTickets"], ["bonusShards", "BonusShards"]]) {
+      check(`STRESS_GRADE_TABLE[${grade}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+}
+
+// ---- overclock tiers (ordered list) ----
+{
+  const feBlock = sliceTable(feCatalog, /export const OVERCLOCK_TIERS\b/, [/\nexport (const|function)/]);
+  const beBlock = sliceTable(beCatalog, /var BunkerOverclockTiers\b/, [/\nvar [A-Z(]/, /\nfunc /]);
+  const feTiers = [...feBlock.matchAll(/tokens:\s*([\d_]+),\s*multiplier:\s*([\d.]+)/g)]
+    .map((m) => [num(m[1]), num(m[2])]);
+  const beTiers = [...beBlock.matchAll(/Tokens:\s*([\d_]+),\s*Multiplier:\s*([\d.]+)/g)]
+    .map((m) => [num(m[1]), num(m[2])]);
+  check("OVERCLOCK_TIERS", mustFind("OVERCLOCK_TIERS (frontend)", feTiers.length && feTiers),
+    mustFind("BunkerOverclockTiers (backend)", beTiers.length && beTiers));
+}
+
+// ---- event rewards (gatewayClient EVENT_REWARDS vs BunkerEventRewards) ----
+{
+  const feBlock = sliceTable(feGateway, /const EVENT_REWARDS\b/, [/\nfunction /]);
+  const beBlock = sliceTable(beCatalog, /var BunkerEventRewards\b/, [/\nvar \(/, /\nfunc /]);
+  const feRows = new Map([...feBlock.matchAll(/(\w+):\s*\{([^}]*)\}/g)].map((m) => [m[1], m[2]]));
+  const beRows = new Map([...beBlock.matchAll(/"(\w+)":\s*\{([^}]*)\}/g)].map((m) => [m[1], m[2]]));
+  check("EVENT_REWARDS kinds", [...feRows.keys()].sort(), [...beRows.keys()].sort());
+  for (const [kind, feSeg] of feRows) {
+    const beSeg = beRows.get(kind);
+    if (!beSeg) continue;
+    for (const [f, b, k] of [["points", "Points", "n"], ["label", "Label", "s"], ["ticketChance", "TicketChance", "n"], ["shardChance", "ShardChance", "n"]]) {
+      const feVal = fieldValue(feSeg, f, k, false) ?? (k === "n" ? 0 : "");
+      check(`EVENT_REWARDS[${kind}].${f}`, feVal, fieldValue(beSeg, b, k, true));
+    }
+  }
+}
+
+// ---- formula coefficients (season reward, wonder boost, core overdrive) ----
+// These are code, not tables; pin the numeric coefficients on both sides so a
+// formula tweak on one side fails here instead of drifting silently.
+function formulaCheck(label, feRe, beRe, feSrc = feCatalog, beSrc = beCatalog) {
+  const fe = feSrc.match(feRe);
+  const be = beSrc.match(beRe);
+  check(
+    label,
+    mustFind(`${label} (frontend)`, fe && fe.slice(1).map(num)),
+    mustFind(`${label} (backend)`, be && be.slice(1).map(num)),
+  );
+}
+// season: major points A+B*lv, mid C+D*lv, normal E+F*lv
+formulaCheck(
+  "seasonReward points formula",
+  /const points = isMajor \? (\d+) \+ lv \* (\d+) : isMid \? (\d+) \+ lv \* (\d+) : (\d+) \+ lv \* (\d+);/,
+  /pts = int64\((\d+) \+ lv\*(\d+)\)[\s\S]*?pts = int64\((\d+) \+ lv(?:\*(\d+))?\)[\s\S]*?pts = int64\((\d+) \+ lv(?:\*(\d+))?\)/,
+);
+// NOTE: backend writes `42 + lv` / `15 + lv` (implicit *1); normalize below.
+{
+  const last = problems[problems.length - 1];
+  if (last && last.startsWith("seasonReward points formula")) {
+    const be = beCatalog.match(/pts = int64\((\d+) \+ lv\*(\d+)\)[\s\S]*?pts = int64\((\d+) \+ lv(?:\*(\d+))?\)[\s\S]*?pts = int64\((\d+) \+ lv(?:\*(\d+))?\)/);
+    const fe = feCatalog.match(/const points = isMajor \? (\d+) \+ lv \* (\d+) : isMid \? (\d+) \+ lv \* (\d+) : (\d+) \+ lv \* (\d+);/);
+    const norm = (m) => [m[1], m[2], m[3], m[4] ?? "1", m[5], m[6] ?? "1"].map(num);
+    if (JSON.stringify(norm(fe)) === JSON.stringify(norm(be))) problems.pop();
+  }
+}
+formulaCheck(
+  "computeWonderTokenBoost (cap, coeff)",
+  /Math\.min\((\d+), Math\.floor\(Math\.sqrt\(m\) \* (\d+)\)\)/,
+  /boost := int64\(math\.Floor\(math\.Sqrt\(m\) \* ([\d.]+)\)\)\s*\n\s*if boost > (\d+)/,
+);
+// backend order is (coeff, cap); swap-normalize the same way.
+{
+  const last = problems[problems.length - 1];
+  if (last && last.startsWith("computeWonderTokenBoost")) {
+    const fe = feCatalog.match(/Math\.min\((\d+), Math\.floor\(Math\.sqrt\(m\) \* (\d+)\)\)/);
+    const be = beCatalog.match(/boost := int64\(math\.Floor\(math\.Sqrt\(m\) \* ([\d.]+)\)\)\s*\n\s*if boost > (\d+)/);
+    if (num(fe[1]) === num(be[2]) && num(fe[2]) === num(be[1])) problems.pop();
+  }
+}
+formulaCheck(
+  "coreOverdriveCost formula",
+  /return (\d+) \+ r \* (\d+) \+ r \* r \* (\d+);/,
+  /return int64\((\d+) \+ rank\*(\d+) \+ rank\*rank\*(\d+)\)/,
+);
+
+if (problems.length) {
+  console.error(`economy parity: ${problems.length} drift(s) across ${compared} comparisons`);
+  for (const p of problems) console.error(`  - ${p}`);
+  console.error("Backend settlement catalog is authoritative. Sync the frontend catalog (or change both sides together).");
+  process.exit(1);
+}
+console.log(`economy parity OK: ${compared} comparisons, frontend catalog mirrors backend settlement catalog.`);

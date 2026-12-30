@@ -1,4 +1,4 @@
-import { dailyTitle } from "../data/dailyTitles";
+import { dailyTitle } from "./dailyTitles";
 import {
   ACHIEVEMENT_DEFS,
   AFFINITY_THRESHOLDS,
@@ -515,7 +515,7 @@ export class BunkerGatewayClient {
   }
 
   private addLocalSeasonXp(xp: number): void {
-    const mult = this.local.advisorVipId === "kmei" ? 1.2 : 1.0;
+    const mult = this.local.advisorVipId === "kmei" ? 1.15 : 1.0;
     const add = Math.max(0, Math.round(xp * mult));
     if (add <= 0) return;
     this.local.season.xp = Math.min(SEASON_MAX_LEVEL * SEASON_XP_PER_LEVEL, this.local.season.xp + add);
@@ -1109,8 +1109,8 @@ export class BunkerGatewayClient {
     });
 
     const maxExpSlots = relicExpLv >= 4 ? 3 : 2;
-    const expDurMult = Math.max(0.4, (1 - relicExpLv * 0.025) * (advisorId === "xiaoman" ? 0.8 : 1));
-    const expRewMult = 1 + relicExpLv * 0.1 + (advisorId === "xiaoman" ? 0.2 : 0);
+    const expDurMult = Math.max(0.5, (1 - relicExpLv * 0.02) * (advisorId === "xiaoman" ? 0.85 : 1));
+    const expRewMult = 1 + relicExpLv * 0.05 + (advisorId === "xiaoman" ? 0.12 : 0);
     const activeExp = this.local.expeditions.map((e) => {
       const m = EXPEDITION_DEFS.find((x) => x.id === e.missionId) || EXPEDITION_DEFS[0];
       const c = CREW_CATALOG.find((x) => x.id === e.crewId);
@@ -2254,7 +2254,7 @@ export class BunkerGatewayClient {
     let collected = cur.bunker.pendingCollect;
     let critical = false;
     if (collected > 0) {
-      if (this.local.advisorVipId === "dafeiyu") collected += 15;
+      if (this.local.advisorVipId === "dafeiyu") collected += 8;
       if (Math.random() * 100 < cur.bunker.prestige.critChancePct) {
         critical = true;
         collected *= 2;
@@ -2289,7 +2289,7 @@ export class BunkerGatewayClient {
     if (this.local.eventsHandled < MAX_DAILY_EVENTS) {
       this.local.eventsHandled += 1;
       const feverEventMult = cur.bunker.fever.active ? Math.max(1.5, cur.bunker.fever.multiplier || 1.5) : 1;
-      awarded = Math.round((spec.points + (this.local.advisorVipId === "luna-lab" ? 3 : 0)) * feverEventMult);
+      awarded = Math.round((spec.points + (this.local.advisorVipId === "luna-lab" ? 2 : 0)) * feverEventMult);
       if (Math.random() * 100 < cur.bunker.prestige.critChancePct) {
         critical = true;
         awarded *= 2;

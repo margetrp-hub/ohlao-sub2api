@@ -64,44 +64,14 @@ function syncStudio(srcDir) {
 }
 
 function syncHaolemaAssets(srcDir) {
-  const assetsSrc = path.join(srcDir, 'public', 'assets')
+  const assetsSrc = path.join(srcDir, 'public', 'assets', 'bunker-aaa')
   if (!existsSync(assetsSrc)) {
-    throw new Error(`Invalid Haolema source directory: ${srcDir}`)
+    throw new Error(`Invalid Haolema source directory (missing public/assets/bunker-aaa): ${srcDir}`)
   }
-  const assetsDst = path.join(rootDir, 'apps', 'haolema', 'public', 'assets')
-  mkdirSync(path.join(assetsDst, 'frame-animation', 'environment'), { recursive: true })
-  mkdirSync(path.join(assetsDst, 'screen-real-v4'), { recursive: true })
-  mkdirSync(path.join(assetsDst, 'station-master-v3'), { recursive: true })
-
-  for (const f of ['lottery-capsule-machine.png', 'lottery-capsule-open-v1.png']) {
-    copyFileSync(path.join(assetsSrc, f), path.join(assetsDst, f))
-  }
-  cpSync(
-    path.join(assetsSrc, 'frame-animation', 'environment'),
-    path.join(assetsDst, 'frame-animation', 'environment'),
-    { recursive: true },
-  )
-  const screens = ['afk', 'api', 'card', 'dashboard', 'download', 'fishing', 'moba', 'rank', 'shooter', 'video']
-  for (const s of screens) {
-    copyFileSync(
-      path.join(assetsSrc, 'screen-real-v4', `${s}.webp`),
-      path.join(assetsDst, 'screen-real-v4', `${s}.webp`),
-    )
-  }
-  for (const f of [
-    'manifest.json',
-    'netbar-background-empty.png',
-    'workstation-frame.png',
-    'screen-hole-mask.png',
-    'cow-boss-strip.png',
-    'horse-gaming-strip.png',
-    'horse-sleeping-strip.png',
-    'horse-working-strip.png',
-  ]) {
-    copyFileSync(path.join(assetsSrc, 'station-master-v3', f), path.join(assetsDst, 'station-master-v3', f))
-  }
-  rmSync(path.join(assetsDst, 'station-prototype'), { recursive: true, force: true })
-  console.log(`[sync] Refreshed streamlined Haolema runtime assets from ${srcDir}.`)
+  const assetsDst = path.join(rootDir, 'apps', 'haolema', 'public', 'assets', 'bunker-aaa')
+  mkdirSync(path.dirname(assetsDst), { recursive: true })
+  cpSync(assetsSrc, assetsDst, { recursive: true })
+  console.log(`[sync] Refreshed Haolema bunker assets from ${srcDir}.`)
 }
 
 const studioSrc = argValue('--studio')
