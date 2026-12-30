@@ -156,7 +156,7 @@ html:is(.dark,[data-theme=dark]) .sh-landing[data-home-theme=flagship] .sh-stage
   background: var(--sh-surface-soft) !important;
   border-color: color-mix(in srgb, var(--sh-accent) 45%, var(--sh-border)) !important;
 }
-.sh-landing[data-home-theme=classic] .sh-intro h1{font-family:'Geist Variable','Noto Sans SC','PingFang SC',system-ui,sans-serif;font-weight:680;letter-spacing:-.03em}
+.sh-landing[data-home-theme=classic] .sh-intro h1{font-family:var(--ui-font-heading,var(--ui-font-sans,system-ui,sans-serif));font-weight:680;letter-spacing:-.03em}
 .sh-landing[data-home-theme=classic] .sh-kicker{text-transform:uppercase;font-size:12.5px;letter-spacing:.12em;padding:4px 10px;border-radius:999px;width:fit-content;background:var(--sh-accent-soft);border:1px solid color-mix(in srgb,var(--sh-accent) 24%,transparent)}
 .sh-landing[data-home-theme=classic] .oh-site-button{background:var(--sh-accent);color:#ffffff !important;border-radius:var(--sh-radius-control,8px)}
 .sh-landing[data-home-theme=terminal] .sh-stage{background-image:linear-gradient(to right,color-mix(in srgb,var(--sh-accent) 7%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--sh-accent) 7%,transparent) 1px,transparent 1px);background-size:32px 32px}
@@ -172,7 +172,7 @@ html:not(.dark):not([data-theme=dark]) .sh-landing[data-home-theme=terminal] .oh
 .sh-landing[data-home-theme=editorial] .sh-kicker{font-family:var(--ql-mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding-bottom:10px;border-bottom:1px solid var(--sh-border);width:100%}
 .sh-landing[data-home-theme=editorial] .sh-intro h1{font-weight:500;letter-spacing:-.045em}
 .sh-landing[data-home-theme=editorial] .sh-intro em{font-style:italic;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.sh-landing[data-home-theme=editorial] .sh-bench{box-shadow:none;border:1px solid var(--sh-text);border-top:3px solid var(--sh-accent)}
+.sh-landing[data-home-theme=editorial] .sh-bench{box-shadow:none;border:1px solid color-mix(in srgb,var(--sh-accent) 42%,var(--sh-text))}
 .sh-landing[data-home-theme=editorial] .sh-cta-row .btn-primary{background:var(--sh-text) !important;border-color:var(--sh-text) !important;color:var(--sh-surface) !important;box-shadow:none}
 .sh-landing[data-home-theme=editorial] .sh-cta-row .btn-secondary{border-color:var(--sh-text) !important}
 .sh-landing[data-home-theme=editorial] .oh-site-button{border-radius:2px;background:var(--sh-text);color:var(--sh-surface) !important}

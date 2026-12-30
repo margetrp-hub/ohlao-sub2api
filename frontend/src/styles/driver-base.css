@@ -40,7 +40,7 @@
   background-color: #fff;
 }
 .driver-popover * {
-  font-family: Helvetica Neue, Inter, ui-sans-serif, "Apple Color Emoji", Helvetica, Arial, sans-serif;
+  font-family: var(--ui-font-sans, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
 }
 .driver-popover-title {
   font: 19px/normal sans-serif;

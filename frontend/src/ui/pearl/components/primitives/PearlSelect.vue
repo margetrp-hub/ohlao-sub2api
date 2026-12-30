@@ -248,7 +248,7 @@ function closeFocus(event: Event) {
 .pearl-select-option{display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:7px 9px;border-radius:7px;outline:0;cursor:pointer;transition:background 100ms,color 100ms}
 .pearl-select-option[data-highlighted]{background:var(--surface-soft)}
 .pearl-select-option:is([data-state=checked],[aria-selected=true]){color:var(--accent);background:var(--accent-soft)}
-.pearl-select-option[data-highlighted]:not([data-disabled]) { box-shadow: inset 2px 0 var(--accent); }
+.pearl-select-option[data-highlighted]:not([data-disabled]) { color: var(--text); }
 .pearl-select-search:focus-within { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); }
 .pearl-select-panel[data-side=top] { --pearl-select-offset: 4px; }
 .pearl-select-panel[data-state=closed] { pointer-events: none; }

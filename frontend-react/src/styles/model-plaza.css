@@ -42,10 +42,9 @@
   align-items: baseline;
   gap: 4px 10px;
   padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
   border-radius: var(--radius-well, 10px);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
   font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
@@ -709,7 +708,7 @@
   background: color-mix(in srgb, var(--pt-soft) 72%, var(--pt-surface));
 }
 .plaza-compare-row.is-selected > th {
-  box-shadow: inset 3px 0 0 var(--pt-accent);
+  background: color-mix(in srgb, var(--pt-accent) 10%, var(--pt-surface));
 }
 .plaza-compare-subrow > th,
 .plaza-compare-subrow > td {

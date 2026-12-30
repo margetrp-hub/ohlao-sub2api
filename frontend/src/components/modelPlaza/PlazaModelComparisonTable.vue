@@ -633,7 +633,7 @@ function formatUnit(value: number | null): string {
 }
 
 .plaza-compare-row.is-selected > th {
-  box-shadow: inset 3px 0 0 var(--pt-accent);
+  background: color-mix(in srgb, var(--pt-accent) 10%, var(--pt-surface));
 }
 
 .plaza-compare-subrow > th,

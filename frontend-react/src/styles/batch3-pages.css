@@ -2277,10 +2277,7 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.038em;
-  background: linear-gradient(180deg, var(--member-accent-2) 12%, var(--member-accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--member-accent-2, var(--ui-accent));
   font-variant-numeric: tabular-nums;
 }
 .pmc-next > strong {

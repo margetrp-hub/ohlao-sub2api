@@ -141,7 +141,6 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-nav-item > .pearl-nav-end, .pearl-nav-item > .pearl-nav-group-chevron { flex: none; margin-left: auto; }
 .pearl-nav-item:hover { background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text); }
 .pearl-nav-item[aria-current='page'] { background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 11%, var(--surface)), var(--surface)); border-color: color-mix(in srgb, var(--accent) 26%, var(--border)); color: var(--accent); font-weight: 600; box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px -2px color-mix(in srgb, var(--accent) 18%, transparent); }
-.pearl-nav-item[aria-current='page']::after { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 99px 99px 0; background: var(--accent); }
 .pearl-nav-icon, .pearl-nav-icon svg { width: 17px; height: 17px; flex: none; }
 .pearl-nav-end { margin-left: auto; opacity: .78; }
 .pearl-sidebar-bottom { flex: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent); display: flex; flex-direction: column; gap: 6px; }

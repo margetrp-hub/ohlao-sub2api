@@ -71,10 +71,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .pearl-toast-stack{position:fixed;z-index:100000500;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;top:calc(58px + env(safe-area-inset-top));inset-inline:0;margin-inline:auto;width:min(440px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
-.pearl-toast-card{--toast-color:var(--accent,#376e97);position:relative;overflow:hidden;flex:none;width:fit-content;min-width:min(220px,100%);max-width:100%;pointer-events:auto;border:1px solid var(--border,#dce5e9);border-radius:11px;background:var(--surface,#fff);color:var(--text,#253540);box-shadow:0 6px 18px rgba(15,23,42,.1),0 14px 32px -12px color-mix(in srgb,var(--text,#102838) 26%,transparent)}
-.pearl-toast-card::before{content:'';position:absolute;inset:8px auto 10px 0;width:3px;border-radius:0 999px 999px 0;background:var(--toast-color);opacity:.85}
+.pearl-toast-card{--toast-color:var(--accent,#376e97);position:relative;overflow:hidden;flex:none;width:fit-content;min-width:min(220px,100%);max-width:100%;pointer-events:auto;border:1px solid color-mix(in srgb,var(--toast-color) 28%,var(--border,#dce5e9));border-radius:11px;background:var(--surface,#fff);color:var(--text,#253540);box-shadow:0 6px 18px rgba(15,23,42,.1),0 14px 32px -12px color-mix(in srgb,var(--text,#102838) 26%,transparent)}
 .pearl-toast-card[data-kind=success]{--toast-color:var(--success,#25856a)}.pearl-toast-card[data-kind=error]{--toast-color:var(--danger,#b14848)}.pearl-toast-card[data-kind=warning]{--toast-color:var(--warning,#9a701c)}
-.pearl-toast-body{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px 11px 11px 15px}
+.pearl-toast-body{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px 12px}
 .pearl-toast-icon{display:flex;align-items:center;justify-content:center;flex:none;width:16px;height:21px;color:var(--toast-color)}.pearl-toast-icon svg{stroke-width:1.7}
 .pearl-toast-copy{flex:1;min-width:0;padding-top:1px}.pearl-toast-copy p{margin:0;font-size:13px;line-height:20px;overflow-wrap:anywhere}.pearl-toast-title{font-weight:550}.pearl-toast-title+.pearl-toast-message{margin-top:3px;color:var(--muted,#65737c)}
 .pearl-toast-actions{display:flex;align-items:center;gap:6px;flex:none;align-self:center;flex-wrap:wrap}
