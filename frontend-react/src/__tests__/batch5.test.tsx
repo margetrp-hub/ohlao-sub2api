@@ -33,19 +33,27 @@ describe('Batch 5 payment pages 1:1 parity', () => {
     vi.restoreAllMocks()
   })
 
-  it('PurchasePage renders checkout amounts, methods, and live credited balance', async () => {
+  it('PurchasePage renders checkout methods even when Go backend omits available field', async () => {
     vi.spyOn(paymentDomain, 'getCheckoutInfo').mockResolvedValueOnce({
       methods: {
         alipay: {
+          payment_type: 'alipay',
           currency: 'CNY',
           display_name: '支付宝',
           daily_limit: 50000,
-          daily_used: 0,
-          daily_remaining: 50000,
           single_min: 10,
           single_max: 5000,
           fee_rate: 0,
-          available: true,
+        },
+        disabled_method: {
+          payment_type: 'disabled_method',
+          currency: 'CNY',
+          display_name: '已停用渠道',
+          daily_limit: 0,
+          single_min: 0,
+          single_max: 0,
+          fee_rate: 0,
+          available: false,
         },
       },
       global_min: 10,
@@ -63,6 +71,7 @@ describe('Batch 5 payment pages 1:1 parity', () => {
 
     renderPage('/purchase?amount=100', <PurchasePage />)
     expect(await screen.findByText('支付宝')).toBeInTheDocument()
+    expect(screen.queryByText('已停用渠道')).not.toBeInTheDocument()
     expect(screen.getByTestId('recharge-credited-row')).toHaveTextContent('$100.00')
   })
 

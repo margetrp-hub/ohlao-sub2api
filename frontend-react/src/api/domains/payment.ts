@@ -10,15 +10,16 @@ export interface RechargeBonusTier {
 }
 
 export interface MethodLimit {
+  payment_type?: string
   currency?: string
   display_name?: string
   daily_limit: number
-  daily_used: number
-  daily_remaining: number
+  daily_used?: number
+  daily_remaining?: number
   single_min: number
   single_max: number
   fee_rate: number
-  available: boolean
+  available?: boolean
 }
 
 export interface SubscriptionPlan {

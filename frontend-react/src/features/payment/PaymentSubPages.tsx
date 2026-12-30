@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import QRCode from 'qrcode'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -101,7 +102,37 @@ function PaymentQrCodeContent() {
   const qrRaw = searchParams.get('qr') || ''
   const payUrlRaw = searchParams.get('pay_url') || ''
   const expiresAtRaw = searchParams.get('expires_at') || ''
+  const payAmountRaw = Number(searchParams.get('pay_amount') || 0)
+  const payCurrency = normalizePaymentCurrency(searchParams.get('currency') || undefined)
   const safePayUrl = sanitizeUrl(payUrlRaw)
+
+  const isDirectImageQr = Boolean(
+    qrRaw &&
+      (qrRaw.startsWith('data:image/') || /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(qrRaw)),
+  )
+  const [qrDataUrl, setQrDataUrl] = useState<string>(() => (isDirectImageQr ? qrRaw : ''))
+
+  useEffect(() => {
+    if (!qrRaw) {
+      setQrDataUrl('')
+      return
+    }
+    if (isDirectImageQr) {
+      setQrDataUrl(qrRaw)
+      return
+    }
+    let cancelled = false
+    void QRCode.toDataURL(qrRaw, { width: 220, margin: 2, errorCorrectionLevel: 'M' })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url)
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isDirectImageQr, qrRaw])
 
   const [remaining, setRemaining] = useState(() => {
     if (!expiresAtRaw) return 900
@@ -199,11 +230,18 @@ function PaymentQrCodeContent() {
         <PaymentState state="error" title={t('payment.qr.expired')} />
       ) : (
         <>
+          {payAmountRaw > 0 && (
+            <div style={{ textAlign: 'center', marginBottom: 12 }}>
+              <strong style={{ fontSize: 24, fontVariantNumeric: 'tabular-nums' }}>
+                {formatPaymentAmount(payAmountRaw, payCurrency)}
+              </strong>
+            </div>
+          )}
           {qrRaw ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
               <div className="pearl-payment-qr">
-                {qrRaw.startsWith('data:image/') || /^https?:\/\//i.test(qrRaw) ? (
-                  <img src={qrRaw} alt={t('payment.qr.scanToPay')} style={{ width: 220, height: 220 }} />
+                {qrDataUrl ? (
+                  <img src={qrDataUrl} alt={t('payment.qr.scanToPay')} style={{ width: 220, height: 220 }} />
                 ) : (
                   <code className="font-mono" style={{ maxWidth: 240, wordBreak: 'break-all', fontSize: 'var(--fs-sm)' }}>
                     {qrRaw}

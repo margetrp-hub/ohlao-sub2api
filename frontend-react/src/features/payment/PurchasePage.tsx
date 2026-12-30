@@ -81,7 +81,7 @@ function PurchaseContent() {
   const checkout = checkoutQuery.data
   const methodEntries = useMemo(() => {
     const raw = checkout?.methods ?? {}
-    return Object.entries(raw).filter(([, m]) => m && m.available)
+    return Object.entries(raw).filter(([, m]) => Boolean(m) && m.available !== false)
   }, [checkout?.methods])
 
   useEffect(() => {
@@ -100,7 +100,12 @@ function PurchaseContent() {
   const currency = normalizePaymentCurrency(currentMethod?.currency)
   const multiplier = checkout?.balance_recharge_multiplier || 1
   const parsedAmount = Math.max(0, Number(amountInput) || 0)
-  const feeRate = currentMethod?.fee_rate ?? checkout?.recharge_fee_rate ?? 0
+  const feeRate = (() => {
+    const methodFee = Number(currentMethod?.fee_rate)
+    if (Number.isFinite(methodFee) && methodFee > 0) return methodFee
+    const globalFee = Number(checkout?.recharge_fee_rate)
+    return Number.isFinite(globalFee) && globalFee > 0 ? globalFee : 0
+  })()
 
   const bonusQuote = useMemo(() => {
     if (checkout?.recharge_bonus_ineligible_b2b) return { percent: 0, bonusUsd: 0, discount: 0 }
@@ -118,7 +123,8 @@ function PurchaseContent() {
   }, [checkout, multiplier, parsedAmount])
 
   const payableBase = Math.max(0, parsedAmount - bonusQuote.discount)
-  const feeAmount = Math.round(payableBase * (feeRate / 100) * 100) / 100
+  const feeAmount =
+    feeRate > 0 && payableBase > 0 ? Math.ceil(((payableBase * feeRate) / 100) * 100) / 100 : 0
   const totalPay = Math.round((payableBase + feeAmount) * 100) / 100
   const creditedUsd = Math.round((parsedAmount * multiplier + bonusQuote.bonusUsd) * 100) / 100
 
@@ -176,6 +182,16 @@ function PurchaseContent() {
         return
       }
       if (res.qr_code || res.pay_url) {
+        const safePayUrl = res.pay_url ? sanitizeUrl(res.pay_url) : ''
+        const isMobileUa =
+          typeof navigator !== 'undefined' && /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent)
+        if (!res.qr_code && safePayUrl) {
+          if (isMobileUa) {
+            window.location.assign(safePayUrl)
+            return
+          }
+          window.open(safePayUrl, '_blank', 'noopener,noreferrer')
+        }
         const params = new URLSearchParams({
           order_id: String(res.order_id),
           payment_type: res.payment_type || selectedMethod,
@@ -183,6 +199,11 @@ function PurchaseContent() {
         if (res.qr_code) params.set('qr', res.qr_code)
         if (res.pay_url) params.set('pay_url', res.pay_url)
         if (res.expires_at) params.set('expires_at', res.expires_at)
+        if (res.out_trade_no) params.set('out_trade_no', res.out_trade_no)
+        if (Number.isFinite(res.pay_amount) && res.pay_amount > 0) {
+          params.set('pay_amount', String(res.pay_amount))
+        }
+        if (res.currency || currency) params.set('currency', res.currency || currency)
         void navigate(`/payment/qrcode?${params.toString()}`)
         return
       }
