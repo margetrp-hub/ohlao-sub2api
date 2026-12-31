@@ -239,6 +239,27 @@ func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
 	require.Len(t, m1WithModels.ActiveModels, 3)
 	require.Greater(t, m1WithModels.Floors[1].EffectiveYield, m1NoModels.Floors[1].EffectiveYield)
 
+	// 4b-2. Strict 1-character-per-VIP deduplication: 3 GPT + 2 Grok variants merge into 2 unique characters (hajimi + luna-lab).
+	m1MultiSameVIP, _ := computeBunkerMetrics(m1Base, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+		ActiveModels: []BunkerActiveModel{
+			{Model: "gpt-6.2-sol", DisplayName: "gpt-6.2-sol", VIPID: "hajimi", VIPName: "哈吉米", Tokens24h: 1000, Tokens7d: 5000, Requests24h: 10, ActiveNow: true, StatusText: "热敲中"},
+			{Model: "gpt-6.3-astra", DisplayName: "gpt-6.3-astra", VIPID: "hajimi", VIPName: "哈吉米", Tokens24h: 600, Tokens7d: 2000, Requests24h: 5, ActiveNow: false, StatusText: "本周在岗"},
+			{Model: "gpt-6.1-sol", DisplayName: "gpt-6.1-sol", VIPID: "hajimi", VIPName: "哈吉米", Tokens24h: 200, Tokens7d: 1000, Requests24h: 2, ActiveNow: false, StatusText: "本周在岗"},
+			{Model: "grok-4.7-build-01", DisplayName: "grok-4.7-build-01", VIPID: "luna-lab", VIPName: "红后", Tokens24h: 400, Tokens7d: 1500, Requests24h: 4, ActiveNow: false, StatusText: "今日活跃"},
+			{Model: "grok-4.6", DisplayName: "grok-4.6", VIPID: "luna-lab", VIPName: "红后", Tokens24h: 100, Tokens7d: 900, Requests24h: 1, ActiveNow: false, StatusText: "本周在岗"},
+		},
+	})
+	require.Len(t, m1MultiSameVIP.ActiveModels, 2)
+	require.Equal(t, "hajimi", m1MultiSameVIP.ActiveModels[0].VIPID)
+	require.Equal(t, 3, m1MultiSameVIP.ActiveModels[0].ModelCount)
+	require.Equal(t, int64(1800), m1MultiSameVIP.ActiveModels[0].Tokens24h)
+	require.Equal(t, int64(8000), m1MultiSameVIP.ActiveModels[0].Tokens7d)
+	require.Contains(t, m1MultiSameVIP.ActiveModels[0].DisplayName, "+2")
+	require.Equal(t, "luna-lab", m1MultiSameVIP.ActiveModels[1].VIPID)
+	require.Equal(t, 2, m1MultiSameVIP.ActiveModels[1].ModelCount)
+	require.Equal(t, int64(500), m1MultiSameVIP.ActiveModels[1].Tokens24h)
+	require.Contains(t, m1MultiSameVIP.ActiveModels[1].DisplayName, "+1")
+
 	// 4c. Gacha 50/100 batch specs and reward aggregation.
 	c50, u50, _ := bunkerGachaBatchSpec(50)
 	c100, u100, _ := bunkerGachaBatchSpec(100)
@@ -430,17 +451,23 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 	svReady := computeStarshipView(nil, bunker, metrics, 400, now)
 	require.True(t, svReady.CanLaunch)
 
+	// Verify legacy 4-seat JSON unmarshals seamlessly into 6-seat array
+	var legacySt StarshipCoreState
+	require.NoError(t, json.Unmarshal([]byte(`{"launched":true,"seats":["hajimi","cmei","gmei","doubao"]}`), &legacySt))
+	require.Equal(t, [6]string{"hajimi", "cmei", "gmei", "doubao", "", ""}, legacySt.Seats)
+
 	st := normalizeStarshipCoreState(&StarshipCoreState{
 		Launched:      true,
 		LaunchedAt:    nowMs - 3*3600*1000,
 		LastCollectAt: nowMs - 2*3600*1000,
-		Seats:         [4]string{"hajimi", "cmei", "gmei", "doubao"},
+		Seats:         [6]string{"hajimi", "cmei", "gmei", "doubao", "dafeiyu", "luna-lab"},
 	}, nowMs)
 	st.Decks["observatory"] = &StarshipDeckSave{Unlocked: true, Level: 2}
 	st.Decks["cargo_bay"] = &StarshipDeckSave{Unlocked: true, Level: 2}
 	bunker.VIPAffinity["gmei"] = 250
+	bunker.VIPAffinity["luna-lab"] = 120
 	crossBonus := starshipBunkerBonusPct(st, bunker)
-	require.GreaterOrEqual(t, crossBonus, 6)
+	require.GreaterOrEqual(t, crossBonus, 11)
 
 	mBase, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 	mBuffed, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{StarshipBunkerBonusPct: crossBonus})
@@ -448,11 +475,11 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 
 	sv := computeStarshipView(st, bunker, mBuffed, 400, now)
 	require.True(t, sv.Launched)
-	require.Equal(t, 4, sv.SeatedCount)
+	require.Equal(t, 6, sv.SeatedCount)
 	require.True(t, sv.FullCrewSynergyActive)
 	require.Equal(t, crossBonus, sv.BunkerSynergyBonusPct)
 	require.Greater(t, sv.HourlyYield, sv.BaseHourlyYield)
-	require.Equal(t, 11.0, sv.OfflineCapHours)
+	require.Equal(t, 13.5, sv.OfflineCapHours) // 8 base + 3 cargo Lv.2 + 2.5 quartermaster (tier 1)
 	require.Equal(t, sv.HourlyYield*2, sv.PendingCollect)
 	require.True(t, sv.Routes[0].Unlocked)
 	require.True(t, sv.Routes[1].Unlocked)
@@ -465,5 +492,5 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rawBytes, &restored))
 	require.NotNil(t, restored.Starship)
 	require.True(t, restored.Starship.Launched)
-	require.Equal(t, [4]string{"hajimi", "cmei", "gmei", "doubao"}, restored.Starship.Seats)
+	require.Equal(t, [6]string{"hajimi", "cmei", "gmei", "doubao", "dafeiyu", "luna-lab"}, restored.Starship.Seats)
 }

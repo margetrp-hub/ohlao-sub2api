@@ -12,10 +12,11 @@ import {
 } from "../starshipCatalog";
 
 describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
-  it("defines 6 decks, 4 bridge seats, and 3 warp routes with monotonic upgrade costs", () => {
+  it("defines 6 decks, 6 1-to-1 bridge seats, and 3 warp routes with monotonic upgrade costs", () => {
     expect(STARSHIP_DECK_CATALOG).toHaveLength(6);
-    expect(STARSHIP_SEAT_CATALOG).toHaveLength(4);
+    expect(STARSHIP_SEAT_CATALOG).toHaveLength(6);
     expect(STARSHIP_ROUTE_CATALOG).toHaveLength(3);
+    expect(new Set(STARSHIP_SEAT_CATALOG.map((s) => s.deckId)).size).toBe(6);
 
     for (const deck of STARSHIP_DECK_CATALOG) {
       let prev = 0;
@@ -29,7 +30,7 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     }
   });
 
-  it("enforces launch gate, 4-seat full-crew synergy, Engineer Bunker cross-buff, and independent offline yield", () => {
+  it("enforces launch gate, 6-seat full-crew synergy, Engineer+Botanist Bunker cross-buff, Quartermaster offline cap, and legacy 4-seat compat", () => {
     const nowMs = Date.now();
     const raw = defaultLocalStarshipSave();
 
@@ -61,16 +62,43 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     });
     expect(ready.canLaunch).toBe(true);
 
-    // Launched with 4 Bridge Officers + 2 hours elapsed offline
+    // Legacy 4-seat save loads seamlessly with 4/6 squad synergy (not full 6/6)
+    const legacy4 = {
+      ...raw,
+      launched: true,
+      lastCollectAt: nowMs - 2 * 3600_000,
+      decks: {
+        ...raw.decks,
+        observatory: { unlocked: true, level: 3 },
+        hangar: { unlocked: true, level: 2 },
+      },
+      seats: ["hajimi", "cmei", "gmei", "doubao"] as unknown as [string, string, string, string, string, string],
+    };
+    const squad4View = computeLocalStarshipView({
+      raw: legacy4,
+      curUnderground: 4,
+      era: 1,
+      points: 500,
+      overclockMult: 1.5,
+      vipsMet: { hajimi: 1, gmei: 2 },
+      vipAffinity: { gmei: 60, hajimi: 30 },
+      nowMs,
+    });
+    expect(squad4View.seatedCount).toBe(4);
+    expect(squad4View.fullCrewSynergyActive).toBe(false);
+
+    // Launched with all 6 Bridge Officers (1 per bay S1-S6) + 2 hours elapsed offline
     raw.launched = true;
     raw.lastCollectAt = nowMs - 2 * 3600_000;
     raw.decks.observatory = { unlocked: true, level: 3 };
+    raw.decks.cargo_bay = { unlocked: true, level: 2 };
+    raw.decks.hydroponics = { unlocked: true, level: 2 };
     raw.decks.hangar = { unlocked: true, level: 2 };
-    raw.seats = ["hajimi", "cmei", "gmei", "doubao"];
-    const vipAffinity = { gmei: 60, hajimi: 30 };
+    raw.seats = ["hajimi", "cmei", "gmei", "doubao", "dafeiyu", "luna-lab"];
+    const vipAffinity = { gmei: 60, hajimi: 30, "luna-lab": 60 };
 
     const bunkerBonus = computeLocalStarshipBunkerBonus(raw, vipAffinity);
-    expect(bunkerBonus).toBeGreaterThanOrEqual(7); // 5 base + >=2 affinity tier
+    expect(bunkerBonus).toBeGreaterThanOrEqual(13); // Engineer (5+>=2) + Botanist (4+>=2)
 
     const launched = computeLocalStarshipView({
       raw,
@@ -83,10 +111,11 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
       nowMs,
     });
     expect(launched.launched).toBe(true);
-    expect(launched.seatedCount).toBe(4);
+    expect(launched.seatedCount).toBe(6);
     expect(launched.fullCrewSynergyActive).toBe(true);
     expect(launched.bunkerSynergyBonusPct).toBe(bunkerBonus);
-    expect(launched.hourlyYield).toBeGreaterThan(launched.baseHourlyYield);
+    expect(launched.offlineCapHours).toBeGreaterThanOrEqual(13.0); // 8 base + 3 cargo + >=2 quartermaster
+    expect(launched.hourlyYield).toBeGreaterThan(squad4View.hourlyYield);
     expect(launched.pendingCollect).toBeGreaterThanOrEqual(launched.hourlyYield * 2 - 1);
     expect(launched.routes.every((r) => r.unlocked)).toBe(true);
   });
@@ -110,13 +139,13 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(upWarp.ok).toBe(true);
     expect(upWarp.data.starship?.decks.find((d) => d.id === "warp_core")?.level).toBe(2);
 
-    // Seat mutual exclusion test: assign hajimi to seat 0, then move hajimi to seat 2
+    // Seat mutual exclusion test across all 6 seats: assign hajimi to seat 0, move to seat 5 (Botanist)
     await gw.assignStarshipSeat(0, "hajimi");
-    const moved = await gw.assignStarshipSeat(2, "hajimi");
+    const moved = await gw.assignStarshipSeat(5, "hajimi");
     expect(moved.ok).toBe(true);
     expect(moved.data.starship?.seats[0].vipId).toBe("");
-    expect(moved.data.starship?.seats[2].vipId).toBe("hajimi");
-    expect(moved.data.starship?.bunkerSynergyBonusPct).toBeGreaterThanOrEqual(5);
+    expect(moved.data.starship?.seats[5].vipId).toBe("hajimi");
+    expect(moved.data.starship?.bunkerSynergyBonusPct).toBeGreaterThanOrEqual(4);
 
     // Start & claim ready voyage via seeded ready state
     const readyData = gw.seedDemoStarship({ launched: true, warping: true, readyToClaim: true });

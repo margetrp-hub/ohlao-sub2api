@@ -334,7 +334,7 @@ export function BunkerHud({
             <BunkerIcon name="spark" size={12} />
             <span>{t("星舰", "Starship")}</span>
             {st?.launched && (
-              <span className="realm-sub">{st.seatedCount}/4</span>
+              <span className="realm-sub">{st.seatedCount}/6</span>
             )}
             {starshipDotReady && <i className="realm-dot is-cyan" aria-hidden="true" />}
           </button>

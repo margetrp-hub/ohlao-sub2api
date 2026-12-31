@@ -420,14 +420,14 @@ func (s *GameService) PersonalActiveModels(ctx context.Context, userID int64, li
 		WHERE u.user_id = $1 AND u.created_at >= $2 AND u.model <> ''
 		GROUP BY u.model
 		ORDER BY (MAX(u.created_at) >= $4) DESC, tokens_24h DESC, tokens_7d DESC
-		LIMIT 6
+		LIMIT 40
 	`, userID, since7d, since24h, sinceLive)
 	if err != nil {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
 
-	models := make([]BunkerActiveModel, 0, 6)
+	rawModels := make([]BunkerActiveModel, 0, 16)
 	for rows.Next() {
 		var model string
 		var tok24h, tok7d, req24h int64
@@ -447,7 +447,7 @@ func (s *GameService) PersonalActiveModels(ctx context.Context, userID int64, li
 		} else if tok24h > 0 || req24h > 0 {
 			statusText = "今日活跃"
 		}
-		models = append(models, BunkerActiveModel{
+		rawModels = append(rawModels, BunkerActiveModel{
 			Model:       model,
 			DisplayName: bunkerShortModelDisplayName(model),
 			VIPID:       vipDef.ID,
@@ -464,6 +464,8 @@ func (s *GameService) PersonalActiveModels(ctx context.Context, userID int64, li
 			StatusText:  statusText,
 		})
 	}
+	// Deduplicate by VIP character so M1 shows strict 1-character-per-VIP without cloned avatars.
+	models := bunkerDeduplicateActiveModelsByVIP(rawModels, 8)
 
 	s.mu.Lock()
 	if len(s.personalModelsCache) > 2048 {

@@ -1,5 +1,10 @@
 import { createBunkerI18n, localizeVisualTierText, type BunkerLocale } from "./i18n";
-import { ANIMATED_SQUAD_IDS, BunkerResidentManager, CREW_VARIANT_IDS } from "./bunkerResidents";
+import {
+  ANIMATED_SQUAD_IDS,
+  BunkerResidentManager,
+  CREW_VARIANT_IDS,
+  deduplicateActiveModelsByVip,
+} from "./bunkerResidents";
 import { BOSS_POKE_HITS_THRESHOLD, getCivilizationStage } from "./catalog";
 import type {
   ActiveModelCoder,
@@ -646,7 +651,7 @@ export class BunkerCanvas {
     this.coreOverdriveRank = Math.max(0, Math.trunc(Number(extra?.coreOverdriveRank ?? 0)));
     this.feverActive = Boolean(extra?.feverActive);
     this.synergies = extra?.synergies ?? [];
-    this.activeModels = extra?.activeModels ?? [];
+    this.activeModels = deduplicateActiveModelsByVip(extra?.activeModels ?? [], 5);
     this.isVisiting = Boolean(extra?.isVisiting);
     this.nightOwlActive = Boolean(extra?.nightOwlActive);
     if (this.isVisiting) {

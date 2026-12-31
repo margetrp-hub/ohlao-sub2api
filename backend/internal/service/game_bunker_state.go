@@ -1649,13 +1649,9 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		ProgressPct:     ocProgPct,
 	}
 
-	activeModels := make([]BunkerActiveModel, 0, len(extra.ActiveModels))
+	activeModels := bunkerDeduplicateActiveModelsByVIP(extra.ActiveModels, 5)
 	modelHubBonusPct := 0
-	for i, am := range extra.ActiveModels {
-		if i >= 6 {
-			break
-		}
-		activeModels = append(activeModels, am)
+	for i, am := range activeModels {
 		if i < 5 {
 			modelHubBonusPct += 5
 			if am.ActiveNow {
@@ -2831,4 +2827,169 @@ func (s *UsageService) BootstrapBunkerImportFromEnv(ctx context.Context) (int, e
 		return 0, nil
 	}
 	return s.ImportBunkerEngagementJSON(ctx, raw)
+}
+
+func bunkerModelStatusRank(statusText string, activeNow bool) int {
+	if activeNow || statusText == "热敲中" {
+		return 3
+	}
+	if statusText == "今日活跃" {
+		return 2
+	}
+	return 1
+}
+
+// bunkerDeduplicateActiveModelsByVIP enforces strict 1-character-per-VIP semantics on M1:
+// multiple model variants mapped to the same AI Squad character (e.g. gpt-6.1/6.2/6.3 -> hajimi)
+// are aggregated into a single representative entry summing tokens/requests and annotating `+N`.
+func bunkerDeduplicateActiveModelsByVIP(raw []BunkerActiveModel, limit int) []BunkerActiveModel {
+	if len(raw) == 0 {
+		return []BunkerActiveModel{}
+	}
+	type aggEntry struct {
+		item       BunkerActiveModel
+		primaryRaw string
+		modelSet   map[string]bool
+		order      int
+	}
+	byVIP := make(map[string]*aggEntry, len(raw))
+	ordered := make([]*aggEntry, 0, len(raw))
+
+	for _, am := range raw {
+		modelName := strings.TrimSpace(am.Model)
+		vipID := strings.TrimSpace(am.VIPID)
+		if vipID == "" && modelName != "" {
+			def, fam := ResolveModelSquadVIP(modelName)
+			vipID = def.ID
+			am.VIPID = def.ID
+			if am.VIPName == "" {
+				am.VIPName = def.Name
+			}
+			if am.VIPTitle == "" {
+				am.VIPTitle = def.Title
+			}
+			if am.AccentColor == "" {
+				am.AccentColor = def.AccentColor
+			}
+			if am.SpriteIndex == 0 {
+				am.SpriteIndex = def.SpriteIndex
+			}
+			if am.Family == "" {
+				am.Family = fam
+			}
+		}
+		if vipID == "" {
+			continue
+		}
+		shortBase := strings.TrimSpace(am.DisplayName)
+		if shortBase == "" && modelName != "" {
+			shortBase = bunkerShortModelDisplayName(modelName)
+		}
+		if existing, ok := byVIP[vipID]; ok {
+			existing.item.Tokens24h += bunkerMax64(int64(0), am.Tokens24h)
+			existing.item.Tokens7d += bunkerMax64(int64(0), am.Tokens7d)
+			existing.item.Requests24h += bunkerMax64(int64(0), am.Requests24h)
+			if am.LastUsedAt > existing.item.LastUsedAt {
+				existing.item.LastUsedAt = am.LastUsedAt
+			}
+			if am.ActiveNow && !existing.item.ActiveNow && modelName != "" {
+				existing.item.Model = modelName
+				existing.primaryRaw = shortBase
+			}
+			if am.ActiveNow {
+				existing.item.ActiveNow = true
+			}
+			if bunkerModelStatusRank(am.StatusText, am.ActiveNow) > bunkerModelStatusRank(existing.item.StatusText, existing.item.ActiveNow) {
+				existing.item.StatusText = am.StatusText
+			}
+			if existing.item.ActiveNow {
+				existing.item.StatusText = "热敲中"
+			} else if existing.item.Tokens24h > 0 || existing.item.Requests24h > 0 {
+				existing.item.StatusText = "今日活跃"
+			}
+			if modelName != "" && !existing.modelSet[modelName] {
+				existing.modelSet[modelName] = true
+				existing.item.Models = append(existing.item.Models, modelName)
+			}
+			continue
+		}
+
+		copyItem := am
+		copyItem.Model = modelName
+		copyItem.VIPID = vipID
+		copyItem.Tokens24h = bunkerMax64(int64(0), am.Tokens24h)
+		copyItem.Tokens7d = bunkerMax64(int64(0), am.Tokens7d)
+		copyItem.Requests24h = bunkerMax64(int64(0), am.Requests24h)
+		mSet := make(map[string]bool, 4)
+		modelsList := make([]string, 0, 4)
+		if len(am.Models) > 0 {
+			for _, m := range am.Models {
+				m = strings.TrimSpace(m)
+				if m != "" && !mSet[m] {
+					mSet[m] = true
+					modelsList = append(modelsList, m)
+				}
+			}
+		}
+		if modelName != "" && !mSet[modelName] {
+			mSet[modelName] = true
+			modelsList = append(modelsList, modelName)
+		}
+		copyItem.Models = modelsList
+		e := &aggEntry{
+			item:       copyItem,
+			primaryRaw: shortBase,
+			modelSet:   mSet,
+			order:      len(ordered),
+		}
+		byVIP[vipID] = e
+		ordered = append(ordered, e)
+	}
+
+	sort.SliceStable(ordered, func(i, j int) bool {
+		a, b := ordered[i].item, ordered[j].item
+		if a.ActiveNow != b.ActiveNow {
+			return a.ActiveNow
+		}
+		if a.Tokens24h != b.Tokens24h {
+			return a.Tokens24h > b.Tokens24h
+		}
+		if a.Tokens7d != b.Tokens7d {
+			return a.Tokens7d > b.Tokens7d
+		}
+		return ordered[i].order < ordered[j].order
+	})
+
+	if limit > 0 && len(ordered) > limit {
+		ordered = ordered[:limit]
+	}
+
+	out := make([]BunkerActiveModel, 0, len(ordered))
+	for _, e := range ordered {
+		item := e.item
+		cnt := len(item.Models)
+		if cnt <= 0 && item.Model != "" {
+			cnt = 1
+		}
+		item.ModelCount = cnt
+		base := e.primaryRaw
+		if base == "" {
+			base = bunkerShortModelDisplayName(item.Model)
+		}
+		if cnt > 1 {
+			suffix := fmt.Sprintf(" +%d", cnt-1)
+			maxBase := 17 - len(suffix)
+			if maxBase < 6 {
+				maxBase = 6
+			}
+			if len(base) > maxBase {
+				base = base[:maxBase-1] + "…"
+			}
+			item.DisplayName = base + suffix
+		} else {
+			item.DisplayName = base
+		}
+		out = append(out, item)
+	}
+	return out
 }

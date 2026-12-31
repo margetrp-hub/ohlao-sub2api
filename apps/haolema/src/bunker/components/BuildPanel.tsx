@@ -580,8 +580,8 @@ export function BuildPanel({
                   <div className="row-meta">
                     {st.launched
                       ? isEn
-                        ? `Online · ${st.seatedCount}/4 Bridge Officers · +${st.hourlyYield}/hr${st.bunkerSynergyBonusPct > 0 ? ` · Bunker +${st.bunkerSynergyBonusPct}%` : ""}`
-                        : `轨道运行中 · 天团驻舰 ${st.seatedCount}/4 · 时产 +${st.hourlyYield}/时${st.bunkerSynergyBonusPct > 0 ? ` · 反哺地堡 +${st.bunkerSynergyBonusPct}%` : ""}`
+                        ? `Online · ${st.seatedCount}/6 Bridge Officers · +${st.hourlyYield}/hr${st.bunkerSynergyBonusPct > 0 ? ` · Bunker +${st.bunkerSynergyBonusPct}%` : ""}`
+                        : `轨道运行中 · 天团驻舰 ${st.seatedCount}/6 · 时产 +${st.hourlyYield}/时${st.bunkerSynergyBonusPct > 0 ? ` · 反哺地堡 +${st.bunkerSynergyBonusPct}%` : ""}`
                       : st.unlockHint}
                   </div>
                 </div>

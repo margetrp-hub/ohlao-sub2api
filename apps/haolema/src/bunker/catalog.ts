@@ -118,12 +118,18 @@ export const CREW_CATALOG: CrewDef[] = [
   { id: "tea_ju", name: "冰茶小橘", role: "茶水补给员", rarity: "R", spriteRow: 1, specialtyFloor: "b3", specialtyBonus: 12, recruitCost: 0, trait: "冰茶续命" },
   { id: "drill_zhuang", name: "钻头大壮", role: "深井掘进手", rarity: "R", spriteRow: 2, specialtyFloor: "b4", specialtyBonus: 14, recruitCost: 100, trait: "岩脉爆破" },
   { id: "code_xiaoma", name: "摸鱼码农马", role: "全栈值班员", rarity: "R", spriteRow: 0, specialtyFloor: "b1", specialtyBonus: 14, recruitCost: 140, trait: "手速如飞" },
+  { id: "model_broker", name: "模型管家马", role: "模型调度官", rarity: "R", spriteRow: 1, specialtyFloor: "m1", specialtyBonus: 16, recruitCost: 200, trait: "热切换快手" },
   { id: "cryo_chen", name: "液氮陈工", role: "低温超频师", rarity: "SR", spriteRow: 0, specialtyFloor: "b5", specialtyBonus: 18, recruitCost: 280, trait: "极寒调优" },
   { id: "alch_laoma", name: "炼丹老马", role: "首席炼丹师", rarity: "SR", spriteRow: 1, specialtyFloor: "b6", specialtyBonus: 20, recruitCost: 480, trait: "零 429 体质" },
   { id: "vault_guard", name: "暗金守卫马", role: "金库总巡查", rarity: "SR", spriteRow: 2, specialtyFloor: "b7", specialtyBonus: 22, recruitCost: 800, trait: "紫晶寻脉" },
   { id: "tensor_sage", name: "张量学霸马", role: "量子架构师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b8", specialtyBonus: 26, recruitCost: 1400, trait: "并行奇才" },
   { id: "dyson_chief", name: "炉心熔铸长", role: "恒星能源官", rarity: "SSR", spriteRow: 2, specialtyFloor: "b9", specialtyBonus: 29, recruitCost: 2200, trait: "熔炉增压" },
   { id: "star_admiral", name: "星际总工长", role: "传奇总控官", rarity: "SSR", spriteRow: 1, specialtyFloor: "b10", specialtyBonus: 32, recruitCost: 3400, trait: "全层共鸣王" },
+  { id: "photon_rider", name: "光子骑手马", role: "波导工程师", rarity: "SR", spriteRow: 0, specialtyFloor: "b11", specialtyBonus: 28, recruitCost: 4200, trait: "波导疾驰" },
+  { id: "antimatter_smith", name: "反物质铁匠马", role: "磁约束匠师", rarity: "SR", spriteRow: 2, specialtyFloor: "b12", specialtyBonus: 31, recruitCost: 5200, trait: "磁约束大师" },
+  { id: "warp_pilot", name: "曲率领航马", role: "超光速航行长", rarity: "SSR", spriteRow: 1, specialtyFloor: "b13", specialtyBonus: 35, recruitCost: 6400, trait: "超光速定标" },
+  { id: "string_weaver", name: "超弦织梦马", role: "高维谐振师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b14", specialtyBonus: 38, recruitCost: 7800, trait: "高维谐振" },
+  { id: "singularity_king", name: "奇点元首马", role: "奇点大统领", rarity: "SSR", spriteRow: 2, specialtyFloor: "b15", specialtyBonus: 42, recruitCost: 9600, trait: "万维算力核" },
 ];
 
 export const CHIP_CATALOG: ChipDef[] = [
@@ -153,6 +159,9 @@ export const CREW_SYNERGY_DEFS = [
   { id: "syn_deep_gold", name: "深岩黄金搭档", crewIds: ["drill_zhuang", "vault_guard"] as [string, string], bonusPct: 20, desc: "同层值班时，该层总产出额外 +20%", banter: ["钻头全功率破岩！", "高纯晶石全部入库！"] as [string, string] },
   { id: "syn_model_sages", name: "千亿参数双圣", crewIds: ["alch_laoma", "tensor_sage"] as [string, string], bonusPct: 24, desc: "同层值班时，该层总产出额外 +24%", banter: ["梯度收敛丝滑！", "张量阵列全并行！"] as [string, string] },
   { id: "syn_star_command", name: "星海恒星统帅", crewIds: ["dyson_chief", "star_admiral"] as [string, string], bonusPct: 28, desc: "同层值班时，该层总产出额外 +28%", banter: ["戴森炉满载供能！", "银河航线全绿起航！"] as [string, string] },
+  { id: "syn_m1_photon", name: "光纤热切换双雄", crewIds: ["model_broker", "photon_rider"] as [string, string], bonusPct: 22, desc: "同层值班时，该层总产出额外 +22%", banter: ["全模型零延迟路由就绪！", "光子总线全频段拉满！"] as [string, string] },
+  { id: "syn_anti_warp", name: "反物质曲率引擎组", crewIds: ["antimatter_smith", "warp_pilot"] as [string, string], bonusPct: 30, desc: "同层值班时，该层总产出额外 +30%", banter: ["磁约束炉膛稳如泰山！", "曲率航道校准完毕！"] as [string, string] },
+  { id: "syn_string_singularity", name: "奇点超弦创世双尊", crewIds: ["string_weaver", "singularity_king"] as [string, string], bonusPct: 34, desc: "同层值班时，该层总产出额外 +34%", banter: ["十一维谐振丝滑织成！", "万维算力核全境共鸣！"] as [string, string] },
 ];
 
 export const ALCHEMY_RECIPES = [
@@ -225,7 +234,7 @@ export const ACHIEVEMENT_DEFS = [
   { id: "ach_earn_50k", category: "收益", name: "算力大亨", desc: "累计收获 15,000 积分", metric: "lifetimePoints", target: 15_000, points: 180, tickets: 2, starCores: 1},
   { id: "ach_earn_500k", category: "收益", name: "算力帝国领袖", desc: "累计收获 80,000 积分", metric: "lifetimePoints", target: 80_000, points: 420, tickets: 4, starCores: 3},
   { id: "ach_crew_5", category: "马团", name: "五马临门", desc: "招募或收集 5 位 3A 小马船员", metric: "crewCollected", target: 5, points: 40, tickets: 1, starCores: 0},
-  { id: "ach_crew_10", category: "马团", name: "十全马团长", desc: "集齐全部 10 位 3A 小马船员", metric: "crewCollected", target: 10, points: 150, tickets: 2, starCores: 1},
+  { id: "ach_crew_10", category: "马团", name: "十全马团长", desc: "招募或收集 10 位 3A 小马船员", metric: "crewCollected", target: 10, points: 150, tickets: 2, starCores: 1},
   { id: "ach_exp_3", category: "远征", name: "初次探险", desc: "累计完成 3 次地心远征派遣", metric: "expeditionsDone", target: 3, points: 35, tickets: 1, starCores: 0},
   { id: "ach_exp_20", category: "远征", name: "资深勘探队长", desc: "累计完成 20 次地心远征派遣", metric: "expeditionsDone", target: 20, points: 110, tickets: 2, starCores: 1},
   { id: "ach_exp_80", category: "远征", name: "星海远征传奇", desc: "累计完成 80 次地心远征派遣", metric: "expeditionsDone", target: 80, points: 280, tickets: 3, starCores: 2},

@@ -171,12 +171,18 @@ const CREW_EN: Record<string, { name: string; role: string; trait: string }> = {
   tea_ju: { name: "Iced-Tea Ju", role: "Barista Supply", trait: "Tea Refill" },
   drill_zhuang: { name: "Drill Zhuang", role: "Deep Digger", trait: "Rock Blaster" },
   code_xiaoma: { name: "Coder Pony", role: "Full-Stack On-Call", trait: "Fast Hands" },
+  model_broker: { name: "Model Steward", role: "Model Router", trait: "Hot-Swap Ace" },
   cryo_chen: { name: "Cryo Chen", role: "N2 Overclocker", trait: "Sub-Zero Tune" },
   alch_laoma: { name: "Alchemist Ma", role: "Lead Trainer", trait: "Zero-429 Aura" },
   vault_guard: { name: "Vault Guard", role: "Gold Inspector", trait: "Ore Seeker" },
   tensor_sage: { name: "Tensor Sage", role: "Quantum Architect", trait: "Parallel Genius" },
   dyson_chief: { name: "Dyson Chief", role: "Stellar Energy Lead", trait: "Core Boost" },
   star_admiral: { name: "Star Admiral", role: "Legend Director", trait: "All-Floor Sync" },
+  photon_rider: { name: "Photon Rider", role: "Waveguide Engineer", trait: "Waveguide Dash" },
+  antimatter_smith: { name: "Antimatter Smith", role: "Mag-Clamp Artisan", trait: "Mag-Clamp Pro" },
+  warp_pilot: { name: "Warp Pilot", role: "FTL Navigator", trait: "FTL Calibrator" },
+  string_weaver: { name: "String Weaver", role: "Hyper-Resonator", trait: "Hyper-Resonance" },
+  singularity_king: { name: "Singularity Monarch", role: "Singularity Sovereign", trait: "Omni-Core Crown" },
 };
 
 const SYNERGY_EN: Record<string, { name: string; desc: string; banter: [string, string] }> = {
@@ -204,6 +210,21 @@ const SYNERGY_EN: Record<string, { name: string; desc: string; banter: [string, 
     name: "Stellar Commanders",
     desc: "When assigned to the same floor, +28% extra floor yield",
     banter: ["Dyson core at 100%!", "All galactic lanes green!"],
+  },
+  syn_m1_photon: {
+    name: "Fiber Hot-Swap Duo",
+    desc: "When assigned to the same floor, +22% extra floor yield",
+    banter: ["Zero-latency routing ready!", "Optical bus maxed out!"],
+  },
+  syn_anti_warp: {
+    name: "Antimatter Warp Crew",
+    desc: "When assigned to the same floor, +30% extra floor yield",
+    banter: ["Containment rings locked tight!", "Warp lane calibrated!"],
+  },
+  syn_string_singularity: {
+    name: "Singularity String Lords",
+    desc: "When assigned to the same floor, +34% extra floor yield",
+    banter: ["11D harmonics woven clean!", "Omni-core resonating across all strata!"],
   },
 };
 
@@ -364,7 +385,7 @@ const ACH_EN: Record<string, { cat: string; name: string; desc: string }> = {
   ach_earn_50k: { cat: "Yield", name: "Compute Tycoon", desc: "Earn 15,000 cumulative bunker points" },
   ach_earn_500k: { cat: "Yield", name: "Empire Sovereign", desc: "Earn 80,000 cumulative bunker points" },
   ach_crew_5: { cat: "Crew", name: "Five-Pony Squad", desc: "Recruit or collect 5 3A Pony Crew" },
-  ach_crew_10: { cat: "Crew", name: "Full Pony Roster", desc: "Collect all 10 3A Pony Crew" },
+  ach_crew_10: { cat: "Crew", name: "Ten-Pony Commander", desc: "Recruit or collect 10 3A Pony Crew" },
   ach_exp_3: { cat: "Exp", name: "First Dispatch", desc: "Complete 3 underground expeditions" },
   ach_exp_20: { cat: "Exp", name: "Veteran Scout", desc: "Complete 20 underground expeditions" },
   ach_exp_80: { cat: "Exp", name: "Star-Sea Legend", desc: "Complete 80 underground expeditions" },
@@ -419,7 +440,7 @@ const TUTORIAL_EN: TutorialStep[] = [
   },
   {
     title: "Step 3: Pony Crew, Expeditions & AI Squad",
-    body: "Open 'Crew' to assign 10 3A Ponies to specialty floors for resonance, launch 15m–24h Expeditions, or invite Hajimi, C-Mei, G-Mei and all 8 official AI Squad members down the elevator.",
+    body: "Open 'Crew' to assign 16 3A Ponies to specialty floors (M1 & B1–B15) for resonance, launch 15m–24h Expeditions, or invite Hajimi, C-Mei, G-Mei and all 8 official AI Squad members down the elevator.",
     tip: "B3 Gacha guarantees SR every 10 pulls and SSR every 30 pulls; daily check-ins & expeditions grant free tickets.",
     target: '[data-dock="crew"]',
     position: "top",

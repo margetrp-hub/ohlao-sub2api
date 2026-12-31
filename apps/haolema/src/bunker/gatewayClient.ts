@@ -430,6 +430,8 @@ function loadLocal(): LocalBunkerSave {
               p.starship.seats?.[1] ?? "",
               p.starship.seats?.[2] ?? "",
               p.starship.seats?.[3] ?? "",
+              p.starship.seats?.[4] ?? "",
+              p.starship.seats?.[5] ?? "",
             ],
           }
         : defaultLocalStarshipSave(),
@@ -3218,12 +3220,12 @@ export class BunkerGatewayClient {
     const cur = this.buildLocalAppData();
     const st = this.ensureLocalStarship();
     if (!st.launched) return { ok: false, message: "请先启航建造星舰", data: cur };
-    if (seatIndex < 0 || seatIndex >= 4) return { ok: false, message: "驻舰席位编号必须在 0~3 之间", data: cur };
+    if (seatIndex < 0 || seatIndex >= 6) return { ok: false, message: "驻舰席位编号必须在 0~5 之间", data: cur };
     if (vipId && !AI_SQUAD_CATALOG.some((v) => v.id === vipId)) {
       return { ok: false, message: "无效的 AI 天团角色", data: cur };
     }
     if (vipId) {
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; i < 6; i += 1) {
         if (st.seats[i] === vipId) st.seats[i] = "";
       }
     }
@@ -3414,7 +3416,7 @@ export class BunkerGatewayClient {
         hydroponics: { unlocked: true, level: 4 },
         hangar: { unlocked: true, level: 5 },
       };
-      st.seats = ["hajimi", "cmei", "gmei", "doubao"];
+      st.seats = ["hajimi", "cmei", "gmei", "doubao", "dafeiyu", "luna-lab"];
       for (const vid of st.seats) {
         this.local.vipsMet[vid] = Math.max(1, this.local.vipsMet[vid] || 0);
         this.local.vipAffinity[vid] = Math.max(60, this.local.vipAffinity[vid] || 0);
