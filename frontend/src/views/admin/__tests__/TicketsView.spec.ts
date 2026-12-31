@@ -123,12 +123,12 @@ describe('Admin TicketsView history tab separation', () => {
     expect(optionValues).not.toContain('closed')
 
     // Switch to platform queue
-    await scopeTabs.get('button[data-scope="admin"]').trigger('click')
+    await scopeTabs.get('button[role="tab"][id$="-trigger-admin"]').trigger('mousedown', { button: 0 })
     await flushPromises()
     expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'admin' }))
 
     // Switch to history tab: clears status/unread, hides status select, selects historical ticket
-    await scopeTabs.get('button[data-scope="history"]').trigger('click')
+    await scopeTabs.get('button[role="tab"][id$="-trigger-history"]').trigger('mousedown', { button: 0 })
     await flushPromises()
     expect(listMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ scope: 'history', status: undefined, unread: undefined }),

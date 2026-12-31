@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="pearl-admin-dashboard space-y-3.5" :aria-busy="loading">
+    <div class="pearl-admin-dashboard flex flex-col gap-3.5" :class="{ 'is-compact': workspaceDensity === 'compact' }" :data-density="workspaceDensity" :aria-busy="loading">
       <!-- Loading State -->
       <div v-if="loading && !stats" class="dashboard-skeleton" role="status" :aria-label="t('common.loading')">
         <div class="pearl-shell-grid">
@@ -17,11 +17,24 @@
       <div v-else-if="!stats && chartsError" class="pearl-trend-error" role="alert"><span>{{ t('admin.dashboard.failedToLoad') }}</span><button type="button" class="btn btn-secondary" @click="loadDashboardStats">{{ t('common.retry') }}</button></div>
       <template v-else-if="stats">
         <div v-if="chartsLoading" class="pearl-swr-ribbon" aria-hidden="true" />
-        <PearlAdminOverview :stats="stats" :snapshot-at="snapshotAt" :snapshot-error="chartsError" :show-batch-image="canUseBatchImage" :trend-spark="trendSpark" />
-        <StationmasterDoctorPanel class="composition-section" collapsible />
+        <PearlAdminOverview
+          v-show="isSectionVisible('overview')"
+          :style="{ order: sectionOrderIndex('overview') }"
+          :stats="stats"
+          :snapshot-at="snapshotAt"
+          :snapshot-error="chartsError"
+          :show-batch-image="canUseBatchImage"
+          :trend-spark="trendSpark"
+        />
+        <StationmasterDoctorPanel
+          v-if="isSectionVisible('doctor')"
+          class="composition-section"
+          :style="{ order: sectionOrderIndex('doctor') }"
+          collapsible
+        />
 
         <!-- Charts Section -->
-        <div class="composition-section space-y-3.5">
+        <div class="composition-section flex flex-col gap-3.5" :style="{ order: sectionOrderIndex('analytics') }">
           <!-- Date Range Filter -->
           <div class="instrument-filter-panel card px-4 py-3">
             <div class="flex flex-wrap items-center gap-3">
@@ -50,24 +63,34 @@
                     @change="loadChartData"
                   />
                 </div>
+                <UiWorkspaceCustomizer
+                  v-model:visible-ids="visibleSectionIds"
+                  v-model:order="sectionOrder"
+                  v-model:density="workspaceDensity"
+                  :sections="dashboardSections"
+                  :trigger-label="isZh ? '布局' : 'Layout'"
+                  :label="isZh ? '自定义仪表盘模块' : 'Customize dashboard layout'"
+                />
               </div>
             </div>
           </div>
 
-          <PearlUsageCharts class="pearl-dashboard-analytics" separate-panels admin :show-sources="false" :distribution-kinds="['model']" :trend-data="trendData" :model-stats="modelStats" :group-stats="[]" :endpoint-stats="[]" :loading="chartsLoading" :model-loading="chartsLoading" :error="chartsError" :model-error="chartsError" :start-date="startDate" :end-date="endDate" @retry="loadChartData" @user-click="id => goToUserUsage({ user_id: id })" />
-          <div class="pearl-people-grid">
+          <PearlUsageCharts v-if="isSectionVisible('analytics')" class="pearl-dashboard-analytics" separate-panels admin :show-sources="false" :distribution-kinds="['model']" :trend-data="trendData" :model-stats="modelStats" :group-stats="[]" :endpoint-stats="[]" :loading="chartsLoading" :model-loading="chartsLoading" :error="chartsError" :model-error="chartsError" :start-date="startDate" :end-date="endDate" @retry="loadChartData" @user-click="id => goToUserUsage({ user_id: id })" />
+        </div>
+          <div v-if="isSectionVisible('people')" class="pearl-people-grid composition-section" :style="{ order: sectionOrderIndex('people') }">
             <PearlSpendingRanking :items="rankingItems" :total-actual-cost="rankingTotalActualCost" :total-requests="rankingTotalRequests" :total-tokens="rankingTotalTokens" :loading="rankingLoading" :error="rankingError" @retry="loadUserSpendingRanking" @select="goToUserUsage" />
           <!-- User Usage Trend (Full Width) -->
           <UiCraftCard surface="porcelain" feel="fluid" class="pearl-user-trend-card h-full">
             <div class="flex h-full min-w-0 flex-col p-4 sm:p-5">
               <div class="pearl-user-trend-header mb-3 flex items-center justify-between gap-3 border-b border-[var(--pearl-divider)] pb-3">
                 <h3 class="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text)]">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
-                <div class="pearl-segment-switch" role="group" :aria-label="t('admin.dashboard.recentUsage')">
-                  <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
-                    :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
-                    {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
-                  </button>
-                </div>
+                <UiSegmentedControl
+                  :model-value="userTrendMetric"
+                  size="sm"
+                  :label="t('admin.dashboard.recentUsage')"
+                  :options="userTrendMetricOptions"
+                  @update:model-value="(val) => setUserTrendMetric(val === 'actual_cost' ? 'actual_cost' : 'tokens')"
+                />
               </div>
               <div class="pearl-user-trend-stage flex min-h-[260px] min-w-0 flex-1 flex-col justify-center">
                 <div v-if="userTrendLoading" class="flex h-full items-center justify-center">
@@ -92,7 +115,6 @@
             </div>
           </UiCraftCard>
           </div>
-        </div>
       </template>
     </div>
   </AppLayout>
@@ -107,7 +129,8 @@ import { useAppStore } from '@/stores/app'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import StationmasterDoctorPanel from '@/components/admin/StationmasterDoctorPanel.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 import { adminAPI } from '@/api/admin'
 import type {
   DashboardStats,
@@ -125,8 +148,72 @@ import Select from '@/components/common/Select.vue'
 import PearlUsageCharts from '@/ui/pearl/components/usage/PearlUsageCharts.vue'
 import PearlSpendingRanking from '@/ui/pearl/components/overview/PearlSpendingRanking.vue'
 import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/charts'
+import { UiWorkspaceCustomizer, type WorkspaceSection } from '@ai-design-system/ui/domain'
 import { UiCraftCard } from '@ai-design-system/ui/kinetic'
+import { UiSegmentedControl } from '@ai-design-system/ui/primitives'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+
+const WORKSPACE_STORAGE_KEY = 'admin-dashboard-workspace-v1'
+const DEFAULT_SECTION_IDS = ['overview', 'doctor', 'analytics', 'people']
+
+function loadWorkspacePrefs(): {
+  visibleIds: string[]
+  order: string[]
+  density: 'comfortable' | 'compact'
+} {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(WORKSPACE_STORAGE_KEY) : null
+    if (!raw) return { visibleIds: [...DEFAULT_SECTION_IDS], order: [...DEFAULT_SECTION_IDS], density: 'comfortable' }
+    const parsed = JSON.parse(raw) as Partial<{ visibleIds: string[]; order: string[]; density: string }>
+    return {
+      visibleIds: Array.isArray(parsed.visibleIds) && parsed.visibleIds.length ? parsed.visibleIds : [...DEFAULT_SECTION_IDS],
+      order: Array.isArray(parsed.order) && parsed.order.length ? parsed.order : [...DEFAULT_SECTION_IDS],
+      density: parsed.density === 'compact' ? 'compact' : 'comfortable',
+    }
+  } catch {
+    return { visibleIds: [...DEFAULT_SECTION_IDS], order: [...DEFAULT_SECTION_IDS], density: 'comfortable' }
+  }
+}
+
+const initialWorkspace = loadWorkspacePrefs()
+const visibleSectionIds = ref<string[]>(initialWorkspace.visibleIds)
+const sectionOrder = ref<string[]>(initialWorkspace.order)
+const workspaceDensity = ref<'comfortable' | 'compact'>(initialWorkspace.density)
+
+const dashboardSections = computed<WorkspaceSection[]>(() => [
+  { id: 'overview', label: t('admin.dashboard.title'), locked: true },
+  { id: 'doctor', label: isZh.value ? '站长诊断' : 'System Doctor' },
+  { id: 'analytics', label: isZh.value ? '用量与模型分析' : 'Usage & Model Analytics' },
+  { id: 'people', label: isZh.value ? '用户消费排行与趋势' : 'Users & Spending' },
+])
+
+const isSectionVisible = (id: string) => id === 'overview' || visibleSectionIds.value.includes(id)
+const sectionOrderIndex = (id: string) => {
+  const idx = sectionOrder.value.indexOf(id)
+  return idx >= 0 ? idx : DEFAULT_SECTION_IDS.indexOf(id)
+}
+
+watch([visibleSectionIds, sectionOrder, workspaceDensity], () => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(
+        WORKSPACE_STORAGE_KEY,
+        JSON.stringify({
+          visibleIds: visibleSectionIds.value,
+          order: sectionOrder.value,
+          density: workspaceDensity.value,
+        }),
+      )
+    }
+  } catch {
+    // Ignore storage write restrictions
+  }
+}, { deep: true })
+
+const userTrendMetricOptions = computed(() => [
+  { value: 'tokens', label: t('admin.dashboard.tokens') },
+  { value: 'actual_cost', label: t('admin.dashboard.actualSpending') },
+])
 
 const appStore = useAppStore()
 const router = useRouter()
@@ -442,7 +529,7 @@ onBeforeUnmount(() => { chartLoadSeq++; usersTrendLoadSeq++; rankingLoadSeq++ })
 </style>
 
 <style scoped>
-.pearl-admin-dashboard{min-width:0;color:var(--text)}.pearl-admin-dashboard>.composition-section{min-width:0}:deep(.card){border-color:var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow)}:deep(.instrument-filter-panel){padding:11px 16px!important;border-radius:var(--radius-panel,14px);background:var(--surface-soft)}:deep(.instrument-filter-panel>.flex){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center}:deep(.instrument-filter-panel>.flex>div){min-width:0}:deep(.instrument-filter-panel .ml-auto){margin-left:0;white-space:nowrap}@media(max-width:760px){:deep(.instrument-filter-panel>.flex){grid-template-columns:1fr auto}:deep(.instrument-filter-panel>.flex>div:first-child){grid-column:1/-1;flex-wrap:wrap}:deep(.instrument-filter-panel .ml-auto){grid-column:2;grid-row:2}}
+.pearl-admin-dashboard{min-width:0;color:var(--text)}.pearl-admin-dashboard.is-compact{gap:10px}.pearl-admin-dashboard>.composition-section{min-width:0}:deep(.card){border-color:var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow)}:deep(.instrument-filter-panel){padding:11px 16px!important;border-radius:var(--radius-panel,14px);background:var(--surface-soft)}:deep(.instrument-filter-panel>.flex){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center}:deep(.instrument-filter-panel>.flex>div){min-width:0}:deep(.instrument-filter-panel .ml-auto){margin-left:0;white-space:nowrap}@media(max-width:760px){:deep(.instrument-filter-panel>.flex){grid-template-columns:1fr auto}:deep(.instrument-filter-panel>.flex>div:first-child){grid-column:1/-1;flex-wrap:wrap}:deep(.instrument-filter-panel .ml-auto){grid-column:2;grid-row:2}}
 </style>
 <style scoped>
 .pearl-people-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:var(--section-gap,14px);align-items:stretch}.pearl-people-grid>*{min-width:0}.pearl-user-trend-stage :deep(.ui-trend-svg){max-height:260px}.pearl-user-trend-stage :deep(.ui-trend-svg>.ui-viz-axis:first-of-type:not(:last-of-type)){text-anchor:start}.pearl-user-trend-stage :deep(.ui-trend-svg>.ui-viz-axis:last-of-type:not(:first-of-type)){text-anchor:end}.pearl-trend-error{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;min-height:180px;font-size:12px;color:var(--muted)}@media(max-width:1100px){.pearl-people-grid{grid-template-columns:minmax(0,1fr)}}

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Search, Trash2 } from 'lucide-react'
-import { UiBadge, UiDialog, UiSwitch, useToast } from '@ai-design-system/react/primitives'
+import { MoreHorizontal, Search, Trash2 } from 'lucide-react'
+import {
+  UiBadge,
+  UiDialog,
+  UiDropdownMenu,
+  UiSelect,
+  UiSwitch,
+  useToast,
+  type UiMenuItem,
+} from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 import { useAuthStore } from '@/stores/auth'
 import { PearlPagination } from '@/components/PearlPagination'
@@ -454,48 +462,63 @@ function SubsiteUsersContent({
                           type="button"
                           className="btn btn-secondary btn-sm"
                           disabled={isReadOnly}
-                          onClick={() => void openRatesDialog(u)}
-                        >
-                          {t('subsite.workspace.users.customRates')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled={isReadOnly}
                           onClick={() => openTransferDialog(u)}
                         >
                           {t('subsite.workspace.users.transferBtn')}
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled={isReadOnly}
-                          onClick={() => void openReclaimBalanceDialog(u)}
-                        >
-                          {t('subsite.workspace.users.reclaimBalanceBtn')}
-                        </button>
-                        {(u.bonus_balance ?? 0) > 0 ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={isReadOnly}
-                            onClick={() => openReclaimBonusDialog(u)}
-                          >
-                            {t('subsite.workspace.users.reclaimBonusBtn')}
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled={isReadOnly}
-                          onClick={() =>
-                            void toggleUserStatus(u, u.status === 'active' ? 'disabled' : 'active')
+                        <UiDropdownMenu
+                          label={isZh ? '用户操作' : 'User actions'}
+                          items={[
+                            {
+                              id: 'rates',
+                              label: t('subsite.workspace.users.customRates'),
+                              disabled: isReadOnly,
+                            },
+                            {
+                              id: 'reclaim-balance',
+                              label: t('subsite.workspace.users.reclaimBalanceBtn'),
+                              disabled: isReadOnly,
+                            },
+                            ...((u.bonus_balance ?? 0) > 0
+                              ? [
+                                  {
+                                    id: 'reclaim-bonus',
+                                    label: t('subsite.workspace.users.reclaimBonusBtn'),
+                                    disabled: isReadOnly,
+                                  } satisfies UiMenuItem,
+                                ]
+                              : []),
+                            {
+                              id: 'toggle-status',
+                              label:
+                                u.status === 'active'
+                                  ? t('subsite.workspace.users.disableUser')
+                                  : t('subsite.workspace.users.enableUser'),
+                              disabled: isReadOnly,
+                              danger: u.status === 'active',
+                              separator: true,
+                            },
+                          ]}
+                          onSelect={(actionId) => {
+                            if (isReadOnly) return
+                            if (actionId === 'rates') void openRatesDialog(u)
+                            else if (actionId === 'reclaim-balance') void openReclaimBalanceDialog(u)
+                            else if (actionId === 'reclaim-bonus') openReclaimBonusDialog(u)
+                            else if (actionId === 'toggle-status') {
+                              void toggleUserStatus(u, u.status === 'active' ? 'disabled' : 'active')
+                            }
+                          }}
+                          trigger={
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              aria-label={isZh ? '更多操作' : 'More actions'}
+                              disabled={isReadOnly}
+                            >
+                              <MoreHorizontal size={15} />
+                            </button>
                           }
-                        >
-                          {u.status === 'active'
-                            ? t('subsite.workspace.users.disableUser')
-                            : t('subsite.workspace.users.enableUser')}
-                        </button>
+                        />
                       </div>
                     </td>
                   </tr>
@@ -525,20 +548,19 @@ function SubsiteUsersContent({
       >
         <div className="subsite-stack-sm">
           <div className="subsite-form-grid">
-            <label className="subsite-field">
+            <div className="subsite-field">
               <span>{t('subsite.workspace.users.selectGroup')}</span>
-              <select
-                className="input"
-                value={rateGroupId}
-                onChange={(e) => handleRateGroupSelect(Number(e.target.value))}
-              >
-                {ownerGroups.map((g) => (
-                  <option key={g.group_id} value={g.group_id}>
-                    {g.display_name || g.group_name} ({g.rate_multiplier}x)
-                  </option>
-                ))}
-              </select>
-            </label>
+              <UiSelect
+                label={t('subsite.workspace.users.selectGroup')}
+                hideLabel
+                value={String(rateGroupId)}
+                options={ownerGroups.map((g) => ({
+                  value: String(g.group_id),
+                  label: `${g.display_name || g.group_name} (${g.rate_multiplier}x)`,
+                }))}
+                onValueChange={(val) => handleRateGroupSelect(Number(val))}
+              />
+            </div>
             <label className="subsite-field">
               <span>{t('subsite.workspace.users.rateInput')}</span>
               <input
@@ -618,30 +640,34 @@ function SubsiteUsersContent({
         title={`${t('subsite.workspace.users.transferTitle')} · ${transferTarget?.email || ''}`}
       >
         <div className="subsite-stack-sm">
-          <label className="subsite-field">
+          <div className="subsite-field">
             <span>{t('subsite.workspace.users.transferFundingSource')}</span>
-            <select
-              className="input"
+            <UiSelect
+              label={t('subsite.workspace.users.transferFundingSource')}
+              hideLabel
               value={transferForm.funding_source}
-              onChange={(e) =>
+              options={[
+                {
+                  value: 'wallet',
+                  label: t('subsite.workspace.users.transferFundingWallet', {
+                    balance: formatMoney(availableCommission),
+                  }),
+                },
+                {
+                  value: 'balance',
+                  label: t('subsite.workspace.users.transferFundingBalance', {
+                    balance: formatMoney(ownerMainBalance),
+                  }),
+                },
+              ]}
+              onValueChange={(val) =>
                 setTransferForm((f) => ({
                   ...f,
-                  funding_source: e.target.value as 'wallet' | 'balance',
+                  funding_source: val as 'wallet' | 'balance',
                 }))
               }
-            >
-              <option value="wallet">
-                {t('subsite.workspace.users.transferFundingWallet', {
-                  balance: formatMoney(availableCommission),
-                })}
-              </option>
-              <option value="balance">
-                {t('subsite.workspace.users.transferFundingBalance', {
-                  balance: formatMoney(ownerMainBalance),
-                })}
-              </option>
-            </select>
-          </label>
+            />
+          </div>
           <div className="subsite-muted-note">
             {t('subsite.workspace.users.transferSourceBalanceHint', {
               balance: formatMoney(selectedTransferBalance),

@@ -69,8 +69,15 @@
       </template>
     </TablePageLayout>
 
-    <!-- Order Detail Dialog -->
-    <BaseDialog :show="showDetailDialog" :title="t('payment.admin.orderDetail')" width="wide" @close="showDetailDialog = false">
+    <!-- Order Detail Drawer with [ / ] stepping -->
+    <UiDrawer
+      v-model:open="showDetailDialog"
+      side="right"
+      :title="selectedOrder ? `${t('payment.admin.orderDetail')} · #${selectedOrder.id}` : t('payment.admin.orderDetail')"
+      :pager="detailDrawerPager"
+      @prev="openPrevOrder"
+      @next="openNextOrder"
+    >
       <div v-if="selectedOrder" class="pearl-admin-order-detail space-y-4">
         <div class="grid grid-cols-2 gap-4">
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.orderId') }}</p><p class="font-mono text-sm font-medium text-ui-text">#{{ selectedOrder.id }}</p></div>
@@ -145,7 +152,7 @@
           <button type="button" class="btn btn-secondary" @click="showDetailDialog = false">{{ t('common.close') }}</button>
         </div>
       </template>
-    </BaseDialog>
+    </UiDrawer>
 
     <AdminRefundDialog :show="showRefundDialog" :order="selectedOrder" :user-balance="refundUserBalance" :submitting="refundSubmitting" :require-force="refundRequireForce" :warning="refundWarning" @confirm="handleRefund" @cancel="closeRefundDialog" />
 
@@ -218,6 +225,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
+import { UiDrawer, type DrawerPager } from '@ai-design-system/ui/primitives'
 import AdminRefundDialog from '@/components/admin/payment/AdminRefundDialog.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
@@ -365,12 +373,41 @@ const orderTypeFilterOptions = computed(() => [
   { value: 'subscription', label: t('payment.admin.subscriptionOrder') },
 ])
 
+let detailReqSeq = 0
+
+const selectedOrderIndex = computed(() =>
+  selectedOrder.value ? orders.value.findIndex((o) => o.id === selectedOrder.value!.id) : -1,
+)
+
+const detailDrawerPager = computed<DrawerPager | undefined>(() =>
+  selectedOrderIndex.value >= 0
+    ? {
+        current: selectedOrderIndex.value + 1,
+        total: orders.value.length,
+      }
+    : undefined,
+)
+
+function openPrevOrder() {
+  if (selectedOrderIndex.value > 0) {
+    void showOrderDetail(orders.value[selectedOrderIndex.value - 1])
+  }
+}
+
+function openNextOrder() {
+  if (selectedOrderIndex.value >= 0 && selectedOrderIndex.value < orders.value.length - 1) {
+    void showOrderDetail(orders.value[selectedOrderIndex.value + 1])
+  }
+}
+
 async function showOrderDetail(order: PaymentOrder) {
+  const seq = ++detailReqSeq
   selectedOrder.value = order
   orderAuditLogs.value = []
   showDetailDialog.value = true
   try {
     const res = await adminPaymentAPI.getOrder(order.id)
+    if (seq !== detailReqSeq) return
     const data = res.data as unknown as Record<string, unknown>
     if (data.order) selectedOrder.value = data.order as PaymentOrder
     orderAuditLogs.value = ((data.auditLogs || data.audit_logs || []) as unknown) as AuditLog[]

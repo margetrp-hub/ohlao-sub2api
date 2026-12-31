@@ -18,7 +18,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { UiDialog, useToast } from '@ai-design-system/react/primitives'
+import { UiDrawer, UiTabs, useToast } from '@ai-design-system/react/primitives'
 import { catalogDomain } from '@/api/domains/catalog'
 import { PublicSiteLayout } from '@/app/PublicSiteLayout'
 import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
@@ -277,6 +277,21 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
       : undefined
   }, [currentOffers, detailsKeys, detailsName])
 
+  const detailStepperCards = useMemo(
+    () => (selected ? selectedModelCards : quickMatches.length > 0 ? quickMatches : allModelCards),
+    [allModelCards, quickMatches, selected, selectedModelCards],
+  )
+  const detailsIndex = useMemo(
+    () => (detailsOpen && detailsName ? detailStepperCards.findIndex((c) => c.name === detailsName) : -1),
+    [detailStepperCards, detailsName, detailsOpen],
+  )
+  const stepDetailsCard = (nextIdx: number) => {
+    const card = detailStepperCards[nextIdx]
+    if (!card) return
+    setDetailsName(card.name)
+    setDetailsKeys(card.offers.map((o) => o.key))
+  }
+
   const headingActions = (
     <div className="plaza-heading-actions">
       {comparisonEntries.length > 0 ? (
@@ -389,27 +404,19 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
           ) : selected ? (
             <>
               <div className="plaza-platform-strip">
-                <div
-                  className="platform-pills"
-                  role="tablist"
-                  aria-label={isZh ? '快速切换平台' : 'Switch platform'}
-                >
-                  {allPlatforms.map((platform) => (
-                    <button
-                      key={platform.key}
-                      type="button"
-                      role="tab"
-                      className="platform-pill"
-                      aria-selected={selectedKey === platform.key}
-                      style={{ '--platform-color': platform.color } as React.CSSProperties}
-                      onClick={() => openPlatform(platform.key)}
-                    >
-                      <PlatformIcon platform={platform.key} size="sm" />
-                      <span>{platform.label}</span>
-                      <small>{platform.modelCount}</small>
-                    </button>
-                  ))}
-                </div>
+                <UiTabs
+                  variant="segment"
+                  size="sm"
+                  hidePanels
+                  label={isZh ? '快速切换平台' : 'Switch platform'}
+                  value={selectedKey ?? ''}
+                  items={allPlatforms.map((platform) => ({
+                    value: platform.key,
+                    label: platform.label,
+                    badge: platform.modelCount,
+                  }))}
+                  onValueChange={(val) => openPlatform(val)}
+                />
                 {!isAuthenticated ? (
                   <p className="plaza-strip-hint">{t('modelPlaza.anonymousHint')}</p>
                 ) : null}
@@ -800,7 +807,30 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
         ) : null}
       </div>
 
-      <UiDialog open={detailsOpen} onOpenChange={setDetailsOpen} title={detailsName}>
+      <UiDrawer
+        open={detailsOpen}
+        side="right"
+        onOpenChange={setDetailsOpen}
+        title={detailsName}
+        pager={
+          detailsIndex >= 0
+            ? {
+                current: detailsIndex + 1,
+                total: detailStepperCards.length,
+                prevLabel: isZh ? '上一个' : 'Prev',
+                nextLabel: isZh ? '下一个' : 'Next',
+              }
+            : undefined
+        }
+        onPrev={() => {
+          if (detailsIndex > 0) stepDetailsCard(detailsIndex - 1)
+        }}
+        onNext={() => {
+          if (detailsIndex >= 0 && detailsIndex < detailStepperCards.length - 1) {
+            stepDetailsCard(detailsIndex + 1)
+          }
+        }}
+      >
         {detailsCard ? (
           <PlazaModelCard
             card={detailsCard}
@@ -815,7 +845,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
             </button>
           </div>
         )}
-      </UiDialog>
+      </UiDrawer>
     </section>
   )
 }

@@ -18,8 +18,9 @@ import {
   X,
 } from 'lucide-react'
 import {
-  UiDialog,
+  UiDrawer,
   UiSegmentedControl,
+  UiSkeleton,
   useToast,
 } from '@ai-design-system/react/primitives'
 import { UiKineticRing } from '@ai-design-system/react/charts'
@@ -853,6 +854,8 @@ export function UsagePage() {
         logsLoading={logsQuery.isPending}
         logsError={logsQuery.isError}
         totalLogs={totalLogs}
+        rawTotalLogs={logsQuery.data?.total ?? 0}
+        hasClientSearch={Boolean(requestIdFilter.trim())}
         page={page}
         pageSize={pageSize}
         setPage={setPage}
@@ -950,6 +953,8 @@ function UsageContent(props: {
   logsLoading: boolean
   logsError: boolean
   totalLogs: number
+  rawTotalLogs: number
+  hasClientSearch: boolean
   page: number
   pageSize: number
   setPage: (p: number) => void
@@ -974,6 +979,10 @@ function UsageContent(props: {
 }) {
   const { t, isZh, stats, prevStats, compareLabel } = props
   useWorkspaceHeader(props.title, props.headerActions)
+
+  const selectedErrorIndex = props.selectedError
+    ? props.errorRows.findIndex((r) => r.id === props.selectedError!.id)
+    : -1
 
   const avgDuration = stats?.average_duration_ms
   const durationDisplay =
@@ -1322,6 +1331,24 @@ function UsageContent(props: {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span
+              className="pearl-order-count"
+              role="status"
+              aria-live="polite"
+              style={{ fontVariantNumeric: 'tabular-nums' }}
+            >
+              {props.activeTab === 'usage'
+                ? props.hasClientSearch
+                  ? isZh
+                    ? `匹配 ${props.logs.length} / ${props.rawTotalLogs}`
+                    : `${props.logs.length} / ${props.rawTotalLogs} matched`
+                  : isZh
+                    ? `${props.logs.length} / ${props.rawTotalLogs} 条`
+                    : `${props.logs.length} / ${props.rawTotalLogs}`
+                : isZh
+                  ? `${props.errorRows.length} / ${props.errorTotal} 条`
+                  : `${props.errorRows.length} / ${props.errorTotal}`}
+            </span>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -1461,8 +1488,8 @@ function UsageContent(props: {
                 <tbody>
                   {props.errorLoading && props.errorRows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
-                        {t('common.loading')}
+                      <td colSpan={5} style={{ padding: '14px 16px' }}>
+                        <UiSkeleton variant="table" rows={5} columns={5} label={t('common.loading')} />
                       </td>
                     </tr>
                   ) : props.errorRows.length === 0 ? (
@@ -1510,18 +1537,41 @@ function UsageContent(props: {
         )}
       </div>
 
-      <UiDialog
+      <UiDrawer
         open={props.selectedError !== null}
+        side="right"
         onOpenChange={(open) => {
           if (!open) props.setSelectedError(null)
         }}
         title={isZh ? '错误请求详情' : 'Error Request Details'}
+        pager={
+          selectedErrorIndex >= 0
+            ? {
+                current: selectedErrorIndex + 1,
+                total: props.errorRows.length,
+                prevLabel: isZh ? '上一条' : 'Prev',
+                nextLabel: isZh ? '下一条' : 'Next',
+              }
+            : undefined
+        }
+        onPrev={() => {
+          if (selectedErrorIndex > 0) props.setSelectedError(props.errorRows[selectedErrorIndex - 1])
+        }}
+        onNext={() => {
+          if (selectedErrorIndex >= 0 && selectedErrorIndex < props.errorRows.length - 1) {
+            props.setSelectedError(props.errorRows[selectedErrorIndex + 1])
+          }
+        }}
       >
         {props.selectedError ? (
           <div className="order-refund-summary">
             <div>
+              <span>{t('usage.errors.keyName')}</span>
+              <strong>{props.selectedError.api_key_name || '—'}</strong>
+            </div>
+            <div>
               <span>Model</span>
-              <strong>{props.selectedError.model || '—'}</strong>
+              <strong style={{ fontFamily: 'var(--font-mono)' }}>{props.selectedError.model || '—'}</strong>
             </div>
             <div>
               <span>Status</span>
@@ -1531,15 +1581,19 @@ function UsageContent(props: {
               <span>Category</span>
               <strong>{props.selectedError.category || '—'}</strong>
             </div>
+            <div>
+              <span>{t('usage.time')}</span>
+              <strong>{new Date(props.selectedError.created_at).toLocaleString()}</strong>
+            </div>
             <div style={{ flexDirection: 'column', gap: 4 }}>
               <span>Message</span>
-              <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}>
+              <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', wordBreak: 'break-word' }}>
                 {props.selectedError.error_message || '—'}
               </strong>
             </div>
           </div>
         ) : null}
-      </UiDialog>
+      </UiDrawer>
     </div>
   )
 }

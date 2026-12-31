@@ -126,9 +126,9 @@ describe('SubsitesView distributable groups tab', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const groupsTabBtn = wrapper.findAll('button').find(b => b.text().includes(zhSubsite.admin.tabs.groups))
+    const groupsTabBtn = wrapper.findAll('[role="tab"]').find(b => b.text().includes(zhSubsite.admin.tabs.groups))
     expect(groupsTabBtn).toBeTruthy()
-    await groupsTabBtn!.trigger('click')
+    await groupsTabBtn!.trigger('mousedown', { button: 0 })
     await flushPromises()
 
     expect(wrapper.text()).toContain('ChatGPT 蒸馏')
@@ -147,8 +147,8 @@ describe('SubsitesView distributable groups tab', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const groupsTabBtn = wrapper.findAll('button').find(b => b.text().includes(zhSubsite.admin.tabs.groups))
-    await groupsTabBtn!.trigger('click')
+    const groupsTabBtn = wrapper.findAll('[role="tab"]').find(b => b.text().includes(zhSubsite.admin.tabs.groups))
+    await groupsTabBtn!.trigger('mousedown', { button: 0 })
     await flushPromises()
 
     const openaiPill = wrapper.findAll('button').find(b => b.text().includes('OpenAI · 0/1'))

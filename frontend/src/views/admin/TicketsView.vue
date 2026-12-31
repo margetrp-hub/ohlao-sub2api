@@ -13,18 +13,16 @@
       <template #filters>
         <div class="space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2.5">
-            <div class="pearl-segment-switch" role="tablist" data-testid="admin-tickets-scope-tabs">
-              <button
-                v-for="tab in scopeTabs"
-                :key="tab.value"
-                type="button"
-                :data-scope="tab.value"
-                :aria-pressed="filters.scope === tab.value"
-                @click="changeScope(tab.value)"
-              >
-                {{ tab.label }}
-              </button>
-            </div>
+            <UiTabs
+              :model-value="filters.scope"
+              :items="scopeTabs"
+              :label="t('tickets.admin.scopeActive')"
+              variant="segment"
+              size="sm"
+              hide-panels
+              data-testid="admin-tickets-scope-tabs"
+              @update:model-value="(val) => val && changeScope(String(val))"
+            />
 
             <!-- 紧凑统计胶囊（嵌入筛选栏中段，点击快捷筛选状态） -->
             <div class="flex flex-wrap items-center gap-1.5" data-testid="admin-tickets-summary-pills">
@@ -91,19 +89,16 @@
                 :placeholder="t('tickets.common.searchPlaceholder')"
                 @keyup.enter="loadTickets(1)"
               />
-              <select
+              <UiSelect
                 v-if="filters.scope !== 'history'"
                 v-model="filters.status"
+                :label="t('tickets.statuses.all')"
+                :options="filterStatusOptions"
+                hide-label
                 data-testid="admin-tickets-status-select"
-                class="input w-36"
-                @change="loadTickets(1)"
-              >
-                <option value="">{{ t('tickets.statuses.all') }}</option>
-                <option value="open">{{ t('tickets.statuses.open') }}</option>
-                <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
-                <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
-                <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-              </select>
+                class="w-36"
+                @update:model-value="loadTickets(1)"
+              />
             </div>
           </div>
 
@@ -265,35 +260,31 @@
                         class="inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-800 transition hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200"
                         @click="selectTicket(nextPendingTicket.id)"
                       >
-                        <span>{{ isZh ? '下一条待处理 →' : 'Next Pending →' }}</span>
+                        <span>{{ isZh ? '下一条待处理' : 'Next Pending' }}</span>
+                        <ArrowRight :size="12" />
                       </button>
                     </div>
                   </div>
 
                   <div class="flex flex-wrap items-center gap-2">
-                    <select
-                      :value="activeTicket.status"
-                      class="input w-36"
+                    <UiSelect
+                      :model-value="activeTicket.status"
+                      :label="isZh ? '工单状态' : 'Ticket status'"
+                      :options="ticketStatusOptions"
+                      hide-label
+                      class="w-36"
                       :disabled="submitting"
-                      @change="changeTicketStatus(($event.target as HTMLSelectElement).value as TicketStatus)"
-                    >
-                      <option value="open">{{ t('tickets.statuses.open') }}</option>
-                      <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
-                      <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
-                      <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-                      <option value="closed">{{ t('tickets.statuses.closed') }}</option>
-                    </select>
-                    <select
-                      :value="activeTicket.priority"
-                      class="input w-28"
+                      @update:model-value="(val) => changeTicketStatus(val as TicketStatus)"
+                    />
+                    <UiSelect
+                      :model-value="activeTicket.priority"
+                      :label="isZh ? '工单优先级' : 'Ticket priority'"
+                      :options="ticketPriorityOptions"
+                      hide-label
+                      class="w-28"
                       :disabled="submitting"
-                      @change="changeTicketPriority(($event.target as HTMLSelectElement).value as TicketPriority)"
-                    >
-                      <option value="low">{{ t('tickets.priorities.low') }}</option>
-                      <option value="normal">{{ t('tickets.priorities.normal') }}</option>
-                      <option value="high">{{ t('tickets.priorities.high') }}</option>
-                      <option value="urgent">{{ t('tickets.priorities.urgent') }}</option>
-                    </select>
+                      @update:model-value="(val) => changeTicketPriority(val as TicketPriority)"
+                    />
                   </div>
                 </div>
 
@@ -381,13 +372,13 @@
                     </label>
                     <div class="flex items-center gap-2 text-xs">
                       <span class="text-[var(--muted)]">{{ t('tickets.admin.nextStatusLabel') }}</span>
-                      <select v-model="replyForm.next_status" class="input w-36">
-                        <option value="">{{ t('tickets.admin.keepCurrentStatus') }}</option>
-                        <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
-                        <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
-                        <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-                        <option value="closed">{{ t('tickets.statuses.closed') }}</option>
-                      </select>
+                      <UiSelect
+                        v-model="replyForm.next_status"
+                        :label="t('tickets.admin.nextStatusLabel')"
+                        :options="replyNextStatusOptions"
+                        hide-label
+                        class="w-36"
+                      />
                     </div>
                   </div>
 
@@ -492,8 +483,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CheckCircle2, LockKeyhole, MessageSquare, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
-import { UiBadge } from '@ai-design-system/ui/primitives'
+import { ArrowRight, CheckCircle2, LockKeyhole, MessageSquare, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
+import { UiBadge, UiSelect, UiTabs } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -554,6 +545,37 @@ const scopeTabs = computed(() => [
   { value: 'admin', label: t('tickets.admin.scopeAdmin') },
   { value: 'subsite_owner', label: t('tickets.admin.scopeSubsite') },
   { value: 'history', label: t('tickets.admin.scopeHistory') },
+])
+
+const filterStatusOptions = computed(() => [
+  { value: '', label: t('tickets.statuses.all') },
+  { value: 'open', label: t('tickets.statuses.open') },
+  { value: 'in_progress', label: t('tickets.statuses.in_progress') },
+  { value: 'waiting_user', label: t('tickets.statuses.waiting_user') },
+  { value: 'resolved', label: t('tickets.statuses.resolved') },
+])
+
+const ticketStatusOptions = computed(() => [
+  { value: 'open', label: t('tickets.statuses.open') },
+  { value: 'in_progress', label: t('tickets.statuses.in_progress') },
+  { value: 'waiting_user', label: t('tickets.statuses.waiting_user') },
+  { value: 'resolved', label: t('tickets.statuses.resolved') },
+  { value: 'closed', label: t('tickets.statuses.closed') },
+])
+
+const ticketPriorityOptions = computed(() => [
+  { value: 'low', label: t('tickets.priorities.low') },
+  { value: 'normal', label: t('tickets.priorities.normal') },
+  { value: 'high', label: t('tickets.priorities.high') },
+  { value: 'urgent', label: t('tickets.priorities.urgent') },
+])
+
+const replyNextStatusOptions = computed(() => [
+  { value: '', label: t('tickets.admin.keepCurrentStatus') },
+  { value: 'waiting_user', label: t('tickets.statuses.waiting_user') },
+  { value: 'in_progress', label: t('tickets.statuses.in_progress') },
+  { value: 'resolved', label: t('tickets.statuses.resolved') },
+  { value: 'closed', label: t('tickets.statuses.closed') },
 ])
 
 const categoryOptions: TicketCategory[] = [

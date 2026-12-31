@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Copy, Search } from 'lucide-react'
-import { UiBadge, UiDialog, UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
+import { UiBadge, UiDialog, UiSegmentedControl, UiSelect, useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 import { useAuthStore } from '@/stores/auth'
 import { PearlPagination } from '@/components/PearlPagination'
@@ -823,27 +823,31 @@ function SubsiteFinanceContent({
                   onChange={(e) => setRedeemForm((f) => ({ ...f, value: Number(e.target.value) }))}
                 />
               </label>
-              <label className="subsite-field">
+              <div className="subsite-field">
                 <span>{t('subsite.workspace.redeem.fundingLabel')}</span>
-                <select
-                  className="input"
+                <UiSelect
+                  label={t('subsite.workspace.redeem.fundingLabel')}
+                  hideLabel
                   value={redeemForm.funding_source}
                   disabled={isReadOnly}
-                  onChange={(e) =>
+                  options={[
+                    {
+                      value: 'wallet',
+                      label: `${t('subsite.workspace.redeem.fundingWallet')} (${formatMoney(available)})`,
+                    },
+                    {
+                      value: 'balance',
+                      label: `${t('subsite.workspace.redeem.fundingBalance')} (${formatMoney(ownerMainBalance)})`,
+                    },
+                  ]}
+                  onValueChange={(val) =>
                     setRedeemForm((f) => ({
                       ...f,
-                      funding_source: e.target.value as 'wallet' | 'balance',
+                      funding_source: val as 'wallet' | 'balance',
                     }))
                   }
-                >
-                  <option value="wallet">
-                    {t('subsite.workspace.redeem.fundingWallet')} ({formatMoney(available)})
-                  </option>
-                  <option value="balance">
-                    {t('subsite.workspace.redeem.fundingBalance')} ({formatMoney(ownerMainBalance)})
-                  </option>
-                </select>
-              </label>
+                />
+              </div>
               <label className="subsite-field">
                 <span>{t('subsite.workspace.redeem.expiresDaysLabel')}</span>
                 <input
@@ -930,20 +934,22 @@ function SubsiteFinanceContent({
                   if (e.key === 'Enter') void loadRedeemCodes(1)
                 }}
               />
-              <select
-                className="input"
-                style={{ width: 'auto', flex: 'none' }}
+              <UiSelect
+                label={t('subsite.workspace.redeem.statusCol')}
+                hideLabel
+                style={{ width: 'auto' }}
                 value={redeemStatus}
-                onChange={(e) => {
-                  setRedeemStatus(e.target.value)
-                  void loadRedeemCodes(1, e.target.value)
+                options={[
+                  { value: '', label: t('subsite.common.all') },
+                  { value: 'unused', label: t('subsite.workspace.redeem.statusUnused') },
+                  { value: 'used', label: t('subsite.workspace.redeem.statusUsed') },
+                  { value: 'disabled', label: t('subsite.workspace.redeem.statusDisabled') },
+                ]}
+                onValueChange={(val) => {
+                  setRedeemStatus(val)
+                  void loadRedeemCodes(1, val)
                 }}
-              >
-                <option value="">{t('subsite.common.all')}</option>
-                <option value="unused">{t('subsite.workspace.redeem.statusUnused')}</option>
-                <option value="used">{t('subsite.workspace.redeem.statusUsed')}</option>
-                <option value="disabled">{t('subsite.workspace.redeem.statusDisabled')}</option>
-              </select>
+              />
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -1174,20 +1180,22 @@ function SubsiteFinanceContent({
                   if (e.key === 'Enter') void loadBonusCodes(1)
                 }}
               />
-              <select
-                className="input"
-                style={{ width: 'auto', flex: 'none' }}
+              <UiSelect
+                label={t('subsite.workspace.redeem.statusCol')}
+                hideLabel
+                style={{ width: 'auto' }}
                 value={bonusStatus}
-                onChange={(e) => {
-                  setBonusStatus(e.target.value)
-                  void loadBonusCodes(1, e.target.value)
+                options={[
+                  { value: '', label: t('subsite.common.all') },
+                  { value: 'unused', label: t('subsite.workspace.redeem.statusUnused') },
+                  { value: 'used', label: t('subsite.workspace.redeem.statusUsed') },
+                  { value: 'disabled', label: t('subsite.workspace.redeem.statusDisabled') },
+                ]}
+                onValueChange={(val) => {
+                  setBonusStatus(val)
+                  void loadBonusCodes(1, val)
                 }}
-              >
-                <option value="">{t('subsite.common.all')}</option>
-                <option value="unused">{t('subsite.workspace.redeem.statusUnused')}</option>
-                <option value="used">{t('subsite.workspace.redeem.statusUsed')}</option>
-                <option value="disabled">{t('subsite.workspace.redeem.statusDisabled')}</option>
-              </select>
+              />
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -1295,24 +1303,27 @@ function SubsiteFinanceContent({
                 if (e.key === 'Enter') void loadOrders(1)
               }}
             />
-            <select
-              className="input"
-              style={{ width: 'auto', flex: 'none' }}
+            <UiSelect
+              label={t('subsite.workspace.orders.statusCol')}
+              hideLabel
+              style={{ width: 'auto' }}
               value={orderStatus}
-              onChange={(e) => {
-                setOrderStatus(e.target.value)
-                void loadOrders(1, e.target.value)
+              options={[
+                { value: '', label: t('subsite.common.all') },
+                { value: 'COMPLETED', label: t('subsite.workspace.orders.statusCompleted') },
+                { value: 'PENDING', label: t('subsite.workspace.orders.statusPending') },
+                { value: 'REFUND_REQUESTED', label: t('payment.status.refund_requested') },
+                { value: 'REFUNDED', label: t('subsite.workspace.orders.statusRefunded') },
+                {
+                  value: 'PARTIALLY_REFUNDED',
+                  label: t('subsite.workspace.orders.statusPartiallyRefunded'),
+                },
+              ]}
+              onValueChange={(val) => {
+                setOrderStatus(val)
+                void loadOrders(1, val)
               }}
-            >
-              <option value="">{t('subsite.common.all')}</option>
-              <option value="COMPLETED">{t('subsite.workspace.orders.statusCompleted')}</option>
-              <option value="PENDING">{t('subsite.workspace.orders.statusPending')}</option>
-              <option value="REFUND_REQUESTED">{t('payment.status.refund_requested')}</option>
-              <option value="REFUNDED">{t('subsite.workspace.orders.statusRefunded')}</option>
-              <option value="PARTIALLY_REFUNDED">
-                {t('subsite.workspace.orders.statusPartiallyRefunded')}
-              </option>
-            </select>
+            />
             <button
               type="button"
               className="btn btn-secondary btn-sm"

@@ -808,8 +808,8 @@ describe('admin UsageView errors tab filter forwarding', () => {
     await flushPromises()
 
     // 切换到「错误请求」标签（第二个 tab 按钮）触发 loadAdminErrors
-    const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
-    await tabs[1].trigger('click')
+    const tabs = wrapper.findAll('[data-testid="usage-detail-tabs"] [role="tab"]')
+    await tabs[1].trigger('mousedown', { button: 0 })
     await flushPromises()
 
     expect(listErrorLogs).toHaveBeenCalledWith(expect.objectContaining({
@@ -825,7 +825,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
     listErrorLogs.mockResolvedValueOnce({ items: [{ id: 22 }], total: 22 })
-    await wrapper.findAll('[data-testid="usage-detail-tab"]')[1].trigger('click')
+    await wrapper.findAll('[data-testid="usage-detail-tabs"] [role="tab"]')[1].trigger('mousedown', { button: 0 })
     const vm = wrapper.vm as any
     vm.filters.user_id = 2
     vm.applyFilters()
@@ -843,7 +843,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
     const second = deferErrorList()
-    await wrapper.findAll('[data-testid="usage-detail-tab"]')[1].trigger('click')
+    await wrapper.findAll('[data-testid="usage-detail-tabs"] [role="tab"]')[1].trigger('mousedown', { button: 0 })
     const vm = wrapper.vm as any
     vm.onErrPage(2)
     first.reject(new Error('stale'))
@@ -861,9 +861,9 @@ describe('admin UsageView errors tab filter forwarding', () => {
   it('discards pending results when filters change on another tab', async () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
-    const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
-    await tabs[1].trigger('click')
-    await tabs[0].trigger('click')
+    const tabs = wrapper.findAll('[data-testid="usage-detail-tabs"] [role="tab"]')
+    await tabs[1].trigger('mousedown', { button: 0 })
+    await tabs[0].trigger('mousedown', { button: 0 })
     const vm = wrapper.vm as any
     vm.filters.user_id = 2
     vm.applyFilters()
@@ -873,7 +873,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
     expect(vm.errRows).toEqual([])
     expect(vm.errTotal).toBe(0)
 
-    await tabs[1].trigger('click')
+    await tabs[1].trigger('mousedown', { button: 0 })
     await flushPromises()
     expect(listErrorLogs).toHaveBeenCalledTimes(2)
     expect(listErrorLogs).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: 2 }), expect.anything())
@@ -883,7 +883,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
   it('does not notify after the view is unmounted', async () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
-    await wrapper.findAll('[data-testid="usage-detail-tab"]')[1].trigger('click')
+    await wrapper.findAll('[data-testid="usage-detail-tabs"] [role="tab"]')[1].trigger('mousedown', { button: 0 })
     const { showError } = (wrapper.vm as any).appStore
     wrapper.unmount()
     first.reject(new Error('unmounted'))
@@ -930,9 +930,9 @@ describe('admin UsageView ranking tab', () => {
     // 懒挂载:切到排行 tab 前不渲染
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(false)
 
-    const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
+    const tabs = wrapper.findAll('[data-testid="usage-detail-tabs"] [role="tab"]')
     expect(tabs).toHaveLength(3)
-    await tabs[2].trigger('click')
+    await tabs[2].trigger('mousedown', { button: 0 })
     await flushPromises()
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(true)
 

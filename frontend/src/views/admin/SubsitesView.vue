@@ -51,23 +51,15 @@
 
       <template #filters>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="pearl-segment-switch" role="tablist">
-            <button
-              v-for="tab in tabs"
-              :key="tab.id"
-              type="button"
-              :aria-pressed="activeTab === tab.id"
-              @click="switchTab(tab.id)"
-            >
-              {{ tab.label }}
-              <span
-                v-if="tab.badge && tab.badge > 0"
-                class="badge badge-warning ml-1.5 px-1.5 py-0.5 text-[11px] font-semibold"
-              >
-                {{ tab.badge }}
-              </span>
-            </button>
-          </div>
+          <UiTabs
+            :model-value="activeTab"
+            :items="tabItems"
+            :label="t('subsite.admin.tabs.subsites')"
+            variant="segment"
+            size="sm"
+            hide-panels
+            @update:model-value="(val) => val && switchTab(String(val) as TabId)"
+          />
 
           <div v-if="activeTab === 'subsites'" class="flex flex-wrap items-center gap-2">
             <div class="w-64">
@@ -81,13 +73,14 @@
                 @submit="loadSubsites(1)"
               />
             </div>
-            <select v-model="statusFilter" class="input w-36" @change="loadSubsites(1)">
-              <option value="">{{ t('subsite.common.all') }}</option>
-              <option value="active">{{ t('subsite.common.active') }}</option>
-              <option value="pending">{{ t('subsite.common.pending') }}</option>
-              <option value="suspended">{{ t('subsite.common.suspended') }}</option>
-              <option value="closed">{{ t('subsite.common.closed') }}</option>
-            </select>
+            <UiSelect
+              v-model="statusFilter"
+              :label="t('subsite.admin.columns.status')"
+              :options="subsiteStatusOptions"
+              hide-label
+              class="w-36"
+              @update:model-value="loadSubsites(1)"
+            />
             <div class="flex items-center gap-2 text-sm text-[var(--muted)]">
               <Toggle v-model="awaitingOnly" @update:model-value="loadSubsites(1)" />
               <span>{{ t('subsite.admin.filters.awaitingDomainsOnly') }}</span>
@@ -106,12 +99,14 @@
                 @submit="loadApplications(1)"
               />
             </div>
-            <select v-model="appStatus" class="input w-36" @change="loadApplications(1)">
-              <option value="">{{ t('subsite.common.all') }}</option>
-              <option value="pending">{{ t('subsite.common.pending') }}</option>
-              <option value="approved">{{ t('subsite.common.approved') }}</option>
-              <option value="rejected">{{ t('subsite.common.rejected') }}</option>
-            </select>
+            <UiSelect
+              v-model="appStatus"
+              :label="t('subsite.admin.columns.status')"
+              :options="appStatusOptions"
+              hide-label
+              class="w-36"
+              @update:model-value="loadApplications(1)"
+            />
           </div>
 
           <div v-else-if="activeTab === 'selfOperated'" class="flex flex-wrap items-center gap-2">
@@ -126,11 +121,14 @@
                 @submit="loadSelfOperatedOverview(1)"
               />
             </div>
-            <select v-model="selfOpStatus" class="input w-36" @change="loadSelfOperatedOverview(1)">
-              <option value="">{{ t('subsite.common.all') }}</option>
-              <option value="active">{{ t('subsite.common.active') }}</option>
-              <option value="suspended">{{ t('subsite.common.suspended') }}</option>
-            </select>
+            <UiSelect
+              v-model="selfOpStatus"
+              :label="t('subsite.admin.columns.status')"
+              :options="selfOpStatusOptions"
+              hide-label
+              class="w-36"
+              @update:model-value="loadSelfOperatedOverview(1)"
+            />
           </div>
         </div>
       </template>
@@ -742,10 +740,13 @@
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.rebateMode') }}</label>
-            <select v-model="createForm.rebate_mode" class="input w-full">
-              <option value="hybrid">{{ t('subsite.common.hybrid') }}</option>
-              <option value="spread_only">{{ t('subsite.common.spreadOnly') }}</option>
-            </select>
+            <UiSelect
+              v-model="createForm.rebate_mode"
+              :label="t('subsite.admin.dialogs.rebateMode')"
+              :options="rebateModeOptions"
+              hide-label
+              class="w-full"
+            />
           </div>
           <div>
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.maxMarkupRatio') }}</label>
@@ -807,10 +808,13 @@
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.rebateMode') }}</label>
-            <select v-model="policyForm.rebate_mode" class="input w-full">
-              <option value="hybrid">{{ t('subsite.common.hybrid') }}</option>
-              <option value="spread_only">{{ t('subsite.common.spreadOnly') }}</option>
-            </select>
+            <UiSelect
+              v-model="policyForm.rebate_mode"
+              :label="t('subsite.admin.dialogs.rebateMode')"
+              :options="rebateModeOptions"
+              hide-label
+              class="w-full"
+            />
           </div>
           <div>
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.maxMarkupRatio') }}</label>
@@ -1057,13 +1061,13 @@
       <div class="space-y-3">
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adjustAction') }}</label>
-          <select v-model="adjustForm.action" class="input w-full">
-            <option value="credit_available">{{ t('subsite.admin.dialogs.adjustCredit') }}</option>
-            <option value="debit_available">{{ t('subsite.admin.dialogs.adjustDebit') }}</option>
-            <option value="debit_frozen">{{ t('subsite.admin.dialogs.adjustDebitFrozen') }}</option>
-            <option value="add_debt">{{ t('subsite.admin.dialogs.adjustAddDebt') }}</option>
-            <option value="clear_debt">{{ t('subsite.admin.dialogs.adjustClearDebt') }}</option>
-          </select>
+          <UiSelect
+            v-model="adjustForm.action"
+            :label="t('subsite.admin.dialogs.adjustAction')"
+            :options="adjustActionOptions"
+            hide-label
+            class="w-full"
+          />
         </div>
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adjustAmount') }}</label>
@@ -1088,7 +1092,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, RefreshCw } from '@lucide/vue'
-import { UiBadge, UiNumberInput } from '@ai-design-system/ui/primitives'
+import { UiBadge, UiNumberInput, UiSelect, UiTabs } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -1366,6 +1370,48 @@ const tabs = computed(() => [
   { id: 'selfOperated' as const, label: t('subsite.admin.tabs.selfOperated') },
   { id: 'config' as const, label: t('subsite.admin.tabs.config') },
   { id: 'audit' as const, label: t('subsite.admin.tabs.audit') },
+])
+
+const tabItems = computed(() =>
+  tabs.value.map((tab) => ({
+    value: tab.id,
+    label: tab.label,
+    badge: tab.badge && tab.badge > 0 ? tab.badge : undefined,
+  })),
+)
+
+const subsiteStatusOptions = computed(() => [
+  { value: '', label: t('subsite.common.all') },
+  { value: 'active', label: t('subsite.common.active') },
+  { value: 'pending', label: t('subsite.common.pending') },
+  { value: 'suspended', label: t('subsite.common.suspended') },
+  { value: 'closed', label: t('subsite.common.closed') },
+])
+
+const appStatusOptions = computed(() => [
+  { value: '', label: t('subsite.common.all') },
+  { value: 'pending', label: t('subsite.common.pending') },
+  { value: 'approved', label: t('subsite.common.approved') },
+  { value: 'rejected', label: t('subsite.common.rejected') },
+])
+
+const selfOpStatusOptions = computed(() => [
+  { value: '', label: t('subsite.common.all') },
+  { value: 'active', label: t('subsite.common.active') },
+  { value: 'suspended', label: t('subsite.common.suspended') },
+])
+
+const rebateModeOptions = computed(() => [
+  { value: 'hybrid', label: t('subsite.common.hybrid') },
+  { value: 'spread_only', label: t('subsite.common.spreadOnly') },
+])
+
+const adjustActionOptions = computed(() => [
+  { value: 'credit_available', label: t('subsite.admin.dialogs.adjustCredit') },
+  { value: 'debit_available', label: t('subsite.admin.dialogs.adjustDebit') },
+  { value: 'debit_frozen', label: t('subsite.admin.dialogs.adjustDebitFrozen') },
+  { value: 'add_debt', label: t('subsite.admin.dialogs.adjustAddDebt') },
+  { value: 'clear_debt', label: t('subsite.admin.dialogs.adjustClearDebt') },
 ])
 
 const reasonDialogTitle = computed(() => {

@@ -34,7 +34,7 @@ describe('Pearl admin overview incomplete response', () => {
     expect(wrapper.find('.traffic-number').attributes('aria-label') ?? wrapper.find('.traffic-number').text()).toContain('0')
     expect(wrapper.find('.billing-value').text()).toContain('$0.0000')
     expect(wrapper.findAll('.billing-detail dd').map(item => item.text())).toEqual(['$0.0000', '$5.0000'])
-    await wrapper.findAll('.period-switch button')[1].trigger('click')
+    await wrapper.findAll('.period-switch [role="tab"]')[1].trigger('mousedown', { button: 0 })
     expect(wrapper.find('.billing-value .animated-number-accessible').text()).toBe('$4.25')
     expect(wrapper.findAll('.billing-detail dd').map(item => item.text())).toEqual(['$2.5000', '$18.0000'])
   })

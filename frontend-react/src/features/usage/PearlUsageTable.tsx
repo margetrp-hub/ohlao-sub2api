@@ -23,7 +23,7 @@ import {
   LayoutGrid,
   PenLine,
 } from 'lucide-react'
-import { useUiPortalThemeProps } from '@ai-design-system/react/primitives'
+import { UiSkeleton, useUiPortalThemeProps } from '@ai-design-system/react/primitives'
 import type { UsageLog } from '@/api/contracts/usage'
 import { PearlGroupBadge } from '@/components/PearlGroupBadge'
 import { useLocale } from '@/app/useLocale'
@@ -1149,8 +1149,13 @@ export function PearlUsageTable({
         <tbody>
           {loading && logs.length === 0 ? (
             <tr>
-              <td colSpan={colSpan} className="usage-table-state">
-                {t('common.loading')}
+              <td colSpan={colSpan} style={{ padding: '14px 16px' }}>
+                <UiSkeleton
+                  variant="table"
+                  rows={6}
+                  columns={Math.min(colSpan, 6)}
+                  label={t('common.loading')}
+                />
               </td>
             </tr>
           ) : error ? (

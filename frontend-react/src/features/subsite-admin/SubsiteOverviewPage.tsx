@@ -64,7 +64,6 @@ function SubsiteOverviewContent() {
         <div className="subsite-section-head">
           <div>
             <h2>{t('subsite.workspace.selfOperated.overviewTitle')}</h2>
-            <p>{t('subsite.workspace.selfOperated.overviewDesc')}</p>
           </div>
           <div className="subsite-inline-actions">
             <UiBadge tone={selfOperatedOverview?.self_operated_enabled ? 'success' : 'warning'}>

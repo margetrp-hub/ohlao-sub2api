@@ -41,23 +41,15 @@
 
       <template #filters>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="pearl-segment-switch" role="tablist">
-            <button
-              v-for="tab in tabs"
-              :key="tab.id"
-              type="button"
-              :aria-pressed="activeTab === tab.id"
-              @click="switchTab(tab.id)"
-            >
-              {{ tab.label }}
-              <span
-                v-if="tab.badge && tab.badge > 0"
-                class="badge badge-warning ml-1.5 px-1.5 py-0.5 text-[11px] font-semibold"
-              >
-                {{ tab.badge }}
-              </span>
-            </button>
-          </div>
+          <UiTabs
+            :model-value="activeTab"
+            :items="tabItems"
+            :label="t('team.admin.tabs.teams')"
+            variant="segment"
+            size="sm"
+            hide-panels
+            @update:model-value="(val) => val && switchTab(String(val) as 'teams' | 'applications' | 'config')"
+          />
           <div v-if="activeTab !== 'config'" class="flex flex-wrap items-center gap-2">
             <input
               v-model="filters.search"
@@ -66,19 +58,14 @@
               :placeholder="t('team.admin.filters.searchPlaceholder')"
               @keyup.enter="refreshCurrentTab"
             />
-            <select v-model="filters.status" class="input w-36" @change="refreshCurrentTab">
-              <option value="">{{ t('team.admin.filters.allStatuses') }}</option>
-              <template v-if="activeTab === 'teams'">
-                <option value="active">{{ t('team.statuses.active') }}</option>
-                <option value="suspended">{{ t('team.statuses.suspended') }}</option>
-                <option value="closed">{{ t('team.statuses.closed') }}</option>
-              </template>
-              <template v-else>
-                <option value="pending">{{ t('team.statuses.pending') }}</option>
-                <option value="approved">{{ t('team.statuses.approved') }}</option>
-                <option value="rejected">{{ t('team.statuses.rejected') }}</option>
-              </template>
-            </select>
+            <UiSelect
+              v-model="filters.status"
+              :label="t('team.admin.cols.status')"
+              :options="filterStatusOptions"
+              hide-label
+              class="w-36"
+              @update:model-value="refreshCurrentTab"
+            />
           </div>
         </div>
       </template>
@@ -278,11 +265,13 @@
       <div class="space-y-3">
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('team.admin.editModal.statusLabel') }}</label>
-          <select v-model="editForm.status" class="input w-full">
-            <option value="active">{{ t('team.statuses.active') }}</option>
-            <option value="suspended">{{ t('team.statuses.suspended') }}</option>
-            <option value="closed">{{ t('team.statuses.closed') }}</option>
-          </select>
+          <UiSelect
+            v-model="editForm.status"
+            :label="t('team.admin.editModal.statusLabel')"
+            :options="teamStatusOptions"
+            hide-label
+            class="w-full"
+          />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -345,6 +334,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle2, Edit3, Plus, RefreshCw, XCircle } from '@lucide/vue'
+import { UiSelect, UiTabs } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -408,6 +398,31 @@ const tabs = computed(() => [
   { id: 'teams' as const, label: t('team.admin.tabs.teams'), badge: 0 },
   { id: 'applications' as const, label: t('team.admin.tabs.applications'), badge: teamSummary.value.pendingApps },
   { id: 'config' as const, label: t('team.admin.tabs.config'), badge: 0 },
+])
+
+const tabItems = computed(() =>
+  tabs.value.map((tab) => ({
+    value: tab.id,
+    label: tab.label,
+    badge: tab.badge > 0 ? tab.badge : undefined,
+  })),
+)
+
+const teamStatusOptions = computed(() => [
+  { value: 'active', label: t('team.statuses.active') },
+  { value: 'suspended', label: t('team.statuses.suspended') },
+  { value: 'closed', label: t('team.statuses.closed') },
+])
+
+const filterStatusOptions = computed(() => [
+  { value: '', label: t('team.admin.filters.allStatuses') },
+  ...(activeTab.value === 'teams'
+    ? teamStatusOptions.value
+    : [
+        { value: 'pending', label: t('team.statuses.pending') },
+        { value: 'approved', label: t('team.statuses.approved') },
+        { value: 'rejected', label: t('team.statuses.rejected') },
+      ]),
 ])
 
 async function loadTeams(): Promise<void> {

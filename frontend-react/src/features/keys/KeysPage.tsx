@@ -5,20 +5,14 @@
  * Never includes the bulky inline CLI 配置 button.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Activity,
   AlertTriangle,
-  Ban,
   Check,
-  CheckCircle2,
   ChevronDown,
   Compass,
   Copy,
-  Edit3,
-  ExternalLink,
   GitBranch,
   KeyRound,
   LoaderCircle,
@@ -27,10 +21,18 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  Trash2,
   Zap,
 } from 'lucide-react'
-import { UiBadge, UiDialog, useToast } from '@ai-design-system/react/primitives'
+import {
+  UiBadge,
+  UiDialog,
+  UiDrawer,
+  UiDropdownMenu,
+  UiSkeleton,
+  useToast,
+  type UiMenuItem,
+} from '@ai-design-system/react/primitives'
+import { UiBulkActionBar } from '@ai-design-system/react/domain'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { useLocale } from '@/app/useLocale'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
@@ -82,12 +84,6 @@ function KeysContent() {
   const [statusFilter, setStatusFilter] = useState('')
   const [groupFilter, setGroupFilter] = useState('')
   const [copiedId, setCopiedId] = useState<number | null>(null)
-  const [openMenu, setOpenMenu] = useState<{
-    row: ApiKey
-    top?: number
-    bottom?: number
-    right: number
-  } | null>(null)
   const [groupPicker, setGroupPicker] = useState<{
     row: ApiKey
     anchorEl: HTMLElement
@@ -129,7 +125,6 @@ function KeysContent() {
 
   useEffect(() => {
     const closeAll = () => {
-      setOpenMenu(null)
       setGroupPicker(null)
     }
     const onKey = (e: KeyboardEvent) => {
@@ -138,24 +133,10 @@ function KeysContent() {
     window.addEventListener('click', closeAll)
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', closeAll)
-    let scrollRaf = 0
-    const onScroll = (e: Event) => {
-      if (e.target instanceof Element && e.target.closest('.pearl-group-menu, .b3-dropdown')) {
-        return
-      }
-      if (scrollRaf) return
-      scrollRaf = requestAnimationFrame(() => {
-        scrollRaf = 0
-        setOpenMenu(null)
-      })
-    }
-    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     return () => {
-      if (scrollRaf) cancelAnimationFrame(scrollRaf)
       window.removeEventListener('click', closeAll)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', closeAll)
-      window.removeEventListener('scroll', onScroll, true)
     }
   }, [])
 
@@ -435,24 +416,7 @@ function KeysContent() {
     }
   }
 
-  function openRowMenu(row: ApiKey, trigger: HTMLElement) {
-    setGroupPicker(null)
-    if (openMenu?.row.id === row.id) {
-      setOpenMenu(null)
-      return
-    }
-    const rect = trigger.getBoundingClientRect()
-    const spaceBelow = window.innerHeight - rect.bottom
-    const right = Math.max(12, window.innerWidth - rect.right)
-    if (spaceBelow < 260 && rect.top > 240) {
-      setOpenMenu({ row, bottom: window.innerHeight - rect.top + 6, right })
-    } else {
-      setOpenMenu({ row, top: rect.bottom + 6, right })
-    }
-  }
-
   function openGroupPickerMenu(row: ApiKey, trigger: HTMLElement) {
-    setOpenMenu(null)
     if (groupPicker?.row.id === row.id) {
       setGroupPicker(null)
       return
@@ -465,16 +429,49 @@ function KeysContent() {
     return groups.filter((g) => canUseAsFallbackGroup(groups, autoFallbackTarget.group_id, g.id))
   }, [autoFallbackTarget, groups])
 
-  async function handleToggleStatus(row: ApiKey) {
-    const next = row.status === 'active' ? 'inactive' : 'active'
+  const keysQueryKey = useMemo(
+    () => ['user-api-keys', page, pageSize, search, statusFilter, groupFilter] as const,
+    [groupFilter, page, pageSize, search, statusFilter],
+  )
+
+  function applyOptimisticKeyStatus(keyId: number, status: 'active' | 'inactive') {
+    queryClient.setQueryData(
+      keysQueryKey,
+      (prev: Awaited<ReturnType<typeof keysDomain.list>> | undefined) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((item) => (item.id === keyId ? { ...item, status } : item)),
+            }
+          : prev,
+    )
+    setUsageTarget((cur) => (cur && cur.id === keyId ? { ...cur, status } : cur))
+  }
+
+  async function handleToggleStatus(
+    row: ApiKey,
+    opts?: { skipUndo?: boolean; targetStatus?: 'active' | 'inactive' },
+  ) {
+    const prev: 'active' | 'inactive' = row.status === 'active' ? 'active' : 'inactive'
+    const next: 'active' | 'inactive' = opts?.targetStatus ?? (prev === 'active' ? 'inactive' : 'active')
+    applyOptimisticKeyStatus(row.id, next)
     try {
       await keysDomain.toggleStatus(row.id, next)
       toast.notify({
         title: next === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess'),
         tone: 'success',
+        ...(opts?.skipUndo
+          ? {}
+          : {
+              undoLabel: isZh ? '撤销' : 'Undo',
+              onUndo: () => {
+                void handleToggleStatus({ ...row, status: next }, { skipUndo: true, targetStatus: prev })
+              },
+            }),
       })
-      await queryClient.invalidateQueries({ queryKey: ['user-api-keys'] })
+      void queryClient.invalidateQueries({ queryKey: ['user-api-keys'] })
     } catch (err) {
+      applyOptimisticKeyStatus(row.id, prev)
       toast.notify({
         title:
           err && typeof err === 'object' && 'message' in err
@@ -484,6 +481,11 @@ function KeysContent() {
       })
     }
   }
+
+  const usageTargetIndex = useMemo(
+    () => (usageTarget ? items.findIndex((k) => k.id === usageTarget.id) : -1),
+    [items, usageTarget],
+  )
 
   async function handleDeleteConfirm() {
     if (!deleteTarget || submitting) return
@@ -649,29 +651,14 @@ function KeysContent() {
               }}
             />
           </div>
-
-          {selectedIds.length > 0 && (
-            <div className="b3-row">
-              <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
-                {isZh ? `已选 ${selectedIds.length} 项` : `${selectedIds.length} selected`}
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setShowBatchEdit(true)}
-              >
-                {isZh ? '批量编辑' : 'Batch Edit'}
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Table */}
         <div className="pearl-account-surface" style={{ overflow: 'visible' }}>
           {keysQuery.isLoading ? (
-            <p style={{ padding: 36, textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-              {t('common.loading')}
-            </p>
+            <div style={{ padding: 18 }}>
+              <UiSkeleton variant="table" rows={6} columns={6} label={t('common.loading')} />
+            </div>
           ) : items.length === 0 ? (
             <div className="pearl-empty-cta" style={{ padding: 48 }}>
               <KeyRound size={28} style={{ color: 'var(--muted)' }} />
@@ -918,54 +905,57 @@ function KeysContent() {
                                 <span>{isZh ? '接入向导' : 'Connect'}</span>
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              data-action="import-ccs"
-                              title={isZh ? '导入 CC Switch' : 'Import CC Switch'}
-                              onClick={() => launchCCSwitch(row)}
-                            >
-                              <ExternalLink size={13} />
-                              <span>{isZh ? '导入 CCS' : 'CCS'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              data-action="view-usage"
-                              title={isZh ? '查看用量' : 'Usage Details'}
-                              onClick={() => setUsageTarget(row)}
-                            >
-                              <Activity size={13} />
-                              <span>{isZh ? '用量' : 'Usage'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              data-action="toggle-status"
-                              title={isActive ? t('keys.disable') : t('keys.enable')}
-                              onClick={() => void handleToggleStatus(row)}
-                            >
-                              {isActive ? <Ban size={13} /> : <CheckCircle2 size={13} />}
-                              <span>{isActive ? t('keys.disable') : t('keys.enable')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              data-action="edit"
-                              onClick={() => openEditDialog(row)}
-                            >
-                              <Edit3 size={13} />
-                              <span>{t('common.edit')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              aria-label={isZh ? '更多操作' : 'More actions'}
-                              data-action="more"
-                              onClick={(e) => openRowMenu(row, e.currentTarget)}
-                            >
-                              <MoreHorizontal size={15} />
-                            </button>
+                            <UiDropdownMenu
+                              label={isZh ? '密钥操作' : 'Key actions'}
+                              items={[
+                                { id: 'edit', label: t('common.edit') },
+                                { id: 'usage', label: isZh ? '查看用量' : 'Usage Details' },
+                                {
+                                  id: 'toggle',
+                                  label: isActive ? t('keys.disable') : t('keys.enable'),
+                                },
+                                ...(!isSubsite
+                                  ? [
+                                      {
+                                        id: 'connect',
+                                        label: isZh ? '接入向导' : 'Connection Guide',
+                                        separator: true,
+                                      } satisfies UiMenuItem,
+                                    ]
+                                  : []),
+                                {
+                                  id: 'ccs',
+                                  label: isZh ? '导入 CC Switch' : 'Import CC Switch',
+                                  separator: isSubsite,
+                                },
+                                { id: 'magpie', label: isZh ? '导入 Magpie' : 'Import Magpie' },
+                                {
+                                  id: 'delete',
+                                  label: t('common.delete'),
+                                  danger: true,
+                                  separator: true,
+                                },
+                              ]}
+                              onSelect={(actionId) => {
+                                if (actionId === 'edit') openEditDialog(row)
+                                else if (actionId === 'usage') setUsageTarget(row)
+                                else if (actionId === 'toggle') void handleToggleStatus(row)
+                                else if (actionId === 'connect') goToConnectGuide(row)
+                                else if (actionId === 'ccs') launchCCSwitch(row)
+                                else if (actionId === 'magpie') launchMagpie(row)
+                                else if (actionId === 'delete') setDeleteTarget(row)
+                              }}
+                              trigger={
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  aria-label={isZh ? '更多操作' : 'More actions'}
+                                  data-action="more"
+                                >
+                                  <MoreHorizontal size={15} />
+                                </button>
+                              }
+                            />
                           </div>
                         </td>
                       </tr>
@@ -989,66 +979,26 @@ function KeysContent() {
             />
           )}
         </div>
-      </div>
 
-      {/* Portaled row action menu (zero table clipping, auto upward flip) */}
-      {openMenu &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="b3-dropdown b3-dropdown-portaled"
-            role="menu"
-            style={{
-              position: 'fixed',
-              top: openMenu.top,
-              bottom: openMenu.bottom,
-              right: openMenu.right,
-              zIndex: 10050,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {!isSubsite && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const row = openMenu.row
-                  setOpenMenu(null)
-                  goToConnectGuide(row)
-                }}
-              >
-                <Compass size={14} />
-                {isZh ? '接入向导' : 'Connection Guide'}
-              </button>
-            )}
+        <UiBulkActionBar
+          selectedCount={selectedIds.length}
+          unitLabel={isZh ? '个密钥' : 'keys'}
+          sticky
+          clearLabel={isZh ? '清空' : 'Clear'}
+          label={isZh ? '密钥批量操作' : 'Bulk key actions'}
+          className="keys-floating-bulk-bar"
+          onClear={() => setSelectedIds([])}
+          actions={
             <button
               type="button"
-              role="menuitem"
-              onClick={() => {
-                const row = openMenu.row
-                setOpenMenu(null)
-                launchMagpie(row)
-              }}
+              className="btn btn-primary btn-sm"
+              onClick={() => setShowBatchEdit(true)}
             >
-              <ExternalLink size={14} />
-              {isZh ? '导入 Magpie' : 'Import Magpie'}
+              {isZh ? '批量编辑' : 'Batch Edit'}
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="is-danger"
-              onClick={() => {
-                const row = openMenu.row
-                setOpenMenu(null)
-                setDeleteTarget(row)
-              }}
-            >
-              <Trash2 size={14} />
-              {t('common.delete')}
-            </button>
-          </div>,
-          document.body,
-        )}
+          }
+        />
+      </div>
 
       {/* 1:1 Platform-grouped KeyGroupMenu with 48h rate change, Auto fallback & wheel scroll */}
       <KeyGroupMenu
@@ -1394,45 +1344,72 @@ function KeysContent() {
         </div>
       </UiDialog>
 
-      {/* Daily Usage Dialog */}
-      <UiDialog
+      {/* Daily Usage Drawer with [ / ] record stepping */}
+      <UiDrawer
         open={Boolean(usageTarget)}
+        side="right"
         onOpenChange={(open) => !open && setUsageTarget(null)}
         title={`${usageTarget?.name || ''} · ${isZh ? '近30天每日用量' : '30-Day Daily Usage'}`}
+        pager={
+          usageTargetIndex >= 0
+            ? {
+                current: usageTargetIndex + 1,
+                total: items.length,
+                prevLabel: isZh ? '上一个' : 'Prev',
+                nextLabel: isZh ? '下一个' : 'Next',
+              }
+            : undefined
+        }
+        onPrev={() => {
+          if (usageTargetIndex > 0) setUsageTarget(items[usageTargetIndex - 1])
+        }}
+        onNext={() => {
+          if (usageTargetIndex >= 0 && usageTargetIndex < items.length - 1) {
+            setUsageTarget(items[usageTargetIndex + 1])
+          }
+        }}
       >
-        {dailyUsageQuery.isLoading ? (
-          <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-            {t('common.loading')}
-          </p>
-        ) : (dailyUsageQuery.data?.items ?? []).length === 0 ? (
-          <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-            {isZh ? '近30天暂无用量记录' : 'No usage in the last 30 days'}
-          </p>
-        ) : (
-          <div className="b3-table-wrap">
-            <table className="b3-table">
-              <thead>
-                <tr>
-                  <th>{isZh ? '日期' : 'Date'}</th>
-                  <th>{isZh ? '请求数' : 'Reqs'}</th>
-                  <th>Tokens</th>
-                  <th>{isZh ? '实扣' : 'Cost'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(dailyUsageQuery.data?.items ?? []).map((pt) => (
-                  <tr key={pt.date}>
-                    <td className="font-mono">{pt.date}</td>
-                    <td className="font-mono">{pt.requests.toLocaleString()}</td>
-                    <td className="font-mono">{pt.total_tokens.toLocaleString()}</td>
-                    <td className="font-mono">${pt.actual_cost.toFixed(4)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {usageTarget ? (
+          <div className="b3-stack">
+            <div className="b3-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <code className="font-mono keys-secret-code">{maskApiKey(usageTarget.key)}</code>
+              <UiBadge variant="dot" tone={usageTarget.status === 'active' ? 'success' : 'neutral'}>
+                {usageTarget.status === 'active' ? t('common.active') : t('common.inactive')}
+              </UiBadge>
+            </div>
+            {dailyUsageQuery.isLoading ? (
+              <UiSkeleton variant="table" rows={6} columns={4} label={t('common.loading')} />
+            ) : (dailyUsageQuery.data?.items ?? []).length === 0 ? (
+              <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
+                {isZh ? '近30天暂无用量记录' : 'No usage in the last 30 days'}
+              </p>
+            ) : (
+              <div className="b3-table-wrap">
+                <table className="b3-table">
+                  <thead>
+                    <tr>
+                      <th>{isZh ? '日期' : 'Date'}</th>
+                      <th>{isZh ? '请求数' : 'Reqs'}</th>
+                      <th>Tokens</th>
+                      <th>{isZh ? '实扣' : 'Cost'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(dailyUsageQuery.data?.items ?? []).map((pt) => (
+                      <tr key={pt.date}>
+                        <td className="font-mono">{pt.date}</td>
+                        <td className="font-mono">{pt.requests.toLocaleString()}</td>
+                        <td className="font-mono">{pt.total_tokens.toLocaleString()}</td>
+                        <td className="font-mono">${pt.actual_cost.toFixed(4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </UiDialog>
+        ) : null}
+      </UiDrawer>
     </PearlAccountPage>
   )
 }

@@ -41,19 +41,16 @@
       <!-- 明细区：tab 栏与工具操作合行、筛选与表格收进同一张卡片，消除大空带 -->
       <div class="composition-section card">
         <div class="usage-detail-header">
-          <div class="usage-detail-tabs">
-            <button
-              v-for="tab in detailTabs"
-              :key="tab.key"
-              type="button"
-              data-testid="usage-detail-tab"
-              :aria-pressed="activeTab === tab.key"
-              @click="switchTab(tab.key)"
-            >
-              <Icon :name="tab.icon" size="sm" />
-              {{ tab.label }}
-            </button>
-          </div>
+          <UiTabs
+            :model-value="activeTab"
+            :items="detailTabItems"
+            :label="t('usage.title')"
+            variant="segment"
+            size="sm"
+            hide-panels
+            data-testid="usage-detail-tabs"
+            @update:model-value="(val) => val && switchTab(String(val) as DetailTab)"
+          />
           <div class="usage-detail-header-actions">
             <div ref="usageIpGeoTargetRef" class="flex items-center empty:hidden" />
             <div ref="usageToolbarTargetRef" class="flex flex-wrap items-center justify-end gap-1.5" />
@@ -203,6 +200,7 @@ import { listErrorLogs } from '@/api/admin/ops'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import Icon from '@/components/icons/Icon.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import { UiTabs } from '@ai-design-system/ui/primitives'
 import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 const { t } = useI18n()
@@ -959,6 +957,12 @@ const detailTabs = computed(() => [
   { key: 'errors' as const, label: t('usage.tabs.errors'), icon: 'exclamationTriangle' as const },
   { key: 'ranking' as const, label: t('usage.tabs.ranking'), icon: 'chart' as const },
 ])
+const detailTabItems = computed(() =>
+  detailTabs.value.map((tab) => ({
+    value: tab.key,
+    label: tab.label,
+  })),
+)
 const usageFiltersRef = ref<InstanceType<typeof UsageFilters> | null>(null)
 const rankingMounted = ref(false)
 const rankingRef = ref<InstanceType<typeof UserTokenRanking> | null>(null)

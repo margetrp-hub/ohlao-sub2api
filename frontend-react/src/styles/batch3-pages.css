@@ -1363,6 +1363,12 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   font-size: 11px;
   white-space: nowrap;
 }
+.keys-floating-bulk-bar {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  backdrop-filter: blur(12px);
+}
 @media (max-width: 1580px) {
   .keys-conc-col {
     display: none;

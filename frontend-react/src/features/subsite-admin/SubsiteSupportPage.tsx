@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ArrowUpRight, CheckCircle2, LockKeyhole, Plus, Send, Trash2 } from 'lucide-react'
-import { UiBadge, UiDialog, UiSegmentedControl, UiSwitch, useToast } from '@ai-design-system/react/primitives'
+import { UiBadge, UiDialog, UiSegmentedControl, UiSelect, UiSwitch, useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 import {
   subsiteAdminDomain,
@@ -756,17 +756,19 @@ function SubsiteSupportContent({
                           }}
                         />
                         {!replyInternal ? (
-                          <select
-                            className="input"
+                          <UiSelect
+                            label={isZh ? '回复后工单状态' : 'Next ticket status'}
+                            hideLabel
                             style={{ width: 'auto' }}
                             value={replyNextStatus}
                             disabled={isReadOnly}
-                            onChange={(e) => setReplyNextStatus(e.target.value as TicketStatus | '')}
-                          >
-                            <option value="waiting_user">{t('tickets.statuses.waiting_user')}</option>
-                            <option value="in_progress">{t('tickets.statuses.in_progress')}</option>
-                            <option value="resolved">{t('tickets.statuses.resolved')}</option>
-                          </select>
+                            options={[
+                              { value: 'waiting_user', label: t('tickets.statuses.waiting_user') },
+                              { value: 'in_progress', label: t('tickets.statuses.in_progress') },
+                              { value: 'resolved', label: t('tickets.statuses.resolved') },
+                            ]}
+                            onValueChange={(val) => setReplyNextStatus(val as TicketStatus | '')}
+                          />
                         ) : null}
                       </div>
                       <button
@@ -855,31 +857,33 @@ function SubsiteSupportContent({
             />
           </label>
           <div className="subsite-form-grid">
-            <label className="subsite-field">
+            <div className="subsite-field">
               <span>{t('subsite.workspace.announcements.statusLabel')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.announcements.statusLabel')}
+                hideLabel
                 value={annForm.status}
-                onChange={(e) => setAnnForm((f) => ({ ...f, status: e.target.value }))}
-              >
-                <option value="active">{t('subsite.workspace.announcements.statusActive')}</option>
-                <option value="draft">{t('subsite.workspace.announcements.statusDraft')}</option>
-                <option value="archived">
-                  {t('subsite.workspace.announcements.statusArchived')}
-                </option>
-              </select>
-            </label>
-            <label className="subsite-field">
+                options={[
+                  { value: 'active', label: t('subsite.workspace.announcements.statusActive') },
+                  { value: 'draft', label: t('subsite.workspace.announcements.statusDraft') },
+                  { value: 'archived', label: t('subsite.workspace.announcements.statusArchived') },
+                ]}
+                onValueChange={(val) => setAnnForm((f) => ({ ...f, status: val }))}
+              />
+            </div>
+            <div className="subsite-field">
               <span>{t('subsite.workspace.announcements.notifyModeLabel')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.announcements.notifyModeLabel')}
+                hideLabel
                 value={annForm.notify_mode}
-                onChange={(e) => setAnnForm((f) => ({ ...f, notify_mode: e.target.value }))}
-              >
-                <option value="silent">{t('subsite.workspace.announcements.notifySilent')}</option>
-                <option value="popup">{t('subsite.workspace.announcements.notifyPopup')}</option>
-              </select>
-            </label>
+                options={[
+                  { value: 'silent', label: t('subsite.workspace.announcements.notifySilent') },
+                  { value: 'popup', label: t('subsite.workspace.announcements.notifyPopup') },
+                ]}
+                onValueChange={(val) => setAnnForm((f) => ({ ...f, notify_mode: val }))}
+              />
+            </div>
           </div>
           <label className="subsite-field">
             <span>{t('subsite.workspace.announcements.contentLabel')}</span>

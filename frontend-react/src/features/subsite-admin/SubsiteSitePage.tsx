@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { UiBadge, UiDialog, UiSegmentedControl, UiSwitch, useToast } from '@ai-design-system/react/primitives'
+import { UiBadge, UiDialog, UiSegmentedControl, UiSelect, UiSwitch, useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -627,21 +627,20 @@ function SubsiteSiteContent() {
 
           {/* Default appearance & payment mode */}
           <div className="subsite-form-grid">
-            <label className="subsite-field">
+            <div className="subsite-field">
               <span>{t('subsite.workspace.brand.defaultThemePaletteLabel')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.brand.defaultThemePaletteLabel')}
+                hideLabel
                 disabled={isReadOnly}
                 value={brand.default_theme_palette}
-                onChange={(e) => setBrand((p) => ({ ...p, default_theme_palette: e.target.value }))}
-              >
-                {PALETTE_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {isZh ? p.labelZh : p.labelEn}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={PALETTE_PRESETS.map((p) => ({
+                  value: p.id,
+                  label: isZh ? p.labelZh : p.labelEn,
+                }))}
+                onValueChange={(val) => setBrand((p) => ({ ...p, default_theme_palette: val }))}
+              />
+            </div>
 
             <div className="subsite-field">
               <span>{t('subsite.workspace.brand.defaultThemeModeLabel')}</span>
@@ -665,23 +664,25 @@ function SubsiteSiteContent() {
               </div>
             </div>
 
-            <label className="subsite-field">
+            <div className="subsite-field">
               <span>{t('subsite.workspace.brand.paymentModeTitle')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.brand.paymentModeTitle')}
+                hideLabel
                 disabled={isReadOnly}
                 value={brand.payment_mode}
-                onChange={(e) =>
+                options={[
+                  { value: 'platform', label: t('subsite.workspace.brand.paymentModePlatform') },
+                  { value: 'redeem_only', label: t('subsite.workspace.brand.paymentModeRedeemOnly') },
+                ]}
+                onValueChange={(val) =>
                   setBrand((p) => ({
                     ...p,
-                    payment_mode: e.target.value === 'redeem_only' ? 'redeem_only' : 'platform',
+                    payment_mode: val === 'redeem_only' ? 'redeem_only' : 'platform',
                   }))
                 }
-              >
-                <option value="platform">{t('subsite.workspace.brand.paymentModePlatform')}</option>
-                <option value="redeem_only">{t('subsite.workspace.brand.paymentModeRedeemOnly')}</option>
-              </select>
-            </label>
+              />
+            </div>
 
             <label className="subsite-field">
               <span>{t('subsite.workspace.brand.ticketMinBalance')}</span>

@@ -2,18 +2,19 @@
  * /orders — 1:1 visual & interactive port of Vue
  * frontend/src/views/user/UserOrdersView.vue + PearlOrderHistoryTable.vue.
  */
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
-  ChevronDown,
+  ChevronRight,
   DollarSign,
   ReceiptText,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react'
-import { UiDialog, useToast } from '@ai-design-system/react/primitives'
+import { UiDialog, UiDrawer, UiSkeleton, useToast } from '@ai-design-system/react/primitives'
+import { UiOrderStatusTrack, type OrderStage } from '@ai-design-system/react/domain'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -53,6 +54,63 @@ function fmtMoney(value: number | undefined, currency = 'USD'): string {
     : '—'
 }
 
+function buildOrderStages(
+  order: PaymentOrder,
+  t: (key: string) => string,
+): OrderStage[] {
+  const status = (order.status || '').toUpperCase()
+  const isTerminalFail = status === 'CANCELLED' || status === 'EXPIRED' || status === 'FAILED'
+  const isRefund = status.includes('REFUND')
+  const isCompleted = status === 'COMPLETED' || isRefund
+  const isPaid = isCompleted || status === 'PAID' || status === 'RECHARGING'
+
+  const stages: OrderStage[] = [
+    {
+      id: 'created',
+      label: t('payment.orders.createdAt'),
+      time: order.created_at ? fmtOrderDate(order.created_at) : undefined,
+      status: 'done',
+    },
+  ]
+
+  if (isTerminalFail) {
+    stages.push({
+      id: status.toLowerCase(),
+      label: t(`payment.status.${status.toLowerCase()}`),
+      status: 'current',
+    })
+    return stages
+  }
+
+  stages.push({
+    id: 'payment',
+    label: status === 'PENDING' ? t('payment.status.pending') : t('payment.status.paid'),
+    time: order.paid_at ? fmtOrderDate(order.paid_at) : undefined,
+    status: isPaid ? 'done' : 'current',
+  })
+
+  stages.push({
+    id: 'completed',
+    label:
+      status === 'RECHARGING'
+        ? t('payment.status.recharging')
+        : t('payment.status.completed'),
+    time: order.completed_at ? fmtOrderDate(order.completed_at) : undefined,
+    status: isCompleted ? 'done' : isPaid ? 'current' : 'pending',
+  })
+
+  if (isRefund) {
+    stages.push({
+      id: 'refund',
+      label: t(`payment.status.${status.toLowerCase()}`),
+      status:
+        status === 'REFUNDED' || status === 'PARTIALLY_REFUNDED' ? 'done' : 'current',
+    })
+  }
+
+  return stages
+}
+
 export function OrdersPage() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
@@ -62,7 +120,7 @@ export function OrdersPage() {
   const [pageSize, setPageSize] = useState(20)
   const [statusFilter, setStatusFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
-  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
 
   const [cancelTargetId, setCancelTargetId] = useState<number | null>(null)
@@ -107,6 +165,17 @@ export function OrdersPage() {
         String(o.status || '').toLowerCase().includes(q),
     )
   }, [orders, searchQuery])
+
+  const detailOrderIndex = useMemo(
+    () => (detailOrderId !== null ? filteredOrders.findIndex((o) => o.id === detailOrderId) : -1),
+    [detailOrderId, filteredOrders],
+  )
+  const detailOrder =
+    detailOrderIndex >= 0
+      ? filteredOrders[detailOrderIndex]
+      : detailOrderId !== null
+        ? (orders.find((o) => o.id === detailOrderId) ?? null)
+        : null
 
   const summary = useMemo(() => {
     const srv = ordersQuery.data?.summary
@@ -346,8 +415,12 @@ export function OrdersPage() {
             </div>
 
             <div className="pearl-order-toolbar-actions">
-              <span className="pearl-order-count">
-                {t('common.total')} {total}
+              <span className="pearl-order-count" role="status" aria-live="polite">
+                {searchQuery.trim()
+                  ? isZh
+                    ? `匹配 ${filteredOrders.length} / ${total}`
+                    : `${filteredOrders.length} / ${total} matched`
+                  : `${t('common.total')} ${total}`}
               </span>
               <button
                 type="button"
@@ -392,8 +465,8 @@ export function OrdersPage() {
               <tbody>
                 {ordersQuery.isPending && filteredOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
-                      {t('common.loading')}
+                    <td colSpan={6} style={{ padding: '14px 16px' }}>
+                      <UiSkeleton variant="table" rows={5} columns={6} label={t('common.loading')} />
                     </td>
                   </tr>
                 ) : filteredOrders.length === 0 ? (
@@ -425,185 +498,121 @@ export function OrdersPage() {
                   </tr>
                 ) : (
                   filteredOrders.map((row) => {
-                    const isExpanded = expandedId === row.id
                     const reviewLabel = reviewStatusText(row.subsite_review_status)
                     const cur = normalizePaymentCurrency(row.currency)
                     return (
-                      <Fragment key={row.id}>
-                        <tr>
-                          <td data-cell="primary" data-label={t('payment.orders.orderNo')}>
-                            <div className="order-identity">
-                              <ReceiptText size={16} />
-                              <div>
-                                <strong>#{row.id}</strong>
-                                <span>{row.out_trade_no || '—'}</span>
-                              </div>
+                      <tr key={row.id}>
+                        <td data-cell="primary" data-label={t('payment.orders.orderNo')}>
+                          <div className="order-identity">
+                            <ReceiptText size={16} />
+                            <div>
+                              <strong>#{row.id}</strong>
+                              <span>{row.out_trade_no || '—'}</span>
                             </div>
-                          </td>
-                          <td data-label={t('payment.orders.payAmount')}>
-                            <div className="order-amount">
-                              <strong>
-                                {fmtMoney(row.pay_amount, cur)} <small>{cur}</small>
-                              </strong>
-                              <span>
-                                {t(
-                                  row.order_type === 'balance'
-                                    ? 'payment.orders.creditedAmount'
-                                    : 'payment.orders.amount',
-                                )}{' '}
-                                {fmtMoney(row.amount)} USD
+                          </div>
+                        </td>
+                        <td data-label={t('payment.orders.payAmount')}>
+                          <div className="order-amount">
+                            <strong>
+                              {fmtMoney(row.pay_amount, cur)} <small>{cur}</small>
+                            </strong>
+                            <span>
+                              {t(
+                                row.order_type === 'balance'
+                                  ? 'payment.orders.creditedAmount'
+                                  : 'payment.orders.amount',
+                              )}{' '}
+                              {fmtMoney(row.amount)} USD
+                            </span>
+                            {(row.bonus_amount ?? 0) > 0 ? (
+                              <span className="order-bonus">
+                                {t('payment.orders.bonusIncluded', {
+                                  amount: `${fmtMoney(row.bonus_amount)} USD`,
+                                })}
                               </span>
-                              {(row.bonus_amount ?? 0) > 0 ? (
-                                <span className="order-bonus">
-                                  {t('payment.orders.bonusIncluded', {
-                                    amount: `${fmtMoney(row.bonus_amount)} USD`,
-                                  })}
-                                </span>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td data-label={t('payment.orders.paymentMethod')}>
-                            {(() => {
-                              const methodKey =
-                                row.payment_type ||
-                                (row as unknown as { payment_method?: string }).payment_method
-                              if (!methodKey) return '—'
-                              const k = `payment.methods.${methodKey}`
-                              const label = t(k)
-                              return label === k ? methodKey : label
-                            })()}
-                          </td>
-                          <td data-cell="status" data-label={t('payment.orders.status')}>
-                            <div className="order-status-cell">
-                              <span className="order-state" data-status={row.status.toUpperCase()}>
-                                {t(`payment.status.${row.status.toLowerCase()}`)}
-                              </span>
-                              {reviewLabel ? (
-                                <span className="order-review-pill">{reviewLabel}</span>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td data-label={t('payment.orders.createdAt')} style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-                            {fmtOrderDate(row.created_at)}
-                          </td>
-                          <td data-cell="actions" data-label={t('common.actions')}>
-                            <div className="order-actions">
+                            ) : null}
+                          </div>
+                        </td>
+                        <td data-label={t('payment.orders.paymentMethod')}>
+                          {(() => {
+                            const methodKey =
+                              row.payment_type ||
+                              (row as unknown as { payment_method?: string }).payment_method
+                            if (!methodKey) return '—'
+                            const k = `payment.methods.${methodKey}`
+                            const label = t(k)
+                            return label === k ? methodKey : label
+                          })()}
+                        </td>
+                        <td data-cell="status" data-label={t('payment.orders.status')}>
+                          <div className="order-status-cell">
+                            <span className="order-state" data-status={row.status.toUpperCase()}>
+                              {t(`payment.status.${row.status.toLowerCase()}`)}
+                            </span>
+                            {reviewLabel ? (
+                              <span className="order-review-pill">{reviewLabel}</span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td data-label={t('payment.orders.createdAt')} style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                          {fmtOrderDate(row.created_at)}
+                        </td>
+                        <td data-cell="actions" data-label={t('common.actions')}>
+                          <div className="order-actions">
+                            <button
+                              type="button"
+                              className="order-details-trigger"
+                              onClick={() => setDetailOrderId(row.id)}
+                            >
+                              {isZh ? '详情' : 'Details'}
+                              <ChevronRight size={13} />
+                            </button>
+                            {['PENDING', 'PAID', 'RECHARGING'].includes(row.status) ? (
+                              <PlaneLink
+                                to={`/payment/result?order_id=${row.id}&out_trade_no=${encodeURIComponent(row.out_trade_no)}`}
+                                className="order-action"
+                              >
+                                {t('payment.orders.viewProgress')}
+                              </PlaneLink>
+                            ) : null}
+                            {row.status === 'PENDING' ? (
                               <button
                                 type="button"
-                                className="order-details-trigger"
-                                aria-expanded={isExpanded}
-                                onClick={() => setExpandedId(isExpanded ? null : row.id)}
+                                className="order-action order-action-cancel"
+                                disabled={actionLoading}
+                                onClick={() => setCancelTargetId(row.id)}
                               >
-                                {isZh ? '详情' : 'Details'}
-                                <ChevronDown size={13} />
+                                <X size={13} />
+                                {t('payment.orders.cancel')}
                               </button>
-                              {['PENDING', 'PAID', 'RECHARGING'].includes(row.status) ? (
-                                <PlaneLink
-                                  to={`/payment/result?order_id=${row.id}&out_trade_no=${encodeURIComponent(row.out_trade_no)}`}
-                                  className="order-action"
-                                >
-                                  {t('payment.orders.viewProgress')}
-                                </PlaneLink>
-                              ) : null}
-                              {row.status === 'PENDING' ? (
-                                <button
-                                  type="button"
-                                  className="order-action order-action-cancel"
-                                  disabled={actionLoading}
-                                  onClick={() => setCancelTargetId(row.id)}
-                                >
-                                  <X size={13} />
-                                  {t('payment.orders.cancel')}
-                                </button>
-                              ) : null}
-                              {canRequestRefund(row) ? (
-                                <button
-                                  type="button"
-                                  className="order-action"
-                                  disabled={actionLoading}
-                                  onClick={() => void openRefundDialog(row)}
-                                >
-                                  <DollarSign size={13} />
-                                  {t('payment.orders.requestRefund')}
-                                </button>
-                              ) : null}
-                              {canAppealRefund(row) ? (
-                                <button
-                                  type="button"
-                                  className="order-action order-action-cancel"
-                                  disabled={actionLoading}
-                                  onClick={() => {
-                                    setAppealTarget(row)
-                                    setAppealReason('')
-                                  }}
-                                >
-                                  {t('payment.orders.appealRefund')}
-                                </button>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                        {isExpanded ? (
-                          <tr>
-                            <td colSpan={6} style={{ padding: 0 }}>
-                              <div className="order-detail">
-                                <dl>
-                                  <div>
-                                    <dt>{t('payment.orders.orderNo')}</dt>
-                                    <dd style={{ fontFamily: 'var(--font-mono)' }}>
-                                      {row.out_trade_no || '—'}
-                                    </dd>
-                                  </div>
-                                  <div>
-                                    <dt>{t('payment.admin.feeRate')}</dt>
-                                    <dd>{row.fee_rate}%</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{t('payment.admin.expiresAt')}</dt>
-                                    <dd>{fmtOrderDate(row.expires_at)}</dd>
-                                  </div>
-                                  {row.paid_at ? (
-                                    <div>
-                                      <dt>{t('payment.admin.paidAt')}</dt>
-                                      <dd>{fmtOrderDate(row.paid_at)}</dd>
-                                    </div>
-                                  ) : null}
-                                  {row.completed_at ? (
-                                    <div>
-                                      <dt>{t('payment.admin.completedAt')}</dt>
-                                      <dd>{fmtOrderDate(row.completed_at)}</dd>
-                                    </div>
-                                  ) : null}
-                                  {row.refund_amount > 0 ? (
-                                    <div>
-                                      <dt>{t('payment.admin.refundAmount')}</dt>
-                                      <dd>{fmtMoney(row.refund_amount)} USD</dd>
-                                    </div>
-                                  ) : null}
-                                  {reviewLabel ? (
-                                    <div>
-                                      <dt>{t('payment.orders.reviewStatusLabel')}</dt>
-                                      <dd>{reviewLabel}</dd>
-                                    </div>
-                                  ) : null}
-                                  {row.subsite_review_note ? (
-                                    <div className="order-detail-reason">
-                                      <dt>{t('payment.orders.reviewNoteLabel')}</dt>
-                                      <dd>{row.subsite_review_note}</dd>
-                                    </div>
-                                  ) : null}
-                                  {row.refund_request_reason || row.refund_reason ? (
-                                    <div className="order-detail-reason">
-                                      <dt>{t('payment.admin.refundReason')}</dt>
-                                      <dd>{row.refund_request_reason || row.refund_reason}</dd>
-                                    </div>
-                                  ) : null}
-                                </dl>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : null}
-                      </Fragment>
+                            ) : null}
+                            {canRequestRefund(row) ? (
+                              <button
+                                type="button"
+                                className="order-action"
+                                disabled={actionLoading}
+                                onClick={() => void openRefundDialog(row)}
+                              >
+                                <DollarSign size={13} />
+                                {t('payment.orders.requestRefund')}
+                              </button>
+                            ) : null}
+                            {canAppealRefund(row) ? (
+                              <button
+                                type="button"
+                                className="order-action order-action-cancel"
+                                disabled={actionLoading}
+                                onClick={() => {
+                                  setAppealTarget(row)
+                                  setAppealReason('')
+                                }}
+                              >
+                                {t('payment.orders.appealRefund')}
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
                     )
                   })
                 )}
@@ -626,6 +635,173 @@ export function OrdersPage() {
             </div>
           ) : null}
         </div>
+
+        <UiDrawer
+          open={Boolean(detailOrder)}
+          side="right"
+          onOpenChange={(open) => {
+            if (!open) setDetailOrderId(null)
+          }}
+          title={
+            detailOrder
+              ? `${isZh ? '订单详情' : 'Order Details'} · #${detailOrder.id}`
+              : isZh
+                ? '订单详情'
+                : 'Order Details'
+          }
+          pager={
+            detailOrderIndex >= 0
+              ? {
+                  current: detailOrderIndex + 1,
+                  total: filteredOrders.length,
+                  prevLabel: isZh ? '上一笔' : 'Prev',
+                  nextLabel: isZh ? '下一笔' : 'Next',
+                }
+              : undefined
+          }
+          onPrev={() => {
+            if (detailOrderIndex > 0) setDetailOrderId(filteredOrders[detailOrderIndex - 1].id)
+          }}
+          onNext={() => {
+            if (detailOrderIndex >= 0 && detailOrderIndex < filteredOrders.length - 1) {
+              setDetailOrderId(filteredOrders[detailOrderIndex + 1].id)
+            }
+          }}
+          footer={
+            detailOrder ? (
+              <div className="order-dialog-footer">
+                {['PENDING', 'PAID', 'RECHARGING'].includes(detailOrder.status) ? (
+                  <PlaneLink
+                    to={`/payment/result?order_id=${detailOrder.id}&out_trade_no=${encodeURIComponent(detailOrder.out_trade_no)}`}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    {t('payment.orders.viewProgress')}
+                  </PlaneLink>
+                ) : null}
+                {detailOrder.status === 'PENDING' ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={actionLoading}
+                    onClick={() => {
+                      setDetailOrderId(null)
+                      setCancelTargetId(detailOrder.id)
+                    }}
+                  >
+                    {t('payment.orders.cancel')}
+                  </button>
+                ) : null}
+                {canRequestRefund(detailOrder) ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={actionLoading}
+                    onClick={() => {
+                      setDetailOrderId(null)
+                      void openRefundDialog(detailOrder)
+                    }}
+                  >
+                    {t('payment.orders.requestRefund')}
+                  </button>
+                ) : null}
+                {canAppealRefund(detailOrder) ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={actionLoading}
+                    onClick={() => {
+                      setDetailOrderId(null)
+                      setAppealTarget(detailOrder)
+                      setAppealReason('')
+                    }}
+                  >
+                    {t('payment.orders.appealRefund')}
+                  </button>
+                ) : null}
+              </div>
+            ) : undefined
+          }
+        >
+          {detailOrder ? (
+            <div className="order-dialog-stack">
+              <UiOrderStatusTrack
+                orderNo={String(detailOrder.id)}
+                stages={buildOrderStages(detailOrder, t)}
+              />
+              <div className="order-detail" style={{ padding: 0, background: 'transparent' }}>
+                <dl>
+                  <div>
+                    <dt>{t('payment.orders.orderNo')}</dt>
+                    <dd style={{ fontFamily: 'var(--font-mono)' }}>
+                      {detailOrder.out_trade_no || '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t('payment.orders.payAmount')}</dt>
+                    <dd>
+                      {fmtMoney(detailOrder.pay_amount, normalizePaymentCurrency(detailOrder.currency))}{' '}
+                      {normalizePaymentCurrency(detailOrder.currency)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>
+                      {t(
+                        detailOrder.order_type === 'balance'
+                          ? 'payment.orders.creditedAmount'
+                          : 'payment.orders.amount',
+                      )}
+                    </dt>
+                    <dd>{fmtMoney(detailOrder.amount)} USD</dd>
+                  </div>
+                  <div>
+                    <dt>{t('payment.admin.feeRate')}</dt>
+                    <dd>{detailOrder.fee_rate}%</dd>
+                  </div>
+                  <div>
+                    <dt>{t('payment.admin.expiresAt')}</dt>
+                    <dd>{fmtOrderDate(detailOrder.expires_at)}</dd>
+                  </div>
+                  {detailOrder.paid_at ? (
+                    <div>
+                      <dt>{t('payment.admin.paidAt')}</dt>
+                      <dd>{fmtOrderDate(detailOrder.paid_at)}</dd>
+                    </div>
+                  ) : null}
+                  {detailOrder.completed_at ? (
+                    <div>
+                      <dt>{t('payment.admin.completedAt')}</dt>
+                      <dd>{fmtOrderDate(detailOrder.completed_at)}</dd>
+                    </div>
+                  ) : null}
+                  {detailOrder.refund_amount > 0 ? (
+                    <div>
+                      <dt>{t('payment.admin.refundAmount')}</dt>
+                      <dd>{fmtMoney(detailOrder.refund_amount)} USD</dd>
+                    </div>
+                  ) : null}
+                  {reviewStatusText(detailOrder.subsite_review_status) ? (
+                    <div>
+                      <dt>{t('payment.orders.reviewStatusLabel')}</dt>
+                      <dd>{reviewStatusText(detailOrder.subsite_review_status)}</dd>
+                    </div>
+                  ) : null}
+                  {detailOrder.subsite_review_note ? (
+                    <div className="order-detail-reason">
+                      <dt>{t('payment.orders.reviewNoteLabel')}</dt>
+                      <dd>{detailOrder.subsite_review_note}</dd>
+                    </div>
+                  ) : null}
+                  {detailOrder.refund_request_reason || detailOrder.refund_reason ? (
+                    <div className="order-detail-reason">
+                      <dt>{t('payment.admin.refundReason')}</dt>
+                      <dd>{detailOrder.refund_request_reason || detailOrder.refund_reason}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+            </div>
+          ) : null}
+        </UiDrawer>
 
         <UiDialog
           open={cancelTargetId !== null}

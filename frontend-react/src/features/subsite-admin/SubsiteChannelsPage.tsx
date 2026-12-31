@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
-import { UiBadge, UiDialog, UiSegmentedControl, UiSwitch, useToast } from '@ai-design-system/react/primitives'
+import { UiBadge, UiDialog, UiSegmentedControl, UiSelect, UiSwitch, useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 import {
   subsiteAdminDomain,
@@ -976,22 +976,24 @@ function SubsiteChannelsContent({
             </div>
             {autoSyncForm.enabled ? (
               <div className="subsite-inline-form">
-                <select
-                  className="input"
+                <UiSelect
+                  label={t('subsite.workspace.groups.pricingModeLabel')}
+                  hideLabel
                   value={autoSyncForm.pricing_mode}
                   disabled={isReadOnly}
-                  onChange={(e) =>
+                  options={[
+                    { value: 'markup_percent', label: t('subsite.workspace.groups.modeMarkupPercent') },
+                    { value: 'markup_delta', label: t('subsite.workspace.groups.modeMarkupDelta') },
+                    { value: 'fixed', label: t('subsite.workspace.groups.modeFixed') },
+                  ]}
+                  onValueChange={(val) =>
                     setAutoSyncForm((f) => ({
                       ...f,
-                      pricing_mode: normalizePricingMode(e.target.value),
+                      pricing_mode: normalizePricingMode(val),
                       markup_value: Math.max(0, Number(f.markup_value) || 0),
                     }))
                   }
-                >
-                  <option value="markup_percent">{t('subsite.workspace.groups.modeMarkupPercent')}</option>
-                  <option value="markup_delta">{t('subsite.workspace.groups.modeMarkupDelta')}</option>
-                  <option value="fixed">{t('subsite.workspace.groups.modeFixed')}</option>
-                </select>
+                />
                 <input
                   type="number"
                   step="0.01"
@@ -1072,22 +1074,24 @@ function SubsiteChannelsContent({
           <div className="subsite-soft-panel subsite-between">
             <div className="subsite-inline-form">
               <span className="subsite-muted-note">{t('subsite.workspace.groups.batchPricingLabel')}</span>
-              <select
-                className="input"
-                style={{ width: 'auto', flex: 'none' }}
+              <UiSelect
+                label={t('subsite.workspace.groups.batchPricingLabel')}
+                hideLabel
+                style={{ width: 'auto' }}
                 value={bulkPricingMode}
                 disabled={isReadOnly}
-                onChange={(e) => {
-                  const m = normalizePricingMode(e.target.value)
+                options={[
+                  { value: 'markup_percent', label: t('subsite.workspace.groups.modeMarkupPercent') },
+                  { value: 'markup_delta', label: t('subsite.workspace.groups.modeMarkupDelta') },
+                  { value: 'fixed', label: t('subsite.workspace.groups.modeFixed') },
+                ]}
+                onValueChange={(val) => {
+                  const m = normalizePricingMode(val)
                   setBulkPricingMode(m)
                   if (m === 'markup_percent') setBulkMarkupValue(15)
                   else if (m === 'markup_delta') setBulkMarkupValue(0.15)
                 }}
-              >
-                <option value="markup_percent">{t('subsite.workspace.groups.modeMarkupPercent')}</option>
-                <option value="markup_delta">{t('subsite.workspace.groups.modeMarkupDelta')}</option>
-                <option value="fixed">{t('subsite.workspace.groups.modeFixed')}</option>
-              </select>
+              />
               {bulkPricingMode !== 'fixed' ? (
                 <input
                   type="number"
@@ -1222,20 +1226,24 @@ function SubsiteChannelsContent({
                           </small>
                         </td>
                         <td data-label={t('subsite.workspace.groups.pricingModeLabel')}>
-                          <select
-                            className="input"
+                          <UiSelect
+                            label={t('subsite.workspace.groups.pricingModeLabel')}
+                            hideLabel
                             value={mode}
                             disabled={isReadOnly}
-                            onChange={(e) => handleGroupModeChange(grp, e.target.value)}
-                          >
-                            <option value="fixed">{t('subsite.workspace.groups.modeFixed')}</option>
-                            <option value="markup_percent">
-                              {t('subsite.workspace.groups.modeMarkupPercent')}
-                            </option>
-                            <option value="markup_delta">
-                              {t('subsite.workspace.groups.modeMarkupDelta')}
-                            </option>
-                          </select>
+                            options={[
+                              { value: 'fixed', label: t('subsite.workspace.groups.modeFixed') },
+                              {
+                                value: 'markup_percent',
+                                label: t('subsite.workspace.groups.modeMarkupPercent'),
+                              },
+                              {
+                                value: 'markup_delta',
+                                label: t('subsite.workspace.groups.modeMarkupDelta'),
+                              },
+                            ]}
+                            onValueChange={(val) => handleGroupModeChange(grp, val)}
+                          />
                         </td>
                         <td data-label={t('subsite.workspace.groups.rateMultiplier')}>
                           <div className="subsite-stack-sm" style={{ gap: 4 }}>
@@ -1487,22 +1495,23 @@ function SubsiteChannelsContent({
                 if (e.key === 'Enter') void loadSelfAccounts()
               }}
             />
-            <select
-              className="input"
-              style={{ width: 'auto', flex: 'none' }}
+            <UiSelect
+              label={t('subsite.workspace.selfOperated.platformCol')}
+              hideLabel
+              style={{ width: 'auto' }}
               value={accPlatform}
-              onChange={(e) => {
-                setAccPlatform(e.target.value)
-                void loadSelfAccounts(undefined, e.target.value)
+              options={[
+                { value: '', label: t('subsite.workspace.groups.allPlatforms') },
+                ...SELF_OPERATED_PLATFORMS.map((p) => ({
+                  value: p,
+                  label: ownerPlatformLabel(p),
+                })),
+              ]}
+              onValueChange={(val) => {
+                setAccPlatform(val)
+                void loadSelfAccounts(undefined, val)
               }}
-            >
-              <option value="">{t('subsite.workspace.groups.allPlatforms')}</option>
-              {SELF_OPERATED_PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {ownerPlatformLabel(p)}
-                </option>
-              ))}
-            </select>
+            />
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -1615,21 +1624,20 @@ function SubsiteChannelsContent({
               onChange={(e) => setGroupForm((f) => ({ ...f, name: e.target.value }))}
             />
           </label>
-          <label className="subsite-field">
+          <div className="subsite-field">
             <span>{t('subsite.workspace.selfOperated.platformCol')}</span>
-            <select
-              className="input"
+            <UiSelect
+              label={t('subsite.workspace.selfOperated.platformCol')}
+              hideLabel
               value={groupForm.platform}
               disabled={Boolean(editingGroupId)}
-              onChange={(e) => setGroupForm((f) => ({ ...f, platform: e.target.value }))}
-            >
-              {SELF_OPERATED_PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {ownerPlatformLabel(p)}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={SELF_OPERATED_PLATFORMS.map((p) => ({
+                value: p,
+                label: ownerPlatformLabel(p),
+              }))}
+              onValueChange={(val) => setGroupForm((f) => ({ ...f, platform: val }))}
+            />
+          </div>
           <label className="subsite-field">
             <span>{t('subsite.workspace.groups.rateMultiplier')}</span>
             <input
@@ -1643,22 +1651,27 @@ function SubsiteChannelsContent({
               }
             />
           </label>
-          <label className="subsite-field">
+          <div className="subsite-field">
             <span>{t('subsite.workspace.selfOperated.fundingModeCol')}</span>
-            <select
-              className="input"
+            <UiSelect
+              label={t('subsite.workspace.selfOperated.fundingModeCol')}
+              hideLabel
               value={groupForm.self_operated_funding_mode}
-              onChange={(e) =>
+              options={[
+                {
+                  value: 'balance_only',
+                  label: t('subsite.workspace.selfOperated.modeBalanceOnly'),
+                },
+                { value: 'bonus_only', label: t('subsite.workspace.selfOperated.modeBonusOnly') },
+              ]}
+              onValueChange={(val) =>
                 setGroupForm((f) => ({
                   ...f,
-                  self_operated_funding_mode: e.target.value as SelfOperatedFundingMode,
+                  self_operated_funding_mode: val as SelfOperatedFundingMode,
                 }))
               }
-            >
-              <option value="balance_only">{t('subsite.workspace.selfOperated.modeBalanceOnly')}</option>
-              <option value="bonus_only">{t('subsite.workspace.selfOperated.modeBonusOnly')}</option>
-            </select>
-          </label>
+            />
+          </div>
           <label className="subsite-field">
             <span>{t('subsite.workspace.selfOperated.searchPriceLabel')}</span>
             <input
@@ -1675,17 +1688,19 @@ function SubsiteChannelsContent({
             ) : null}
           </label>
           {editingGroupId ? (
-            <label className="subsite-field">
+            <div className="subsite-field">
               <span>{t('subsite.workspace.selfOperated.statusCol')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.selfOperated.statusCol')}
+                hideLabel
                 value={groupForm.status}
-                onChange={(e) => setGroupForm((f) => ({ ...f, status: e.target.value }))}
-              >
-                <option value="active">{t('subsite.common.active')}</option>
-                <option value="disabled">{t('subsite.common.disabled')}</option>
-              </select>
-            </label>
+                options={[
+                  { value: 'active', label: t('subsite.common.active') },
+                  { value: 'disabled', label: t('subsite.common.disabled') },
+                ]}
+                onValueChange={(val) => setGroupForm((f) => ({ ...f, status: val }))}
+              />
+            </div>
           ) : null}
           <label className="subsite-field subsite-span-full">
             <span>{t('subsite.workspace.groups.description')}</span>
@@ -1793,36 +1808,34 @@ function SubsiteChannelsContent({
                 onChange={(e) => setAccountForm((f) => ({ ...f, name: e.target.value }))}
               />
             </label>
-            <label className="subsite-field">
+            <div className="subsite-field">
               <span>{t('subsite.workspace.selfOperated.platformCol')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.selfOperated.platformCol')}
+                hideLabel
                 value={accountForm.platform}
                 disabled={Boolean(editingAccountId)}
-                onChange={(e) => setAccountForm((f) => ({ ...f, platform: e.target.value }))}
-              >
-                {SELF_OPERATED_PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
-                    {ownerPlatformLabel(p)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="subsite-field">
+                options={SELF_OPERATED_PLATFORMS.map((p) => ({
+                  value: p,
+                  label: ownerPlatformLabel(p),
+                }))}
+                onValueChange={(val) => setAccountForm((f) => ({ ...f, platform: val }))}
+              />
+            </div>
+            <div className="subsite-field">
               <span>{t('subsite.workspace.selfOperated.accountTypeLabel')}</span>
-              <select
-                className="input"
+              <UiSelect
+                label={t('subsite.workspace.selfOperated.accountTypeLabel')}
+                hideLabel
                 value={accountForm.type}
                 disabled={Boolean(editingAccountId)}
-                onChange={(e) => setAccountForm((f) => ({ ...f, type: e.target.value }))}
-              >
-                {SELF_OPERATED_TYPES.map((tp) => (
-                  <option key={tp} value={tp}>
-                    {accountTypeLabel(tp)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={SELF_OPERATED_TYPES.map((tp) => ({
+                  value: tp,
+                  label: accountTypeLabel(tp),
+                }))}
+                onValueChange={(val) => setAccountForm((f) => ({ ...f, type: val }))}
+              />
+            </div>
             <label className="subsite-field">
               <span>{t('subsite.workspace.selfOperated.priorityLabel')}</span>
               <input
@@ -1861,17 +1874,19 @@ function SubsiteChannelsContent({
             </label>
             {editingAccountId ? (
               <>
-                <label className="subsite-field">
+                <div className="subsite-field">
                   <span>{t('subsite.workspace.selfOperated.statusCol')}</span>
-                  <select
-                    className="input"
+                  <UiSelect
+                    label={t('subsite.workspace.selfOperated.statusCol')}
+                    hideLabel
                     value={accountForm.status}
-                    onChange={(e) => setAccountForm((f) => ({ ...f, status: e.target.value }))}
-                  >
-                    <option value="active">{t('subsite.common.active')}</option>
-                    <option value="disabled">{t('subsite.common.disabled')}</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'active', label: t('subsite.common.active') },
+                      { value: 'disabled', label: t('subsite.common.disabled') },
+                    ]}
+                    onValueChange={(val) => setAccountForm((f) => ({ ...f, status: val }))}
+                  />
+                </div>
                 <div className="subsite-toggle-row">
                   <span>{t('subsite.workspace.selfOperated.schedulableLabel')}</span>
                   <UiSwitch
@@ -1963,17 +1978,19 @@ function SubsiteChannelsContent({
                     onChange={(e) => setAccountForm((f) => ({ ...f, region: e.target.value }))}
                   />
                 </label>
-                <label className="subsite-field">
+                <div className="subsite-field">
                   <span>{t('subsite.workspace.selfOperated.credAuthModeLabel')}</span>
-                  <select
-                    className="input"
+                  <UiSelect
+                    label={t('subsite.workspace.selfOperated.credAuthModeLabel')}
+                    hideLabel
                     value={accountForm.auth_mode}
-                    onChange={(e) => setAccountForm((f) => ({ ...f, auth_mode: e.target.value }))}
-                  >
-                    <option value="aksk">AK / SK</option>
-                    <option value="apikey">API Key</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'aksk', label: 'AK / SK' },
+                      { value: 'apikey', label: 'API Key' },
+                    ]}
+                    onValueChange={(val) => setAccountForm((f) => ({ ...f, auth_mode: val }))}
+                  />
+                </div>
                 {accountForm.auth_mode === 'apikey' ? (
                   <label className="subsite-field subsite-span-full">
                     <span>{t('subsite.workspace.selfOperated.credBedrockApiKeyLabel')}</span>
