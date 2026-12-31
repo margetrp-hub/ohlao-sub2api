@@ -402,6 +402,7 @@ func (s *GeminiMessagesCompatService) buildGeminiChatCompletionsUpstreamRequestF
 			}
 
 			restGeminiReq := normalizeGeminiRequestForAIStudio(geminiReq)
+			restGeminiReq = applyDefaultGeminiMaxOutputTokens(account, action, mappedModel, restGeminiReq)
 			upstreamReq, err := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewReader(restGeminiReq))
 			if err != nil {
 				return nil, "", err
