@@ -52,6 +52,8 @@ export interface ActiveModelCoder {
   lastUsedAt: number;
   activeNow: boolean;
   statusText: string;
+  modelCount?: number;
+  models?: string[];
 }
 
 export interface BunkerFloorState {
@@ -685,7 +687,7 @@ export interface StarshipDeckState extends StarshipDeckDef {
 
 export interface StarshipSeatDef {
   index: number;
-  id: "captain" | "navigator" | "engineer" | "comms";
+  id: "captain" | "navigator" | "engineer" | "comms" | "quartermaster" | "botanist";
   role: string;
   roleEn: string;
   deckId: StarshipDeckId;

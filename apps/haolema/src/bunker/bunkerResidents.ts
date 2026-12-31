@@ -34,6 +34,7 @@ export const ANIMATED_SQUAD_IDS = [
 
 /** ASF Phase 2: per-pony individualized 3A crew atlases (1x4 walk strips; auto-upgrades if future 2x4 multi-action sheet is dropped in). */
 export const CREW_VARIANT_IDS = [
+  "model_broker",
   "code_xiaoma",
   "cryo_chen",
   "tensor_sage",
@@ -41,7 +42,95 @@ export const CREW_VARIANT_IDS = [
   "star_admiral",
   "vault_guard",
   "dyson_chief",
+  "photon_rider",
+  "antimatter_smith",
+  "warp_pilot",
+  "string_weaver",
+  "singularity_king",
 ] as const;
+
+/** Enforce strict 1-character-per-VIP semantics on M1 (defense-in-depth mirror of backend dedup). */
+export function deduplicateActiveModelsByVip(models: ActiveModelCoder[], limit = 5): ActiveModelCoder[] {
+  if (!models || models.length === 0) return [];
+  const byVip = new Map<string, { item: ActiveModelCoder; primaryRaw: string; modelSet: Set<string>; order: number }>();
+  const ordered: Array<{ item: ActiveModelCoder; primaryRaw: string; modelSet: Set<string>; order: number }> = [];
+
+  for (const m of models) {
+    const vipKey = (m.vipId || m.model || "").trim();
+    if (!vipKey) continue;
+    const rawBase = (m.displayName || m.model || "").trim();
+    const existing = byVip.get(vipKey);
+    if (existing) {
+      existing.item.tokens24h += Math.max(0, m.tokens24h || 0);
+      existing.item.tokens7d += Math.max(0, m.tokens7d || 0);
+      existing.item.requests24h += Math.max(0, m.requests24h || 0);
+      if ((m.lastUsedAt || 0) > (existing.item.lastUsedAt || 0)) {
+        existing.item.lastUsedAt = m.lastUsedAt;
+      }
+      if (m.activeNow && !existing.item.activeNow) {
+        existing.item.activeNow = true;
+        existing.item.statusText = m.statusText || "热敲中";
+        if (m.model) {
+          existing.item.model = m.model;
+          existing.primaryRaw = rawBase;
+        }
+      }
+      const addList = m.models?.length ? m.models : m.model ? [m.model] : [];
+      for (const mn of addList) {
+        const clean = mn.trim();
+        if (clean && !existing.modelSet.has(clean)) {
+          existing.modelSet.add(clean);
+        }
+      }
+      continue;
+    }
+
+    const modelSet = new Set<string>();
+    const initList = m.models?.length ? m.models : m.model ? [m.model] : [];
+    for (const mn of initList) {
+      const clean = mn.trim();
+      if (clean) modelSet.add(clean);
+    }
+    const entry = {
+      item: {
+        ...m,
+        tokens24h: Math.max(0, m.tokens24h || 0),
+        tokens7d: Math.max(0, m.tokens7d || 0),
+        requests24h: Math.max(0, m.requests24h || 0),
+      },
+      primaryRaw: rawBase,
+      modelSet,
+      order: ordered.length,
+    };
+    byVip.set(vipKey, entry);
+    ordered.push(entry);
+  }
+
+  ordered.sort((a, b) => {
+    if (a.item.activeNow !== b.item.activeNow) return a.item.activeNow ? -1 : 1;
+    if (a.item.tokens24h !== b.item.tokens24h) return b.item.tokens24h - a.item.tokens24h;
+    if (a.item.tokens7d !== b.item.tokens7d) return b.item.tokens7d - a.item.tokens7d;
+    return a.order - b.order;
+  });
+
+  return ordered.slice(0, limit).map((e) => {
+    const modelsArr = [...e.modelSet];
+    const cnt = Math.max(e.item.modelCount || 0, modelsArr.length || 1);
+    let displayName = e.primaryRaw;
+    if (cnt > 1 && !/\+\d+$/.test(displayName)) {
+      const suffix = ` +${cnt - 1}`;
+      const maxBase = Math.max(6, 17 - suffix.length);
+      const trimmed = displayName.length > maxBase ? `${displayName.slice(0, maxBase - 1)}…` : displayName;
+      displayName = `${trimmed}${suffix}`;
+    }
+    return {
+      ...e.item,
+      displayName,
+      modelCount: cnt,
+      models: modelsArr,
+    };
+  });
+}
 const SQUAD_ANIM_CELL_W = 128;
 const SQUAD_ANIM_CELL_H = 184;
 const SQUAD_ANIM_FOOT_RATIO = 180 / 184;
@@ -1003,7 +1092,13 @@ export class BunkerResidentManager {
     // Phase 2: restrained Quiet-Luxury per-pony role micro-VFX (hidden during Stress Drill)
     if (!hideTag && r.phase !== "riding") {
       const seed = r.id.length * 1.7 + r.spriteRow * 2.3;
-      if (r.id === "tensor_sage" || r.id === "star_admiral") {
+      if (
+        r.id === "tensor_sage" ||
+        r.id === "star_admiral" ||
+        r.id === "string_weaver" ||
+        r.id === "singularity_king" ||
+        r.id === "warp_pilot"
+      ) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         for (let i = 0; i < 2; i += 1) {
@@ -1011,7 +1106,12 @@ export class BunkerResidentManager {
           const ox = Math.cos(ang) * 34;
           const oy = -dh * (0.42 + i * 0.22) + Math.sin(ang * 1.5) * 6;
           ctx.globalAlpha = 0.36 + 0.32 * Math.abs(Math.sin(tick * 3.1 + i * 1.6));
-          ctx.fillStyle = r.id === "star_admiral" ? "#ffe39a" : "#b89bff";
+          ctx.fillStyle =
+            r.id === "star_admiral" || r.id === "singularity_king"
+              ? "#ffe39a"
+              : r.id === "warp_pilot"
+                ? "#7eeeff"
+                : "#b89bff";
           drawFourPointStar(ctx, ox, oy, 3.0);
         }
         ctx.restore();
@@ -1019,16 +1119,19 @@ export class BunkerResidentManager {
         const phase = (tick * 0.85 + seed) % 1;
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        if (r.id === "alch_laoma" || r.id === "dyson_chief") {
+        if (r.id === "alch_laoma" || r.id === "dyson_chief" || r.id === "antimatter_smith") {
           for (let i = 0; i < 2; i += 1) {
             const p = (phase + i * 0.5) % 1;
             ctx.globalAlpha = (1 - p) * 0.58;
-            ctx.fillStyle = i === 0 ? "#ff9d48" : "#ffe186";
+            ctx.fillStyle =
+              r.id === "antimatter_smith"
+                ? i === 0 ? "#d580ff" : "#ff85e4"
+                : i === 0 ? "#ff9d48" : "#ffe186";
             ctx.beginPath();
             ctx.arc(r.facing * (14 + i * 8) + Math.sin(tick * 4 + i) * 3, -dh * 0.35 - p * 32, 2.0, 0, Math.PI * 2);
             ctx.fill();
           }
-        } else if (r.id === "cryo_chen") {
+        } else if (r.id === "cryo_chen" || r.id === "photon_rider") {
           for (let i = 0; i < 2; i += 1) {
             const p = (phase + i * 0.5) % 1;
             ctx.globalAlpha = Math.sin(p * Math.PI) * 0.56;
@@ -1037,7 +1140,7 @@ export class BunkerResidentManager {
             ctx.arc(r.facing * (12 + i * 10), -dh * 0.52 + p * 24, 1.9, 0, Math.PI * 2);
             ctx.fill();
           }
-        } else if (r.id === "code_xiaoma") {
+        } else if (r.id === "code_xiaoma" || r.id === "model_broker") {
           ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(tick * 4.5 + seed));
           ctx.fillStyle = "#5ef0ff";
           ctx.fillRect(r.facing * 20 - 3, -dh * 0.52, 6, 2.4);
@@ -1262,8 +1365,8 @@ export class BunkerResidentManager {
   }
 
   syncModelCoders(models: ActiveModelCoder[], r: { x: number; y: number; w: number; h: number }): void {
-    const visible = models.slice(0, 5);
-    const deskRatios = [0.255, 0.395, 0.535, 0.675, 0.79];
+    const visible = deduplicateActiveModelsByVip(models, 5);
+    const deskRatios = [0.19, 0.345, 0.5, 0.655, 0.81];
     const slotIndexes =
       visible.length === 1
         ? [2]
@@ -1275,12 +1378,12 @@ export class BunkerResidentManager {
               ? [0, 1, 3, 4]
               : [0, 1, 2, 3, 4];
 
-    const byKey = new Map(this.m1Actors.map((a) => [a.model.model, a]));
+    const byVip = new Map(this.m1Actors.map((a) => [a.model.vipId || a.model.model, a]));
     const next: M1RoomActor[] = [];
     visible.forEach((m, idx) => {
       const slot = slotIndexes[idx] ?? idx;
       const deskX = r.x + r.w * deskRatios[slot];
-      const existing = byKey.get(m.model);
+      const existing = byVip.get(m.vipId || m.model);
       if (existing) {
         existing.model = m;
         existing.deskIndex = slot;
@@ -1289,13 +1392,13 @@ export class BunkerResidentManager {
         next.push({
           model: m,
           deskIndex: slot,
-          x: deskX + (idx % 2 === 0 ? -18 : 18),
+          x: deskX,
           targetX: deskX,
           facing: slot < 2 ? 1 : -1,
           state: "coding",
-          stateTimer: 5 + idx * 2.1 + Math.random() * 4,
+          stateTimer: 6 + idx * 2.1 + Math.random() * 4,
           walkCycle: idx * 1.4,
-          speed: 52 + (idx % 3) * 8,
+          speed: 50 + (idx % 3) * 7,
           seed: idx * 1.7 + 0.5,
         });
       }
@@ -1304,10 +1407,14 @@ export class BunkerResidentManager {
   }
 
   updateModelCoders(dt: number, r: { x: number; y: number; w: number; h: number }): void {
-    const deskRatios = [0.255, 0.395, 0.535, 0.675, 0.79];
-    const coffeeX = r.x + r.w * 0.875;
-    const minX = r.x + r.w * 0.16;
+    const deskRatios = [0.19, 0.345, 0.5, 0.655, 0.81];
+    const coffeeX = r.x + r.w * 0.89;
+    const minX = r.x + r.w * 0.14;
     const maxX = r.x + r.w * 0.90;
+    const zoneRadius = Math.max(26, Math.min(44, r.w * 0.036));
+    const someoneAtCoffee = this.m1Actors.some(
+      (o) => o.state === "coffee" || (o.state === "walking" && Math.abs(o.targetX - coffeeX) < 40),
+    );
 
     for (const a of this.m1Actors) {
       const homeX = r.x + r.w * (deskRatios[a.deskIndex] ?? 0.5);
@@ -1320,11 +1427,11 @@ export class BunkerResidentManager {
           if (Math.abs(a.targetX - coffeeX) < 34) {
             a.state = "coffee";
             a.facing = 1;
-            a.stateTimer = 3.2 + Math.random() * 2.8;
+            a.stateTimer = 3.2 + Math.random() * 2.4;
           } else {
             a.state = "coding";
             a.facing = a.deskIndex < 2 ? 1 : -1;
-            a.stateTimer = (a.model.activeNow ? 8.5 : 5.5) + Math.random() * 6;
+            a.stateTimer = (a.model.activeNow ? 9.0 : 6.0) + Math.random() * 5.5;
           }
         } else {
           a.facing = dx >= 0 ? 1 : -1;
@@ -1340,15 +1447,18 @@ export class BunkerResidentManager {
           a.targetX = homeX;
         } else {
           const roll = Math.random();
-          if (roll < (a.model.activeNow ? 0.32 : 0.48)) {
+          if (!someoneAtCoffee && roll < (a.model.activeNow ? 0.24 : 0.36)) {
             a.state = "walking";
-            a.targetX = coffeeX - Math.random() * 22;
-          } else if (roll < (a.model.activeNow ? 0.55 : 0.80)) {
+            a.targetX = coffeeX - Math.random() * 14;
+          } else if (roll < (a.model.activeNow ? 0.52 : 0.76)) {
+            // Patrol strictly inside this VIP's dedicated workstation bay so bodies & nameplates never collide
+            const lo = Math.max(minX, homeX - zoneRadius);
+            const hi = Math.min(maxX, homeX + zoneRadius);
+            const wander = lo + Math.random() * (hi - lo);
             a.state = "walking";
-            const wander = minX + Math.random() * (maxX - minX);
-            a.targetX = Math.abs(wander - a.x) < 90 ? homeX : wander;
+            a.targetX = Math.abs(wander - a.x) < 16 ? homeX : wander;
           } else {
-            a.stateTimer = 5 + Math.random() * 5;
+            a.stateTimer = 5.5 + Math.random() * 4.5;
           }
         }
       }
@@ -1361,8 +1471,12 @@ export class BunkerResidentManager {
     models: ActiveModelCoder[],
     tick: number,
   ): void {
-    if (models.length !== this.m1Actors.length) {
-      this.syncModelCoders(models, r);
+    const deduped = deduplicateActiveModelsByVip(models, 5);
+    if (
+      deduped.length !== this.m1Actors.length ||
+      deduped.some((m, i) => (this.m1Actors[i]?.model.vipId || "") !== m.vipId)
+    ) {
+      this.syncModelCoders(deduped, r);
     }
     const floorY = r.y + r.h * 0.885;
     const monitorY = r.y + r.h * 0.54;

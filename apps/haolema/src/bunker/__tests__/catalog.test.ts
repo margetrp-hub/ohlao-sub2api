@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANIMATED_SQUAD_IDS, CREW_VARIANT_IDS } from "../bunkerResidents";
+import { ANIMATED_SQUAD_IDS, CREW_VARIANT_IDS, deduplicateActiveModelsByVip } from "../bunkerResidents";
 import {
   ACHIEVEMENT_DEFS,
   AFFINITY_THRESHOLDS,
@@ -164,12 +164,17 @@ describe("floor catalog invariants", () => {
 describe("crew / chip / squad catalogs", () => {
   it("crew recruit costs are the anti-inflation backend prices", () => {
     const cost = new Map(CREW_CATALOG.map((c) => [c.id, c.recruitCost]));
-    expect(CREW_CATALOG).toHaveLength(10);
+    expect(CREW_CATALOG).toHaveLength(16);
     expect(cost.get("wrench_qiang")).toBe(0);
     expect(cost.get("drill_zhuang")).toBe(100);
+    expect(cost.get("model_broker")).toBe(200);
     expect(cost.get("star_admiral")).toBe(3400);
+    expect(cost.get("singularity_king")).toBe(9600);
     const paid = CREW_CATALOG.filter((c) => c.recruitCost > 0).map((c) => c.recruitCost);
     expect([...paid].sort((a, b) => a - b)).toEqual(paid);
+    // Every underground floor M1 + B1..B15 has a dedicated 1-to-1 specialty pony
+    const specFloors = new Set(CREW_CATALOG.map((c) => c.specialtyFloor));
+    expect(specFloors.size).toBe(16);
   });
 
   it("chips: 12 defs, 3 sets of 4, SSR strictly stronger than R on floor pct", () => {
@@ -340,11 +345,29 @@ describe("ASF Phase 1 & 2 animated sprite contracts", () => {
 
   it("every CREW_VARIANT_IDS entry maps uniquely to CREW_CATALOG", () => {
     const crewIds = new Set(CREW_CATALOG.map((c) => c.id));
-    expect(CREW_VARIANT_IDS).toHaveLength(7);
+    expect(CREW_VARIANT_IDS).toHaveLength(13);
     expect(new Set(CREW_VARIANT_IDS).size).toBe(CREW_VARIANT_IDS.length);
     for (const id of CREW_VARIANT_IDS) {
       expect(crewIds.has(id)).toBe(true);
     }
+  });
+
+  it("deduplicateActiveModelsByVip enforces strict 1-character-per-VIP on M1", () => {
+    const deduped = deduplicateActiveModelsByVip([
+      { model: "gpt-6.2-sol", displayName: "gpt-6.2-sol", vipId: "hajimi", vipName: "哈吉米", vipTitle: "", spriteIndex: 0, accentColor: "#ff70a6", family: "OpenAI GPT", tokens24h: 1000, tokens7d: 5000, requests24h: 10, lastUsedAt: 300, activeNow: true, statusText: "热敲中" },
+      { model: "gpt-6.3-astra", displayName: "gpt-6.3-astra", vipId: "hajimi", vipName: "哈吉米", vipTitle: "", spriteIndex: 0, accentColor: "#ff70a6", family: "OpenAI GPT", tokens24h: 600, tokens7d: 2000, requests24h: 5, lastUsedAt: 200, activeNow: false, statusText: "本周在岗" },
+      { model: "gpt-6.1-sol", displayName: "gpt-6.1-sol", vipId: "hajimi", vipName: "哈吉米", vipTitle: "", spriteIndex: 0, accentColor: "#ff70a6", family: "OpenAI GPT", tokens24h: 200, tokens7d: 1000, requests24h: 2, lastUsedAt: 100, activeNow: false, statusText: "本周在岗" },
+      { model: "grok-4.7-build-01", displayName: "grok-4.7-build-01", vipId: "luna-lab", vipName: "红后", vipTitle: "", spriteIndex: 4, accentColor: "#ef4444", family: "Grok / Llama", tokens24h: 400, tokens7d: 1500, requests24h: 4, lastUsedAt: 250, activeNow: false, statusText: "今日活跃" },
+      { model: "grok-4.6", displayName: "grok-4.6", vipId: "luna-lab", vipName: "红后", vipTitle: "", spriteIndex: 4, accentColor: "#ef4444", family: "Grok / Llama", tokens24h: 100, tokens7d: 900, requests24h: 1, lastUsedAt: 150, activeNow: false, statusText: "本周在岗" },
+    ]);
+    expect(deduped).toHaveLength(2);
+    expect(deduped[0].vipId).toBe("hajimi");
+    expect(deduped[0].modelCount).toBe(3);
+    expect(deduped[0].tokens24h).toBe(1800);
+    expect(deduped[0].displayName).toContain("+2");
+    expect(deduped[1].vipId).toBe("luna-lab");
+    expect(deduped[1].modelCount).toBe(2);
+    expect(deduped[1].displayName).toContain("+1");
   });
 
   it("Phase 3 civilization ladder maps Era 1..6+ across Bunker -> Starship -> Station -> Colony", () => {

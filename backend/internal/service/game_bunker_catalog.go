@@ -73,20 +73,22 @@ type BunkerFloorDef struct {
 }
 
 type BunkerActiveModel struct {
-	Model       string `json:"model"`
-	DisplayName string `json:"displayName"`
-	VIPID       string `json:"vipId"`
-	VIPName     string `json:"vipName"`
-	VIPTitle    string `json:"vipTitle"`
-	SpriteIndex int    `json:"spriteIndex"`
-	AccentColor string `json:"accentColor"`
-	Family      string `json:"family"`
-	Tokens24h   int64  `json:"tokens24h"`
-	Tokens7d    int64  `json:"tokens7d"`
-	Requests24h int64  `json:"requests24h"`
-	LastUsedAt  int64  `json:"lastUsedAt"`
-	ActiveNow   bool   `json:"activeNow"`
-	StatusText  string `json:"statusText"`
+	Model       string   `json:"model"`
+	DisplayName string   `json:"displayName"`
+	VIPID       string   `json:"vipId"`
+	VIPName     string   `json:"vipName"`
+	VIPTitle    string   `json:"vipTitle"`
+	SpriteIndex int      `json:"spriteIndex"`
+	AccentColor string   `json:"accentColor"`
+	Family      string   `json:"family"`
+	Tokens24h   int64    `json:"tokens24h"`
+	Tokens7d    int64    `json:"tokens7d"`
+	Requests24h int64    `json:"requests24h"`
+	LastUsedAt  int64    `json:"lastUsedAt"`
+	ActiveNow   bool     `json:"activeNow"`
+	StatusText  string   `json:"statusText"`
+	ModelCount  int      `json:"modelCount,omitempty"`
+	Models      []string `json:"models,omitempty"`
 }
 
 type BunkerCrewDef struct {
@@ -390,12 +392,18 @@ var BunkerCrewCatalog = []BunkerCrewDef{
 	{ID: "tea_ju", Name: "冰茶小橘", Role: "茶水补给员", Rarity: "R", SpriteRow: 1, SpecialtyFloor: "b3", SpecialtyBonus: 12, RecruitCost: 0, Trait: "冰茶续命"},
 	{ID: "drill_zhuang", Name: "钻头大壮", Role: "深井掘进手", Rarity: "R", SpriteRow: 2, SpecialtyFloor: "b4", SpecialtyBonus: 14, RecruitCost: 100, Trait: "岩脉爆破"},
 	{ID: "code_xiaoma", Name: "摸鱼码农马", Role: "全栈值班员", Rarity: "R", SpriteRow: 0, SpecialtyFloor: "b1", SpecialtyBonus: 14, RecruitCost: 140, Trait: "手速如飞"},
+	{ID: "model_broker", Name: "模型管家马", Role: "模型调度官", Rarity: "R", SpriteRow: 1, SpecialtyFloor: "m1", SpecialtyBonus: 16, RecruitCost: 200, Trait: "热切换快手"},
 	{ID: "cryo_chen", Name: "液氮陈工", Role: "低温超频师", Rarity: "SR", SpriteRow: 0, SpecialtyFloor: "b5", SpecialtyBonus: 18, RecruitCost: 280, Trait: "极寒调优"},
 	{ID: "alch_laoma", Name: "炼丹老马", Role: "首席炼丹师", Rarity: "SR", SpriteRow: 1, SpecialtyFloor: "b6", SpecialtyBonus: 20, RecruitCost: 480, Trait: "零 429 体质"},
 	{ID: "vault_guard", Name: "暗金守卫马", Role: "金库总巡查", Rarity: "SR", SpriteRow: 2, SpecialtyFloor: "b7", SpecialtyBonus: 22, RecruitCost: 800, Trait: "紫晶寻脉"},
 	{ID: "tensor_sage", Name: "张量学霸马", Role: "量子架构师", Rarity: "SSR", SpriteRow: 0, SpecialtyFloor: "b8", SpecialtyBonus: 26, RecruitCost: 1400, Trait: "并行奇才"},
 	{ID: "dyson_chief", Name: "炉心熔铸长", Role: "恒星能源官", Rarity: "SSR", SpriteRow: 2, SpecialtyFloor: "b9", SpecialtyBonus: 29, RecruitCost: 2200, Trait: "熔炉增压"},
 	{ID: "star_admiral", Name: "星际总工长", Role: "传奇总控官", Rarity: "SSR", SpriteRow: 1, SpecialtyFloor: "b10", SpecialtyBonus: 32, RecruitCost: 3400, Trait: "全层共鸣王"},
+	{ID: "photon_rider", Name: "光子骑手马", Role: "波导工程师", Rarity: "SR", SpriteRow: 0, SpecialtyFloor: "b11", SpecialtyBonus: 28, RecruitCost: 4200, Trait: "波导疾驰"},
+	{ID: "antimatter_smith", Name: "反物质铁匠马", Role: "磁约束匠师", Rarity: "SR", SpriteRow: 2, SpecialtyFloor: "b12", SpecialtyBonus: 31, RecruitCost: 5200, Trait: "磁约束大师"},
+	{ID: "warp_pilot", Name: "曲率领航马", Role: "超光速航行长", Rarity: "SSR", SpriteRow: 1, SpecialtyFloor: "b13", SpecialtyBonus: 35, RecruitCost: 6400, Trait: "超光速定标"},
+	{ID: "string_weaver", Name: "超弦织梦马", Role: "高维谐振师", Rarity: "SSR", SpriteRow: 0, SpecialtyFloor: "b14", SpecialtyBonus: 38, RecruitCost: 7800, Trait: "高维谐振"},
+	{ID: "singularity_king", Name: "奇点元首马", Role: "奇点大统领", Rarity: "SSR", SpriteRow: 2, SpecialtyFloor: "b15", SpecialtyBonus: 42, RecruitCost: 9600, Trait: "万维算力核"},
 }
 
 var BunkerChipCatalog = []BunkerChipDef{
@@ -425,6 +433,9 @@ var BunkerCrewSynergyCatalog = []BunkerCrewSynergyDef{
 	{ID: "syn_deep_gold", Name: "深岩黄金搭档", CrewIDs: [2]string{"drill_zhuang", "vault_guard"}, BonusPct: 20, Desc: "同层值班时，该层总产出额外 +20%", Banter: [2]string{"钻头全功率破岩！", "高纯晶石全部入库！"}},
 	{ID: "syn_model_sages", Name: "千亿参数双圣", CrewIDs: [2]string{"alch_laoma", "tensor_sage"}, BonusPct: 24, Desc: "同层值班时，该层总产出额外 +24%", Banter: [2]string{"梯度收敛丝滑！", "张量阵列全并行！"}},
 	{ID: "syn_star_command", Name: "星海恒星统帅", CrewIDs: [2]string{"dyson_chief", "star_admiral"}, BonusPct: 28, Desc: "同层值班时，该层总产出额外 +28%", Banter: [2]string{"戴森炉满载供能！", "银河航线全绿起航！"}},
+	{ID: "syn_m1_photon", Name: "光纤热切换双雄", CrewIDs: [2]string{"model_broker", "photon_rider"}, BonusPct: 22, Desc: "同层值班时，该层总产出额外 +22%", Banter: [2]string{"全模型零延迟路由就绪！", "光子总线全频段拉满！"}},
+	{ID: "syn_anti_warp", Name: "反物质曲率引擎组", CrewIDs: [2]string{"antimatter_smith", "warp_pilot"}, BonusPct: 30, Desc: "同层值班时，该层总产出额外 +30%", Banter: [2]string{"磁约束炉膛稳如泰山！", "曲率航道校准完毕！"}},
+	{ID: "syn_string_singularity", Name: "奇点超弦创世双尊", CrewIDs: [2]string{"string_weaver", "singularity_king"}, BonusPct: 34, Desc: "同层值班时，该层总产出额外 +34%", Banter: [2]string{"十一维谐振丝滑织成！", "万维算力核全境共鸣！"}},
 }
 
 var BunkerAlchemyRecipeCatalog = []BunkerAlchemyRecipeDef{
@@ -546,7 +557,7 @@ var BunkerAchievementCatalog = []BunkerAchievementDef{
 	{ID: "ach_earn_50k", Category: "收益", Name: "算力大亨", Desc: "累计收获 15,000 积分", Metric: "lifetimePoints", Target: 15_000, Points: 180, Tickets: 2, StarCores: 1},
 	{ID: "ach_earn_500k", Category: "收益", Name: "算力帝国领袖", Desc: "累计收获 80,000 积分", Metric: "lifetimePoints", Target: 80_000, Points: 420, Tickets: 4, StarCores: 3},
 	{ID: "ach_crew_5", Category: "马团", Name: "五马临门", Desc: "招募或收集 5 位 3A 小马船员", Metric: "crewCollected", Target: 5, Points: 40, Tickets: 1, StarCores: 0},
-	{ID: "ach_crew_10", Category: "马团", Name: "十全马团长", Desc: "集齐全部 10 位 3A 小马船员", Metric: "crewCollected", Target: 10, Points: 150, Tickets: 2, StarCores: 1},
+	{ID: "ach_crew_10", Category: "马团", Name: "十全马团长", Desc: "招募或收集 10 位 3A 小马船员", Metric: "crewCollected", Target: 10, Points: 150, Tickets: 2, StarCores: 1},
 	{ID: "ach_exp_3", Category: "远征", Name: "初次探险", Desc: "累计完成 3 次地心远征派遣", Metric: "expeditionsDone", Target: 3, Points: 35, Tickets: 1, StarCores: 0},
 	{ID: "ach_exp_20", Category: "远征", Name: "资深勘探队长", Desc: "累计完成 20 次地心远征派遣", Metric: "expeditionsDone", Target: 20, Points: 110, Tickets: 2, StarCores: 1},
 	{ID: "ach_exp_80", Category: "远征", Name: "星海远征传奇", Desc: "累计完成 80 次地心远征派遣", Metric: "expeditionsDone", Target: 80, Points: 280, Tickets: 3, StarCores: 2},

@@ -5133,6 +5133,11 @@ select:focus-visible {
   background: rgba(243, 215, 155, 0.10);
 }
 
+.starship-metric-pill.is-cyan-glow {
+  border-color: rgba(103, 232, 249, 0.44);
+  background: rgba(103, 232, 249, 0.10);
+}
+
 .starship-metric-pill.is-ok {
   border-color: rgba(93, 216, 153, 0.42);
   background: rgba(93, 216, 153, 0.09);
@@ -5255,7 +5260,7 @@ select:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* Bridge 4-Seat AI Squad Grid */
+/* Bridge 6-Seat AI Squad Grid (3x2 matching S1-S6 Decks) */
 .starship-seats-wrap,
 .starship-voyages-wrap {
   display: flex;
@@ -5284,7 +5289,7 @@ select:focus-visible {
 
 .starship-seats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -5569,6 +5574,11 @@ select:focus-visible {
 .bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-ok,
 .bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-ok .starship-metric-val {
   color: #166534;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-cyan-glow {
+  background: rgba(11, 100, 122, 0.10);
+  border-color: rgba(11, 100, 122, 0.42);
 }
 
 .bunker-viewport[data-bunker-theme="light"] .starship-vip-chip {

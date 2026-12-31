@@ -12,8 +12,11 @@ export const STARSHIP_LAUNCH_COST = 360;
 export const STARSHIP_UNLOCK_MIN_UNDERGROUND = 4;
 export const STARSHIP_MAX_DECK_LEVEL = 10;
 export const STARSHIP_BASE_OFFLINE_HOURS = 8.0;
-export const STARSHIP_FULL_CREW_YIELD_PCT = 15;
-export const STARSHIP_FULL_CREW_VOYAGE_PCT = 10;
+export const STARSHIP_SEAT_COUNT = 6;
+export const STARSHIP_SQUAD_CREW_YIELD_PCT = 12;
+export const STARSHIP_SQUAD_CREW_VOYAGE_PCT = 8;
+export const STARSHIP_FULL_CREW_YIELD_PCT = 20;
+export const STARSHIP_FULL_CREW_VOYAGE_PCT = 15;
 
 export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
   {
@@ -55,8 +58,8 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     code: "S3",
     name: "星舰舰桥",
     nameEn: "Command Bridge",
-    subtitle: "全舰神经中枢，统领天团驻舰 4 席并放大全舰产出 +3%/级",
-    subtitleEn: "Central command deck for 4 AI Bridge Officers, +3% ship yield/Lv",
+    subtitle: "全舰神经中枢，统领天团驻舰 6 席并放大全舰产出 +3%/级",
+    subtitleEn: "Central command deck for 6 AI Bridge Officers, +3% ship yield/Lv",
     section: "upper",
     bayIndex: 2,
     artBase: "b10",
@@ -89,8 +92,8 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     code: "S5",
     name: "生态休整舱",
     nameEn: "Bio-Lounge",
-    subtitle: "强化天团驻舰 4 席共鸣倍率 +4%/级，维系长航士气",
-    subtitleEn: "Amplifies 4-seat Bridge Officer synergy +4%/Lv",
+    subtitle: "强化天团驻舰 6 席共鸣倍率 +4%/级，维系长航士气",
+    subtitleEn: "Amplifies 6-seat Bridge Officer synergy +4%/Lv",
     section: "lower",
     bayIndex: 1,
     artBase: "b14",
@@ -127,8 +130,8 @@ export const STARSHIP_SEAT_CATALOG: readonly StarshipSeatDef[] = [
     role: "舰长席",
     roleEn: "Captain",
     deckId: "bridge",
-    bonusLabel: "星舰产速 +12%（羁绊再增）",
-    bonusEn: "+12% Starship yield (+bond)",
+    bonusLabel: "S3 · 星舰产速 +12%（羁绊再增）",
+    bonusEn: "S3 · +12% Starship yield (+bond)",
   },
   {
     index: 1,
@@ -136,8 +139,8 @@ export const STARSHIP_SEAT_CATALOG: readonly StarshipSeatDef[] = [
     role: "领航官",
     roleEn: "Navigator",
     deckId: "observatory",
-    bonusLabel: "星际航线耗时 -10%",
-    bonusEn: "-10% Voyage duration",
+    bonusLabel: "S2 · 星际航线耗时 -10%",
+    bonusEn: "S2 · -10% Voyage duration",
   },
   {
     index: 2,
@@ -145,8 +148,8 @@ export const STARSHIP_SEAT_CATALOG: readonly StarshipSeatDef[] = [
     role: "轮机长",
     roleEn: "Chief Engineer",
     deckId: "warp_core",
-    bonusLabel: "星舰 +8% · 反哺地堡 +5%",
-    bonusEn: "+8% Ship · +5% Bunker yield",
+    bonusLabel: "S1 · 星舰 +8% · 反哺地堡 +5%",
+    bonusEn: "S1 · +8% Ship · +5% Bunker yield",
   },
   {
     index: 3,
@@ -154,8 +157,26 @@ export const STARSHIP_SEAT_CATALOG: readonly StarshipSeatDef[] = [
     role: "通讯官",
     roleEn: "Comms Officer",
     deckId: "hangar",
-    bonusLabel: "航线积分 +12% · 掉率加成",
-    bonusEn: "+12% Voyage pts & drop bonus",
+    bonusLabel: "S6 · 航线积分 +12% · 掉率加成",
+    bonusEn: "S6 · +12% Voyage pts & drop bonus",
+  },
+  {
+    index: 4,
+    id: "quartermaster",
+    role: "货舱官",
+    roleEn: "Quartermaster",
+    deckId: "cargo_bay",
+    bonusLabel: "S4 · 星舰 +8% · 离线蓄能 +2h",
+    bonusEn: "S4 · +8% Ship · +2h offline cap",
+  },
+  {
+    index: 5,
+    id: "botanist",
+    role: "生态官",
+    roleEn: "Bio-Officer",
+    deckId: "hydroponics",
+    bonusLabel: "S5 · 全舰 +6% · 反哺地堡 +4%",
+    bonusEn: "S5 · +6% Ship · +4% Bunker yield",
   },
 ] as const;
 
@@ -208,7 +229,7 @@ export interface LocalStarshipSave {
   launched: boolean;
   launchedAt: number;
   decks: Record<StarshipDeckId, { unlocked: boolean; level: number }>;
-  seats: [string, string, string, string];
+  seats: [string, string, string, string, string, string];
   lastCollectAt: number;
   activeVoyage: { id: string; routeId: StarshipRouteId; startedAt: number; endsAt: number } | null;
   voyagesCompleted: number;
@@ -225,7 +246,7 @@ export function defaultLocalStarshipSave(): LocalStarshipSave {
     launched: false,
     launchedAt: 0,
     decks,
-    seats: ["", "", "", ""],
+    seats: ["", "", "", "", "", ""],
     lastCollectAt: 0,
     activeVoyage: null,
     voyagesCompleted: 0,
@@ -251,9 +272,16 @@ export function computeLocalStarshipBunkerBonus(
   vipAffinity: Record<string, number>,
 ): number {
   if (!st?.launched) return 0;
+  let total = 0;
   const eng = st.seats?.[2] || "";
-  if (!eng || !AI_SQUAD_CATALOG.some((v) => v.id === eng)) return 0;
-  return 5 + affinityTier(vipAffinity[eng] || 0);
+  if (eng && AI_SQUAD_CATALOG.some((v) => v.id === eng)) {
+    total += 5 + affinityTier(vipAffinity[eng] || 0);
+  }
+  const bio = st.seats?.[5] || "";
+  if (bio && AI_SQUAD_CATALOG.some((v) => v.id === bio)) {
+    total += 4 + affinityTier(vipAffinity[bio] || 0);
+  }
+  return total;
 }
 
 export function computeLocalStarshipView(params: {
@@ -278,6 +306,8 @@ export function computeLocalStarshipView(params: {
           params.raw.seats?.[1] ?? "",
           params.raw.seats?.[2] ?? "",
           params.raw.seats?.[3] ?? "",
+          params.raw.seats?.[4] ?? "",
+          params.raw.seats?.[5] ?? "",
         ],
       }
     : base;
@@ -301,6 +331,10 @@ export function computeLocalStarshipView(params: {
   let engineerShipPct = 0;
   let engineerBunkerPct = 0;
   let commsVoyagePct = 0;
+  let quartermasterShipPct = 0;
+  let quartermasterOfflineH = 0;
+  let botanistShipPct = 0;
+  let botanistBunkerPct = 0;
 
   const seats = STARSHIP_SEAT_CATALOG.map((sdef, idx) => {
     const vid = st.seats[idx] || "";
@@ -332,9 +366,17 @@ export function computeLocalStarshipView(params: {
       engineerShipPct = 8 + tier * 2;
       engineerBunkerPct = 5 + tier;
       effectText = `星舰 +${engineerShipPct}% · 反哺地堡 +${engineerBunkerPct}%`;
-    } else {
+    } else if (sdef.id === "comms") {
       commsVoyagePct = 12 + tier * 3;
       effectText = `航线积分 +${commsVoyagePct}%`;
+    } else if (sdef.id === "quartermaster") {
+      quartermasterShipPct = 8 + tier * 2;
+      quartermasterOfflineH = 2.0 + tier * 0.5;
+      effectText = `星舰 +${quartermasterShipPct}% · 蓄能 +${quartermasterOfflineH.toFixed(1)}h`;
+    } else {
+      botanistShipPct = 6 + tier * 2;
+      botanistBunkerPct = 4 + tier;
+      effectText = `星舰 +${botanistShipPct}% · 反哺地堡 +${botanistBunkerPct}%`;
     }
     return {
       ...sdef,
@@ -349,14 +391,21 @@ export function computeLocalStarshipView(params: {
     };
   });
 
-  const fullCrewSynergyActive = seatedCount === 4;
+  const fullCrewSynergyActive = seatedCount === STARSHIP_SEAT_COUNT;
+  const squadCrewSynergyActive = seatedCount >= 4 && !fullCrewSynergyActive;
   const hydroSynergy = seatedCount > 0 && hydroLv > 0 ? seatedCount * hydroLv * 2 : 0;
   const bonusPct =
     bridgeLv * 3 +
     captainYieldPct +
     engineerShipPct +
+    quartermasterShipPct +
+    botanistShipPct +
     hydroSynergy +
-    (fullCrewSynergyActive ? STARSHIP_FULL_CREW_YIELD_PCT : 0);
+    (fullCrewSynergyActive
+      ? STARSHIP_FULL_CREW_YIELD_PCT
+      : squadCrewSynergyActive
+        ? STARSHIP_SQUAD_CREW_YIELD_PCT
+        : 0);
 
   const ocMult =
     obsLv > 0 && params.overclockMult > 1
@@ -386,7 +435,7 @@ export function computeLocalStarshipView(params: {
   });
 
   const hourlyYield = st.launched ? Math.round(baseHourlyYield * (1 + bonusPct / 100) * ocMult) : 0;
-  const offlineCapHours = STARSHIP_BASE_OFFLINE_HOURS + cargoLv * 1.5;
+  const offlineCapHours = STARSHIP_BASE_OFFLINE_HOURS + cargoLv * 1.5 + quartermasterOfflineH;
   const elapsedH =
     st.launched && st.lastCollectAt > 0
       ? Math.min(offlineCapHours, Math.max(0, (nowMs - st.lastCollectAt) / 3600000))
@@ -395,7 +444,13 @@ export function computeLocalStarshipView(params: {
 
   const durMult = Math.max(0.45, 1 - warpLv * 0.03 - navigatorSpeedPct / 100);
   const voyagePtsPct =
-    obsLv * 4 + commsVoyagePct + (fullCrewSynergyActive ? STARSHIP_FULL_CREW_VOYAGE_PCT : 0);
+    obsLv * 4 +
+    commsVoyagePct +
+    (fullCrewSynergyActive
+      ? STARSHIP_FULL_CREW_VOYAGE_PCT
+      : squadCrewSynergyActive
+        ? STARSHIP_SQUAD_CREW_VOYAGE_PCT
+        : 0);
 
   const routes = STARSHIP_ROUTE_CATALOG.map((rdef) => {
     const deckReady = st.launched && deckLv(rdef.requiredDeckId) > 0;
@@ -451,7 +506,7 @@ export function computeLocalStarshipView(params: {
     seats,
     seatedCount,
     fullCrewSynergyActive,
-    bunkerSynergyBonusPct: engineerBunkerPct,
+    bunkerSynergyBonusPct: engineerBunkerPct + botanistBunkerPct,
     baseHourlyYield,
     hourlyYield,
     bonusPct,

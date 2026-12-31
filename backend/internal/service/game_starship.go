@@ -12,13 +12,15 @@ import (
 )
 
 const (
-	StarshipLaunchCost            = 360
-	StarshipUnlockMinUnderground  = 4 // Dug at least 4 underground strata (e.g. B1-B4) or Era >= 2
-	StarshipMaxDeckLevel          = 10
-	StarshipBaseOfflineHours      = 8.0
-	StarshipSeatCount             = 4
-	StarshipFullCrewBonusYieldPct = 15
-	StarshipFullCrewVoyagePct     = 10
+	StarshipLaunchCost             = 360
+	StarshipUnlockMinUnderground   = 4 // Dug at least 4 underground strata (e.g. B1-B4) or Era >= 2
+	StarshipMaxDeckLevel           = 10
+	StarshipBaseOfflineHours       = 8.0
+	StarshipSeatCount              = 6
+	StarshipSquadCrewBonusYieldPct = 12 // 4+ seated officers synergy
+	StarshipSquadCrewVoyagePct     = 8
+	StarshipFullCrewBonusYieldPct  = 20 // All 6 rooms staffed (6/6) synergy
+	StarshipFullCrewVoyagePct      = 15
 )
 
 type StarshipDeckDef struct {
@@ -79,7 +81,7 @@ var StarshipDeckCatalog = []StarshipDeckDef{
 	},
 	{
 		ID: "bridge", Code: "S3", Name: "星舰舰桥", NameEn: "Command Bridge",
-		Subtitle: "全舰神经中枢，统领天团驻舰 4 席并放大全舰产出 +3%/级", SubtitleEn: "Central command deck for 4 AI Bridge Officers, +3% ship yield/Lv",
+		Subtitle: "全舰神经中枢，统领天团驻舰 6 席并放大全舰产出 +3%/级", SubtitleEn: "Central command deck for 6 AI Bridge Officers, +3% ship yield/Lv",
 		Section: "upper", BayIndex: 2, ArtBase: "b10", UnlockCost: 0, BaseUpgrade: 140, YieldPerLevel: 16, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "驻舰统御", EffectTagEn: "Command",
 	},
@@ -91,7 +93,7 @@ var StarshipDeckCatalog = []StarshipDeckDef{
 	},
 	{
 		ID: "hydroponics", Code: "S5", Name: "生态休整舱", NameEn: "Bio-Lounge",
-		Subtitle: "强化天团驻舰 4 席共鸣倍率 +4%/级，维系长航士气", SubtitleEn: "Amplifies 4-seat Bridge Officer synergy +4%/Lv",
+		Subtitle: "强化天团驻舰 6 席共鸣倍率 +4%/级，维系长航士气", SubtitleEn: "Amplifies 6-seat Bridge Officer synergy +4%/Lv",
 		Section: "lower", BayIndex: 1, ArtBase: "b14", UnlockCost: 880, BaseUpgrade: 340, YieldPerLevel: 36, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "天团共鸣", EffectTagEn: "Crew Synergy",
 	},
@@ -104,10 +106,12 @@ var StarshipDeckCatalog = []StarshipDeckDef{
 }
 
 var StarshipSeatCatalog = []StarshipSeatDef{
-	{Index: 0, ID: "captain", Role: "舰长席", RoleEn: "Captain", DeckID: "bridge", BonusLabel: "星舰产速 +12%（羁绊再增）", BonusEn: "+12% Starship yield (+bond)"},
-	{Index: 1, ID: "navigator", Role: "领航官", RoleEn: "Navigator", DeckID: "observatory", BonusLabel: "星际航线耗时 -10%", BonusEn: "-10% Voyage duration"},
-	{Index: 2, ID: "engineer", Role: "轮机长", RoleEn: "Chief Engineer", DeckID: "warp_core", BonusLabel: "星舰 +8% · 反哺地堡 +5%", BonusEn: "+8% Ship · +5% Bunker yield"},
-	{Index: 3, ID: "comms", Role: "通讯官", RoleEn: "Comms Officer", DeckID: "hangar", BonusLabel: "航线积分 +12% · 掉率加成", BonusEn: "+12% Voyage pts & drop bonus"},
+	{Index: 0, ID: "captain", Role: "舰长席", RoleEn: "Captain", DeckID: "bridge", BonusLabel: "S3 · 星舰产速 +12%（羁绊再增）", BonusEn: "S3 · +12% Starship yield (+bond)"},
+	{Index: 1, ID: "navigator", Role: "领航官", RoleEn: "Navigator", DeckID: "observatory", BonusLabel: "S2 · 星际航线耗时 -10%", BonusEn: "S2 · -10% Voyage duration"},
+	{Index: 2, ID: "engineer", Role: "轮机长", RoleEn: "Chief Engineer", DeckID: "warp_core", BonusLabel: "S1 · 星舰 +8% · 反哺地堡 +5%", BonusEn: "S1 · +8% Ship · +5% Bunker yield"},
+	{Index: 3, ID: "comms", Role: "通讯官", RoleEn: "Comms Officer", DeckID: "hangar", BonusLabel: "S6 · 航线积分 +12% · 掉率加成", BonusEn: "S6 · +12% Voyage pts & drop bonus"},
+	{Index: 4, ID: "quartermaster", Role: "货舱官", RoleEn: "Quartermaster", DeckID: "cargo_bay", BonusLabel: "S4 · 星舰 +8% · 离线蓄能 +2h", BonusEn: "S4 · +8% Ship · +2h offline cap"},
+	{Index: 5, ID: "botanist", Role: "生态官", RoleEn: "Bio-Officer", DeckID: "hydroponics", BonusLabel: "S5 · 全舰 +6% · 反哺地堡 +4%", BonusEn: "S5 · +6% Ship · +4% Bunker yield"},
 }
 
 var StarshipRouteCatalog = []StarshipRouteDef{
@@ -351,18 +355,26 @@ func starshipBunkerBonusPct(st *StarshipCoreState, bunker *BunkerCoreState) int 
 	if st == nil || !st.Launched {
 		return 0
 	}
-	engVIP := strings.TrimSpace(st.Seats[2])
-	if engVIP == "" {
-		return 0
+	total := 0
+	if engVIP := strings.TrimSpace(st.Seats[2]); engVIP != "" {
+		if _, ok := starshipVIPByID(engVIP); ok {
+			aff := 0
+			if bunker != nil {
+				aff = bunker.VIPAffinity[engVIP]
+			}
+			total += 5 + starshipAffinityTier(aff)
+		}
 	}
-	if _, ok := starshipVIPByID(engVIP); !ok {
-		return 0
+	if bioVIP := strings.TrimSpace(st.Seats[5]); bioVIP != "" {
+		if _, ok := starshipVIPByID(bioVIP); ok {
+			aff := 0
+			if bunker != nil {
+				aff = bunker.VIPAffinity[bioVIP]
+			}
+			total += 4 + starshipAffinityTier(aff)
+		}
 	}
-	aff := 0
-	if bunker != nil {
-		aff = bunker.VIPAffinity[engVIP]
-	}
-	return 5 + starshipAffinityTier(aff)
+	return total
 }
 
 func countBunkerDiggableUnlocked(b *BunkerCoreState) int {
@@ -408,7 +420,7 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	cargoLv := deckLv("cargo_bay")
 	hydroLv := deckLv("hydroponics")
 
-	// Bridge 4 Seats
+	// 6-Room Officer Seats (1-to-1 with S1-S6 decks)
 	seats := make([]StarshipSeatView, 0, StarshipSeatCount)
 	seatedCount := 0
 	captainYieldPct := 0
@@ -416,6 +428,10 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	engineerShipPct := 0
 	engineerBunkerPct := 0
 	commsVoyagePct := 0
+	quartermasterShipPct := 0
+	quartermasterOfflineH := 0.0
+	botanistShipPct := 0
+	botanistBunkerPct := 0
 	for i, sdef := range StarshipSeatCatalog {
 		vid := st.Seats[i]
 		sv := StarshipSeatView{StarshipSeatDef: sdef}
@@ -450,6 +466,14 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 				case "comms":
 					commsVoyagePct = 12 + tier*3
 					sv.EffectText = fmt.Sprintf("航线积分 +%d%%", commsVoyagePct)
+				case "quartermaster":
+					quartermasterShipPct = 8 + tier*2
+					quartermasterOfflineH = 2.0 + float64(tier)*0.5
+					sv.EffectText = fmt.Sprintf("星舰 +%d%% · 蓄能 +%.1fh", quartermasterShipPct, quartermasterOfflineH)
+				case "botanist":
+					botanistShipPct = 6 + tier*2
+					botanistBunkerPct = 4 + tier
+					sv.EffectText = fmt.Sprintf("星舰 +%d%% · 反哺地堡 +%d%%", botanistShipPct, botanistBunkerPct)
 				}
 			}
 		}
@@ -457,13 +481,16 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	}
 
 	fullCrewSynergy := seatedCount == StarshipSeatCount
+	squadSynergy := seatedCount >= 4 && !fullCrewSynergy
 	hydroSynergyBonus := 0
 	if seatedCount > 0 && hydroLv > 0 {
 		hydroSynergyBonus = seatedCount * hydroLv * 2
 	}
-	bonusPct := bridgeLv*3 + captainYieldPct + engineerShipPct + hydroSynergyBonus
+	bonusPct := bridgeLv*3 + captainYieldPct + engineerShipPct + quartermasterShipPct + botanistShipPct + hydroSynergyBonus
 	if fullCrewSynergy {
 		bonusPct += StarshipFullCrewBonusYieldPct
+	} else if squadSynergy {
+		bonusPct += StarshipSquadCrewBonusYieldPct
 	}
 	// Observatory links live Sub2API Overclock multiplier cleanly into Starship yield
 	ocMult := 1.0
@@ -504,7 +531,7 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	if !st.Launched {
 		hourlyYield = 0
 	}
-	offlineCap := StarshipBaseOfflineHours + float64(cargoLv)*1.5
+	offlineCap := StarshipBaseOfflineHours + float64(cargoLv)*1.5 + quartermasterOfflineH
 	var pending int64
 	if st.Launched && hourlyYield > 0 && st.LastCollectAt > 0 {
 		elapsedH := float64(nowMs-st.LastCollectAt) / 3600000.0
@@ -522,6 +549,8 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	voyagePtsPct := obsLv*4 + commsVoyagePct
 	if fullCrewSynergy {
 		voyagePtsPct += StarshipFullCrewVoyagePct
+	} else if squadSynergy {
+		voyagePtsPct += StarshipSquadCrewVoyagePct
 	}
 	routes := make([]StarshipRouteView, 0, len(StarshipRouteCatalog))
 	for _, rdef := range StarshipRouteCatalog {
@@ -596,7 +625,7 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 		Seats:                 seats,
 		SeatedCount:           seatedCount,
 		FullCrewSynergyActive: fullCrewSynergy,
-		BunkerSynergyBonusPct: engineerBunkerPct,
+		BunkerSynergyBonusPct: engineerBunkerPct + botanistBunkerPct,
 		BaseHourlyYield:       baseYield,
 		HourlyYield:           hourlyYield,
 		BonusPct:              bonusPct,
@@ -773,7 +802,7 @@ func (s *UsageService) StarshipAssignSeat(ctx context.Context, actor BunkerActor
 		return nil, err
 	}
 	if seatIndex < 0 || seatIndex >= StarshipSeatCount {
-		return nil, bunkerBadRequest("invalid_seat", "驻舰席位编号必须在 0~3 之间")
+		return nil, bunkerBadRequest("invalid_seat", fmt.Sprintf("驻舰席位编号必须在 0~%d 之间", StarshipSeatCount-1))
 	}
 	vipID = strings.TrimSpace(vipID)
 	if vipID != "" {

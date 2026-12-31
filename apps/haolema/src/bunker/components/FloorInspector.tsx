@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import { getFloorVisualTier } from "../BunkerCanvas";
+import { deduplicateActiveModelsByVip } from "../bunkerResidents";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, FloorId, UndergroundFloorId } from "../types";
 import { crewRankForStars, floorRankForLevel, fmtTokens, previewFloorUpgrade, type ActivePanel } from "../utils";
@@ -52,7 +53,7 @@ export function FloorInspector({
     floor.unlocked && floor.nextUpgradeCost !== null && pts >= floor.nextUpgradeCost && !busyAction;
   const ownedChips = appData.bunker.chips.filter((c) => c.owned);
   const assignedCrew = appData.bunker.crew.filter((c) => c.assignedFloor === floor.id);
-  const activeModels = appData.bunker.activeModels ?? [];
+  const activeModels = deduplicateActiveModelsByVip(appData.bunker.activeModels ?? [], 5);
   const modelHubBonusPct = appData.bunker.modelHubBonusPct ?? 0;
   const visualTier = getFloorVisualTier(floor.id, floor.level);
   const rank = floorRankForLevel(floor.level, floor.unlocked);
@@ -132,10 +133,11 @@ export function FloorInspector({
           </div>
           {activeModels.length > 0 ? (
             <div className="m1-coder-list">
-              {activeModels.slice(0, 4).map((m) => {
+              {activeModels.slice(0, 5).map((m) => {
                 const vName = vipNameById(m.vipId, m.vipName);
+                const modelTooltip = m.models && m.models.length > 1 ? m.models.join(" · ") : m.model;
                 return (
-                  <div key={m.model} className="m1-coder-row">
+                  <div key={m.vipId || m.model} className="m1-coder-row">
                     <img
                       className="m1-coder-avatar"
                       src={resolveAssetUrl(`bunker-aaa/troupe/${m.vipId}.webp`)}
@@ -149,7 +151,7 @@ export function FloorInspector({
                           {statusText(m.statusText, m.activeNow)}
                         </span>
                       </div>
-                      <div className="m1-coder-model" title={m.model}>{m.displayName}</div>
+                      <div className="m1-coder-model" title={modelTooltip}>{m.displayName}</div>
                     </div>
                     <div className="m1-coder-tokens">
                       <span>{fmtTokens(m.tokens24h > 0 ? m.tokens24h : m.tokens7d)}</span>

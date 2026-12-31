@@ -393,6 +393,23 @@ export class StarshipCanvas {
         });
       }
     }
+    // Distribute officers evenly whenever multiple fallback seats share the same unlocked bay (e.g. Bridge)
+    const byDeck = new Map<StarshipDeckId, OfficerActor[]>();
+    for (const o of nextActors) {
+      const list = byDeck.get(o.deckId) ?? [];
+      list.push(o);
+      byDeck.set(o.deckId, list);
+    }
+    for (const list of byDeck.values()) {
+      if (list.length <= 1) continue;
+      list.forEach((o, i) => {
+        const slotRatio = 0.2 + (0.6 * i) / Math.max(1, list.length - 1);
+        if (!prevBySeat.has(o.seatIndex)) {
+          o.xRatio = slotRatio;
+          o.targetRatio = slotRatio;
+        }
+      });
+    }
     this.officers = nextActors;
   }
 

@@ -58,8 +58,8 @@ export function StarshipOverlay({
             <h2>{t("OH-STARSHIP 01 号独立星舰", "OH-STARSHIP 01 · Independent Starship")}</h2>
             <p className="row-meta">
               {t(
-                "启航后与地下算力地堡并行运作：双线离线产速互不冲突，支持 6 大独立舱室、AI 天团驻舰 4 席与深空曲率航线。",
-                "Runs in parallel with your Underground Bunker: dual idle timers, 6 independent decks, 4 AI Bridge Officers, and deep-space Warp Voyages.",
+                "启航后与地下算力地堡并行运作：双线离线产速互不冲突，支持 6 大独立舱室、AI 天团驻舰 6 席（1 舱 1 席）与深空曲率航线。",
+                "Runs in parallel with your Underground Bunker: dual idle timers, 6 independent decks, 6 AI Bridge Officers (1 per bay), and deep-space Warp Voyages.",
               )}
             </p>
           </div>
@@ -139,12 +139,16 @@ export function StarshipOverlay({
               dataAttrs={{ "data-starship-yield": "" }}
             />
           </span>
-          <span className={`starship-metric-pill${st.fullCrewSynergyActive ? " is-gold" : ""}`}>
+          <span className={`starship-metric-pill${st.fullCrewSynergyActive ? " is-gold" : st.seatedCount >= 4 ? " is-cyan-glow" : ""}`}>
             <BunkerIcon name="crew" size={13} />
             <span className="starship-metric-lbl">{t("驻舰", "Bridge")}</span>
             <strong className="starship-metric-val" data-starship-seats-count>
-              {st.seatedCount}/4
-              {st.fullCrewSynergyActive ? t(" · 满编 +15%", " · Full +15%") : ""}
+              {st.seatedCount}/6
+              {st.fullCrewSynergyActive
+                ? t(" · 满编 +20%", " · Full +20%")
+                : st.seatedCount >= 4
+                  ? t(" · 编队 +12%", " · Squad +12%")
+                  : ""}
             </strong>
           </span>
           {st.bunkerSynergyBonusPct > 0 && (
@@ -234,7 +238,7 @@ export function StarshipOverlay({
                   label: (
                     <>
                       <BunkerIcon name="crew" size={13} />
-                      <span>{t(`驻舰 4 席 (${st.seatedCount}/4)`, `Bridge (${st.seatedCount}/4)`)}</span>
+                      <span>{t(`驻舰 6 席 (${st.seatedCount}/6)`, `Bridge (${st.seatedCount}/6)`)}</span>
                     </>
                   ),
                   dataAttr: { "data-stab": "seats" },
@@ -330,7 +334,7 @@ export function StarshipOverlay({
             </div>
           )}
 
-          {/* TAB 2: 4-Seat AI Squad Bridge Crew */}
+          {/* TAB 2: 6-Seat AI Squad Bridge Crew (1-to-1 with S1-S6 Decks) */}
           {tab === "seats" && (
             <div className="starship-seats-wrap" data-starship-seats-pane>
               <div className={`starship-synergy-banner${st.fullCrewSynergyActive ? " is-active" : ""}`}>
@@ -338,19 +342,25 @@ export function StarshipOverlay({
                 <span>
                   {st.fullCrewSynergyActive
                     ? t(
-                        "天团满编共鸣已激活：星舰产速 +15% · 星际航线积分 +10% · 4 位角色正在舱室内实时巡逻值守！",
-                        "Full 4/4 Bridge Synergy Active: +15% Ship Yield · +10% Voyage Points!",
+                        "天团 6/6 全舱满编共鸣已激活：星舰产速 +20% · 星际航线积分 +15% · 6 位角色分驻 S1–S6 全舱值守！",
+                        "Full 6/6 All-Bay Synergy Active: +20% Ship Yield · +15% Voyage Points across S1–S6!",
                       )
-                    : t(
-                        `天团驻舰 4 席（已就位 ${st.seatedCount}/4）：集齐 4 位激活「满编共鸣 +15%」，轮机长席额外反哺地下地堡产速！`,
-                        `Bridge Crew (${st.seatedCount}/4): Fill all 4 seats for +15% Ship Yield; Chief Engineer also buffs Underground Bunker!`,
-                      )}
+                    : st.seatedCount >= 4
+                      ? t(
+                          `天团编队共鸣已生效（${st.seatedCount}/6：星舰 +12% · 航线 +8%）：再补齐剩余席位触发「6/6 全舱满编 +20%」！`,
+                          `Squad Synergy Active (${st.seatedCount}/6: +12% Ship · +8% Voyage): Fill all 6 bays for +20% Full Synergy!`,
+                        )
+                      : t(
+                          `天团驻舰 6 席 1 舱 1 席（已就位 ${st.seatedCount}/6）：4 席激活编队 +12%，6 席满编 +20%，轮机长/生态官额外反哺地堡！`,
+                          `6 Bridge Officers (1 per bay, ${st.seatedCount}/6): 4+ grants +12%, 6/6 grants +20%; Engineer & Bio-Officer buff Bunker!`,
+                        )}
                 </span>
               </div>
 
               <div className="starship-seats-grid">
                 {st.seats.map((seat) => {
                   const isOpen = pickingSeat === seat.index;
+                  const deckCode = st.decks.find((d) => d.id === seat.deckId)?.code ?? "";
                   return (
                     <div
                       key={seat.id}
@@ -358,7 +368,10 @@ export function StarshipOverlay({
                       data-starship-seat={seat.index}
                     >
                       <div className="starship-seat-head">
-                        <span className="floor-code">{isEn ? seat.roleEn : seat.role}</span>
+                        <span className="floor-code">
+                          {deckCode ? `${deckCode} · ` : ""}
+                          {isEn ? seat.roleEn : seat.role}
+                        </span>
                         <button
                           type="button"
                           className="action-btn is-tonal is-sm"
