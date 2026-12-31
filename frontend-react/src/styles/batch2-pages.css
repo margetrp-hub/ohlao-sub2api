@@ -1397,8 +1397,8 @@ html:is(.dark, [data-theme='dark']) .usage-data-tag--type.is-unknown {
   font-weight: 560;
   color: var(--text);
 }
-.usage-tok-in-icon { color: #10b981; }
-.usage-tok-out-icon { color: #8b5cf6; }
+.usage-tok-in-icon { color: var(--ui-success, #10b981); }
+.usage-tok-out-icon { color: var(--accent, var(--ui-accent)); }
 .usage-token-pair.is-cache-read,
 .usage-token-pair.is-cache-read strong {
   color: #0284c7;
@@ -1415,8 +1415,8 @@ html:is(.dark, [data-theme='dark']) .usage-data-tag--type.is-unknown {
 .usage-token-pair.is-img-out strong {
   color: #db2777;
 }
-html:is(.dark, [data-theme='dark']) .usage-tok-in-icon { color: #9adabd; }
-html:is(.dark, [data-theme='dark']) .usage-tok-out-icon { color: #d0b8ee; }
+html:is(.dark, [data-theme='dark']) .usage-tok-in-icon { color: var(--ui-success, #9adabd); }
+html:is(.dark, [data-theme='dark']) .usage-tok-out-icon { color: var(--accent, var(--ui-accent)); }
 html:is(.dark, [data-theme='dark']) .usage-token-pair.is-cache-read,
 html:is(.dark, [data-theme='dark']) .usage-token-pair.is-cache-read strong { color: #91dce4; }
 html:is(.dark, [data-theme='dark']) .usage-token-pair.is-cache-write,
@@ -1447,7 +1447,7 @@ html:is(.dark, [data-theme='dark']) .usage-token-pair.is-cache-write strong { co
   gap: 5px;
   white-space: nowrap;
 }
-.usage-img-icon { color: #6366f1; }
+.usage-img-icon { color: var(--accent, var(--ui-accent)); }
 .usage-img-size { color: var(--muted); }
 
 /* Cost cell */

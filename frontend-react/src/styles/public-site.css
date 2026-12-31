@@ -36,16 +36,16 @@
 @media(max-width:1100px){.oh-sub-brand-name {max-width:none;font-size:18px}.oh-site .oh-sub-brand {margin-right:10px;gap:6px}.oh-sub-brand-logo,.oh-sub-brand-mark{width:28px;height:28px}}
 @media(max-width:390px){.oh-site .oh-sub-header .gate-solid svg{display:none}.oh-site .oh-sub-brand-name{font-size:16px}}
 .oh-site.is-subsite-shell {
-  --sh-bg: var(--canvas, #f6f7f9);
-  --sh-surface: var(--surface, #ffffff);
-  --sh-surface-soft: var(--surface-soft, #f1f3f6);
-  --sh-text: var(--text, #111827);
-  --sh-muted: var(--muted, #5c6470);
-  --sh-border: var(--border, rgba(15, 23, 42, 0.1));
-  --sh-accent: var(--accent, #0b66e4);
-  --sh-accent-soft: var(--accent-soft, rgba(11, 102, 228, 0.1));
-  --sh-radius-panel: var(--radius-panel, 16px);
-  --sh-radius-control: var(--radius-control, 10px);
+  --sh-bg: #f6f7f9;
+  --sh-surface: #ffffff;
+  --sh-surface-soft: #f1f3f6;
+  --sh-text: #111827;
+  --sh-muted: #5c6470;
+  --sh-border: rgba(15, 23, 42, 0.1);
+  --sh-accent: #0b66e4;
+  --sh-accent-soft: rgba(11, 102, 228, 0.1);
+  --sh-radius-panel: var(--ui-panel-radius, 16px);
+  --sh-radius-control: var(--ui-radius-control, 10px);
   --sh-border-width: 1px;
   --sh-shadow: 0 10px 28px -18px color-mix(in srgb, var(--sh-text) 18%, transparent);
 
@@ -69,7 +69,6 @@
   --ui-accent: var(--sh-accent);
   --ui-surface: var(--sh-surface);
   --ui-border: var(--sh-border);
-  --ui-radius-control: var(--sh-radius-control);
 
   background:var(--sh-bg);color:var(--sh-text);
 }

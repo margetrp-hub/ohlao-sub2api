@@ -20,7 +20,7 @@ const PLATFORMS: Record<string, { label: string; color: string; accent: string }
   command_code: { label: 'Command Code', color: '#8a759b', accent: '#737373' },
   cline: { label: 'Cline', color: '#678a86', accent: '#475569' },
   ollama_cloud: { label: 'Ollama Cloud', color: '#5c7c8a', accent: '#78716c' },
-  qwen: { label: 'Qwen', color: '#6e65b8', accent: '#6366f1' },
+  qwen: { label: 'Qwen', color: '#6e65b8', accent: '#6e65b8' },
 }
 
 export function platformMeta(platform?: string | null) {

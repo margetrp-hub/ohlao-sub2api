@@ -138,14 +138,20 @@ function KeysContent() {
     window.addEventListener('click', closeAll)
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', closeAll)
+    let scrollRaf = 0
     const onScroll = (e: Event) => {
       if (e.target instanceof Element && e.target.closest('.pearl-group-menu, .b3-dropdown')) {
         return
       }
-      setOpenMenu(null)
+      if (scrollRaf) return
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0
+        setOpenMenu(null)
+      })
     }
-    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     return () => {
+      if (scrollRaf) cancelAnimationFrame(scrollRaf)
       window.removeEventListener('click', closeAll)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', closeAll)

@@ -301,11 +301,11 @@ export function UsageTrendCanvas({
               {isZh ? '缓存命中' : 'Cache Hit'}
             </span>
             <span className="legend-chip">
-              <i style={{ background: '#10b981' }} />
+              <i style={{ background: 'var(--ui-success, #10b981)' }} />
               {isZh ? '输入' : 'Input'}
             </span>
             <span className="legend-chip">
-              <i style={{ background: '#8b5cf6' }} />
+              <i style={{ background: 'var(--accent)' }} />
               {isZh ? '输出' : 'Output'}
             </span>
           </>
@@ -345,12 +345,12 @@ export function UsageTrendCanvas({
               <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.05" />
             </linearGradient>
             <linearGradient id={`grad-input-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.08" />
+              <stop offset="0%" stopColor="var(--ui-success, #10b981)" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="var(--ui-success, #10b981)" stopOpacity="0.08" />
             </linearGradient>
             <linearGradient id={`grad-output-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.08" />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.06" />
             </linearGradient>
           </defs>
 
@@ -458,7 +458,7 @@ export function UsageTrendCanvas({
               <path
                 d={buildSmoothPath(prepared.layer2Top, padT, baseY)}
                 fill="none"
-                stroke="#10b981"
+                stroke="var(--ui-success, #10b981)"
                 strokeWidth={1.6}
               />
               <path
@@ -468,7 +468,7 @@ export function UsageTrendCanvas({
               <path
                 d={buildSmoothPath(prepared.layer3Top, padT, baseY)}
                 fill="none"
-                stroke="#8b5cf6"
+                stroke="var(--accent)"
                 strokeWidth={1.8}
               />
             </>
