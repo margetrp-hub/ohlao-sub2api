@@ -506,10 +506,19 @@ export function useStudioAuthAndProviders({
         syncProviderModelsRef.current?.({ silent: true });
       }
     };
+    const onSessionRefreshed = (event) => {
+      const fresh = event?.detail;
+      if (!fresh?.accessToken) return;
+      setSession(fresh);
+      if (fresh.user) setProfile(fresh.user);
+      setClient(createGatewayClient({ session: fresh, providerSettings }));
+    };
+    window.addEventListener('ohlao:studio:session-refreshed', onSessionRefreshed);
     window.addEventListener('focus', sync);
     window.addEventListener('storage', sync);
     document.addEventListener('visibilitychange', sync);
     return () => {
+      window.removeEventListener('ohlao:studio:session-refreshed', onSessionRefreshed);
       window.removeEventListener('focus', sync);
       window.removeEventListener('storage', sync);
       document.removeEventListener('visibilitychange', sync);
