@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ChevronDown,
   KeyRound,
   LoaderCircle,
+  RefreshCw,
   ScanSearch,
   Server,
   Upload,
@@ -42,6 +43,36 @@ const VIDEO_STARTER_PRESETS = [
     id: 'video-cyber-timelapse',
     title: '赛博夜景延时',
     prompt: '高空俯瞰雨夜未来都市高架车流尾灯拉出霓虹光轨，云雾快速掠过摩天楼顶，平滑航拍下坠摇镜，4K 电影宽银幕色调'
+  },
+  {
+    id: 'video-hardware-explode',
+    title: '硬件悬浮拆解',
+    prompt: '深石墨棚拍空间中旗舰降噪耳机沿对角线悬浮爆炸拆解，阳极氧化铝外壳、芯片与紫铜振膜精准展开，镜头缓慢环绕捕捉金属高光'
+  },
+  {
+    id: 'video-latte-slowmo',
+    title: '冰萃拿铁慢镜',
+    prompt: '9:16 竖屏高速慢动作：琥珀浓缩咖啡缓缓倒入满杯冰块与燕麦奶，炸开丝滑云雾漩涡，晨光侧逆光折射晶亮水珠'
+  },
+  {
+    id: 'video-wabi-sunlight',
+    title: '侘寂斜阳漫游',
+    prompt: '16:9 日式侘寂风微水泥客厅，镜头沿羊羔绒沙发平稳横移，午后金色阳光穿过百叶窗投下的几何光斑轻柔流转'
+  },
+  {
+    id: 'video-ink-gold-flow',
+    title: '水墨流金演化',
+    prompt: '温润生宣纸肌理上浓淡墨韵与细碎金粉随水流自然晕染舒展，镜头微幅环绕，东方意境片头包装质感，无水印'
+  },
+  {
+    id: 'video-fpv-waterfall',
+    title: 'FPV 峡谷飞瀑',
+    prompt: '第一视角无人机贴近陡峭岩壁与飞瀑高速稳定穿梭，阳光穿透水雾形成丁达尔光束，空间纵深强烈，真实航拍质感'
+  },
+  {
+    id: 'video-rain-cozy-loop',
+    title: '治愈雨窗循环',
+    prompt: '细雨滑落玻璃窗倒映远方城市散景，暖色书桌台灯照亮翻开的书本与冒着轻烟的热茶，宁静治愈的慢节奏氛围短片'
   }
 ];
 
@@ -109,6 +140,11 @@ export function SingleGenerationWorkspace({
     || (timing && (timing.startedAt || timing.completedAt || timing.firstByteAt))
   );
 
+  const [starterPage, setStarterPage] = useState(0);
+  const [videoStarterPage, setVideoStarterPage] = useState(0);
+  const visibleImageStarters = STARTER_PROMPT_PRESETS.slice(starterPage * 3, starterPage * 3 + 3);
+  const visibleVideoStarters = VIDEO_STARTER_PRESETS.slice(videoStarterPage * 3, videoStarterPage * 3 + 3);
+
   return (
     <div className="singleGenerationWorkspace">
       <div className="singleGenerationShell">
@@ -129,7 +165,7 @@ export function SingleGenerationWorkspace({
                 <span className="singleStarterLabel">
                   {t('single.tryStarter', '试试示例：')}
                 </span>
-                {STARTER_PROMPT_PRESETS.slice(0, 3).map((item) => (
+                {visibleImageStarters.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -139,6 +175,17 @@ export function SingleGenerationWorkspace({
                     {t(item.titleKey, item.fallbackTitle)}
                   </button>
                 ))}
+                {STARTER_PROMPT_PRESETS.length > 3 ? (
+                  <button
+                    type="button"
+                    className="singleHeadGhostBtn singleStarterPresetBtn singleStarterShuffleBtn"
+                    onClick={() => setStarterPage((page) => (page + 1) % Math.ceil(STARTER_PROMPT_PRESETS.length / 3))}
+                    title={t('presets.shuffleStarters', '换一批')}
+                  >
+                    <RefreshCw size={12} />
+                    <span>{t('presets.shuffleStarters', '换一批')}</span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
             {!String(prompt || '').trim() && isVideoSingleMode ? (
@@ -146,7 +193,7 @@ export function SingleGenerationWorkspace({
                 <span className="singleStarterLabel">
                   {t('single.tryVideoStarter', '镜头示例：')}
                 </span>
-                {VIDEO_STARTER_PRESETS.map((item) => (
+                {visibleVideoStarters.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -156,6 +203,17 @@ export function SingleGenerationWorkspace({
                     {item.title}
                   </button>
                 ))}
+                {VIDEO_STARTER_PRESETS.length > 3 ? (
+                  <button
+                    type="button"
+                    className="singleHeadGhostBtn singleStarterPresetBtn singleStarterShuffleBtn"
+                    onClick={() => setVideoStarterPage((page) => (page + 1) % Math.ceil(VIDEO_STARTER_PRESETS.length / 3))}
+                    title={t('presets.shuffleStarters', '换一批')}
+                  >
+                    <RefreshCw size={12} />
+                    <span>{t('presets.shuffleStarters', '换一批')}</span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <div className="singleReferenceBlock">

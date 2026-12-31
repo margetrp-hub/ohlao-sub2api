@@ -940,7 +940,20 @@ export const dictionaries = {
       starterStreetTitle: '雨夜电影街景',
       starterStreetPrompt: '雨后的城市巷口夜景，湿润柏油路面反射暖色店招与青色霓虹，35mm 电影胶片质感，景深柔和，16:9',
       starterWatercolorTitle: '温柔水彩插画',
-      starterWatercolorPrompt: '阳光洒满的玻璃花房与橘猫，水彩手绘绘本风格，细腻纸张纹理，柔和鼠尾草绿与奶油白色调，温暖治愈'
+      starterWatercolorPrompt: '阳光洒满的玻璃花房与橘猫，水彩手绘绘本风格，细腻纸张纹理，柔和鼠尾草绿与奶油白色调，温暖治愈',
+      starterLogoTitle: '极简品牌 VI',
+      starterLogoPrompt: '深炭黑棉质名片、奶白信笺与手提袋平铺在洞石表面，统一压印烫金几何抽象徽标 Logo，清晨自然光影，瑞士极简商业摄影',
+      starterCoverTitle: '杂志风封面',
+      starterCoverPrompt: '3:4 竖版生活方式封面俯拍：橡木桌面咖啡杯、翻开的亚麻笔记本与尤加利叶光影，上方 1/3 留出纯净奶油色标题留白区',
+      starterExplodedTitle: '3C 爆炸拆解',
+      starterExplodedPrompt: '旗舰钛金属降噪耳机沿对角线悬浮爆炸视图：阳极氧化铝耳罩、芯片 PCB 与紫铜声学振膜精密悬浮，深石墨棚拍轮廓光',
+      starterGuofengTitle: '国风青绿山水',
+      starterGuofengPrompt: '宋画青绿山水意境长卷海报：石青石绿矿物质颜料层峦叠嶂，云雾缭绕间一叶扁舟，宣纸肌理微烫金点缀，上方大片留白',
+      starterInteriorTitle: '侘寂光影室内',
+      starterInteriorPrompt: '日式北欧侘寂风客厅建筑摄影：温润微水泥墙面、奶白羊羔绒沙发与胡桃木茶几，午后百叶窗投下利落金色几何光影',
+      starterStickerTitle: '表情包九宫格',
+      starterStickerPrompt: '3x3 九宫格 3D 粘土潮玩风橘色柴犬表情包设定图：同一角色 9 种可爱情绪动作（挥手、点赞、喝奶茶、加班、困倦），纯净米白底色',
+      shuffleStarters: '换一批'
     },
     progress: {
       aria: '生成进度',
@@ -2299,7 +2312,20 @@ export const dictionaries = {
       starterStreetTitle: 'Rainy Cinema Street',
       starterStreetPrompt: 'Rainy city alley night scene, wet asphalt reflecting warm shop signs and cyan neon, 35mm film grain, shallow depth of field, 16:9',
       starterWatercolorTitle: 'Gentle Watercolor Illustration',
-      starterWatercolorPrompt: 'Sunlit glass conservatory with a ginger cat, watercolor picture book style, fine paper texture, sage green and cream tones'
+      starterWatercolorPrompt: 'Sunlit glass conservatory with a ginger cat, watercolor picture book style, fine paper texture, sage green and cream tones',
+      starterLogoTitle: 'Minimalist Brand VI',
+      starterLogoPrompt: 'Matte charcoal cotton business cards, cream stationery and gift bag flatlay on travertine stone with embossed bronze geometric logo in morning light',
+      starterCoverTitle: 'Editorial Cover',
+      starterCoverPrompt: '3:4 vertical lifestyle flatlay on warm oak desk with ceramic coffee cup, linen notebook and soft botanical shadows, generous clean top negative space',
+      starterExplodedTitle: '3C Exploded View',
+      starterExplodedPrompt: 'Floating exploded-view 3D industrial render of titanium noise-cancelling headphones showing machined aluminum housing, microchip and copper acoustic driver',
+      starterGuofengTitle: 'Song Landscape Art',
+      starterGuofengPrompt: 'Classical Song dynasty blue-green mineral pigment mountain landscape scroll with swirling mist, lone wooden boat and delicate gold-leaf accents on rice paper',
+      starterInteriorTitle: 'Wabi-Sabi Interior',
+      starterInteriorPrompt: 'Serene Japanese-Nordic Wabi-Sabi living room with limewash micro-cement walls, cream boucle sofa and late-afternoon golden slatted blind shadows',
+      starterStickerTitle: 'Chibi 3x3 Stickers',
+      starterStickerPrompt: '3x3 grid chibi 3D vinyl clay sticker pack of one plump orange Shiba Inu mascot showing nine playful daily expressions on clean soft ivory background',
+      shuffleStarters: 'Shuffle'
     },
     progress: {
       aria: 'Generation progress',

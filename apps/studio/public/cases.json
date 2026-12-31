@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/margetrp-hub/image-agent-studio",
-  "totalCases": 12,
+  "totalCases": 32,
   "license": {
     "name": "社区提示词模板 · CC BY 4.0",
     "spdx": "CC-BY-4.0",
@@ -9,7 +9,11 @@
   },
   "categories": [
     "Brand & Logos",
+    "Characters & People",
     "Charts & Infographics",
+    "Fashion & Beauty",
+    "Games & Entertainment",
+    "Illustration & Art",
     "Photography & Realism",
     "Posters & Typography",
     "Products & E-commerce",
@@ -283,6 +287,432 @@
         "Tech"
       ],
       "featured": false
+    },
+    {
+      "id": 13,
+      "title": "极简几何品牌 Logo 与 VI 规范",
+      "image": "/studio-api/library-assets/cases/case-13.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-13.webp",
+      "imageAlt": "极简几何品牌 Logo 与 VI 物料展示",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "极简奢华品牌 VI 视觉规范俯拍展示：深炭黑棉质特种纸名片、奶白色信封信笺与立体哑光手提袋平铺在天然洞石表面，统一压印烫金几何抽象徽标 Logo，清晨柔和斜向自然光投下细腻纸张肌理与阴影，瑞士极简平面设计摄影质感，无杂乱乱码文字。",
+      "promptPreview": "极简奢华品牌 VI 视觉规范俯拍展示：深炭黑棉质名片、奶白信笺与手提袋统一压印烫金几何徽标，洞石底面清晨自然光影。",
+      "category": "Brand & Logos",
+      "styles": [
+        "Brand",
+        "Realistic"
+      ],
+      "scenes": [
+        "Commerce"
+      ],
+      "featured": true
+    },
+    {
+      "id": 14,
+      "title": "新中式冷萃茶饮包装与礼盒",
+      "image": "/studio-api/library-assets/cases/case-14.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-14.webp",
+      "imageAlt": "新中式冷萃乌龙茶饮包装商业摄影",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "新中式高端冷萃乌龙茶包装商业摄影（3:4）：晶莹剔透的细长玻璃茶瓶与鼠尾草绿浮雕圆柱礼盒立于微湿深色岩板之上，琥珀茶汤透出细腻水珠与暖金轮廓光，胡桃木瓶塞配和纸烫金印章腰封，旁衬一枝沾露鲜茶叶与轻柔薄雾，高端茶饮品牌视觉大片。",
+      "promptPreview": "新中式冷萃乌龙茶玻璃瓶与鼠尾草绿浮雕礼盒立于微湿深色岩板，琥珀茶汤与暖金轮廓光，高端商业包装摄影。",
+      "category": "Brand & Logos",
+      "styles": [
+        "Brand",
+        "Product",
+        "Realistic"
+      ],
+      "scenes": [
+        "Commerce"
+      ],
+      "featured": true
+    },
+    {
+      "id": 15,
+      "title": "液态玻璃 3D 图标九宫格",
+      "image": "/studio-api/library-assets/cases/case-15.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-15.webp",
+      "imageAlt": "Apple Vision 液态玻璃 3D 应用图标九宫格",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3x3 整齐排列的 9 枚 Apple Vision 液态玻璃质感 3D 应用图标展示（镜头、星芒、音符、罗盘、闪电、云朵、调色盘、盾牌、火箭）：通透磨砂水晶玻璃材质，内部柔和虹彩折射与钴蓝薰衣草紫边缘高光，深邃曜石岩板背景带细腻棚拍倒影，无文字。",
+      "promptPreview": "3x3 排列的 9 枚液态玻璃质感 3D 应用图标，磨砂水晶折射与钴蓝薰衣草边缘高光，深邃曜石底面精准倒影。",
+      "category": "Brand & Logos",
+      "styles": [
+        "Brand",
+        "UI"
+      ],
+      "scenes": [
+        "Tech"
+      ],
+      "featured": true
+    },
+    {
+      "id": 16,
+      "title": "小红书杂志风极简图文封面",
+      "image": "/studio-api/library-assets/cases/case-16.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-16.webp",
+      "imageAlt": "小红书 3:4 杂志风极简留白封面图",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3:4 竖版小红书杂志风生活方式封面俯拍：温暖橡木桌面上整齐摆放翻开的亚麻笔记本、哑光白瓷咖啡杯、玳瑁眼镜、尤加利干枝与银色钢笔，清晨窗外绿植树影柔和洒落，画面上方三分之一留出干净通透的奶油色标题留白区，轻胶片颗粒，高级治愈，无文字。",
+      "promptPreview": "3:4 竖版杂志风生活方式封面，橡木桌面咖啡杯、笔记本与清晨绿植光影，上方 1/3 预留干净标题留白区。",
+      "category": "Posters & Typography",
+      "styles": [
+        "Poster",
+        "Realistic"
+      ],
+      "scenes": [
+        "Social"
+      ],
+      "featured": true
+    },
+    {
+      "id": 17,
+      "title": "科技大会旗舰主视觉 KV",
+      "image": "/studio-api/library-assets/cases/case-17.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-17.webp",
+      "imageAlt": "旗舰 AI 科技发布会大屏主视觉 KV",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "16:9 旗舰 AI 科技大会主视觉 KV 背景：右侧雕塑感液态黑曜金属波浪奔涌，折射冰蓝与宝石蓝体积光带穿过精密多面光学棱镜，点缀细腻星尘微光；左侧保持深邃克制的排版留白区以便放置大会主标题，苹果/顶级科技发布会大屏级视觉，无文字水印。",
+      "promptPreview": "16:9 科技发布会大屏主视觉，液态黑曜金属流体与光学棱镜冰蓝光束，左侧预留深邃主标题排版区。",
+      "category": "Posters & Typography",
+      "styles": [
+        "Poster",
+        "Brand"
+      ],
+      "scenes": [
+        "Tech",
+        "Commerce"
+      ],
+      "featured": true
+    },
+    {
+      "id": 18,
+      "title": "3C 旗舰耳机悬浮爆炸拆解",
+      "image": "/studio-api/library-assets/cases/case-18.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-18.webp",
+      "imageAlt": "3C 旗舰降噪耳机工业级悬浮爆炸拆解图",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "旗舰钛金属头戴式降噪耳机工业设计悬浮爆炸视图（4:3）：CNC 精密阳极氧化铝耳罩外壳、自研芯片 PCB、紫铜动圈振膜、激光微孔不锈钢网罩与记忆海绵耳垫沿对角线轴向悬浮展开，深石墨渐变棚拍背景配锐利轮廓光，苹果工业美学质感，无文字。",
+      "promptPreview": "旗舰钛金属降噪耳机沿对角线悬浮爆炸拆解，阳极氧化铝外壳、芯片与紫铜声学单元精密呈现，工业设计大片。",
+      "category": "Products & E-commerce",
+      "styles": [
+        "Product",
+        "Realistic"
+      ],
+      "scenes": [
+        "Commerce",
+        "Tech"
+      ],
+      "featured": true
+    },
+    {
+      "id": 19,
+      "title": "手作焦糖拿铁微距飞溅广告",
+      "image": "/studio-api/library-assets/cases/case-19.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-19.webp",
+      "imageAlt": "高速微距冰焦糖燕麦拿铁商业广告摄影",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3:4 高速微距饮品商业广告摄影：琥珀色浓缩意式咖啡与焦糖倾倒入竖棱透明玻璃杯，与丝滑燕麦奶在晶莹冰块间炸开层次分明的云雾漩涡，细小咖啡水珠定格半空，温暖清晨咖啡馆金色侧逆光映照胡桃木桌面，通透诱人，无文字水印。",
+      "promptPreview": "3:4 高速微距冰焦糖拿铁倾倒飞溅，琥珀咖啡与丝滑燕麦奶交融，清晨暖金逆光定格晶莹水珠。",
+      "category": "Products & E-commerce",
+      "styles": [
+        "Product",
+        "Realistic"
+      ],
+      "scenes": [
+        "Commerce",
+        "Social"
+      ],
+      "featured": true
+    },
+    {
+      "id": 20,
+      "title": "极简侘寂风室内光影大片",
+      "image": "/studio-api/library-assets/cases/case-20.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/cases/case-20.webp",
+      "imageAlt": "侘寂风微水泥与胡桃木客厅建筑室内摄影",
+      "sourceLabel": "开源精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "4:3 顶级建筑杂志级日式北欧侘寂风客厅室内摄影：温润肌理感微水泥墙面、低矮奶白羊羔绒沙发、雕塑感胡桃木茶几与手作粗陶花瓶，午后金色斜阳穿过木质百叶窗在天然洞石地面投下修长利落的几何光影条纹，宁静克制的空间纵深，无文字。",
+      "promptPreview": "4:3 侘寂风客厅室内实拍，微水泥墙面、奶白羊羔绒沙发与午后百叶窗几何斜阳光影，建筑杂志级空间感。",
+      "category": "Photography & Realism",
+      "styles": [
+        "Realistic"
+      ],
+      "scenes": [
+        "Commerce",
+        "Social"
+      ],
+      "featured": true
+    },
+    {
+      "id": 21,
+      "title": "Q 版 IP 微信表情包九宫格",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "Q 版软萌角色表情包九宫格提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "1:1 软萌 3D 潮玩粘土风微信表情包 3x3 九宫格设定图：同一只戴针织小围巾的圆滚滚橘色柴犬形象，分别展示 9 种高频日常情绪（开心挥手、星星眼、举烟花庆祝、喝奶茶、抱枕困倦、震惊呆住、比大拇指点赞、敲电脑加班、捂嘴大笑），角色五官配色高度一致，纯净米白背景便于抠图，不带杂乱文字框。",
+      "promptPreview": "3x3 九宫格 Q 版柴犬 3D 潮玩表情包设定，9 种高频情绪动作与高度一致的角色造型，纯米白背景易抠图。",
+      "category": "Characters & People",
+      "styles": [
+        "Brand",
+        "Product"
+      ],
+      "scenes": [
+        "Social"
+      ],
+      "featured": false
+    },
+    {
+      "id": 22,
+      "title": "国风工笔青金仙侠立绘",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "新中式工笔重彩仙侠角色立绘提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3:4 新中式工笔重彩国风仙侠立绘：身着青白层叠云纱汉服的年轻剑客独立于云雾缭绕的悬崖古松旁，衣袂随风舒展，点缀细腻描金流云纹饰，矿物质颜料质感（石青、石绿、朱砂微点、温润宣纸底色），东方古典壁画与现代插画融合，构图空灵高级，无文字水印。",
+      "promptPreview": "3:4 新中式工笔重彩仙侠角色立绘，青白云纱汉服与描金流云，矿物质颜料与宣纸肌理质感。",
+      "category": "Characters & People",
+      "styles": [
+        "Poster"
+      ],
+      "scenes": [
+        "Social"
+      ],
+      "featured": false
+    },
+    {
+      "id": 23,
+      "title": "冰岛雪山极光航拍奇观",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "冰岛冰川湖碧绿极光航拍风景提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "16:9 国家地理级冰岛航拍自然风光大片：深邃暮色下，绚烂翡翠绿与紫罗兰极光光幕在覆雪锯齿状火山群峰上空舞动，完美倒映在镜面般平静的暗色冰川湖中，湖面漂浮半透明淡蓝浮冰，超广角航拍视角，8K 锐利动态范围与真实低噪夜拍质感，无文字。",
+      "promptPreview": "16:9 国家地理级冰岛极光航拍，翡翠与紫罗兰极光倒映冰川浮冰湖面，超广角震撼风光摄影。",
+      "category": "Photography & Realism",
+      "styles": [
+        "Realistic"
+      ],
+      "scenes": [
+        "Social"
+      ],
+      "featured": false
+    },
+    {
+      "id": 24,
+      "title": "赛博朋克垂直巨构都市",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "雨夜赛博朋克未来立体都市概念原画提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "16:9 电影级 AAA 赛博朋克巨构都市概念原画：雨夜微雾中的垂直玻璃摩天巨塔群，发光空中连廊纵横交错，流线型悬浮飞车划出青色与琥珀色细长光轨，屋顶水渠折射缤纷全息光晕，极强空间纵深与银翼杀手美学气氛，无乱码招牌与水印。",
+      "promptPreview": "16:9 AAA 级赛博雨夜巨构都市概念原画，垂直摩天塔、空中连廊与悬浮飞车青金光轨。",
+      "category": "Games & Entertainment",
+      "styles": [
+        "Realistic",
+        "Poster"
+      ],
+      "scenes": [
+        "Tech"
+      ],
+      "featured": false
+    },
+    {
+      "id": 25,
+      "title": "绘本风星空森林树屋书房",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "治愈童话手绘森林书屋插画提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "4:3 温暖治愈系厚涂绘本插画：坐落在发光古老橡树怀抱中的多层木质树屋图书馆，暖金色窗灯透出满满书架剪影，精致螺旋木梯缠绕苔藓枝干，夏夜靛蓝星空下萤火虫轻盈飘舞，细腻水粉与水彩纸张笔触肌理，吉卜力童话氛围，无文字。",
+      "promptPreview": "4:3 治愈厚涂绘本插画，古树怀抱中的暖灯木质树屋书房与夏夜萤火虫，细腻水粉笔触。",
+      "category": "Illustration & Art",
+      "styles": [
+        "Poster"
+      ],
+      "scenes": [
+        "Social",
+        "Education"
+      ],
+      "featured": false
+    },
+    {
+      "id": 26,
+      "title": "高定珍珠珠宝时尚大片",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "时尚芭莎级轻奢珍珠珠宝棚拍提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3:4 时尚杂志级奢品珠宝美妆特写大片：东亚女模特优雅侧颜，佩戴雕塑感 Akoya 海水珍珠与拉丝 K 金垂坠耳饰，搭配垂坠象牙白桑蚕丝高领礼服，柔美棚拍主光勾勒真实通透肤质与珍珠虹彩光泽，高级香槟灰背景，干净克制无文字。",
+      "promptPreview": "3:4 高定珠宝时尚编辑棚拍，侧颜特写突出珍珠虹彩光泽与真丝垂坠质感，高级香槟灰背景。",
+      "category": "Fashion & Beauty",
+      "styles": [
+        "Realistic",
+        "Product"
+      ],
+      "scenes": [
+        "Commerce"
+      ],
+      "featured": false
+    },
+    {
+      "id": 27,
+      "title": "电商详情页卖点拆解信息图",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "高转化电商详情页卖点拆解视觉提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3:4 高转化率电商详情页核心卖点视觉图：画面中央高清呈现极简空气净化器机身，周围用细线引出 4 个半透明磨砂玻璃徽章位（预留文字图标空白不写乱码），背景为干净浅灰渐层与微弱洁净气流光丝，结构清晰，方便后期直接叠加卖点文案。",
+      "promptPreview": "3:4 高转化电商卖点拆解底图，产品居中配 4 个磨砂引出标注位与气流光丝，方便后期叠字。",
+      "category": "Products & E-commerce",
+      "styles": [
+        "Product",
+        "Infographic"
+      ],
+      "scenes": [
+        "Commerce"
+      ],
+      "featured": false
+    },
+    {
+      "id": 28,
+      "title": "公众号 / 专栏首图极简插画",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "2.35:1 微信公众号专栏首图扁平质感插画提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "16:9（裁切 2.35:1 友好）现代科技人文专栏首图插画：几何渐变与细腻噪点纸张肌理风格，画面右侧描绘抽象发光阶梯、望远镜与飘浮光球象征探索与思考，左侧保留 40% 纯净深蓝或暖米白区域方便叠放文章主标题，高级编辑感，无内置文字。",
+      "promptPreview": "适配公众号/专栏首图的噪点几何编辑插画，右侧视觉叙事 + 左侧 40% 标题安全留白。",
+      "category": "Illustration & Art",
+      "styles": [
+        "Poster",
+        "Brand"
+      ],
+      "scenes": [
+        "Social",
+        "Education"
+      ],
+      "featured": false
+    },
+    {
+      "id": 29,
+      "title": "游戏角色三视图正侧背设定",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "角色原画正面侧面背面三视图设定表提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "16:9 游戏美术角色标准三视图设定表（正面、正侧面、背面 A-pose 并排等高对齐）：赛博机能风少女侦探，身穿浅灰防风短夹克、青色荧光饰带与多口袋工装裤，比例与服饰细节在三个视角间 100% 严格统一，柔和中性浅灰棚拍背景，清晰线稿与干净平涂厚涂结合，无杂乱文字。",
+      "promptPreview": "16:9 标准正/侧/背等高 A-pose 角色三视图设定表，服饰细节三面严格统一，适配 3D 建模与二次创作。",
+      "category": "Games & Entertainment",
+      "styles": [
+        "UI",
+        "Brand"
+      ],
+      "scenes": [
+        "Tech"
+      ],
+      "featured": false
+    },
+    {
+      "id": 30,
+      "title": "二十四节气新中式插画海报",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "二十四节气白露/秋分新中式国潮海报提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "3:4 新中式二十四节气「霜降 / 清秋」国风插画海报：温润宋画设色，前景为凝霜朱红柿子枝与飞鸟，中景黛青远山与一叶扁舟泊于雾江，上方大片淡鹅黄宣纸留白方便题写节气书法，微烫金细线勾勒波纹，优雅雅致，无乱码文字。",
+      "promptPreview": "3:4 宋画设色二十四节气海报底图，朱红柿枝、黛青远山与雾江扁舟，上方预留书法题字留白。",
+      "category": "Posters & Typography",
+      "styles": [
+        "Poster",
+        "Brand"
+      ],
+      "scenes": [
+        "Social",
+        "Commerce"
+      ],
+      "featured": false
+    },
+    {
+      "id": 31,
+      "title": "商业 PPT 极简质感背景模板",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "16:9 商务汇报 PPT 封面与内页极简抽象背景提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "16:9 高端商务汇报 PPT 封面抽象背景：柔和丝绸哑光珍珠白基底，右下角延展半透明磨砂玻璃折面与淡钴蓝柔和弥散光晕，整体画面超过 70% 为干净极简留白区确保大字与图表高对比度清晰可读，克制专业，无文字与多余杂点。",
+      "promptPreview": "16:9 高级商务 PPT 封面背景，珍珠白基底配右下角柔光玻璃折面，70% 纯净留白确保文字高可读。",
+      "category": "UI & Interfaces",
+      "styles": [
+        "UI",
+        "Brand"
+      ],
+      "scenes": [
+        "Commerce",
+        "Education"
+      ],
+      "featured": false
+    },
+    {
+      "id": 32,
+      "title": "产品对比测评双栏信息图",
+      "image": "",
+      "thumbnail": "",
+      "imageAlt": "科技数码/护肤品对比测评结构化信息图提示词",
+      "sourceLabel": "提示词精选 · CC BY 4.0",
+      "sourceUrl": "",
+      "sourceName": "Image Agent Studio · CC BY 4.0",
+      "prompt": "4:3 极简苹果风产品架构对比信息图版式：纯净浅灰网格基底，左右双栏对称卡片结构配柔和投影与蓝色/琥珀色指示徽章，顶部留出主标题带，底部留出总结结论条，视觉层级利落现代，适合技术选型对比、年度复盘与知识科普卡片，无乱码文字。",
+      "promptPreview": "4:3 苹果风双栏结构对比卡片底图，纯净网格基底配对称指标槽，适合科普评测与架构对比。",
+      "category": "Charts & Infographics",
+      "styles": [
+        "Infographic",
+        "UI"
+      ],
+      "scenes": [
+        "Education",
+        "Tech"
+      ],
+      "featured": false
     }
   ],
   "videoInspirations": [
@@ -537,6 +967,96 @@
       "sourceLabel": "开源视频模板 · CC BY 4.0",
       "image": "/studio-api/library-assets/videos/video-macro-watchwork.webp",
       "thumbnail": "/studio-api/library-assets/thumbs/videos/video-macro-watchwork.webp"
+    },
+    {
+      "id": "video-tech-exploded",
+      "kind": "video-inspiration",
+      "title": "3C 旗舰硬件悬浮拆解",
+      "intent": "工业广告",
+      "summary": "精密零件沿轴线悬浮展开与环绕特写，科技发布会质感。",
+      "prompt": "生成一段 5 秒 3C 旗舰降噪耳机工业广告视频：耳机在深石墨棚拍空间中沿对角线优雅悬浮爆炸拆解，阳极氧化铝耳罩、芯片与紫铜声学单元精准展开，镜头缓慢环绕捕捉金属高光，科技感克制锐利，无文字水印。",
+      "videoAspect": "16:9",
+      "videoDuration": 5,
+      "videoFps": 30,
+      "videoMotion": "orbit",
+      "videoStyle": "product_ad",
+      "videoQuality": "high",
+      "negativePrompt": "零件穿模、结构融化、闪烁噪点、文字、水印",
+      "sourceLabel": "开源视频模板 · CC BY 4.0",
+      "image": "/studio-api/library-assets/videos/video-tech-exploded.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/videos/video-tech-exploded.webp"
+    },
+    {
+      "id": "video-coffee-pour-slowmo",
+      "kind": "video-inspiration",
+      "title": "冰萃拿铁慢动作飞溅",
+      "intent": "饮品大片",
+      "summary": "高速慢镜定格浓缩咖啡与燕麦奶在冰块间翻涌融合。",
+      "prompt": "生成一段 5 秒 9:16 竖屏高速慢动作饮品广告视频：琥珀色意式浓缩缓缓倾倒入满杯晶莹冰块与燕麦奶中，液体丝滑翻涌扩散成云雾漩涡，晨光侧逆光穿透玻璃杯折射晶亮高光，镜头微幅推近，食欲感强烈，无字幕水印。",
+      "videoAspect": "9:16",
+      "videoDuration": 5,
+      "videoFps": 30,
+      "videoMotion": "push_in",
+      "videoStyle": "product_ad",
+      "videoQuality": "high",
+      "negativePrompt": "液体闪烁变形、杯体扭曲、杂乱背景、文字、水印",
+      "sourceLabel": "开源视频模板 · CC BY 4.0",
+      "image": "/studio-api/library-assets/videos/video-coffee-pour-slowmo.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/videos/video-coffee-pour-slowmo.webp"
+    },
+    {
+      "id": "video-tea-brand-reveal",
+      "kind": "video-inspiration",
+      "title": "新中式冷萃茶饮广告",
+      "intent": "国潮品牌",
+      "summary": "岩板薄雾中暖金轮廓光缓缓扫过冷萃茶瓶与礼盒。",
+      "prompt": "生成一段 5 秒 9:16 新中式冷萃乌龙茶品牌短片：微湿深色岩板上冷萃玻璃茶瓶与鼠尾草绿礼盒静立，轻柔茶雾缓缓流动，暖金色边缘光沿瓶身凝露滑过，镜头平稳推近，东方极简奢雅质感，不出现多余文字或水印。",
+      "videoAspect": "9:16",
+      "videoDuration": 5,
+      "videoFps": 24,
+      "videoMotion": "push_in",
+      "videoStyle": "product_ad",
+      "videoQuality": "high",
+      "negativePrompt": "瓶身变形、乱码标贴、画面抖动、字幕、水印",
+      "sourceLabel": "开源视频模板 · CC BY 4.0",
+      "image": "/studio-api/library-assets/videos/video-tea-brand-reveal.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/videos/video-tea-brand-reveal.webp"
+    },
+    {
+      "id": "video-wabi-sabi-tour",
+      "kind": "video-inspiration",
+      "title": "侘寂空间光影漫游",
+      "intent": "室内氛围",
+      "summary": "午后斜阳穿过百叶窗缓缓移动，展现微水泥与木质肌理。",
+      "prompt": "生成一段 10 秒 16:9 侘寂风客厅室内氛围短片：镜头沿微水泥墙面与羊羔绒沙发缓慢平移，午后金色阳光穿过木质百叶窗投射出的几何光影随微风轻柔流转，灰尘微光在光束中浮动，宁静治愈的建筑实拍质感，无水印。",
+      "videoAspect": "16:9",
+      "videoDuration": 10,
+      "videoFps": 24,
+      "videoMotion": "pan",
+      "videoStyle": "cinematic",
+      "videoQuality": "high",
+      "negativePrompt": "家具变形、透视扭曲、突然闪烁、文字、水印",
+      "sourceLabel": "开源视频模板 · CC BY 4.0",
+      "image": "/studio-api/library-assets/videos/video-wabi-sabi-tour.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/videos/video-wabi-sabi-tour.webp"
+    },
+    {
+      "id": "video-keynote-kv-wave",
+      "kind": "video-inspiration",
+      "title": "科技大会流体主视觉",
+      "intent": "发布会开场",
+      "summary": "液态金属波浪与冰蓝棱镜光束缓流，适配大屏开场循环。",
+      "prompt": "生成一段 5 秒 16:9 科技发布会大屏开场主视觉动画：深邃黑曜空间中液态金属波浪如丝绸般优雅起伏，冰蓝与宝石蓝体积光穿过透明光学棱镜缓慢折射扩散，镜头微幅拉远，画面顺滑高级无闪烁，无文字水印。",
+      "videoAspect": "16:9",
+      "videoDuration": 5,
+      "videoFps": 30,
+      "videoMotion": "pull_out",
+      "videoStyle": "cinematic",
+      "videoQuality": "high",
+      "negativePrompt": "噪点闪烁、低帧卡顿、杂乱粒子、文字、水印",
+      "sourceLabel": "开源视频模板 · CC BY 4.0",
+      "image": "/studio-api/library-assets/videos/video-keynote-kv-wave.webp",
+      "thumbnail": "/studio-api/library-assets/thumbs/videos/video-keynote-kv-wave.webp"
     }
   ]
 }

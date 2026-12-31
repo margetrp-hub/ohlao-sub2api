@@ -177,7 +177,7 @@ func TestEmbeddedServer_StaticFSLibraryAndInProcessCritiqueGate(t *testing.T) {
 		_ = srv.Close()
 	}()
 
-	// 1. /studio-api/library serves StaticFS cases + inspirations + 14 illustrated videoInspirations
+	// 1. /studio-api/library serves StaticFS cases + inspirations + 19 illustrated videoInspirations
 	libReq := httptest.NewRequest(http.MethodGet, "http://ohlao.example/studio-api/library", nil)
 	libReq.Header.Set("Authorization", "Bearer jwt-user")
 	libRec := httptest.NewRecorder()
@@ -191,7 +191,7 @@ func TestEmbeddedServer_StaticFSLibraryAndInProcessCritiqueGate(t *testing.T) {
 	}
 	casesArr, _ := libBody["cases"].([]any)
 	vidArr, _ := libBody["videoInspirations"].([]any)
-	if len(casesArr) != 2 || len(vidArr) != 14 {
+	if len(casesArr) != 2 || len(vidArr) != 19 {
 		t.Fatalf("unexpected staticfs library counts: cases=%d vids=%d", len(casesArr), len(vidArr))
 	}
 
