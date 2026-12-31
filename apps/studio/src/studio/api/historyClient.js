@@ -5,7 +5,8 @@ export function createStudioHistoryClientClass({
   getConfiguredBaseUrls,
   loadSession,
   studioAuthHeadersAsync,
-  cachedStudioAssetBlob
+  cachedStudioAssetBlob,
+  reauthorizeSession = null
 }) {
   return class StudioHistoryClient {
     constructor({ baseUrl, session } = {}) {
@@ -16,7 +17,7 @@ export function createStudioHistoryClientClass({
       this.session = session || loadSession();
     }
 
-    async request(path, options = {}) {
+    async request(path, options = {}, retried = false) {
       const authHeaders = await studioAuthHeadersAsync(this.session);
       const response = await fetch(`${this.baseUrl}/studio-api${path}`, {
         ...options,
@@ -26,6 +27,13 @@ export function createStudioHistoryClientClass({
           ...(options.headers || {})
         }
       });
+      if (response.status === 401 && !retried && typeof reauthorizeSession === 'function') {
+        const fresh = await reauthorizeSession();
+        if (fresh?.accessToken) {
+          this.session = fresh;
+          return this.request(path, options, true);
+        }
+      }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload?.ok === false) {
         const rawError = payload?.error;

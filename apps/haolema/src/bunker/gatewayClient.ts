@@ -3202,7 +3202,7 @@ export class BunkerGatewayClient {
 
   async assignStarshipSeat(seatIndex: number, vipId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
     if (this.supportsServerBunker) {
-      const { ok, body } = await this.postBunker("/api/v1/game/starship/seat", { seatIndex, vipId });
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/seat/assign", { seatIndex, vipId });
       if (!ok) return { ok: false, message: String(body.message || "驻舰派驻失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const sdef = STARSHIP_SEAT_CATALOG[seatIndex];

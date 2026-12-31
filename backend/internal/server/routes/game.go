@@ -86,6 +86,7 @@ func RegisterGameRoutes(
 		opt.POST("/starship/deck/unlock", h.Game.StarshipDeckUnlock)
 		opt.POST("/starship/deck/upgrade", h.Game.StarshipDeckUpgrade)
 		opt.POST("/starship/seat/assign", h.Game.StarshipSeatAssign)
+		opt.POST("/starship/seat", h.Game.StarshipSeatAssign)
 		opt.POST("/starship/collect", h.Game.StarshipCollect)
 		opt.POST("/starship/voyage/start", h.Game.StarshipVoyageStart)
 		opt.POST("/starship/voyage/claim", h.Game.StarshipVoyageClaim)

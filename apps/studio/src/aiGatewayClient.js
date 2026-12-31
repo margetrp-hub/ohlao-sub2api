@@ -304,8 +304,32 @@ export function saveProviderSettings(settings) {
 }
 
 let authorizedBootstrap;
+let inFlightGatewayReauth = null;
 export function resetStudioEmbeddedBootstrap() {
   authorizedBootstrap = undefined;
+  inFlightGatewayReauth = null;
+}
+
+async function reauthorizeGatewayProxySession() {
+  if (!STUDIO_GATEWAY_PROXY || typeof window === 'undefined') return null;
+  if (inFlightGatewayReauth) return inFlightGatewayReauth;
+  inFlightGatewayReauth = (async () => {
+    clearSession();
+    authorizedBootstrap = undefined;
+    const fresh = await trySameOriginGatewayExchange();
+    if (fresh?.accessToken) {
+      try {
+        window.dispatchEvent(new CustomEvent('ohlao:studio:session-refreshed', { detail: fresh }));
+      } catch {
+        // Ignore custom event errors in restricted environments.
+      }
+      return fresh;
+    }
+    return null;
+  })().finally(() => {
+    inFlightGatewayReauth = null;
+  });
+  return inFlightGatewayReauth;
 }
 async function trySameOriginGatewayExchange() {
   if (!STUDIO_GATEWAY_PROXY || typeof window === 'undefined') return null;
@@ -458,9 +482,17 @@ export class AiGatewayClient {
     try {
       return await readJsonResponse(response);
     } catch (error) {
-      if (error.status === 401 && !skipAuth && !skipRefresh && this.session?.refreshToken) {
-        await this.refreshSession();
-        return this.request(path, { ...options, skipRefresh: true });
+      if (error.status === 401 && !skipAuth && !skipRefresh) {
+        if (STUDIO_GATEWAY_PROXY) {
+          const fresh = await reauthorizeGatewayProxySession();
+          if (fresh?.accessToken) {
+            this.session = fresh;
+            return this.request(path, { ...options, skipRefresh: true });
+          }
+        } else if (this.session?.refreshToken) {
+          await this.refreshSession();
+          return this.request(path, { ...options, skipRefresh: true });
+        }
       }
       throw error;
     }
@@ -863,5 +895,6 @@ export const StudioHistoryClient = createStudioHistoryClientClass({
   getConfiguredBaseUrls,
   loadSession,
   studioAuthHeadersAsync,
-  cachedStudioAssetBlob
+  cachedStudioAssetBlob,
+  reauthorizeSession: STUDIO_GATEWAY_PROXY ? reauthorizeGatewayProxySession : null
 });
