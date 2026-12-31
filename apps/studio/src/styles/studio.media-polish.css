@@ -12,20 +12,20 @@ html[data-studio-embedded="1"] .studioTopbar {
   height: 46px;
 }
 
-html[data-studio-embedded="1"] .studioLayout .creationDesk .workbenchTopControls {
+html[data-studio-embedded="1"]:not([data-studio-native-host="1"]) .studioLayout .creationDesk .workbenchTopControls {
   padding-right: 92px;
 }
 
-html[data-studio-embedded="1"] .galleryWorkspacePanel .galleryWorkspaceHead {
+html[data-studio-embedded="1"]:not([data-studio-native-host="1"]) .galleryWorkspacePanel .galleryWorkspaceHead {
   padding-right: 92px !important;
 }
 
 @media (max-width: 760px) {
-  html[data-studio-embedded="1"] .studioLayout .creationDesk .workbenchTopControls {
+  html[data-studio-embedded="1"]:not([data-studio-native-host="1"]) .studioLayout .creationDesk .workbenchTopControls {
     padding: 6px 92px 6px 8px !important;
   }
 
-  html[data-studio-embedded="1"] .galleryWorkspacePanel .galleryWorkspaceHead {
+  html[data-studio-embedded="1"]:not([data-studio-native-host="1"]) .galleryWorkspacePanel .galleryWorkspaceHead {
     padding-right: 88px !important;
   }
 }

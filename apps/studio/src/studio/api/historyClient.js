@@ -6,6 +6,7 @@ export function createStudioHistoryClientClass({
   loadSession,
   studioAuthHeadersAsync,
   cachedStudioAssetBlob,
+  recoverUnauthorizedSession = null,
   reauthorizeSession = null
 }) {
   return class StudioHistoryClient {
@@ -27,10 +28,11 @@ export function createStudioHistoryClientClass({
           ...(options.headers || {})
         }
       });
-      if (response.status === 401 && !retried && typeof reauthorizeSession === 'function') {
-        const fresh = await reauthorizeSession();
-        if (fresh?.accessToken) {
-          this.session = fresh;
+      const recoverFn = typeof recoverUnauthorizedSession === 'function' ? recoverUnauthorizedSession : reauthorizeSession;
+      if (response.status === 401 && !retried && typeof recoverFn === 'function') {
+        const recovered = await recoverFn({ staleToken: this.session?.accessToken || '' });
+        if (recovered?.accessToken) {
+          this.session = recovered;
           return this.request(path, options, true);
         }
       }

@@ -1,4 +1,5 @@
 /* Minimal Tailwind-Preflight-equivalent base reset, loaded BEFORE CraftUI & Pearl CSS */
+@layer pearl-reset {
 *,
 *::before,
 *::after {
@@ -107,4 +108,5 @@ canvas {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
 }

@@ -2,7 +2,12 @@
  * CraftUI L0-L1 + verbatim Pearl L2-L3 CSS cascade (1:1 mirror of Vue frontend/src/ui/pearl/pearl.css).
  * Keeps exact layer and override order so every theme pack (paper, liquid, frost-gold, ink)
  * and all 18 palettes render identically between Vue and React planes.
+ *
+ * Cascade layer order: base-reset sits inside @layer pearl-reset below embedded
+ * @layer studio-* sheets so unlayered Preflight resets never crush Studio buttons/inputs,
+ * while all unlayered CraftUI/Pearl host rules remain highest priority.
  */
+@layer pearl-reset, studio-mobile-canvas-composer, studio-tokens, studio-base, studio-components, studio-utilities, studio-workbench;
 @import './pearl-core/base-reset.css';
 @import '@ai-design-system/styles/tokens.css';
 @import '@ai-design-system/styles/primitives.css';

@@ -498,11 +498,12 @@
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
     grid-template-columns: 82px minmax(0, 1fr);
   }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) {
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen) {
     height: 100dvh;
+    max-height: 100dvh;
     overflow: hidden;
   }
-  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='studio']):not([data-pearl-surface='game']) > .pearl-content {
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:not(.pearl-shell-fullscreen) > .pearl-content {
     display: flex;
     flex-direction: column;
     height: 100dvh;
@@ -551,8 +552,15 @@
     box-shadow: var(--panel-shadow);
   }
   /* Align embedded /studio & /activities/game stage flush with the floating glass header edges & corner radius */
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell[data-pearl-surface='studio'] .pearl-header {
+    background-image: var(--ios-frost-grain), var(--ios-glass-sheen);
+    background-color: var(--ios-glass-strong);
+    -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+    backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:is([data-pearl-surface='studio'], [data-pearl-surface='game']) > .pearl-content > .pearl-main {
     padding: 0 var(--content-inset) 12px;
+    overflow: hidden;
   }
   :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-shell:is([data-pearl-surface='studio'], [data-pearl-surface='game']) > .pearl-content > .pearl-main > :is(.ohlao-studio-host, .ohlao-bunker-root, .pearl-route-stage) {
     border-radius: var(--ui-radius-inset, 16px);
@@ -560,6 +568,80 @@
     box-shadow: var(--panel-shadow);
     overflow: hidden;
   }
+}
+
+/* Native AI Studio Liquid Glass harmonization: translucent frosted chrome + color-accurate neutral preview darkroom */
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host {
+  --studio-bg: transparent;
+  --ias-bg: transparent;
+  --studio-surface: rgba(255, 255, 255, 0.68);
+  --studio-surface-strong: rgba(255, 255, 255, 0.86);
+  --ias-surface: rgba(255, 255, 255, 0.82);
+  --studio-surface-soft: rgba(15, 23, 42, 0.048);
+  --studio-surface-hover: rgba(15, 23, 42, 0.085);
+  --studio-stage-bg: rgba(238, 243, 250, 0.84);
+  --studio-border: rgba(15, 23, 42, 0.13);
+  --studio-border-strong: rgba(15, 23, 42, 0.22);
+  --ias-line: rgba(15, 23, 42, 0.15);
+  --ias-line-strong: rgba(15, 23, 42, 0.24);
+  background-image: var(--ios-content-sheen, none);
+  background-color: rgba(248, 251, 255, 0.78);
+  -webkit-backdrop-filter: blur(var(--ios-content-blur, 14px)) saturate(1.22);
+  backdrop-filter: blur(var(--ios-content-blur, 14px)) saturate(1.22);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .ohlao-studio-host {
+  --studio-surface: rgba(14, 20, 34, 0.56);
+  --studio-surface-strong: rgba(13, 19, 32, 0.68);
+  --ias-surface: rgba(14, 20, 34, 0.64);
+  --studio-surface-soft: rgba(255, 255, 255, 0.06);
+  --studio-surface-hover: rgba(255, 255, 255, 0.105);
+  --studio-stage-bg: rgba(9, 13, 24, 0.74);
+  --studio-border: rgba(255, 255, 255, 0.12);
+  --studio-border-strong: rgba(255, 255, 255, 0.19);
+  --ias-line: rgba(255, 255, 255, 0.13);
+  --ias-line-strong: rgba(255, 255, 255, 0.22);
+  background-color: rgba(10, 15, 28, 0.56);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host :is(.studioLayout, .creationDesk) {
+  background: transparent;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host .templateRail {
+  background: color-mix(in srgb, var(--studio-surface) 90%, transparent);
+  border-right-color: var(--studio-border);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host .workbenchTopControls {
+  background: color-mix(in srgb, var(--studio-surface-strong) 84%, transparent);
+  border-bottom-color: var(--studio-border);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host .singleGenerationControlColumn {
+  background: color-mix(in srgb, var(--studio-surface-strong) 88%, transparent);
+  border-right-color: var(--studio-border);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host .singleGenerationSide {
+  background: var(--studio-stage-bg);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host :is(input, select, textarea) {
+  background-color: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 23, 42, 0.15);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ohlao-studio-host :is(input, select, textarea):focus {
+  border-color: color-mix(in srgb, var(--accent) 68%, rgba(15, 23, 42, 0.2));
+  background-color: rgba(255, 255, 255, 0.96);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .ohlao-studio-host :is(input, select, textarea) {
+  color-scheme: dark;
+  background-color: rgba(8, 13, 24, 0.6);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .ohlao-studio-host :is(input, select, textarea):focus {
+  border-color: color-mix(in srgb, var(--accent) 72%, rgba(255, 255, 255, 0.3));
+  background-color: rgba(8, 13, 24, 0.78);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .ohlao-studio-host .workbenchTopUtilityBtn {
+  color: rgba(226, 232, 240, 0.84);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] .ohlao-studio-host .workbenchTopUtilityBtn:hover {
+  color: #ffffff;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-nav-scroll {
   padding-inline: 4px;

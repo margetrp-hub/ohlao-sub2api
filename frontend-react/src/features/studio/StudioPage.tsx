@@ -52,6 +52,7 @@ function StudioContent() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const refreshUser = useAuthStore((s) => s.refreshUser)
+  const refreshAccessToken = useAuthStore((s) => s.refreshAccessToken)
   const userId = useAuthStore((s) => s.user?.id)
 
   const mode = useAppearanceStore((s) => s.mode)
@@ -131,6 +132,10 @@ function StudioContent() {
     setModePreference(mode === 'dark' ? 'light' : 'dark')
   }, [mode, setModePreference])
 
+  const handleRefreshAuthToken = useCallback(async () => {
+    return refreshAccessToken()
+  }, [refreshAccessToken])
+
   const nativeHost = useMemo<StudioNativeHostProps>(
     () => ({
       embedded: true,
@@ -140,8 +145,9 @@ function StudioContent() {
       onNavigate: handleNavigate,
       onBalanceUpdated: handleBalanceUpdated,
       onThemeToggle: handleThemeToggle,
+      onRefreshAuthToken: handleRefreshAuthToken,
     }),
-    [handleBalanceUpdated, handleNavigate, handleThemeToggle, locale, mode, studioMode],
+    [handleBalanceUpdated, handleNavigate, handleRefreshAuthToken, handleThemeToggle, locale, mode, studioMode],
   )
 
   return (
@@ -154,6 +160,7 @@ function StudioContent() {
       data-ui-palette={palette}
       data-ui-design={design}
       data-studio-embedded="1"
+      data-studio-native-host="1"
       lang={locale === 'en' ? 'en' : 'zh-CN'}
       onDoubleClickCapture={undefined}
     >

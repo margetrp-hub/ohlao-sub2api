@@ -14,6 +14,7 @@ interface AuthState {
   isAdmin: boolean
   refreshFromStorage: () => void
   refreshUser: () => Promise<AuthUser | null>
+  refreshAccessToken: () => Promise<string | null>
   setToken: (token: string) => Promise<AuthUser | null>
   logout: () => Promise<void>
 }
@@ -37,6 +38,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
     return user
   },
+  refreshAccessToken: async () => authDomain.refreshAccessToken(),
   setToken: async (token: string) => {
     authDomain.persistAuthBundle({ access_token: token })
     set({ isAuthenticated: true })

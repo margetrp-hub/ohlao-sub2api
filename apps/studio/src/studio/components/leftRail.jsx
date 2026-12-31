@@ -45,6 +45,7 @@ export function LeftRail({
   const { activeWorkspace, onWorkspaceChange, onNewSession } = workspaceState;
   const {
     accountLabel, accountDetail, accountCredits, isAdmin,
+    gatewayKeyMissing = false, hasActiveKey = false,
     onOpenSettings, onOpenFirstRun, onOpenBilling, onOpenAdmin, onLogout
   } = accountState;
   const {
@@ -301,14 +302,35 @@ export function LeftRail({
         )}
       </div>
       <div className="railBottomBar">
+        {embedded ? (
+          <button
+            type="button"
+            className={`railAccountCard railEmbeddedKeyPill${gatewayKeyMissing ? ' isWarning' : hasActiveKey ? ' isReady' : ''}`}
+            data-action="open-settings"
+            onClick={() => { onOpenSettings(); onCloseMobile?.(); }}
+          >
+            <span className="railKeyStatusDot" aria-hidden="true" />
+            <span>
+              <strong>
+                {gatewayKeyMissing
+                  ? t('rail.keyMissingLabel', '未配置推理 Key')
+                  : hasActiveKey
+                    ? safeAccountDetail
+                    : t('rail.gatewayConnection', '网关连接')}
+              </strong>
+            </span>
+            <KeyRound size={14} />
+          </button>
+        ) : (
           <button type="button" className="railAccountCard" data-action="open-settings" onClick={() => { onOpenSettings(); onCloseMobile?.(); }}>
-          <span className="railAvatar">{String(safeAccountLabel).slice(0, 1).toUpperCase()}</span>
-          <span>
-            <strong>{safeAccountLabel}</strong>
-            <em>{accountCredits !== null && accountCredits !== undefined ? `${accountCredits} ${t('rail.credits', '积分')}` : safeAccountDetail}</em>
-          </span>
-          <KeyRound size={15} />
-        </button>
+            <span className="railAvatar">{String(safeAccountLabel).slice(0, 1).toUpperCase()}</span>
+            <span>
+              <strong>{safeAccountLabel}</strong>
+              <em>{accountCredits !== null && accountCredits !== undefined ? `${accountCredits} ${t('rail.credits', '积分')}` : safeAccountDetail}</em>
+            </span>
+            <KeyRound size={15} />
+          </button>
+        )}
         {!embedded ? (
           <div className="railPreferenceRow">
             {accountCredits !== null && accountCredits !== undefined ? <button type="button" className="railThemeButton" onClick={() => { onOpenBilling(); onCloseMobile?.(); }} aria-label={t('rail.billing', '积分充值')} title={t('rail.billing', '积分充值')}><WalletCards size={16} /></button> : null}

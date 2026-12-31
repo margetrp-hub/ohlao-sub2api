@@ -11,6 +11,7 @@ import {
   AUTH_USER_KEY,
   REFRESH_TOKEN_KEY,
   clearAuthSession,
+  refreshAuthTokens,
 } from '../tokenRefresh'
 
 export interface AuthTokenBundle {
@@ -343,6 +344,15 @@ export async function passkeyLogin(): Promise<AuthTokenBundle> {
   return data
 }
 
+export async function refreshAccessToken(): Promise<string | null> {
+  try {
+    const bundle = await refreshAuthTokens()
+    return bundle?.access_token || null
+  } catch {
+    return null
+  }
+}
+
 export async function logout(): Promise<void> {
   const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
   try {
@@ -375,5 +385,6 @@ export const authDomain = {
   createPendingOAuthAccountWithEmail,
   passkeyLogin,
   persistAuthBundle,
+  refreshAccessToken,
   logout,
 }

@@ -4,12 +4,14 @@ import {
   clearSession,
   ensureDesktopWorkspaceToken,
   getLoginUrl,
+  hasSameOriginGatewaySession,
   loadProviderSettings,
   loadSession,
   saveProviderSettings,
   saveSelectedKeyId,
   STUDIO_GATEWAY_PROXY,
-  STUDIO_STANDALONE
+  STUDIO_STANDALONE,
+  syncGatewayProxySessionFromHost
 } from '../../aiGatewayClient';
 import { syncGatewayModels } from '../generation/modelSync.js';
 import { platformModelOptions, platformModelSupports, platformProviderSettings } from '../providers/platformCatalog.js';
@@ -86,6 +88,7 @@ export function useStudioAuthAndProviders({
   const [apiKey, setApiKey] = useState(null);
   const [keys, setKeys] = useState([]);
   const [keysLoaded, setKeysLoaded] = useState(false);
+  const [keysLoadFailed, setKeysLoadFailed] = useState(false);
   const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [firstRunRequest, setFirstRunRequest] = useState(null);
   const [bootError, setBootError] = useState('');
@@ -144,6 +147,9 @@ export function useStudioAuthAndProviders({
   }
 
   async function hydrateSession(options = {}) {
+    if (STUDIO_GATEWAY_PROXY && hasSameOriginGatewaySession()) {
+      await syncGatewayProxySessionFromHost().catch(() => null);
+    }
     const nextSession = loadSession();
     if (!nextSession?.accessToken) {
       if (!options.keepExisting) {
@@ -528,23 +534,29 @@ export function useStudioAuthAndProviders({
   useEffect(() => {
     if (!session?.accessToken) {
       setKeysLoaded(false);
+      setKeysLoadFailed(false);
       return;
     }
     let active = true;
     setKeysLoaded(false);
+    setKeysLoadFailed(false);
     const nextClient = createGatewayClient({ session, providerSettings });
     setClient(nextClient);
     Promise.all([
       nextClient.profile().catch(() => nextClient.me()),
       nextClient.ensureApiKey(),
-      nextClient.listKeys().catch(() => []),
+      nextClient.listKeys(),
       STUDIO_STANDALONE ? nextClient.getStandaloneConfig().catch(() => null) : Promise.resolve(null),
       STUDIO_STANDALONE ? nextClient.listProviderConnections().catch(() => []) : Promise.resolve([])
     ]).then(([nextProfile, nextKey, nextKeys, standaloneConfig, nextProviderConnections]) => {
       if (!active) return;
+      if (nextClient.session?.accessToken && nextClient.session.accessToken !== session.accessToken) {
+        setSession(nextClient.session);
+      }
       setProfile(nextProfile);
       setApiKey(nextKey);
       setKeys(nextKeys.length ? nextKeys : nextKey ? [nextKey] : []);
+      setKeysLoadFailed(false);
       setKeysLoaded(true);
       setCreditsEnabled(STUDIO_STANDALONE && standaloneConfig?.credits?.enabled === true);
       if (standaloneConfig) setBillingConfig(standaloneConfig);
@@ -554,6 +566,7 @@ export function useStudioAuthAndProviders({
         : '');
     }).catch((error) => {
       if (active) {
+        setKeysLoadFailed(true);
         setKeysLoaded(true);
         setBootError(error.message);
       }
@@ -608,6 +621,7 @@ export function useStudioAuthAndProviders({
     STUDIO_GATEWAY_PROXY
     && session?.accessToken
     && keysLoaded
+    && !keysLoadFailed
     && !apiKey
     && !keys.length
   );

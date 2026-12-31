@@ -60,6 +60,16 @@ export function notifyStudioBalanceUpdated() {
   }
 }
 
+export async function requestStudioHostTokenRefresh() {
+  if (typeof activeNativeHostBridge?.onRefreshAuthToken !== 'function') return '';
+  try {
+    const token = await activeNativeHostBridge.onRefreshAuthToken();
+    return typeof token === 'string' ? token.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 export function isSingleGatewayProxyMode(
   providerProfiles = [],
   providerSettings = null,

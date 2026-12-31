@@ -474,7 +474,7 @@ export function SingleGenerationWorkspace({
                 </button>
               </div>
             ) : null}
-            <div className="singleActionBar">
+            <div className={`singleActionBar${showGatewayKeyCta ? ' isKeyMissing' : ''}`}>
               <button type="button" onClick={optimizeCurrentPrompt} disabled={optimizingPrompt}>
                 {optimizingPrompt ? <LoaderCircle className="spin" size={18} /> : <WandSparkles size={18} />}
                 {optimizingPrompt ? t('composer.optimizing', '优化中') : t('composer.optimize', '优化')}

@@ -9,6 +9,7 @@ declare module '@embedded-studio/StudioApp.jsx' {
     onNavigate?: (path: string) => void
     onBalanceUpdated?: () => void
     onThemeToggle?: () => void
+    onRefreshAuthToken?: () => Promise<string | null>
   }
 
   export const StudioApp: ComponentType<{ nativeHost?: StudioNativeHostProps }>
@@ -30,7 +31,26 @@ declare module '@embedded-studio/studio/runtime/studioShared.js' {
 }
 
 declare module '@embedded-studio/aiGatewayClient' {
+  export const STUDIO_GATEWAY_PROXY: boolean
   export function resetStudioEmbeddedBootstrap(): void
+  export function hasSameOriginGatewaySession(): boolean
+  export function syncGatewayProxySessionFromHost(options?: {
+    staleToken?: string
+    forceRefresh?: boolean
+  }): Promise<{ accessToken?: string } | null>
+  export class AiGatewayClient {
+    session: { accessToken?: string; gatewayType?: string }
+    constructor(options?: { session?: { accessToken?: string; gatewayType?: string } })
+    listKeys(): Promise<Array<{ id: string | number; name?: string; status?: string; key?: string }>>
+  }
+}
+
+declare module '@embedded-studio/studio/util/hostBridge.js' {
+  export function registerStudioHostBridge(bridge: {
+    navigate?: (path: string) => void
+    onBalanceUpdated?: () => void
+    onRefreshAuthToken?: () => Promise<string | null>
+  }): () => void
 }
 
 declare module '@embedded-haolema/bunker/BunkerApp' {

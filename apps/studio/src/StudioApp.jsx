@@ -185,9 +185,10 @@ export function StudioApp({ nativeHost } = {}) {
     if (!isNativeHost) return undefined;
     return registerStudioHostBridge({
       navigate: nativeHost.onNavigate,
-      onBalanceUpdated: nativeHost.onBalanceUpdated
+      onBalanceUpdated: nativeHost.onBalanceUpdated,
+      onRefreshAuthToken: nativeHost.onRefreshAuthToken
     });
-  }, [isNativeHost, nativeHost?.onNavigate, nativeHost?.onBalanceUpdated]);
+  }, [isNativeHost, nativeHost?.onNavigate, nativeHost?.onBalanceUpdated, nativeHost?.onRefreshAuthToken]);
 
   useEffect(() => {
     if (nativeHost?.theme === 'dark' || nativeHost?.theme === 'light') {
@@ -463,17 +464,19 @@ export function StudioApp({ nativeHost } = {}) {
   return (
     <main>
       {STUDIO_GATEWAY_PROXY && auth.gatewayKeyMissing ? (
-        <div className="libraryLockNotice studioRecoveryNotice" role="alert">
-          <KeyRound size={15} />
-          <span>{t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')}</span>
-          <button
-            type="button"
-            className="studioRecoveryPrimaryBtn"
-            onClick={() => navigateStudioHost('/keys?action=create')}
-          >
-            {t('auth.createApiKey', '去创建 API Key')}
-          </button>
-        </div>
+        !workspaceIsDesk ? (
+          <div className="libraryLockNotice studioRecoveryNotice" role="alert">
+            <KeyRound size={15} />
+            <span>{t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')}</span>
+            <button
+              type="button"
+              className="studioRecoveryPrimaryBtn"
+              onClick={() => navigateStudioHost('/keys?action=create')}
+            >
+              {t('auth.createApiKey', '去创建 API Key')}
+            </button>
+          </div>
+        ) : null
       ) : STUDIO_GATEWAY_PROXY && auth.bootError ? (
         <div className="libraryLockNotice" role="alert">
           <span>{auth.bootError.startsWith('GATEWAY_') ? t('auth.gatewayReconnectNotice', '网关连接失效或暂时不可用，请检查凭据后重新连接。') : auth.bootError}</span>
@@ -528,10 +531,12 @@ export function StudioApp({ nativeHost } = {}) {
                 ? (auth.providerSettings.apiKeySource === 'manual'
                   ? (auth.providerSettings.manualGatewayBaseUrl ? t('rail.customProvider', '自定义接口') : t('rail.providerNotConfigured', '请配置 URL 与 Key'))
                   : t('rail.serverManaged', 'Server managed'))
-                : (apiKeyDisplay(auth.apiKey) || t('rail.hiddenKey', 'Key 已隐藏')))
+                : (auth.apiKey?.name || apiKeyDisplay(auth.apiKey) || t('rail.hiddenKey', 'Key 已隐藏')))
               : (auth.providerSettings.apiKeySource === 'manual' && auth.providerSettings.manualGatewayBaseUrl
                 ? providerLabel(auth.providerSettings, auth.apiKey, t)
                 : t('rail.notLoggedIn', '未登录')),
+            gatewayKeyMissing: auth.gatewayKeyMissing,
+            hasActiveKey: Boolean(auth.apiKey),
             accountCredits: STUDIO_STANDALONE && auth.creditsEnabled && auth.profile?.credits
               ? Number(auth.profile.credits.balance || 0).toLocaleString(language === 'en' ? 'en-US' : 'zh-CN')
               : null,

@@ -1,4 +1,5 @@
 import { authorizedLaunchParams, receiveAuthorizedLaunch } from './studio/auth/authorizedLaunch.js';
+import { requestStudioHostTokenRefresh } from './studio/util/hostBridge.js';
 import {
   PROVIDER_SETTINGS_KEY,
   LEGACY_PROVIDER_SETTINGS_KEY,
@@ -130,9 +131,11 @@ const { cachedStudioAssetBlob } = createStudioAssetFetcher({
 
 export function hasSameOriginGatewaySession() {
   if (!STUDIO_GATEWAY_PROXY || typeof window === 'undefined') return false;
-  if (loadSession()?.accessToken) return false;
   try {
-    return Boolean(loadSub2ApiSession()?.accessToken);
+    const hostToken = String(loadSub2ApiSession()?.accessToken || '').trim();
+    if (!hostToken) return false;
+    const cachedToken = String(loadSession()?.accessToken || '').trim();
+    return !cachedToken || cachedToken !== hostToken;
   } catch {
     return false;
   }
@@ -304,54 +307,70 @@ export function saveProviderSettings(settings) {
 }
 
 let authorizedBootstrap;
-let inFlightGatewayReauth = null;
+let gatewayProxyRecoveryPromise = null;
 export function resetStudioEmbeddedBootstrap() {
   authorizedBootstrap = undefined;
-  inFlightGatewayReauth = null;
+  gatewayProxyRecoveryPromise = null;
 }
-
-async function reauthorizeGatewayProxySession() {
+function getEmbedParentOrigin() {
+  const devOriginOverride =
+    typeof globalThis !== 'undefined' && typeof globalThis.__OHLAO_STUDIO_EMBED_ORIGIN__ === 'string'
+      ? globalThis.__OHLAO_STUDIO_EMBED_ORIGIN__.trim()
+      : '';
+  return devOriginOverride || window.location.origin;
+}
+function notifyGatewaySessionRefreshed(fresh) {
+  if (!fresh?.accessToken || typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('ohlao:studio:session-refreshed', { detail: fresh }));
+  } catch {
+    // Ignore custom event errors in restricted environments.
+  }
+}
+export async function syncGatewayProxySessionFromHost({ staleToken = '', forceRefresh = false } = {}) {
   if (!STUDIO_GATEWAY_PROXY || typeof window === 'undefined') return null;
-  if (inFlightGatewayReauth) return inFlightGatewayReauth;
-  inFlightGatewayReauth = (async () => {
-    clearSession();
-    authorizedBootstrap = undefined;
-    const fresh = await trySameOriginGatewayExchange();
-    if (fresh?.accessToken) {
-      try {
-        window.dispatchEvent(new CustomEvent('ohlao:studio:session-refreshed', { detail: fresh }));
-      } catch {
-        // Ignore custom event errors in restricted environments.
-      }
-      return fresh;
+  if (gatewayProxyRecoveryPromise) return gatewayProxyRecoveryPromise;
+  gatewayProxyRecoveryPromise = (async () => {
+    const parentOrigin = getEmbedParentOrigin();
+    let hostToken = '';
+    try {
+      hostToken = String(loadSub2ApiSession()?.accessToken || '').trim();
+    } catch {
+      hostToken = '';
     }
-    return null;
+    const needHostRefresh = forceRefresh || !hostToken || (Boolean(staleToken) && hostToken === staleToken);
+    if (needHostRefresh) {
+      const refreshed = await requestStudioHostTokenRefresh();
+      if (refreshed) hostToken = refreshed;
+    }
+    if (!hostToken) return null;
+    authorizedBootstrap = undefined;
+    try {
+      const fresh = await exchangeEmbeddedSession({ token: hostToken, parentOrigin });
+      notifyGatewaySessionRefreshed(fresh);
+      return fresh;
+    } catch (err) {
+      if (err?.status === 401 && !needHostRefresh) {
+        const refreshed = await requestStudioHostTokenRefresh();
+        if (refreshed && refreshed !== hostToken) {
+          try {
+            const fresh = await exchangeEmbeddedSession({ token: refreshed, parentOrigin });
+            notifyGatewaySessionRefreshed(fresh);
+            return fresh;
+          } catch {
+            return null;
+          }
+        }
+      }
+      return null;
+    }
   })().finally(() => {
-    inFlightGatewayReauth = null;
+    gatewayProxyRecoveryPromise = null;
   });
-  return inFlightGatewayReauth;
+  return gatewayProxyRecoveryPromise;
 }
 async function trySameOriginGatewayExchange() {
-  if (!STUDIO_GATEWAY_PROXY || typeof window === 'undefined') return null;
-  let sub2Session = null;
-  try {
-    sub2Session = loadSub2ApiSession();
-  } catch {
-    return null;
-  }
-  if (!sub2Session?.accessToken) return null;
-  try {
-    const devOriginOverride =
-      typeof globalThis !== 'undefined' && typeof globalThis.__OHLAO_STUDIO_EMBED_ORIGIN__ === 'string'
-        ? globalThis.__OHLAO_STUDIO_EMBED_ORIGIN__.trim()
-        : '';
-    return await exchangeEmbeddedSession({
-      token: sub2Session.accessToken,
-      parentOrigin: devOriginOverride || window.location.origin
-    });
-  } catch {
-    return null;
-  }
+  return syncGatewayProxySessionFromHost();
 }
 
 export async function bootstrapEmbeddedSession() {
@@ -484,9 +503,11 @@ export class AiGatewayClient {
     } catch (error) {
       if (error.status === 401 && !skipAuth && !skipRefresh) {
         if (STUDIO_GATEWAY_PROXY) {
-          const fresh = await reauthorizeGatewayProxySession();
-          if (fresh?.accessToken) {
-            this.session = fresh;
+          const recovered = await syncGatewayProxySessionFromHost({
+            staleToken: this.session?.accessToken || ''
+          });
+          if (recovered?.accessToken) {
+            this.session = recovered;
             return this.request(path, { ...options, skipRefresh: true });
           }
         } else if (this.session?.refreshToken) {
@@ -808,8 +829,8 @@ export class AiGatewayClient {
         gatewayBaseUrl: normalizeGatewayBaseUrl(gatewayBaseUrl || this.gatewayBaseUrl),
         providerType: this.providerSettings.providerId
       };
-    const authHeaders = await studioAuthHeadersAsync(this.session);
-    const response = await fetch(`${historyBaseUrl}/studio-api/model-sync`, {
+    let authHeaders = await studioAuthHeadersAsync(this.session);
+    let response = await fetch(`${historyBaseUrl}/studio-api/model-sync`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -818,6 +839,22 @@ export class AiGatewayClient {
       body: JSON.stringify(body),
       ...(signal ? { signal } : {})
     });
+    if (response.status === 401 && STUDIO_GATEWAY_PROXY) {
+      const recovered = await syncGatewayProxySessionFromHost({ staleToken: this.session?.accessToken || '' });
+      if (recovered?.accessToken) {
+        this.session = recovered;
+        authHeaders = await studioAuthHeadersAsync(this.session);
+        response = await fetch(`${historyBaseUrl}/studio-api/model-sync`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders
+          },
+          body: JSON.stringify(body),
+          ...(signal ? { signal } : {})
+        });
+      }
+    }
     const payload = await readJsonResponse(response);
     return normalizeModelItems(payload.models || payload);
   }
@@ -896,5 +933,5 @@ export const StudioHistoryClient = createStudioHistoryClientClass({
   loadSession,
   studioAuthHeadersAsync,
   cachedStudioAssetBlob,
-  reauthorizeSession: STUDIO_GATEWAY_PROXY ? reauthorizeGatewayProxySession : null
+  recoverUnauthorizedSession: STUDIO_GATEWAY_PROXY ? syncGatewayProxySessionFromHost : null
 });
