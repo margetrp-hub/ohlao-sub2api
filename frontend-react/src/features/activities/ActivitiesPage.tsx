@@ -24,6 +24,48 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/lib/format'
 
+const POINTS_ENTRY_LABELS_ZH: Record<string, string> = {
+  register: '开户奖励',
+  check_in: '每日签到',
+  checkin: '每日签到',
+  invite: '邀请奖励',
+  consumption_reward: '消费自动返积分',
+  quest_reward: '每日任务 / 彩蛋奖励',
+  points_redeem: '积分兑换',
+  redemption: '积分兑换',
+  lottery: '幸运转盘消耗',
+  lottery_draw: '幸运转盘消耗',
+  lottery_reward: '转盘返积分奖励',
+  refund: '退款返还',
+  adjustment: '系统调账',
+  manual: '系统调账',
+  manual_bonus: '系统调账',
+}
+
+const POINTS_ENTRY_LABELS_EN: Record<string, string> = {
+  register: 'Welcome bonus',
+  check_in: 'Daily check-in',
+  checkin: 'Daily check-in',
+  invite: 'Invitation reward',
+  consumption_reward: 'Usage rebate',
+  quest_reward: 'Daily quest reward',
+  points_redeem: 'Points redeem',
+  redemption: 'Points redeem',
+  lottery: 'Lottery draw',
+  lottery_draw: 'Lottery draw',
+  lottery_reward: 'Lottery reward',
+  refund: 'Refund credit',
+  adjustment: 'System adjustment',
+  manual: 'System adjustment',
+  manual_bonus: 'System adjustment',
+}
+
+function pointsEntryLabel(entryType: string, isZh: boolean): string {
+  const key = String(entryType || '').trim().toLowerCase()
+  const dict = isZh ? POINTS_ENTRY_LABELS_ZH : POINTS_ENTRY_LABELS_EN
+  return dict[key] || (isZh ? '积分变动' : 'Points adjustment')
+}
+
 export function PointsAccountPanel({
   embedded = false,
   showGameLink,
@@ -430,7 +472,7 @@ export function PointsAccountPanel({
                 {account.entries.map((entry) => (
                   <li key={entry.id}>
                     <div>
-                      <span>{entry.type}</span>
+                      <span>{pointsEntryLabel(entry.type, isZh)}</span>
                       <small>{formatDateTime(entry.createdAt)}</small>
                     </div>
                     <strong className={entry.points >= 0 ? 'is-pos' : 'is-neg'}>

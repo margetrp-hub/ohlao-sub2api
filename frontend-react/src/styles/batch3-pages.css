@@ -591,6 +591,30 @@ html:is(.dark,[data-theme='dark']) .ui-viz-grid{stroke-opacity:.26}
   align-items: center !important;
   z-index: 10090 !important;
 }
+/* Crisp single-edge toast & menu corners (avoid squircle-vs-arc double rings & corner-bending border-left) */
+.ui-toast {
+  border-radius: 14px !important;
+  corner-shape: round !important;
+  border-left-width: 1px !important;
+  border-left-color: var(--ui-border) !important;
+}
+.ui-toast::after,
+.ui-menu::after {
+  display: none !important;
+}
+.ui-toast[data-tone] {
+  padding-inline-start: 22px;
+}
+.ui-toast[data-tone]::before {
+  content: '';
+  position: absolute;
+  inset-block: 9px;
+  inset-inline-start: 8px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--ui-toast-bar, var(--accent));
+  pointer-events: none;
+}
 
 /* 2. Unified UiDialog / UiCommand / UiDrawer positioning (preserves entrance motion, scrollable dialog body & mobile keyboard safety) */
 .ui-dialog:not([data-placement='right']):not([data-placement='bottom']) {
@@ -677,6 +701,8 @@ html:is(.dark,[data-theme='dark']) .ui-viz-grid{stroke-opacity:.26}
 }
 /* Dropdown menus never clip past viewport bottom */
 .ui-menu {
+  border-radius: 14px !important;
+  corner-shape: round !important;
   max-height: min(320px, calc(100dvh - 24px));
   overflow-y: auto;
   overscroll-behavior: contain;

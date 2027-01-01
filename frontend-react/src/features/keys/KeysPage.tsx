@@ -1,7 +1,7 @@
 /**
  * /keys — 1:1 Pearl API Keys workbench carrying the user's streamlined row actions:
- * Main site: [一键接入] [编辑] [···] (接入向导 / 禁用·启用 / 查看用量 / Magpie / CC Switch / 删除)
- * Subsite:   [接入向导] [编辑] [···] (禁用·启用 / 查看用量 / Magpie / CC Switch / 删除)
+ * Main site: [一键接入] [编辑] [用量] [禁用·启用] [···] (接入向导 / CC Switch / Magpie / 删除)
+ * Subsite:   [接入向导] [编辑] [用量] [禁用·启用] [···] (CC Switch / Magpie / 删除)
  * Never includes the bulky inline CLI 配置 button.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -9,6 +9,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
+  BarChart3,
   Check,
   ChevronDown,
   Compass,
@@ -16,7 +17,9 @@ import {
   KeyRound,
   LoaderCircle,
   MoreHorizontal,
+  Pencil,
   Plus,
+  Power,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -1020,28 +1023,49 @@ function KeysContent() {
                                 <span>{isZh ? '接入向导' : 'Connect'}</span>
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              data-action="edit"
+                              onClick={() => openEditDialog(row)}
+                            >
+                              <Pencil size={12} />
+                              <span>{t('common.edit')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              data-action="usage"
+                              title={isZh ? '查看用量' : 'Usage Details'}
+                              onClick={() => setUsageTarget(row)}
+                            >
+                              <BarChart3 size={12} />
+                              <span>{isZh ? '用量' : 'Usage'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              data-action="toggle-status"
+                              onClick={() => void handleToggleStatus(row)}
+                            >
+                              <Power size={12} />
+                              <span>{isActive ? t('keys.disable') : t('keys.enable')}</span>
+                            </button>
                             <UiDropdownMenu
-                              label={isZh ? '密钥操作' : 'Key actions'}
+                              label={isZh ? '更多操作' : 'More actions'}
                               items={[
-                                { id: 'edit', label: t('common.edit') },
-                                { id: 'usage', label: isZh ? '查看用量' : 'Usage Details' },
-                                {
-                                  id: 'toggle',
-                                  label: isActive ? t('keys.disable') : t('keys.enable'),
-                                },
                                 ...(!isSubsite
                                   ? [
                                       {
                                         id: 'connect',
                                         label: isZh ? '接入向导' : 'Connection Guide',
-                                        separator: true,
                                       } satisfies UiMenuItem,
                                     ]
                                   : []),
                                 {
                                   id: 'ccs',
                                   label: isZh ? '导入 CC Switch' : 'Import CC Switch',
-                                  separator: isSubsite,
+                                  separator: !isSubsite,
                                 },
                                 { id: 'magpie', label: isZh ? '导入 Magpie' : 'Import Magpie' },
                                 {
@@ -1052,10 +1076,7 @@ function KeysContent() {
                                 },
                               ]}
                               onSelect={(actionId) => {
-                                if (actionId === 'edit') openEditDialog(row)
-                                else if (actionId === 'usage') setUsageTarget(row)
-                                else if (actionId === 'toggle') void handleToggleStatus(row)
-                                else if (actionId === 'connect') goToConnectGuide(row)
+                                if (actionId === 'connect') goToConnectGuide(row)
                                 else if (actionId === 'ccs') launchCCSwitch(row)
                                 else if (actionId === 'magpie') launchMagpie(row)
                                 else if (actionId === 'delete') setDeleteTarget(row)

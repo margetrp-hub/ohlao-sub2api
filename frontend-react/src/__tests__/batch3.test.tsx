@@ -112,7 +112,10 @@ describe('Batch 3 user core workbench 1:1 parity', () => {
 
     renderPage('/keys', <KeysPage />)
     expect(await screen.findByText('Prod Key')).toBeInTheDocument()
-    expect(screen.getByText('一键接入')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '一键接入' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '编辑' })).toBeInTheDocument()
+    expect(screen.getByTitle('查看用量')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '禁用' })).toBeInTheDocument()
     expect(screen.queryByText('CLI 配置')).not.toBeInTheDocument()
   })
 
