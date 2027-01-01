@@ -102,18 +102,20 @@ describe("Haolema 2.0 Stage 2 — Starship Hull, Power Load, Galaxy Conquest & 7
     expect(harvest.he3).toBeGreaterThan(0);
     expect((harvest.data.colony?.helium3 ?? 0)).toBeGreaterThan(prevHe3);
 
-    // 2. Place a xeno_lab on P1 open tile (1, 2)
+    // 2. Place a xeno_lab on P1 open tile (1, 2) — instant 0s build!
     const placed = await gw.placePlanetBuilding("p1_crimson", "xeno_lab", 1, 2);
     expect(placed.ok).toBe(true);
     const p1AfterPlace = placed.data.galaxy?.planets.find((p) => p.id === "p1_crimson");
     const newBld = p1AfterPlace?.placements.find((p) => p.buildingId === "xeno_lab");
     expect(newBld).toBeTruthy();
-    expect(newBld?.underBuild).toBe(true);
-    expect(newBld?.activeJob).toBeTruthy();
+    expect(newBld?.underBuild).toBe(false);
+    expect(newBld?.activeJob).toBeNull();
 
-    // 3. Clear obstacle at (0, 0) on P1 (P1 has 2 queues via Command Hub Lv.4)
+    // 3. Clear obstacle at (0, 0) on P1 — instant 0s clear!
     const cleared = await gw.clearPlanetObstacle("p1_crimson", 0, 0);
     expect(cleared.ok).toBe(true);
+    const p1Cleared = cleared.data.galaxy?.planets.find((p) => p.id === "p1_crimson");
+    expect(p1Cleared?.tiles.find((t) => t.x === 0 && t.y === 0)?.obstacle).toBe("");
 
     // 4. Lossless 1x1 swap between p1_bio (2,1) and p1_atmo (3,1)
     const swapped = await gw.movePlanetBuilding("p1_crimson", "p1_bio", 3, 1, true);

@@ -514,8 +514,8 @@ export function BunkerHud({
         </nav>
       )}
 
-      {/* Haolema 2.0 Imperial Engineering Radar (Build Queue + Foundry + Voyage + Conquest + Compute Speedup) */}
-      {eng && (totalRadarItems > 0 || eng.speedupSeconds > 0) && (
+      {/* Haolema 2.0 Imperial Engineering Radar (Active Conquest / Foundry / Voyage; hidden when idle so HUD stays unobstructed) */}
+      {eng && totalRadarItems > 0 && (
         <div className={`eng-radar-wrap${radarOpen ? " is-open" : ""}`} data-eng-radar>
           <button
             type="button"

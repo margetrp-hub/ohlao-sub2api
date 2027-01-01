@@ -793,11 +793,8 @@ func planetBuildingUpgradeCostHe3(def PlanetBuildingDef, curLevel int) *int64 {
 }
 
 func planetBuildingBuildDurationSec(def PlanetBuildingDef, targetLevel int, isPlace bool, speedPct int) int {
-	raw := def.BaseBuildSec
-	if !isPlace {
-		raw = int(math.Round(float64(def.BaseBuildSec) * math.Pow(1.28, float64(max(0, targetLevel-1)))))
-	}
-	return applyBuildSpeedDiscount(min(BunkerMaxBuildDurationSec, raw), speedPct)
+	_, _, _, _ = def, targetLevel, isPlace, speedPct
+	return 0
 }
 
 func footprintAdjacent(ax, ay, aw, ah, bx, by, bw, bh int) bool {
@@ -1150,7 +1147,7 @@ func computePlanetViewAndExport(
 
 	// Build tile views
 	tileViews := make([]PlanetTileView, 0, len(layout))
-	clearSec := applyBuildSpeedDiscount(PlanetObstacleClearSec, planetBuildSpeed)
+	clearSec := 0
 	for _, t := range layout {
 		k := planetTileKey(t.X, t.Y)
 		obs := t.Obstacle
@@ -1805,9 +1802,6 @@ func (s *UsageService) GalaxyClearObstacle(ctx context.Context, actor BunkerActo
 			return fmt.Errorf("需先占领 %s %s", pdef.Code, pdef.Name)
 		}
 		pv, _ := computePlanetViewAndExport(pdef, ps, rec.Blob, now.UnixMilli())
-		if pv.QueueUsed >= pv.QueueMax {
-			return fmt.Errorf("%s 工程队已满（%d/%d），升级指挥舱 Lv.4 可扩容第 2 队", pdef.Name, pv.QueueUsed, pv.QueueMax)
-		}
 		key := planetTileKey(x, y)
 		hasObs := false
 		for _, tv := range pv.Tiles {
@@ -1820,14 +1814,10 @@ func (s *UsageService) GalaxyClearObstacle(ctx context.Context, actor BunkerActo
 			return fmt.Errorf("该地块没有障碍物")
 		}
 		targetID := pdef.ID + ":" + key
-		if findActiveBuildJob(rec.Blob, "colony", "planet_clear", targetID) != nil {
-			return fmt.Errorf("该障碍物正在清理中")
-		}
 		if rec.Blob.Colony.Helium3 < PlanetObstacleClearCost {
 			return fmt.Errorf("氦-3 不足，清理障碍需 %d 氦-3", PlanetObstacleClearCost)
 		}
 		rec.Blob.Colony.Helium3 -= PlanetObstacleClearCost
-		dur := applyBuildSpeedDiscount(PlanetObstacleClearSec, pv.BuildSpeedBonusPct)
 		nowMs := now.UnixMilli()
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("job_clr_%s_%d", pdef.ID, nowMs),
@@ -1837,10 +1827,10 @@ func (s *UsageService) GalaxyClearObstacle(ctx context.Context, actor BunkerActo
 			TargetName:  fmt.Sprintf("%s 清障 (%d,%d)", pdef.Code, x, y),
 			TargetLevel: 1,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(dur)*1000,
-			TotalSec:    dur,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
@@ -1850,8 +1840,8 @@ func (s *UsageService) GalaxyClearObstacle(ctx context.Context, actor BunkerActo
 			return err
 		}
 		result = map[string]any{
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"cleared":    true,
 			"engagement": view,
 		}
 		return nil
@@ -1907,9 +1897,6 @@ func (s *UsageService) GalaxyPlaceBuilding(ctx context.Context, actor BunkerActo
 			return fmt.Errorf("需先占领 %s %s", pdef.Code, pdef.Name)
 		}
 		pv, _ := computePlanetViewAndExport(pdef, ps, rec.Blob, now.UnixMilli())
-		if pv.QueueUsed >= pv.QueueMax {
-			return fmt.Errorf("%s 工程队已满（%d/%d）", pdef.Name, pv.QueueUsed, pv.QueueMax)
-		}
 		if pv.CommandLevel < bdef.ReqCmdLevel {
 			return fmt.Errorf("需先将先遣指挥舱升至 Lv.%d", bdef.ReqCmdLevel)
 		}
@@ -1951,21 +1938,9 @@ func (s *UsageService) GalaxyPlaceBuilding(ctx context.Context, actor BunkerActo
 			Y:          y,
 			Level:      1,
 			Flipped:    flipped,
-			UnderBuild: true,
+			UnderBuild: false,
 		})
-		dur := planetBuildingBuildDurationSec(bdef, 1, true, pv.BuildSpeedBonusPct)
-		job := BuildJobSave{
-			ID:          fmt.Sprintf("job_plc_%s_%d", pdef.ID, nowMs),
-			Realm:       "colony",
-			Kind:        "planet_place",
-			TargetID:    pdef.ID + ":" + instID,
-			TargetName:  fmt.Sprintf("%s %s", pdef.Code, bdef.Name),
-			TargetLevel: 1,
-			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(dur)*1000,
-			TotalSec:    dur,
-		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		bunkerAddSeasonXP(rec, 30)
 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
@@ -1975,9 +1950,9 @@ func (s *UsageService) GalaxyPlaceBuilding(ctx context.Context, actor BunkerActo
 			return err
 		}
 		result = map[string]any{
-			"queued":     true,
+			"queued":     false,
+			"placed":     true,
 			"instanceId": instID,
-			"job":        toBuildJobView(job, nowMs),
 			"engagement": view,
 		}
 		return nil
@@ -2003,10 +1978,6 @@ func (s *UsageService) GalaxyUpgradeBuilding(ctx context.Context, actor BunkerAc
 		if ps == nil || !ps.Conquered {
 			return fmt.Errorf("星球尚未占领")
 		}
-		pv, _ := computePlanetViewAndExport(pdef, ps, rec.Blob, now.UnixMilli())
-		if pv.QueueUsed >= pv.QueueMax {
-			return fmt.Errorf("%s 工程队已满（%d/%d）", pdef.Name, pv.QueueUsed, pv.QueueMax)
-		}
 		var target *PlanetPlacementSave
 		for i := range ps.Placements {
 			if ps.Placements[i].InstanceID == instanceID {
@@ -2018,11 +1989,7 @@ func (s *UsageService) GalaxyUpgradeBuilding(ctx context.Context, actor BunkerAc
 			return fmt.Errorf("未找到该建筑")
 		}
 		if target.UnderBuild {
-			return fmt.Errorf("该建筑尚在初始施工中")
-		}
-		targetID := pdef.ID + ":" + instanceID
-		if findActiveBuildJob(rec.Blob, "colony", "", targetID) != nil {
-			return fmt.Errorf("该建筑正在升级施工中")
+			target.UnderBuild = false
 		}
 		bdef, ok := planetBuildingDefByID(target.BuildingID)
 		if !ok {
@@ -2037,20 +2004,8 @@ func (s *UsageService) GalaxyUpgradeBuilding(ctx context.Context, actor BunkerAc
 		}
 		rec.Blob.Colony.Helium3 -= *cost
 		nextLv := target.Level + 1
-		dur := planetBuildingBuildDurationSec(bdef, nextLv, false, pv.BuildSpeedBonusPct)
-		nowMs := now.UnixMilli()
-		job := BuildJobSave{
-			ID:          fmt.Sprintf("job_upg_%s_%d", pdef.ID, nowMs),
-			Realm:       "colony",
-			Kind:        "planet_upgrade",
-			TargetID:    targetID,
-			TargetName:  fmt.Sprintf("%s %s", pdef.Code, bdef.Name),
-			TargetLevel: nextLv,
-			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(dur)*1000,
-			TotalSec:    dur,
-		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		target.Level = min(PlanetMaxBuildingLevel, nextLv)
+		bunkerAddSeasonXP(rec, 25)
 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
@@ -2060,8 +2015,9 @@ func (s *UsageService) GalaxyUpgradeBuilding(ctx context.Context, actor BunkerAc
 			return err
 		}
 		result = map[string]any{
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"upgraded":   true,
+			"level":      target.Level,
 			"engagement": view,
 		}
 		return nil

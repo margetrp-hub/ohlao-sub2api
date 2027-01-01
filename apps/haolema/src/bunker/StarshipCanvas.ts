@@ -416,9 +416,12 @@ export class StarshipCanvas {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (!paused && !this.destroyed && !this.rafId) {
-      this.lastTs = performance.now();
-      this.startLoop();
+    if (!paused && !this.destroyed) {
+      this.resize();
+      if (!this.rafId) {
+        this.lastTs = performance.now();
+        this.startLoop();
+      }
     }
   }
 
@@ -477,25 +480,29 @@ export class StarshipCanvas {
 
   private resize(): void {
     const rect = this.host.getBoundingClientRect();
-    this.width = Math.max(320, Math.round(rect.width || window.innerWidth));
-    this.height = Math.max(320, Math.round(rect.height || window.innerHeight));
+    if (rect.width < 2 || rect.height < 2) return;
+    this.width = Math.max(320, Math.round(rect.width));
+    this.height = Math.max(320, Math.round(rect.height));
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = Math.round(this.width * this.dpr);
-    this.canvas.height = Math.round(this.height * this.dpr);
+    const w = Math.round(this.width * this.dpr);
+    const h = Math.round(this.height * this.dpr);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
     this.clampCamera();
   }
 
   private getTransform(): { scale: number; ox: number; oy: number } {
     const isMobile = this.width < 760;
-    const topSafe = isMobile ? 112 : 104;
-    // Console defaults to a sleek 1-line docked bar (~56px), so give the 3A hull dramatic edge-to-edge scale
-    const botSafe = isMobile ? 96 : 80;
-    const availH = Math.max(240, this.height - topSafe - botSafe);
+    const topSafe = isMobile ? 108 : 96;
+    const botSafe = isMobile ? 120 : 84;
+    const availH = Math.max(220, this.height - topSafe - botSafe);
     const shipWorldH = HULL_H * 0.96;
-    const shipWorldW = isMobile ? HULL_W * 0.78 : HULL_W * 0.96;
-    const fitW = (this.width - (isMobile ? 8 : 16)) / shipWorldW;
+    const shipWorldW = isMobile ? HULL_W * 0.96 : HULL_W * 0.96;
+    const fitW = (this.width - (isMobile ? 12 : 16)) / shipWorldW;
     const fitH = availH / shipWorldH;
-    const baseScale = Math.max(0.32, Math.min(fitW, fitH));
+    const baseScale = Math.max(0.26, Math.min(fitW, fitH));
     const scale = baseScale * this.zoom;
     const centerScreenY = topSafe + availH * 0.5;
     const shipWorldCenterY = HULL_Y + HULL_H * 0.5;
@@ -864,7 +871,7 @@ export class StarshipCanvas {
     ctx.save();
     ctx.font = '600 11px "JetBrains Mono", "Inter", monospace';
     const tw = ctx.measureText(statusTag).width + 20;
-    const tx = HULL_X + 350;
+    const tx = SLOT_X0 + (SLOT_W - tw) * 0.5;
     const ty = y0 + 186;
     ctx.fillStyle = "rgba(8, 12, 22, 0.78)";
     ctx.strokeStyle = launched ? "rgba(103, 232, 249, 0.45)" : "rgba(243, 215, 155, 0.45)";
@@ -914,12 +921,8 @@ export class StarshipCanvas {
       ctx.clip();
 
       // 1. Background 3A room illustration (with -t2/-t3 tier evolution) or empty steel-keel cavity when locked
-      const artBase = deck?.artBase ?? DECK_ART_BASE[bay.id];
-      const suf = isUnlocked && deck ? deckTierSuffix(deck.level) : "";
-      const img = this.roomImgs.get(`${artBase}${suf}`) ?? this.roomImgs.get(artBase);
-      if (isUnlocked && img) {
-        ctx.save();
-        const ir = img.width / Math.max(1, img.height);
+      const drawCover = (source: HTMLImageElement) => {
+        const ir = source.width / Math.max(1, source.height);
         const br = bw / bh;
         let dw = bw;
         let dh = bh;
@@ -932,7 +935,14 @@ export class StarshipCanvas {
           dh = bw / ir;
           dy = by - (dh - bh) * 0.5;
         }
-        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.drawImage(source, dx, dy, dw, dh);
+      };
+      const artBase = deck?.artBase ?? DECK_ART_BASE[bay.id];
+      const suf = isUnlocked && deck ? deckTierSuffix(deck.level) : "";
+      const img = this.roomImgs.get(`${artBase}${suf}`) ?? this.roomImgs.get(artBase);
+      if (isUnlocked && img) {
+        ctx.save();
+        drawCover(img);
         ctx.restore();
       } else {
         drawEmptyKeelBay(ctx, bx, by, bw, bh, "103, 232, 249", this.elapsed);
@@ -940,7 +950,7 @@ export class StarshipCanvas {
           ctx.save();
           ctx.globalAlpha = 0.14;
           ctx.filter = "grayscale(1) contrast(1.2)";
-          ctx.drawImage(img, bx, by, bw, bh);
+          drawCover(img);
           ctx.restore();
         }
       }
@@ -962,12 +972,12 @@ export class StarshipCanvas {
         }
       }
 
-      // 3. 2.5D Foreground Depth Overlay (props/room-*-near.webp)
+      // 3. 2.5D Foreground Depth Overlay (props/room-*-near.webp — matched cover crop, zero aspect squish!)
       const near = this.nearImgs.get(bay.id);
       if (near && isUnlocked) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        ctx.drawImage(near, bx, by, bw, bh);
+        drawCover(near);
         ctx.restore();
       }
 

@@ -943,13 +943,6 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 		if cur != nil && cur.Unlocked {
 			return bunkerBadRequest("deck_already_unlocked", "该舱室已启用")
 		}
-		if findActiveBuildJob(rec.Blob, "starship", "", ddef.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", ddef.Code, ddef.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "starship")
-		if countRealmActiveJobs(rec.Blob, "starship") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("星舰轨道工程臂已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if st.StarDust < ddef.UnlockCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星尘不足，开启 %s 需 %d 星尘", ddef.Name, ddef.UnlockCost))
 		}
@@ -961,11 +954,6 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 		}
 		st.StarDust -= ddef.UnlockCost
 		rec.Blob.Starship = st
-		bayRank := ddef.BayIndex
-		if ddef.Section == "lower" {
-			bayRank += 3
-		}
-		durSec := starshipBuildDurationSec(bayRank, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_s_%s_%d", ddef.ID, nowMs),
 			Realm:       "starship",
@@ -974,10 +962,10 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 			TargetName:  fmt.Sprintf("%s %s", ddef.Code, ddef.Name),
 			TargetLevel: 1,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -987,10 +975,10 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 		}
 		out = map[string]any{
 			"deckId":     ddef.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      1,
 			"cost":       ddef.UnlockCost,
-			"starDust":   st.StarDust,
+			"starDust":   rec.Blob.Starship.StarDust,
 			"balance":    rec.GamePoints,
 			"engagement": view,
 		}
@@ -1028,13 +1016,6 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 		if nextCost == nil {
 			return bunkerBadRequest("deck_max_level", "该舱室已升至满级")
 		}
-		if findActiveBuildJob(rec.Blob, "starship", "", ddef.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", ddef.Code, ddef.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "starship")
-		if countRealmActiveJobs(rec.Blob, "starship") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("星舰轨道工程臂已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if st.StarDust < *nextCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星尘不足，升级 %s 需 %d 星尘", ddef.Name, *nextCost))
 		}
@@ -1046,12 +1027,7 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 		}
 		st.StarDust -= *nextCost
 		rec.Blob.Starship = st
-		bayRank := ddef.BayIndex
-		if ddef.Section == "lower" {
-			bayRank += 3
-		}
 		targetLv := cur.Level + 1
-		durSec := starshipBuildDurationSec(bayRank, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_s_%s_%d", ddef.ID, nowMs),
 			Realm:       "starship",
@@ -1060,10 +1036,10 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 			TargetName:  fmt.Sprintf("%s %s → Lv.%d", ddef.Code, ddef.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1073,11 +1049,11 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 		}
 		out = map[string]any{
 			"deckId":     ddef.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      targetLv,
 			"targetLv":   targetLv,
 			"cost":       *nextCost,
-			"starDust":   st.StarDust,
+			"starDust":   rec.Blob.Starship.StarDust,
 			"balance":    rec.GamePoints,
 			"engagement": view,
 		}
@@ -1112,20 +1088,12 @@ func (s *UsageService) StarshipUpgradeSystem(ctx context.Context, actor BunkerAc
 		if nextCost == nil {
 			return bunkerBadRequest("system_max_level", "该改装已达满级")
 		}
-		if findActiveBuildJob(rec.Blob, "starship", "system", sdef.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s 正在改装施工中", sdef.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "starship")
-		if countRealmActiveJobs(rec.Blob, "starship") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("星舰轨道工程臂已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if st.StarDust < *nextCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星尘不足，升级 %s 需 %d 星尘", sdef.Name, *nextCost))
 		}
 		st.StarDust -= *nextCost
 		rec.Blob.Starship = st
 		targetLv := curLv + 1
-		durSec := starshipSystemBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_ss_%s_%d", sdef.ID, nowMs),
 			Realm:       "starship",
@@ -1134,10 +1102,10 @@ func (s *UsageService) StarshipUpgradeSystem(ctx context.Context, actor BunkerAc
 			TargetName:  fmt.Sprintf("%s → Lv.%d", sdef.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1147,11 +1115,11 @@ func (s *UsageService) StarshipUpgradeSystem(ctx context.Context, actor BunkerAc
 		}
 		out = map[string]any{
 			"systemId":   sdef.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      targetLv,
 			"targetLv":   targetLv,
 			"cost":       *nextCost,
-			"starDust":   st.StarDust,
+			"starDust":   rec.Blob.Starship.StarDust,
 			"engagement": view,
 		}
 		return nil

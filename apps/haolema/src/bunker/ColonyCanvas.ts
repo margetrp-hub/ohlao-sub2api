@@ -255,9 +255,12 @@ export class ColonyCanvas {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (!paused && !this.destroyed && !this.rafId) {
-      this.lastTs = performance.now();
-      this.startLoop();
+    if (!paused && !this.destroyed) {
+      this.resize();
+      if (!this.rafId) {
+        this.lastTs = performance.now();
+        this.startLoop();
+      }
     }
   }
 
@@ -312,11 +315,16 @@ export class ColonyCanvas {
 
   private resize(): void {
     const rect = this.host.getBoundingClientRect();
-    this.width = Math.max(320, Math.round(rect.width || window.innerWidth));
-    this.height = Math.max(320, Math.round(rect.height || window.innerHeight));
+    if (rect.width < 2 || rect.height < 2) return;
+    this.width = Math.max(320, Math.round(rect.width));
+    this.height = Math.max(320, Math.round(rect.height));
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = Math.round(this.width * this.dpr);
-    this.canvas.height = Math.round(this.height * this.dpr);
+    const w = Math.round(this.width * this.dpr);
+    const h = Math.round(this.height * this.dpr);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
     this.clampCamera();
   }
 

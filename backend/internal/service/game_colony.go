@@ -816,24 +816,12 @@ func (s *UsageService) ColonyUnlockOutpost(ctx context.Context, actor BunkerActo
 		if slot := col.Outposts[def.ID]; slot != nil && slot.Unlocked {
 			return bunkerBadRequest("outpost_already_unlocked", "该前哨已启用")
 		}
-		if findActiveBuildJob(rec.Blob, "colony", "", def.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", def.Code, def.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "colony")
-		if countRealmActiveJobs(rec.Blob, "colony") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("行星工程队已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if col.Helium3 < def.UnlockCost {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，启用 %s 需 %d 氦-3", def.Name, def.UnlockCost))
 		}
 		col.Helium3 -= def.UnlockCost
 		rec.Blob.Colony = col
-		bayRank := def.BayIndex
-		if def.Section == "lower" {
-			bayRank += 3
-		}
 		nowMs := now.UnixMilli()
-		durSec := colonyBuildDurationSec(bayRank, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_c_%s_%d", def.ID, nowMs),
 			Realm:       "colony",
@@ -842,10 +830,10 @@ func (s *UsageService) ColonyUnlockOutpost(ctx context.Context, actor BunkerActo
 			TargetName:  fmt.Sprintf("%s %s", def.Code, def.Name),
 			TargetLevel: 1,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -855,10 +843,10 @@ func (s *UsageService) ColonyUnlockOutpost(ctx context.Context, actor BunkerActo
 		}
 		out = map[string]any{
 			"outpostId":  def.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      1,
 			"cost":       def.UnlockCost,
-			"helium3":    col.Helium3,
+			"helium3":    rec.Blob.Colony.Helium3,
 			"engagement": view,
 		}
 		return nil
@@ -894,26 +882,14 @@ func (s *UsageService) ColonyUpgradeOutpost(ctx context.Context, actor BunkerAct
 		if costPtr == nil {
 			return bunkerBadRequest("outpost_max_level", "该前哨已升至满级")
 		}
-		if findActiveBuildJob(rec.Blob, "colony", "", def.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", def.Code, def.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "colony")
-		if countRealmActiveJobs(rec.Blob, "colony") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("行星工程队已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		cost := *costPtr
 		if col.Helium3 < cost {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，升级 %s 需 %d 氦-3", def.Name, cost))
 		}
 		col.Helium3 -= cost
 		rec.Blob.Colony = col
-		bayRank := def.BayIndex
-		if def.Section == "lower" {
-			bayRank += 3
-		}
 		nowMs := now.UnixMilli()
 		targetLv := slot.Level + 1
-		durSec := colonyBuildDurationSec(bayRank, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_c_%s_%d", def.ID, nowMs),
 			Realm:       "colony",
@@ -922,10 +898,10 @@ func (s *UsageService) ColonyUpgradeOutpost(ctx context.Context, actor BunkerAct
 			TargetName:  fmt.Sprintf("%s %s → Lv.%d", def.Code, def.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -935,11 +911,11 @@ func (s *UsageService) ColonyUpgradeOutpost(ctx context.Context, actor BunkerAct
 		}
 		out = map[string]any{
 			"outpostId":  def.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      targetLv,
 			"targetLv":   targetLv,
 			"cost":       cost,
-			"helium3":    col.Helium3,
+			"helium3":    rec.Blob.Colony.Helium3,
 			"engagement": view,
 		}
 		return nil
@@ -1140,13 +1116,6 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 		if costPtr == nil {
 			return bunkerBadRequest("directive_max_level", "该生态法令已达满级")
 		}
-		if findActiveBuildJob(rec.Blob, "colony", "directive", def.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s 正在推进施工中", def.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "colony")
-		if countRealmActiveJobs(rec.Blob, "colony") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("行星工程队已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		cost := *costPtr
 		if col.Helium3 < cost {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，推进 %s 需 %d 氦-3", def.Name, cost))
@@ -1155,7 +1124,6 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 		rec.Blob.Colony = col
 		nowMs := now.UnixMilli()
 		targetLv := curLv + 1
-		durSec := colonyDirectiveBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_cd_%s_%d", def.ID, nowMs),
 			Realm:       "colony",
@@ -1164,10 +1132,10 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 			TargetName:  fmt.Sprintf("%s → Lv.%d", def.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1177,11 +1145,11 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 		}
 		out = map[string]any{
 			"directiveId": def.ID,
-			"queued":      true,
-			"job":         toBuildJobView(job, nowMs),
+			"queued":      false,
+			"level":       targetLv,
 			"targetLv":    targetLv,
 			"cost":        cost,
-			"helium3":     col.Helium3,
+			"helium3":     rec.Blob.Colony.Helium3,
 			"engagement":  view,
 		}
 		return nil

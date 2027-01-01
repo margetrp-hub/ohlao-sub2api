@@ -410,13 +410,6 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			out = map[string]any{"unlocked": false, "alreadyUnlocked": true, "balance": rec.GamePoints, "engagement": view}
 			return nil
 		}
-		if findActiveBuildJob(rec.Blob, "bunker", "", def.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", def.Code, def.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "bunker")
-		if countRealmActiveJobs(rec.Blob, "bunker") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("地堡施工队列已满（%d/%d），请等待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if minEra := bunkerFloorMinEra(def); minEra > rec.Blob.Bunker.Era {
 			return bunkerBadRequest("era_locked", fmt.Sprintf("需先飞升至纪元 %d 才可掘进「%s %s」", minEra, def.Code, def.Name))
 		}
@@ -435,7 +428,6 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，开挖 %s 需要 %d 词元币", def.Code, cost))
 		}
 		rec.GamePoints -= cost
-		durSec := bunkerFloorBuildDurationSec(idx, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_b_%s_%d", def.ID, nowMs),
 			Realm:       "bunker",
@@ -444,10 +436,10 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			TargetName:  fmt.Sprintf("%s %s", def.Code, def.Name),
 			TargetLevel: 1,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		sitePts := applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -456,12 +448,12 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			return err
 		}
 		out = map[string]any{
-			"unlocked":   false,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
-			"cost":       cost,
-			"balance":    rec.GamePoints,
-			"engagement": view,
+			"unlocked":          true,
+			"queued":            false,
+			"sitePointsAwarded": sitePts,
+			"cost":              cost,
+			"balance":           rec.GamePoints,
+			"engagement":        view,
 		}
 		return nil
 	})
@@ -472,7 +464,7 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 	if err := bunkerValidateActor(actor); err != nil {
 		return nil, err
 	}
-	def, idx, ok := bunkerFindFloor(floorID)
+	def, _, ok := bunkerFindFloor(floorID)
 	if !ok {
 		return nil, bunkerBadRequest("unknown_floor", "未知楼层")
 	}
@@ -493,22 +485,15 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 		if cur.Level >= maxLv {
 			return bunkerBadRequest("floor_max_level", fmt.Sprintf("%s 已升至本纪元上限 Lv.%d", def.Code, maxLv))
 		}
-		if findActiveBuildJob(rec.Blob, "bunker", "", def.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在升级施工中", def.Code, def.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "bunker")
-		if countRealmActiveJobs(rec.Blob, "bunker") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("地堡施工队列已满（%d/%d），请等待竣工或使用算力加速", maxCap, maxCap))
-		}
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		rawCost := bunkerFloorUpgradeCostForLevel(def, cur.Level)
 		cost := bunkerMax64(int64(10), int64(math.Round(float64(rawCost)*bonuses.EraCostMult*(1.0-bonuses.DrillingDiscount))))
 		if rec.GamePoints < cost {
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，升至 Lv.%d 需要 %d 词元币", cur.Level+1, cost))
 		}
+		prevMult := bunkerFloorMilestoneMultiplier(cur.Level)
 		rec.GamePoints -= cost
 		targetLv := cur.Level + 1
-		durSec := bunkerFloorBuildDurationSec(idx, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_b_%s_%d", def.ID, nowMs),
 			Realm:       "bunker",
@@ -517,10 +502,10 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 			TargetName:  fmt.Sprintf("%s %s → Lv.%d", def.Code, def.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -528,15 +513,20 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 		if err != nil {
 			return err
 		}
+		newMult := bunkerFloorMilestoneMultiplier(targetLv)
+		tierName := def.TierNames[min(len(def.TierNames)-1, max(0, targetLv-1))]
 		out = map[string]any{
-			"upgraded":   false,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
-			"floorId":    def.ID,
-			"targetLv":   targetLv,
-			"cost":       cost,
-			"balance":    rec.GamePoints,
-			"engagement": view,
+			"upgraded":      true,
+			"queued":        false,
+			"floorId":       def.ID,
+			"newLevel":      targetLv,
+			"targetLv":      targetLv,
+			"tierName":      tierName,
+			"hitMilestone":  newMult > prevMult,
+			"milestoneMult": newMult,
+			"cost":          cost,
+			"balance":       rec.GamePoints,
+			"engagement":    view,
 		}
 		return nil
 	})
@@ -565,20 +555,12 @@ func (s *UsageService) BunkerUpgradeTech(ctx context.Context, actor BunkerActor,
 		if costPtr == nil {
 			return bunkerBadRequest("tech_max_level", fmt.Sprintf("%s 已研发至满级", def.Name))
 		}
-		if findActiveBuildJob(rec.Blob, "bunker", "tech", def.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("科技「%s」正在研发中", def.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "bunker")
-		if countRealmActiveJobs(rec.Blob, "bunker") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("地堡施工队列已满（%d/%d），请等待竣工或使用算力加速", maxCap, maxCap))
-		}
 		cost := *costPtr
 		if rec.GamePoints < cost {
 			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，研发需 %d 词元币", cost))
 		}
 		rec.GamePoints -= cost
 		targetLv := cur + 1
-		durSec := bunkerTechBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_t_%s_%d", def.ID, nowMs),
 			Realm:       "bunker",
@@ -587,10 +569,10 @@ func (s *UsageService) BunkerUpgradeTech(ctx context.Context, actor BunkerActor,
 			TargetName:  fmt.Sprintf("%s → Lv.%d", def.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -599,10 +581,10 @@ func (s *UsageService) BunkerUpgradeTech(ctx context.Context, actor BunkerActor,
 			return err
 		}
 		out = map[string]any{
-			"upgraded":   false,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"upgraded":   true,
+			"queued":     false,
 			"techId":     def.ID,
+			"newLevel":   targetLv,
 			"targetLv":   targetLv,
 			"cost":       cost,
 			"balance":    rec.GamePoints,

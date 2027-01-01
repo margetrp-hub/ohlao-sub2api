@@ -561,115 +561,44 @@ func applyBuildSpeedDiscount(rawSec int, speedPct int) int {
 }
 
 func bunkerFloorBuildDurationSec(floorIdx int, targetLevel int, isUnlock bool, speedPct int) int {
-	raw := 60
-	if isUnlock {
-		switch {
-		case floorIdx <= 4: // b3
-			raw = 180 // 3m
-		case floorIdx == 5: // b4
-			raw = 1800 // 30m
-		case floorIdx == 6: // b5
-			raw = 3600 // 1h
-		case floorIdx == 7: // b6
-			raw = 7200 // 2h
-		case floorIdx == 8: // b7
-			raw = 10800 // 3h
-		case floorIdx == 9: // b8
-			raw = 16200 // 4.5h
-		case floorIdx == 10: // b9
-			raw = 21600 // 6h
-		case floorIdx == 11: // b10
-			raw = 28800 // 8h
-		default: // b11..b15
-			raw = min(43200, 28800+(floorIdx-11)*3600) // 9h..12h
-		}
-	} else {
-		lv := max(2, targetLevel)
-		if floorIdx <= 4 && lv <= 3 {
-			// Early-game snappy curve: 45s ~ 8m
-			raw = 45*(lv-1) + floorIdx*45
-		} else if floorIdx <= 8 && lv <= 6 {
-			// Mid-game 20m ~ 3.5h
-			raw = 900 + floorIdx*450 + (lv-2)*1650
-		} else {
-			// Late-game 3h ~ 12h cap
-			raw = 5400 + floorIdx*900 + (lv-2)*2700
-			if raw > 43200 {
-				raw = 43200
-			}
-		}
-	}
-	return applyBuildSpeedDiscount(raw, speedPct)
+	// Instant brisk progression: upgrade & excavation wait timers removed.
+	_, _, _, _ = floorIdx, targetLevel, isUnlock, speedPct
+	return 0
 }
 
 func bunkerTechBuildDurationSec(targetLevel int, speedPct int) int {
-	lv := max(1, targetLevel)
-	table := []int{300, 900, 2400, 4800, 9000, 14400, 21600, 27000, 32400, 36000}
-	raw := table[min(len(table)-1, lv-1)]
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _ = targetLevel, speedPct
+	return 0
 }
 
 func starshipBuildDurationSec(bayRank int, targetLevel int, isUnlock bool, speedPct int) int {
-	var raw int
-	if isUnlock {
-		table := []int{1800, 3600, 5400, 9000, 14400, 21600} // 30m .. 6h
-		raw = table[min(len(table)-1, max(0, bayRank))]
-	} else {
-		lv := max(2, targetLevel)
-		raw = 2400 + bayRank*1200 + (lv-2)*4800 // 40m .. 14h
-		if raw > 50400 {
-			raw = 50400
-		}
-	}
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _, _, _ = bayRank, targetLevel, isUnlock, speedPct
+	return 0
 }
 
 func starshipSystemBuildDurationSec(targetLevel int, speedPct int) int {
-	lv := max(1, targetLevel)
-	raw := min(36000, 1800+(lv-1)*3600) // 30m .. 10h
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _ = targetLevel, speedPct
+	return 0
 }
 
 func stationBuildDurationSec(bayRank int, targetLevel int, isUnlock bool, speedPct int) int {
-	var raw int
-	if isUnlock {
-		table := []int{2700, 4500, 7200, 10800, 16200, 21600} // 45m .. 6h
-		raw = table[min(len(table)-1, max(0, bayRank))]
-	} else {
-		lv := max(2, targetLevel)
-		raw = 3600 + bayRank*1500 + (lv-2)*5100 // 1h .. 14h
-		if raw > 50400 {
-			raw = 50400
-		}
-	}
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _, _, _ = bayRank, targetLevel, isUnlock, speedPct
+	return 0
 }
 
 func stationResearchBuildDurationSec(targetLevel int, speedPct int) int {
-	lv := max(1, targetLevel)
-	raw := min(36000, 2400+(lv-1)*3600) // 40m .. 10h
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _ = targetLevel, speedPct
+	return 0
 }
 
 func colonyBuildDurationSec(bayRank int, targetLevel int, isUnlock bool, speedPct int) int {
-	var raw int
-	if isUnlock {
-		table := []int{3600, 5400, 9000, 12600, 18000, 21600} // 1h .. 6h
-		raw = table[min(len(table)-1, max(0, bayRank))]
-	} else {
-		lv := max(2, targetLevel)
-		raw = 3600 + bayRank*1800 + (lv-2)*5400 // 1h .. 14h
-		if raw > 50400 {
-			raw = 50400
-		}
-	}
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _, _, _ = bayRank, targetLevel, isUnlock, speedPct
+	return 0
 }
 
 func colonyDirectiveBuildDurationSec(targetLevel int, speedPct int) int {
-	lv := max(1, targetLevel)
-	raw := min(43200, 3600+(lv-1)*4200) // 1h .. 12h
-	return applyBuildSpeedDiscount(raw, speedPct)
+	_, _ = targetLevel, speedPct
+	return 0
 }
 
 // ==================== Queue Capacity & Settlement ====================
@@ -811,33 +740,34 @@ func computeEngineeringQueueView(blob *BunkerUserBlob, daily *BunkerDailySave, n
 	}
 }
 
-// settleCompletedBuildJobs applies every finished build job across all 4 realms.
-// Returns the number of completed jobs so callers know whether to persist state.
+// settleCompletedBuildJobsTx auto-completes every legacy queued build job across all 4 realms
+// immediately (upgrade wait timers were removed so stuck legacy queues resolve cleanly on load).
 func settleCompletedBuildJobsTx(ctx context.Context, db *dbent.Client, actor BunkerActor, rec *BunkerUserRecord, now time.Time) int {
 	if rec == nil || rec.Blob == nil || len(rec.Blob.BuildQueue) == 0 {
 		return 0
 	}
-	nowMs := now.UnixMilli()
 	day := bunkerShanghaiDayKey(now)
 	daily := ensureBunkerDaily(rec.Blob, day)
-	remaining := make([]BuildJobSave, 0, len(rec.Blob.BuildQueue))
 	completed := 0
 	for _, j := range rec.Blob.BuildQueue {
-		if j.EndsAt > nowMs {
-			remaining = append(remaining, j)
-			continue
-		}
 		completed++
 		applyCompletedBuildJobTx(ctx, db, actor, rec, daily, j, now)
 	}
 	if completed > 0 {
-		rec.Blob.BuildQueue = remaining
+		rec.Blob.BuildQueue = nil
 	}
 	return completed
 }
 
-func applyCompletedBuildJobTx(ctx context.Context, db *dbent.Client, actor BunkerActor, rec *BunkerUserRecord, daily *BunkerDailySave, j BuildJobSave, now time.Time) {
+func applyImmediateBuildJobTx(ctx context.Context, db *dbent.Client, actor BunkerActor, rec *BunkerUserRecord, j BuildJobSave, now time.Time) int64 {
+	day := bunkerShanghaiDayKey(now)
+	daily := ensureBunkerDaily(rec.Blob, day)
+	return applyCompletedBuildJobTx(ctx, db, actor, rec, daily, j, now)
+}
+
+func applyCompletedBuildJobTx(ctx context.Context, db *dbent.Client, actor BunkerActor, rec *BunkerUserRecord, daily *BunkerDailySave, j BuildJobSave, now time.Time) int64 {
 	b := rec.Blob.Bunker
+	var sitePointsAwarded int64
 	switch j.Realm {
 	case "bunker":
 		switch j.Kind {
@@ -855,9 +785,13 @@ func applyCompletedBuildJobTx(ctx context.Context, db *dbent.Client, actor Bunke
 					if db != nil {
 						switch fdef.ID {
 						case "b5":
-							_, _ = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b5", BunkerSiteMilestoneB5Points, "地堡首次掘穿 B5 液氮实验室里程碑奖励")
+							if awarded, _ := bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b5", BunkerSiteMilestoneB5Points, "地堡首次掘穿 B5 液氮实验室里程碑奖励"); awarded > 0 {
+								sitePointsAwarded += awarded
+							}
 						case "b10":
-							_, _ = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b10", BunkerSiteMilestoneB10Points, "地堡首次掘穿 B10 星际中继母舰港里程碑奖励")
+							if awarded, _ := bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b10", BunkerSiteMilestoneB10Points, "地堡首次掘穿 B10 星际中继母舰港里程碑奖励"); awarded > 0 {
+								sitePointsAwarded += awarded
+							}
 						}
 					}
 				}
@@ -970,6 +904,7 @@ func applyCompletedBuildJobTx(ctx context.Context, db *dbent.Client, actor Bunke
 		}
 		rec.Blob.Colony = col
 	}
+	return sitePointsAwarded
 }
 
 // ==================== Sub2API Real Token Speedup & VIP Model Combat XP Sync ====================

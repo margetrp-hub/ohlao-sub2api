@@ -235,9 +235,12 @@ export class StationCanvas {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (!paused && !this.destroyed && !this.rafId) {
-      this.lastTs = performance.now();
-      this.startLoop();
+    if (!paused && !this.destroyed) {
+      this.resize();
+      if (!this.rafId) {
+        this.lastTs = performance.now();
+        this.startLoop();
+      }
     }
   }
 
@@ -291,11 +294,16 @@ export class StationCanvas {
 
   private resize(): void {
     const rect = this.host.getBoundingClientRect();
-    this.width = Math.max(320, Math.round(rect.width || window.innerWidth));
-    this.height = Math.max(320, Math.round(rect.height || window.innerHeight));
+    if (rect.width < 2 || rect.height < 2) return;
+    this.width = Math.max(320, Math.round(rect.width));
+    this.height = Math.max(320, Math.round(rect.height));
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = Math.round(this.width * this.dpr);
-    this.canvas.height = Math.round(this.height * this.dpr);
+    const w = Math.round(this.width * this.dpr);
+    const h = Math.round(this.height * this.dpr);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
     this.clampCamera();
   }
 
@@ -572,10 +580,8 @@ export class StationCanvas {
       roundedRectPath(ctx, bx, by, bw, bh, 5);
       ctx.clip();
 
-      const img = this.moduleImgs.get(bay.id);
-      if (isUnlocked && img) {
-        ctx.save();
-        const ir = img.width / Math.max(1, img.height);
+      const drawCover = (source: HTMLImageElement) => {
+        const ir = source.width / Math.max(1, source.height);
         const br = bw / bh;
         let dw = bw;
         let dh = bh;
@@ -588,7 +594,12 @@ export class StationCanvas {
           dh = bw / ir;
           dy = by - (dh - bh) * 0.5;
         }
-        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.drawImage(source, dx, dy, dw, dh);
+      };
+      const img = this.moduleImgs.get(bay.id);
+      if (isUnlocked && img) {
+        ctx.save();
+        drawCover(img);
         ctx.restore();
       } else {
         drawEmptyKeelBay(ctx, bx, by, bw, bh, "110, 231, 183", this.elapsed);
@@ -596,7 +607,7 @@ export class StationCanvas {
           ctx.save();
           ctx.globalAlpha = 0.14;
           ctx.filter = "grayscale(1) contrast(1.2)";
-          ctx.drawImage(img, bx, by, bw, bh);
+          drawCover(img);
           ctx.restore();
         }
       }

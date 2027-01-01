@@ -59,10 +59,11 @@ describe("Independent Planetary Colony Realm (Helium-3 + Ecological Evolution + 
     expect(launch.data.station!.orbitAlloy).toBe(alloyBefore - COLONY_LAUNCH_ORBIT_ALLOY_COST);
     expect(launch.data.points).toBe(ptsBefore); // Pure space-economy founding!
 
-    // Unlock C3 Geothermal Reactor using Helium-3 (320) -> 30 remaining, queued in 2.0 build queue
+    // Unlock C3 Geothermal Reactor using Helium-3 (320) -> 30 remaining, instant unlock (0s wait)
     const unlockC3 = await gw.unlockColonyOutpost("geo_reactor");
     expect(unlockC3.ok).toBe(true);
-    expect(unlockC3.data.colony?.outposts.find((o) => o.id === "geo_reactor")?.activeJob).toBeTruthy();
+    expect(unlockC3.data.colony?.outposts.find((o) => o.id === "geo_reactor")?.unlocked).toBe(true);
+    expect(unlockC3.data.colony?.outposts.find((o) => o.id === "geo_reactor")?.activeJob).toBeNull();
     expect(unlockC3.data.colony?.helium3).toBe(COLONY_STARTER_HELIUM3 - 320);
 
     // Run OrbitAlloy -> Helium-3 supply drop 3x (daily cap)
@@ -94,10 +95,12 @@ describe("Independent Planetary Colony Realm (Helium-3 + Ecological Evolution + 
     expect(s3.colony?.ecoGlobalYieldPct).toBe(25);
     expect(s3.colony?.offlineBonusHours).toBeGreaterThanOrEqual(9);
 
-    // Enqueue directive & collect Helium-3
+    // Instant directive upgrade & collect Helium-3
+    const prevDirLv = s3.colony?.directives.find((d) => d.id === "gaia_archive")?.level ?? 0;
     const upDir = await gw.upgradeColonyDirective("gaia_archive");
     expect(upDir.ok).toBe(true);
-    expect(upDir.data.colony?.directives.find((d) => d.id === "gaia_archive")?.activeJob).toBeTruthy();
+    expect(upDir.data.colony?.directives.find((d) => d.id === "gaia_archive")?.level).toBe(prevDirLv + 1);
+    expect(upDir.data.colony?.directives.find((d) => d.id === "gaia_archive")?.activeJob).toBeNull();
 
     const col = await gw.collectColonyYield();
     expect(col.ok).toBe(true);

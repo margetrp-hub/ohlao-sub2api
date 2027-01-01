@@ -443,7 +443,7 @@ export function StarshipOverlay({
                             onUnlockDeck(d.id, e.currentTarget);
                           }}
                         >
-                          {t("排程", "Build")} · {d.unlockCost} {dustUnit}
+                          {t("启用", "Build")} · {d.unlockCost} {dustUnit}
                         </button>
                       ) : d.nextUpgradeCost !== null ? (
                         <button

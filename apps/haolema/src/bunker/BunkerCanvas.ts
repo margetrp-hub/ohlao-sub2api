@@ -596,6 +596,7 @@ export class BunkerCanvas {
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!paused) {
+      this.resize();
       this.lastNow = performance.now();
       this.lastRenderNow = 0;
     }
@@ -1119,6 +1120,7 @@ export class BunkerCanvas {
 
   private resize(): void {
     const rect = this.host.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
     const dpr = this.effectiveDpr();
     const w = Math.max(1, Math.round(rect.width * dpr));
     const h = Math.max(1, Math.round(rect.height * dpr));
@@ -1132,8 +1134,8 @@ export class BunkerCanvas {
     const dpr = this.effectiveDpr();
     const cssW = this.canvas.width / dpr;
     const cssH = this.canvas.height / dpr;
-    // Frame active bunker edge-to-edge (SHAFT_X..ROOM_X+ROOM_W = 1260w) so embedded iframes & laptops feel big & crisp!
-    const baseScale = cssW < 760 ? Math.max(cssW / 700, 0.56) : cssW / 1284;
+    // Frame active bunker cleanly edge-to-edge on desktop and preserve full room proportions on 390px mobile
+    const baseScale = cssW < 760 ? Math.max(cssW / 1160, 0.34) : cssW / 1284;
     const scale = baseScale * (this.zoom + this.zoomPunch);
     const offsetX = cssW / 2 - this.camX * scale;
     const offsetY = cssH / 2 - this.camY * scale;

@@ -371,7 +371,7 @@ export function ColonyOverlay({
                             onUnlockOutpost(op.id, e.currentTarget);
                           }}
                         >
-                          {t("排程", "Build")} · {op.unlockCost} {he3Unit}
+                          {t("启用", "Build")} · {op.unlockCost} {he3Unit}
                         </button>
                       ) : op.nextUpgradeCost !== null ? (
                         <button

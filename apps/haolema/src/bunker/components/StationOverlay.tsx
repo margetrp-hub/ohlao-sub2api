@@ -419,7 +419,7 @@ export function StationOverlay({
                             onUnlockModule(m.id, e.currentTarget);
                           }}
                         >
-                          {t("排程", "Build")} · {m.unlockCost} {alloyUnit}
+                          {t("启用", "Build")} · {m.unlockCost} {alloyUnit}
                         </button>
                       ) : m.nextUpgradeCost !== null ? (
                         <button

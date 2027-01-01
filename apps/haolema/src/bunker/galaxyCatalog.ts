@@ -878,15 +878,12 @@ export function planetBuildingUpgradeCostHe3(def: PlanetBuildingDef, curLevel: n
 }
 
 export function planetBuildingBuildDurationSec(
-  def: PlanetBuildingDef,
-  targetLevel: number,
-  isPlace: boolean,
-  speedPct: number,
+  _def: PlanetBuildingDef,
+  _targetLevel: number,
+  _isPlace: boolean,
+  _speedPct: number,
 ): number {
-  const raw = isPlace
-    ? def.baseBuildSec
-    : Math.round(def.baseBuildSec * Math.pow(1.28, Math.max(0, targetLevel - 1)));
-  return applyBuildSpeedDiscount(Math.min(MAX_BUILD_DURATION_SEC, raw), speedPct);
+  return 0;
 }
 
 export function footprintAdjacent(
@@ -1302,7 +1299,7 @@ export function computeLocalGalaxyView(params: {
     const { stage: ecoStage, name: ecoStageName } = planetEcoStageForScore(ecoScore);
     if (ps?.conquered) globalYieldExport += ecoStage * 3;
 
-    const clearSec = applyBuildSpeedDiscount(PLANET_OBSTACLE_CLEAR_SEC, planetBuildSpeed);
+    const clearSec = 0;
     const tileViews: PlanetTileState[] = layout.map((t) => {
       const k = planetTileKey(t.x, t.y);
       const obs = cleared.has(k) ? "" : t.obstacle;

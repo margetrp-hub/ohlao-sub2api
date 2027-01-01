@@ -825,13 +825,6 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 		if cur != nil && cur.Unlocked {
 			return bunkerBadRequest("module_already_unlocked", "该太空站模块已启用")
 		}
-		if findActiveBuildJob(rec.Blob, "station", "", mdef.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", mdef.Code, mdef.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "station")
-		if countRealmActiveJobs(rec.Blob, "station") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("太空站建造队列已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if st.OrbitAlloy < mdef.UnlockCost {
 			return bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，开启 %s 需 %d 晶圆", mdef.Name, mdef.UnlockCost))
 		}
@@ -843,12 +836,7 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 		}
 		st.OrbitAlloy -= mdef.UnlockCost
 		rec.Blob.Station = st
-		bayRank := mdef.BayIndex
-		if mdef.Section == "lower" {
-			bayRank += 3
-		}
 		nowMs := now.UnixMilli()
-		durSec := stationBuildDurationSec(bayRank, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_o_%s_%d", mdef.ID, nowMs),
 			Realm:       "station",
@@ -857,10 +845,10 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 			TargetName:  fmt.Sprintf("%s %s", mdef.Code, mdef.Name),
 			TargetLevel: 1,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -870,10 +858,10 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 		}
 		out = map[string]any{
 			"moduleId":   mdef.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      1,
 			"cost":       mdef.UnlockCost,
-			"orbitAlloy": st.OrbitAlloy,
+			"orbitAlloy": rec.Blob.Station.OrbitAlloy,
 			"engagement": view,
 		}
 		return nil
@@ -909,13 +897,6 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 		if nextCost == nil {
 			return bunkerBadRequest("module_max_level", "该模块已升至满级")
 		}
-		if findActiveBuildJob(rec.Blob, "station", "", mdef.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", mdef.Code, mdef.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "station")
-		if countRealmActiveJobs(rec.Blob, "station") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("太空站建造队列已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if st.OrbitAlloy < *nextCost {
 			return bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，升级 %s 需 %d 晶圆", mdef.Name, *nextCost))
 		}
@@ -927,13 +908,8 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 		}
 		st.OrbitAlloy -= *nextCost
 		rec.Blob.Station = st
-		bayRank := mdef.BayIndex
-		if mdef.Section == "lower" {
-			bayRank += 3
-		}
 		nowMs := now.UnixMilli()
 		targetLv := cur.Level + 1
-		durSec := stationBuildDurationSec(bayRank, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_o_%s_%d", mdef.ID, nowMs),
 			Realm:       "station",
@@ -942,10 +918,10 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 			TargetName:  fmt.Sprintf("%s %s → Lv.%d", mdef.Code, mdef.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -955,11 +931,11 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 		}
 		out = map[string]any{
 			"moduleId":   mdef.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      targetLv,
 			"targetLv":   targetLv,
 			"cost":       *nextCost,
-			"orbitAlloy": st.OrbitAlloy,
+			"orbitAlloy": rec.Blob.Station.OrbitAlloy,
 			"engagement": view,
 		}
 		return nil
@@ -1148,13 +1124,6 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 		if nextCost == nil {
 			return bunkerBadRequest("research_max_level", "该轨道科研已达满级")
 		}
-		if findActiveBuildJob(rec.Blob, "station", "research", rdef.ID) != nil {
-			return bunkerBadRequest("already_building", fmt.Sprintf("%s 正在研发中", rdef.Name))
-		}
-		maxCap := realmQueueMaxSlots(rec.Blob, "station")
-		if countRealmActiveJobs(rec.Blob, "station") >= maxCap {
-			return bunkerBadRequest("queue_full", fmt.Sprintf("太空站建造队列已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
-		}
 		if st.OrbitAlloy < *nextCost {
 			return bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，研发 %s 需 %d 晶圆", rdef.Name, *nextCost))
 		}
@@ -1162,7 +1131,6 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 		rec.Blob.Station = st
 		nowMs := now.UnixMilli()
 		targetLv := curLv + 1
-		durSec := stationResearchBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
 		job := BuildJobSave{
 			ID:          fmt.Sprintf("bld_or_%s_%d", rdef.ID, nowMs),
 			Realm:       "station",
@@ -1171,10 +1139,10 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 			TargetName:  fmt.Sprintf("%s → Lv.%d", rdef.Name, targetLv),
 			TargetLevel: targetLv,
 			StartedAt:   nowMs,
-			EndsAt:      nowMs + int64(durSec)*1000,
-			TotalSec:    durSec,
+			EndsAt:      nowMs,
+			TotalSec:    0,
 		}
-		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
+		applyImmediateBuildJobTx(ctx, db, actor, rec, job, now)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1184,11 +1152,11 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 		}
 		out = map[string]any{
 			"researchId": rdef.ID,
-			"queued":     true,
-			"job":        toBuildJobView(job, nowMs),
+			"queued":     false,
+			"level":      targetLv,
 			"targetLv":   targetLv,
 			"cost":       *nextCost,
-			"orbitAlloy": st.OrbitAlloy,
+			"orbitAlloy": rec.Blob.Station.OrbitAlloy,
 			"engagement": view,
 		}
 		return nil

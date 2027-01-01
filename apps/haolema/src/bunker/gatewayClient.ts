@@ -919,13 +919,8 @@ export class BunkerGatewayClient {
 
   private settleLocalBuildQueue(nowMs = Date.now()): number {
     if (!Array.isArray(this.local.buildQueue) || this.local.buildQueue.length === 0) return 0;
-    const remaining: LocalBuildJobSave[] = [];
     let completed = 0;
     for (const j of this.local.buildQueue) {
-      if (j.endsAt > nowMs) {
-        remaining.push(j);
-        continue;
-      }
       completed += 1;
       if (j.realm === "bunker") {
         if (j.kind === "unlock") {
@@ -1026,7 +1021,7 @@ export class BunkerGatewayClient {
       }
     }
     if (completed > 0) {
-      this.local.buildQueue = remaining;
+      this.local.buildQueue = [];
       saveLocal(this.local);
     }
     return completed;
@@ -1039,8 +1034,25 @@ export class BunkerGatewayClient {
     targetName: string,
     targetLevel: number,
     durationSec: number,
-  ): { ok: boolean; error?: string; job?: LocalBuildJobSave } {
-    this.settleLocalBuildQueue();
+  ): { ok: boolean; error?: string; job?: LocalBuildJobSave; immediate?: boolean } {
+    const nowMs = Date.now();
+    this.settleLocalBuildQueue(nowMs);
+    if (durationSec <= 0) {
+      const job: LocalBuildJobSave = {
+        id: `job_${realm}_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        realm,
+        kind,
+        targetId,
+        targetName,
+        targetLevel,
+        startedAt: nowMs,
+        endsAt: nowMs,
+        totalSec: 0,
+      };
+      this.local.buildQueue.push(job);
+      this.settleLocalBuildQueue(nowMs);
+      return { ok: true, job, immediate: true };
+    }
     const used = this.local.buildQueue.filter((j) => j.realm === realm).length;
     const cap = this.localRealmQueueCap(realm);
     if (used >= cap) {
@@ -1049,7 +1061,6 @@ export class BunkerGatewayClient {
     if (this.local.buildQueue.some((j) => j.realm === realm && j.targetId === targetId)) {
       return { ok: false, error: `${targetName} 正在施工中，请先加速或等待完工` };
     }
-    const nowMs = Date.now();
     const dur = Math.max(30, Math.round(durationSec));
     const job: LocalBuildJobSave = {
       id: `job_${realm}_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2101,7 +2112,7 @@ export class BunkerGatewayClient {
     saveLocal(this.local);
     return {
       ok: true,
-      message: `${def.code} ${def.name} 已开工掘进（预计 ${fmtCompactDuration(dur)}${dur <= FREE_FINISH_THRESHOLD_SEC ? " · 可免费秒完" : ""}）`,
+      message: `${def.code} ${def.name} 开挖完成（+25 赛季经验）`,
       data: this.buildLocalAppData(),
     };
   }
@@ -2143,10 +2154,16 @@ export class BunkerGatewayClient {
     }
     this.local.upgradesToday += 1;
     saveLocal(this.local);
+    const updated = this.buildLocalAppData();
+    const uf = updated.bunker.floors.find((x) => x.id === floorId);
+    const hitMilestone = Boolean(uf && uf.milestoneMult > f.milestoneMult);
     return {
       ok: true,
-      message: `${f.code} 升级至 Lv.${nextLv} 已排程（预计 ${fmtCompactDuration(dur)}${dur <= FREE_FINISH_THRESHOLD_SEC ? " · 可免费秒完" : ""}）`,
-      data: this.buildLocalAppData(),
+      hitMilestone,
+      message: hitMilestone
+        ? `${f.code} 质变突破 Lv.${nextLv}（产速 ×${uf?.milestoneMult ?? 1}）`
+        : `${f.code} 升至 Lv.${nextLv}`,
+      data: updated,
     };
   }
 
@@ -2177,7 +2194,7 @@ export class BunkerGatewayClient {
     saveLocal(this.local);
     return {
       ok: true,
-      message: `${def.name} Lv.${cur + 1} 已加入研发队列（预计 ${fmtCompactDuration(dur)}）`,
+      message: `${def.name} 研发升至 Lv.${cur + 1}`,
       data: this.buildLocalAppData(),
     };
   }
@@ -3895,13 +3912,16 @@ export class BunkerGatewayClient {
         return { ok: false, message: `星舰电力负载不足（${used}/${cap}，开启需 +3⚡），请先升级 S1 曲率引擎舱或舰体升阶`, data: cur };
       }
     }
+    st.starDust -= def.unlockCost;
     const bayRank = def.bayIndex + (def.section === "lower" ? 3 : 0);
     const dur = starshipBuildDurationSec(bayRank, 1, true, this.localBuildSpeedBonusPct());
     const enq = this.enqueueLocalBuildJob("starship", "unlock", deckId, `${def.code} ${def.name}`, 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
-    st.starDust -= def.unlockCost;
+    if (!enq.ok) {
+      st.starDust += def.unlockCost;
+      return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} 已排程组装（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `已启用星舰舱室 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
   }
 
   async upgradeStarshipDeck(deckId: StarshipDeckId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -3937,13 +3957,17 @@ export class BunkerGatewayClient {
         return { ok: false, message: `星舰电力负载不足（${used}/${cap}，升级需 +1⚡），请先升级 S1 曲率引擎舱或舰体升阶`, data: cur };
       }
     }
-    const bayRank = def.bayIndex + (def.section === "lower" ? 3 : 0);
-    const dur = starshipBuildDurationSec(bayRank, slot.level + 1, false, this.localBuildSpeedBonusPct());
-    const enq = this.enqueueLocalBuildJob("starship", "upgrade", deckId, `${def.code} ${def.name}`, slot.level + 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
     st.starDust -= cost;
+    const targetLv = slot.level + 1;
+    const bayRank = def.bayIndex + (def.section === "lower" ? 3 : 0);
+    const dur = starshipBuildDurationSec(bayRank, targetLv, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("starship", "upgrade", deckId, `${def.code} ${def.name}`, targetLv, dur);
+    if (!enq.ok) {
+      st.starDust += cost;
+      return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} Lv.${slot.level + 1} 已排程改装（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} 升至 Lv.${targetLv}`, data: this.buildLocalAppData() };
   }
 
   async upgradeStarshipSystem(systemId: StarshipSystemId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -3972,12 +3996,15 @@ export class BunkerGatewayClient {
     if (st.starDust < cost) {
       return { ok: false, message: `星尘不足，升级 ${def.name} 需 ${cost} 星尘`, data: cur };
     }
+    st.starDust -= cost;
     const dur = starshipSystemBuildDurationSec(curLv + 1, this.localBuildSpeedBonusPct());
     const enq = this.enqueueLocalBuildJob("starship", "system", systemId, def.name, curLv + 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
-    st.starDust -= cost;
+    if (!enq.ok) {
+      st.starDust += cost;
+      return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} Lv.${curLv + 1} 已排程改装（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.name} 改装升至 Lv.${curLv + 1}`, data: this.buildLocalAppData() };
   }
 
   async assignStarshipSeat(seatIndex: number, vipId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -4265,12 +4292,15 @@ export class BunkerGatewayClient {
         return { ok: false, message: `太空站能源负载不足（${used}/${cap}，开启需 +3⚡），请先升级 O2 太阳能环阵扩容`, data: cur };
       }
     }
+    st.orbitAlloy -= def.unlockCost;
     const dur = stationBuildDurationSec(idx, 1, true, this.localBuildSpeedBonusPct());
     const enq = this.enqueueLocalBuildJob("station", "unlock", moduleId, `${def.code} ${def.name}`, 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
-    st.orbitAlloy -= def.unlockCost;
+    if (!enq.ok) {
+      st.orbitAlloy += def.unlockCost;
+      return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} 已排程建造（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `已启用太空站模块 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
   }
 
   async upgradeStationModule(moduleId: StationModuleId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -4307,12 +4337,16 @@ export class BunkerGatewayClient {
         return { ok: false, message: `太空站能源负载不足（${used}/${cap}，升级需 +1⚡），请先升级 O2 太阳能环阵扩容`, data: cur };
       }
     }
-    const dur = stationBuildDurationSec(idx, slot.level + 1, false, this.localBuildSpeedBonusPct());
-    const enq = this.enqueueLocalBuildJob("station", "upgrade", moduleId, `${def.code} ${def.name}`, slot.level + 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
     st.orbitAlloy -= cost;
+    const targetLv = slot.level + 1;
+    const dur = stationBuildDurationSec(idx, targetLv, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("station", "upgrade", moduleId, `${def.code} ${def.name}`, targetLv, dur);
+    if (!enq.ok) {
+      st.orbitAlloy += cost;
+      return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} Lv.${slot.level + 1} 已排程施工（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} 升至 Lv.${targetLv}`, data: this.buildLocalAppData() };
   }
 
   async collectStationYield(): Promise<{ ok: boolean; collected: number; message: string; data: BunkerAppData }> {
@@ -4488,12 +4522,15 @@ export class BunkerGatewayClient {
     if (st.orbitAlloy < cost) {
       return { ok: false, message: `轨道晶圆不足，研发 ${def.name} 需 ${cost} 晶圆`, data: cur };
     }
+    st.orbitAlloy -= cost;
     const dur = stationResearchBuildDurationSec(curLv + 1, this.localBuildSpeedBonusPct());
     const enq = this.enqueueLocalBuildJob("station", "research", researchId, def.name, curLv + 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
-    st.orbitAlloy -= cost;
+    if (!enq.ok) {
+      st.orbitAlloy += cost;
+      return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} Lv.${curLv + 1} 已排程科研（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.name} 科研升至 Lv.${curLv + 1}`, data: this.buildLocalAppData() };
   }
 
   /** Demo/QA-only helper to seed a launched Starship with 6 seated AI Bridge Officers, StarDust & optional warp voyage. */
@@ -4687,12 +4724,15 @@ export class BunkerGatewayClient {
     if (col.helium3 < def.unlockCost) {
       return { ok: false, message: `氦-3 不足，启用 ${def.name} 需 ${def.unlockCost} 氦-3`, data: cur };
     }
+    col.helium3 -= def.unlockCost;
     const dur = colonyBuildDurationSec(idx, 1, true, this.localBuildSpeedBonusPct());
     const enq = this.enqueueLocalBuildJob("colony", "unlock", outpostId, `${def.code} ${def.name}`, 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
-    col.helium3 -= def.unlockCost;
+    if (!enq.ok) {
+      col.helium3 += def.unlockCost;
+      return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} 已排程建造（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `已启用殖民地前哨 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
   }
 
   async upgradeColonyOutpost(outpostId: ColonyOutpostId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -4723,12 +4763,16 @@ export class BunkerGatewayClient {
     if (col.helium3 < cost) {
       return { ok: false, message: `氦-3 不足，升级 ${def.name} 需 ${cost} 氦-3`, data: cur };
     }
-    const dur = colonyBuildDurationSec(idx, slot.level + 1, false, this.localBuildSpeedBonusPct());
-    const enq = this.enqueueLocalBuildJob("colony", "upgrade", outpostId, `${def.code} ${def.name}`, slot.level + 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
     col.helium3 -= cost;
+    const targetLv = slot.level + 1;
+    const dur = colonyBuildDurationSec(idx, targetLv, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("colony", "upgrade", outpostId, `${def.code} ${def.name}`, targetLv, dur);
+    if (!enq.ok) {
+      col.helium3 += cost;
+      return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} Lv.${slot.level + 1} 已排程扩建（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} 升至 Lv.${targetLv}`, data: this.buildLocalAppData() };
   }
 
   async collectColonyYield(): Promise<{ ok: boolean; collected: number; message: string; data: BunkerAppData }> {
@@ -4930,12 +4974,15 @@ export class BunkerGatewayClient {
     if (col.helium3 < cost) {
       return { ok: false, message: `氦-3 不足，推进 ${def.name} 需 ${cost} 氦-3`, data: cur };
     }
+    col.helium3 -= cost;
     const dur = colonyDirectiveBuildDurationSec(curLv + 1, this.localBuildSpeedBonusPct());
     const enq = this.enqueueLocalBuildJob("colony", "directive", directiveId, def.name, curLv + 1, dur);
-    if (!enq.ok) return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
-    col.helium3 -= cost;
+    if (!enq.ok) {
+      col.helium3 += cost;
+      return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
+    }
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} Lv.${curLv + 1} 已排程推进（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.name} 升至 Lv.${curLv + 1}`, data: this.buildLocalAppData() };
   }
 
   // ==================== Haolema 2.0 Stage 1 Endpoints ====================
@@ -5491,7 +5538,7 @@ export class BunkerGatewayClient {
       const d = body.data as Record<string, unknown>;
       return {
         ok: true,
-        message: "星球工程队已派出清理障碍，完工返还 +20 芯片粉尘",
+        message: "障碍已清理，返还 +20 芯片粉尘",
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -5501,27 +5548,20 @@ export class BunkerGatewayClient {
     if (!pv || !pv.conquered) return { ok: false, message: "需先占领该星球", data: cur };
     const tile = pv.tiles.find((t) => t.x === x && t.y === y);
     if (!tile || !tile.obstacle) return { ok: false, message: "该地块没有需要清理的障碍", data: cur };
-    if (pv.queueUsed >= pv.queueMax) return { ok: false, message: `本星工程队已满（${pv.queueUsed}/${pv.queueMax}）`, data: cur };
     const col = this.ensureLocalColony();
     if (col.helium3 < PLANET_OBSTACLE_CLEAR_COST) {
       return { ok: false, message: `氦-3 不足，清障需 ${PLANET_OBSTACLE_CLEAR_COST} 氦-3`, data: cur };
     }
     col.helium3 -= PLANET_OBSTACLE_CLEAR_COST;
-    const dur = tile.clearSec || PLANET_OBSTACLE_CLEAR_SEC;
+    const gal = this.ensureLocalGalaxy(nowMs);
+    const ps = gal.planets[planetId];
     const k = planetTileKey(x, y);
-    this.local.buildQueue.push({
-      id: `pclr_${planetId}_${x}_${y}_${nowMs.toString(36)}`,
-      realm: "colony",
-      kind: "planet_clear",
-      targetId: `${planetId}:${k}`,
-      targetName: `${pv.code} 清障 (${x},${y})`,
-      targetLevel: 1,
-      startedAt: nowMs,
-      endsAt: nowMs + dur * 1000,
-      totalSec: dur,
-    });
+    if (!ps.clearedObstacles.includes(k)) ps.clearedObstacles.push(k);
+    const mats = this.ensureLocalMaterials();
+    mats.chipDust += 20;
+    this.addLocalSeasonXp(20);
     saveLocal(this.local);
-    return { ok: true, message: `工程队已出发清理 (${x},${y}) 障碍（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `已清理 (${x},${y}) 障碍，返还 +20 芯片粉尘`, data: this.buildLocalAppData() };
   }
 
   async placePlanetBuilding(
@@ -5544,7 +5584,7 @@ export class BunkerGatewayClient {
       const bdef = planetBuildingDefById(buildingId);
       return {
         ok: true,
-        message: `${bdef?.name ?? buildingId} 已在 (${x},${y}) 开工兴建！`,
+        message: `${bdef?.name ?? buildingId} 已在 (${x},${y}) 建成投产！`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -5562,8 +5602,6 @@ export class BunkerGatewayClient {
     const sameCount = ps.placements.filter((p) => p.buildingId === buildingId).length;
     if (sameCount >= bdef.maxCount) return { ok: false, message: `${bdef.name} 在单颗星球最多建造 ${bdef.maxCount} 座`, data: cur };
     if (ps.placements.length >= pv.buildingCap) return { ok: false, message: `本星建筑数已达上限（${pv.buildingCap}），请升级先遣指挥舱`, data: cur };
-    const qMax = planetQueueMaxForSave(ps);
-    if (pv.queueUsed >= qMax) return { ok: false, message: `本星工程队已满（${pv.queueUsed}/${qMax}）`, data: cur };
     if (bdef.powerDelta < 0 && pv.powerUsed + -bdef.powerDelta > pv.powerCap) {
       return { ok: false, message: `电力负载不足（${pv.powerUsed}/${pv.powerCap}），请先建造或升级地热反应堆`, data: cur };
     }
@@ -5577,21 +5615,10 @@ export class BunkerGatewayClient {
     col.helium3 -= bdef.buildCostHe3;
     st.orbitAlloy -= bdef.buildCostAlloy;
     const instId = `pb_${buildingId}_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
-    ps.placements.push({ instanceId: instId, buildingId, x, y, level: 1, flipped, underBuild: true });
-    const dur = planetBuildingBuildDurationSec(bdef, 1, true, pv.buildSpeedBonusPct);
-    this.local.buildQueue.push({
-      id: `pjob_${instId}`,
-      realm: "colony",
-      kind: "planet_place",
-      targetId: `${planetId}:${instId}`,
-      targetName: `${pv.code} ${bdef.name}`,
-      targetLevel: 1,
-      startedAt: nowMs,
-      endsAt: nowMs + dur * 1000,
-      totalSec: dur,
-    });
+    ps.placements.push({ instanceId: instId, buildingId, x, y, level: 1, flipped, underBuild: false });
+    this.addLocalSeasonXp(30);
     saveLocal(this.local);
-    return { ok: true, message: `${bdef.name} 已在 (${x},${y}) 动工（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${bdef.name} 已在 (${x},${y}) 建成投产！`, data: this.buildLocalAppData() };
   }
 
   async upgradePlanetBuilding(planetId: GalaxyPlanetId, instanceId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -5599,7 +5626,7 @@ export class BunkerGatewayClient {
       const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/building/upgrade", { planetId, instanceId });
       if (!ok) return { ok: false, message: String(body.message || "升级建筑失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
-      return { ok: true, message: "星球建筑升级已加入施工队列！", data: this.mapServerView(d.engagement as Record<string, unknown>) };
+      return { ok: true, message: `星球建筑已升至 Lv.${d.level ?? ""}！`, data: this.mapServerView(d.engagement as Record<string, unknown>) };
     }
     const nowMs = Date.now();
     const cur = this.buildLocalAppData();
@@ -5609,34 +5636,19 @@ export class BunkerGatewayClient {
     const ps = gal.planets[planetId];
     const pl = ps.placements.find((p) => p.instanceId === instanceId);
     if (!pl) return { ok: false, message: "未找到该建筑实例", data: cur };
-    if (pl.underBuild) return { ok: false, message: "该建筑尚在建造中", data: cur };
+    pl.underBuild = false;
     const bdef = planetBuildingDefById(pl.buildingId);
     if (!bdef) return { ok: false, message: "无效建筑类型", data: cur };
     const cost = planetBuildingUpgradeCostHe3(bdef, pl.level);
     if (cost === null) return { ok: false, message: "该建筑已升至满级", data: cur };
-    if (pv.queueUsed >= planetQueueMaxForSave(ps)) return { ok: false, message: "本星工程队已满", data: cur };
-    const targetId = `${planetId}:${instanceId}`;
-    if (this.local.buildQueue.some((j) => j.realm === "colony" && j.targetId === targetId)) {
-      return { ok: false, message: "该建筑正在升级中", data: cur };
-    }
     const col = this.ensureLocalColony();
     if (col.helium3 < cost) return { ok: false, message: `氦-3 不足，升级需 ${cost}`, data: cur };
     col.helium3 -= cost;
-    const nextLv = pl.level + 1;
-    const dur = planetBuildingBuildDurationSec(bdef, nextLv, false, pv.buildSpeedBonusPct);
-    this.local.buildQueue.push({
-      id: `pupg_${instanceId}_${nowMs.toString(36)}`,
-      realm: "colony",
-      kind: "planet_upgrade",
-      targetId,
-      targetName: `${pv.code} ${bdef.name} Lv.${nextLv}`,
-      targetLevel: nextLv,
-      startedAt: nowMs,
-      endsAt: nowMs + dur * 1000,
-      totalSec: dur,
-    });
+    const nextLv = Math.min(PLANET_MAX_BUILDING_LEVEL, pl.level + 1);
+    pl.level = nextLv;
+    this.addLocalSeasonXp(25);
     saveLocal(this.local);
-    return { ok: true, message: `${bdef.name} Lv.${nextLv} 施工开始（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${bdef.name} 升至 Lv.${nextLv}！`, data: this.buildLocalAppData() };
   }
 
   async movePlanetBuilding(

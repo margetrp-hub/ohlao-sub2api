@@ -223,7 +223,7 @@ export function BuildPanel({
                       </div>
                     ) : null}
                     {f.unlocked && f.id !== "surface" && (
-                      <div className="hairline-bar" style={{ marginTop: 6, maxWidth: 260 }}>
+                      <div className="hairline-bar" style={{ marginTop: 6 }}>
                         <div className="hairline-fill" style={{ width: `${f.activeJob ? f.activeJob.progressPct : rank.pct}%` }} />
                       </div>
                     )}
@@ -313,7 +313,7 @@ export function BuildPanel({
                         : `研发中 Lv.${tc.activeJob.targetLevel} · 剩余 ${fmtCompactDuration(tc.activeJob.remainingSec)}`
                       : `${tt.currentEffect}${tc.nextBuildSec ? ` · ${t("耗时", "Time")} ${fmtCompactDuration(tc.nextBuildSec, isEn)}` : ""}`}
                   </div>
-                  <div className="hairline-bar" style={{ marginTop: 6, maxWidth: 240 }}>
+                  <div className="hairline-bar" style={{ marginTop: 6 }}>
                     <div className="hairline-fill" style={{ width: `${tc.activeJob ? tc.activeJob.progressPct : pct}%` }} />
                   </div>
                 </div>

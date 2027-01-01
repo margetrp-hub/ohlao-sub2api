@@ -267,82 +267,36 @@ export function applyBuildSpeedDiscount(rawSec: number, speedPct: number): numbe
   return applySpeedDiscount(rawSec, speedPct);
 }
 
-function applySpeedDiscount(rawSec: number, speedPct: number): number {
-  if (rawSec <= 30) return Math.max(30, rawSec);
-  const eff = Math.round(rawSec * (1 - Math.min(30, Math.max(0, speedPct)) / 100));
-  return Math.max(30, Math.min(MAX_BUILD_DURATION_SEC, eff));
+export function bunkerFloorBuildDurationSec(_floorIdx: number, _targetLevel: number, _isUnlock: boolean, _speedPct: number): number {
+  return 0;
 }
 
-export function bunkerFloorBuildDurationSec(floorIdx: number, targetLevel: number, isUnlock: boolean, speedPct: number): number {
-  let raw = 60;
-  if (isUnlock) {
-    if (floorIdx <= 4) raw = 180;
-    else if (floorIdx === 5) raw = 1800;
-    else if (floorIdx === 6) raw = 3600;
-    else if (floorIdx === 7) raw = 7200;
-    else if (floorIdx === 8) raw = 10800;
-    else if (floorIdx === 9) raw = 16200;
-    else if (floorIdx === 10) raw = 21600;
-    else if (floorIdx === 11) raw = 28800;
-    else raw = Math.min(43200, 28800 + (floorIdx - 11) * 3600);
-  } else {
-    const lv = Math.max(2, targetLevel);
-    if (floorIdx <= 4 && lv <= 3) raw = 45 * (lv - 1) + floorIdx * 45;
-    else if (floorIdx <= 8 && lv <= 6) raw = 900 + floorIdx * 450 + (lv - 2) * 1650;
-    else raw = Math.min(43200, 5400 + floorIdx * 900 + (lv - 2) * 2700);
-  }
-  return applySpeedDiscount(raw, speedPct);
+export function bunkerTechBuildDurationSec(_targetLevel: number, _speedPct: number): number {
+  return 0;
 }
 
-export function bunkerTechBuildDurationSec(targetLevel: number, speedPct: number): number {
-  const table = [300, 900, 2400, 4800, 9000, 14400, 21600, 27000, 32400, 36000];
-  const raw = table[Math.min(table.length - 1, Math.max(0, targetLevel - 1))];
-  return applySpeedDiscount(raw, speedPct);
+export function starshipBuildDurationSec(_bayRank: number, _targetLevel: number, _isUnlock: boolean, _speedPct: number): number {
+  return 0;
 }
 
-export function starshipBuildDurationSec(bayRank: number, targetLevel: number, isUnlock: boolean, speedPct: number): number {
-  let raw: number;
-  if (isUnlock) {
-    const table = [1800, 3600, 5400, 9000, 14400, 21600];
-    raw = table[Math.min(table.length - 1, Math.max(0, bayRank))];
-  } else {
-    raw = Math.min(50400, 2400 + bayRank * 1200 + (Math.max(2, targetLevel) - 2) * 4800);
-  }
-  return applySpeedDiscount(raw, speedPct);
+export function starshipSystemBuildDurationSec(_targetLevel: number, _speedPct: number): number {
+  return 0;
 }
 
-export function starshipSystemBuildDurationSec(targetLevel: number, speedPct: number): number {
-  return applySpeedDiscount(Math.min(36000, 1800 + Math.max(0, targetLevel - 1) * 3600), speedPct);
+export function stationBuildDurationSec(_bayRank: number, _targetLevel: number, _isUnlock: boolean, _speedPct: number): number {
+  return 0;
 }
 
-export function stationBuildDurationSec(bayRank: number, targetLevel: number, isUnlock: boolean, speedPct: number): number {
-  let raw: number;
-  if (isUnlock) {
-    const table = [2700, 4500, 7200, 10800, 16200, 21600];
-    raw = table[Math.min(table.length - 1, Math.max(0, bayRank))];
-  } else {
-    raw = Math.min(50400, 3600 + bayRank * 1500 + (Math.max(2, targetLevel) - 2) * 5100);
-  }
-  return applySpeedDiscount(raw, speedPct);
+export function stationResearchBuildDurationSec(_targetLevel: number, _speedPct: number): number {
+  return 0;
 }
 
-export function stationResearchBuildDurationSec(targetLevel: number, speedPct: number): number {
-  return applySpeedDiscount(Math.min(36000, 2400 + Math.max(0, targetLevel - 1) * 3600), speedPct);
+export function colonyBuildDurationSec(_bayRank: number, _targetLevel: number, _isUnlock: boolean, _speedPct: number): number {
+  return 0;
 }
 
-export function colonyBuildDurationSec(bayRank: number, targetLevel: number, isUnlock: boolean, speedPct: number): number {
-  let raw: number;
-  if (isUnlock) {
-    const table = [3600, 5400, 9000, 12600, 18000, 21600];
-    raw = table[Math.min(table.length - 1, Math.max(0, bayRank))];
-  } else {
-    raw = Math.min(50400, 3600 + bayRank * 1800 + (Math.max(2, targetLevel) - 2) * 5400);
-  }
-  return applySpeedDiscount(raw, speedPct);
-}
-
-export function colonyDirectiveBuildDurationSec(targetLevel: number, speedPct: number): number {
-  return applySpeedDiscount(Math.min(43200, 3600 + Math.max(0, targetLevel - 1) * 4200), speedPct);
+export function colonyDirectiveBuildDurationSec(_targetLevel: number, _speedPct: number): number {
+  return 0;
 }
 
 export function toBuildJobView(j: LocalBuildJobSave, nowMs: number): BuildJobState {

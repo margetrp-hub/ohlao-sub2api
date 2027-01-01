@@ -979,11 +979,17 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     colonyCanvasRef.current?.setPaused(activeRealm !== "colony" || covered);
   }, [activePanel, activeRealm, welcomeVisible]);
 
-  // Reset modal scroll position and update dynamic top/bottom scroll-fade masks
+  // Reset modal scroll position ONLY when opening a modal or switching tabs (never on 1s appData ticks!)
+  useEffect(() => {
+    const el = modalBodyRef.current;
+    if (!el || activePanel === "none") return;
+    el.scrollTop = 0;
+  }, [activePanel, buildTab, crewTab, rankTab, questTab, codexTab]);
+
+  // Keep dynamic top/bottom scroll-fade masks in sync without disturbing scroll position
   useEffect(() => {
     const el = modalBodyRef.current;
     if (!el || activePanel === "none") return undefined;
-    el.scrollTop = 0;
     const syncFade = () => {
       const canTop = el.scrollTop > 8;
       const canBottom = el.scrollTop + el.clientHeight < el.scrollHeight - 8;

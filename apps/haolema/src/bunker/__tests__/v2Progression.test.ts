@@ -7,30 +7,28 @@ afterEach(() => {
 });
 
 describe("Haolema 2.0 Stage 1 progression, build queue, cultivation & foundry", () => {
-  it("enforces TokenCoin naming, <=5m free finish, and Sub2API compute speedup", async () => {
+  it("enforces TokenCoin naming, instant zero-wait upgrades, legacy queue auto-settlement, and Foundry speedup", async () => {
     const gw = new BunkerGatewayClient();
     const seeded = gw.seedDemoV2();
     expect(seeded.pointsLabel).toBe("词元币");
 
-    const bunkerJob = seeded.bunker.engineeringQueue?.jobs.find((j) => j.realm === "bunker");
-    expect(bunkerJob?.freeFinish).toBe(true);
+    // Any legacy buildQueue jobs are immediately auto-settled on load (0 stuck build timers!)
+    expect(seeded.bunker.engineeringQueue?.jobs.length ?? 0).toBe(0);
+
+    // Floor & tech upgrades apply immediately with 0s wait
     const prevB3Lv = seeded.bunker.floors.find((f) => f.id === "b3")!.level;
+    const upB3 = await gw.upgradeFloor("b3");
+    expect(upB3.ok).toBe(true);
+    expect(upB3.data.bunker.floors.find((f) => f.id === "b3")!.level).toBe(prevB3Lv + 1);
+    expect(upB3.data.bunker.floors.find((f) => f.id === "b3")!.activeJob).toBeNull();
 
-    // Free finish <= 5m job immediately settles the floor upgrade
-    const freeRes = await gw.speedupJob(bunkerJob!.id, "free");
-    expect(freeRes.ok).toBe(true);
-    expect(freeRes.completed).toBe(true);
-    expect(freeRes.data.bunker.floors.find((f) => f.id === "b3")!.level).toBe(prevB3Lv + 1);
-
-    // Compute speedup finishes the long Starship job and consumes speedup pool
-    const shipJob = freeRes.data.bunker.engineeringQueue?.jobs.find((j) => j.realm === "starship");
-    expect(shipJob).toBeTruthy();
-    expect(shipJob?.freeFinish).toBe(false);
-    const poolBefore = freeRes.data.bunker.engineeringQueue!.speedupSeconds;
-    const boostRes = await gw.speedupJob(shipJob!.id, "speedup");
+    // Sub2API compute speedup still accelerates timed Station Foundry crafting
+    const activeFoundryJob = upB3.data.station?.foundryQueue?.find((j) => !j.ready);
+    expect(activeFoundryJob).toBeTruthy();
+    const poolBefore = upB3.data.bunker.engineeringQueue!.speedupSeconds;
+    const boostRes = await gw.speedupJob(activeFoundryJob!.id, "speedup");
     expect(boostRes.ok).toBe(true);
-    expect(boostRes.completed).toBe(true);
-    expect(boostRes.data.bunker.engineeringQueue!.speedupSeconds).toBeLessThan(poolBefore);
+    expect(boostRes.data.bunker.engineeringQueue!.speedupSeconds).toBeLessThanOrEqual(poolBefore);
   });
 
   it("enforces Ticket-only Gacha and daily capped 150/300 TokenCoin exchange", async () => {

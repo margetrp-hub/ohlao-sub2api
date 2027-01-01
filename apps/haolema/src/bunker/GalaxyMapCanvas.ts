@@ -101,11 +101,16 @@ export class GalaxyMapCanvas {
 
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
     this.width = Math.max(1, Math.round(rect.width));
     this.height = Math.max(1, Math.round(rect.height));
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = Math.round(this.width * this.dpr);
-    this.canvas.height = Math.round(this.height * this.dpr);
+    const w = Math.round(this.width * this.dpr);
+    const h = Math.round(this.height * this.dpr);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
   }
 
   private hitTest(clientX: number, clientY: number): GalaxyPlanetId | null {
@@ -353,8 +358,9 @@ export class GalaxyMapCanvas {
 
       const img = this.getImage(p.artFile);
       if (img) {
-        // Center-crop square from art (supports 16:9 colony-planet-s2.webp & 1:1 planet-p2..p6.webp)
-        const sSide = Math.min(img.naturalWidth, img.naturalHeight);
+        // Center-crop square so every planet fills 100% of its circular rim cleanly without black gaps
+        const cropScale = p.id === "p1_crimson" ? 0.72 : 0.88;
+        const sSide = Math.min(img.naturalWidth, img.naturalHeight) * cropScale;
         const sx = (img.naturalWidth - sSide) * 0.5;
         const sy = (img.naturalHeight - sSide) * 0.5;
         ctx.drawImage(img, sx, sy, sSide, sSide, cx - rDraw, cy - rDraw, rDraw * 2, rDraw * 2);
@@ -366,17 +372,15 @@ export class GalaxyMapCanvas {
         ctx.fillRect(cx - rDraw, cy - rDraw, rDraw * 2, rDraw * 2);
       }
 
-      // Fog-of-war shroud for unsurveyed planets
+      // Fog-of-war shroud for unsurveyed planets (soft pulsing sonar ring instead of harsh needle spoke)
       if (isFogged) {
         ctx.fillStyle = "rgba(6, 10, 20, 0.72)";
         ctx.fillRect(cx - rDraw, cy - rDraw, rDraw * 2, rDraw * 2);
-        // Sonar sweep line
-        const angle = (t * 1.4 + p.mapX) % (Math.PI * 2);
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
-        ctx.lineWidth = 2;
+        const pulseR = rDraw * (0.3 + ((t * 0.35 + p.mapX * 0.03) % 0.7));
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(angle) * rDraw, cy + Math.sin(angle) * rDraw);
+        ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
         ctx.stroke();
       }
 

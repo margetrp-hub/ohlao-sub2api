@@ -686,8 +686,8 @@ select:focus-visible {
 
 .cult-strip-bar {
   margin-left: auto;
-  width: 84px;
-  height: 4px;
+  width: 112px;
+  height: 5px;
   border-radius: 999px;
   background: rgba(246, 224, 174, 0.14);
   overflow: hidden;
@@ -866,17 +866,18 @@ select:focus-visible {
   position: relative;
   width: 100%;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
 }
 
 .hud-group {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
   pointer-events: auto;
 }
 
@@ -897,9 +898,10 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 42px;
-  padding: 0 14px 0 8px;
-  border-radius: 13px;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
+  flex-shrink: 0;
   pointer-events: auto;
 }
 
@@ -970,9 +972,10 @@ select:focus-visible {
 .gauge-strip {
   display: inline-flex;
   align-items: center;
-  height: 42px;
+  height: 40px;
   padding: 0 4px;
-  border-radius: 13px;
+  border-radius: 12px;
+  min-width: 0;
   pointer-events: auto;
 }
 
@@ -2125,7 +2128,12 @@ select:focus-visible {
 }
 
 .chip-forge-toggle input {
+  color-scheme: dark;
   accent-color: var(--ui-accent-cyan);
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  cursor: pointer;
 }
 
 .sub2api-bridge-info {
@@ -2661,8 +2669,8 @@ select:focus-visible {
 
 .cult-strip-bar {
   margin-left: auto;
-  width: 84px;
-  height: 4px;
+  width: 112px;
+  height: 5px;
   border-radius: 999px;
   background: rgba(246, 224, 174, 0.14);
   overflow: hidden;
@@ -2944,7 +2952,9 @@ select:focus-visible {
 .chip-set-card {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 4px;
+  height: 100%;
   padding: 10px 11px;
   border-radius: 11px;
   border: 1px solid var(--ui-border-subtle);
@@ -3902,7 +3912,7 @@ select:focus-visible {
 
 .alchemy-knobs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 3fr 3fr 2fr;
   gap: 8px;
 }
 
@@ -4206,7 +4216,7 @@ select:focus-visible {
   border-radius: 9px;
   overflow: hidden;
   border: 1px solid rgba(217, 164, 78, 0.28);
-  aspect-ratio: 16 / 5.4;
+  aspect-ratio: 16 / 4.2;
   background: #140f0b;
 }
 
@@ -4218,6 +4228,7 @@ select:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center bottom;
   display: block;
 }
 
@@ -4843,6 +4854,49 @@ select:focus-visible {
   height: 36px;
 }
 
+.bunker-viewport.is-embedded .brand-plaque {
+  padding: 0 9px 0 7px;
+  gap: 7px;
+}
+
+.bunker-viewport.is-embedded .brand-name {
+  font-size: 13px;
+}
+
+.bunker-viewport.is-embedded .hud-top {
+  gap: 6px;
+}
+
+.bunker-viewport.is-embedded .hud-group {
+  gap: 6px;
+}
+
+.bunker-viewport.is-embedded .gauge-cell {
+  height: 30px;
+  padding: 0 7px;
+  gap: 4px;
+}
+
+.bunker-viewport.is-embedded .gauge-num {
+  font-size: 13px;
+}
+
+.bunker-viewport.is-embedded .collect-btn {
+  min-width: 96px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.bunker-viewport.is-embedded .airdrop-hud-btn,
+.bunker-viewport.is-embedded .fever-hud-btn {
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.bunker-viewport.is-embedded .hud-unit-hide-sm {
+  display: none;
+}
+
 .bunker-viewport.is-embedded .square-btn {
   width: 36px;
 }
@@ -4858,15 +4912,22 @@ select:focus-visible {
   min-width: 66px;
 }
 
-@media (max-width: 1220px) {
+@media (max-width: 1320px) {
   .hud-top { gap: 6px; }
   .hud-group { gap: 6px; }
-  .brand-plaque { padding: 0 10px 0 8px; }
-  .gauge-cell { padding: 0 8px; }
-  .collect-btn { min-width: 104px; padding: 0 10px; font-size: 12px; }
+  .brand-plaque { padding: 0 9px 0 7px; gap: 7px; }
+  .brand-name { font-size: 13px; }
+  .gauge-cell { padding: 0 7px; gap: 4px; }
+  .gauge-num { font-size: 13px; }
+  .collect-btn { min-width: 96px; padding: 0 10px; font-size: 12px; }
   .airdrop-hud-btn,
   .fever-hud-btn { padding: 0 9px; font-size: 11.5px; }
   .hud-unit-hide-sm { display: none; }
+}
+
+@media (max-width: 1060px) {
+  .brand-status { display: none; }
+  .hud-rank-label { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -5040,6 +5101,21 @@ select:focus-visible {
   .spring-seg-btn { flex: 1 0 auto; height: 28px; padding: 0 6px; gap: 3px; font-size: 11px; }
   .spring-seg-btn .ui-ico { display: none; }
   .grouped-row { grid-template-columns: 1fr; gap: 9px; padding: 11px 12px; }
+  .grouped-row > :last-child {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .gacha-exchange-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .gacha-exchange-bar > .action-btn {
+    width: 100%;
+  }
   .qol-action-strip,
   .chip-forge-bar,
   .sub2api-bridge-bar { flex-direction: column; align-items: stretch; }
@@ -5260,6 +5336,7 @@ select:focus-visible {
 
 .bunker-viewport.has-modal .toast-banner {
   top: clamp(14px, 2vh, 22px);
+  bottom: auto;
   right: 16px;
   left: auto;
   transform: none;
@@ -6121,7 +6198,7 @@ select:focus-visible {
 
 .starship-deck-card {
   display: grid;
-  grid-template-columns: 50px minmax(0, 1fr) auto;
+  grid-template-columns: 50px minmax(0, 1fr) minmax(88px, auto);
   align-items: center;
   gap: 8px;
   padding: 7px 9px;
@@ -6130,6 +6207,13 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.starship-deck-act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
 }
 
 .starship-deck-card:hover {
@@ -7075,8 +7159,13 @@ select:focus-visible {
 .galaxy-dock-right {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
   min-width: 0;
+}
+
+.galaxy-conquered-panel {
+  align-items: flex-end;
 }
 
 .galaxy-dock-actions {
@@ -7585,6 +7674,13 @@ select:focus-visible {
     gap: 10px;
     max-height: 44dvh;
     overflow-y: auto;
+  }
+  .galaxy-dock-right,
+  .galaxy-conquered-panel {
+    align-items: stretch;
+  }
+  .galaxy-dock-actions > .action-btn {
+    flex: 1 1 auto;
   }
   .galaxy-dock-thumb {
     width: 48px;

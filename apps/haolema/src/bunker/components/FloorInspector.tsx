@@ -322,7 +322,7 @@ export function FloorInspector({
               {pts >= floor.discountedUnlockCost
                 ? isEn
                   ? `Dig ${fl.code} · ${floor.discountedUnlockCost} TC${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec, true)})` : ""}`
-                  : `排程开挖 ${fl.code} · ${floor.discountedUnlockCost} 词元币${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec)})` : ""}`
+                  : `开挖 ${fl.code} · ${floor.discountedUnlockCost} 词元币${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec)})` : ""}`
                 : isEn
                   ? `Need ${floor.discountedUnlockCost} TC`
                   : `需 ${floor.discountedUnlockCost} 词元币`}
@@ -342,7 +342,7 @@ export function FloorInspector({
             {pts >= floor.nextUpgradeCost
               ? isEn
                 ? `Upgrade Lv.${floor.level + 1} · ${floor.nextUpgradeCost} TC${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec, true)})` : ""}`
-                : `排程升级 Lv.${floor.level + 1} · ${floor.nextUpgradeCost} 词元币${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec)})` : ""}`
+                : `升级 Lv.${floor.level + 1} · ${floor.nextUpgradeCost} 词元币${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec)})` : ""}`
               : isEn
                 ? `Need ${floor.nextUpgradeCost} TC`
                 : `需 ${floor.nextUpgradeCost} 词元币`}

@@ -169,7 +169,8 @@ export function SpringSegmentedControl<T extends string>({
       };
 
       if (rail.scrollWidth > rail.clientWidth + 2) {
-        activeBtn.scrollIntoView({ block: "nearest", inline: "center" });
+        const targetLeft = Math.max(0, activeBtn.offsetLeft - (rail.clientWidth - activeBtn.offsetWidth) * 0.5);
+        rail.scrollLeft = targetLeft;
       }
 
       if (

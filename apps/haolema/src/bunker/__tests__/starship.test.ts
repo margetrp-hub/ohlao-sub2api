@@ -131,32 +131,27 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(launchRes.data.starship?.launched).toBe(true);
     expect(launchRes.data.starship?.starDust).toBe(400);
 
-    // Unlock S2 Observatory using StarDust (320) -> 80 remaining, queued in 2.0 build queue
+    // Unlock S2 Observatory using StarDust (320) -> 80 remaining, instant unlock (0s wait)
     const unlockObs = await gw.unlockStarshipDeck("observatory");
     expect(unlockObs.ok).toBe(true);
-    const obsJob = unlockObs.data.starship?.decks.find((d) => d.id === "observatory")?.activeJob;
-    expect(obsJob).toBeTruthy();
+    expect(unlockObs.data.starship?.decks.find((d) => d.id === "observatory")?.unlocked).toBe(true);
+    expect(unlockObs.data.starship?.decks.find((d) => d.id === "observatory")?.activeJob).toBeNull();
     expect(unlockObs.data.starship?.starDust).toBe(80);
-    // Speedup completes the queued deck unlock
-    const finishObs = await gw.speedupJob(obsJob!.id, "speedup");
-    expect(finishObs.ok).toBe(true);
-    // If more time remains than demo 1800s pool, seed V2 or settle via speedup
+
     const seeded = gw.seedDemoV2();
     const beforeDust = seeded.starship!.starDust;
-    // Clear existing starship demo job first to enqueue warp_core upgrade
-    const existingShipJob = seeded.bunker.engineeringQueue?.jobs.find((j) => j.realm === "starship");
-    if (existingShipJob) await gw.speedupJob(existingShipJob.id, "speedup");
+    const prevWarpLv = seeded.starship!.decks.find((d) => d.id === "warp_core")!.level;
     const upWarp = await gw.upgradeStarshipDeck("warp_core");
     expect(upWarp.ok).toBe(true);
-    const warpJob = upWarp.data.starship?.decks.find((d) => d.id === "warp_core")?.activeJob;
-    expect(warpJob).toBeTruthy();
+    expect(upWarp.data.starship?.decks.find((d) => d.id === "warp_core")?.level).toBe(prevWarpLv + 1);
+    expect(upWarp.data.starship?.decks.find((d) => d.id === "warp_core")?.activeJob).toBeNull();
     expect(upWarp.data.starship!.starDust).toBeLessThan(beforeDust);
 
     const sysBefore = upWarp.data.starship!.systems.find((s) => s.id === "thruster_tuning")!.level;
     const upSys = await gw.upgradeStarshipSystem("thruster_tuning");
     expect(upSys.ok).toBe(true);
-    expect(upSys.data.starship!.systems.find((s) => s.id === "thruster_tuning")!.activeJob).toBeTruthy();
-    expect(sysBefore).toBeGreaterThanOrEqual(0);
+    expect(upSys.data.starship!.systems.find((s) => s.id === "thruster_tuning")!.level).toBe(sysBefore + 1);
+    expect(upSys.data.starship!.systems.find((s) => s.id === "thruster_tuning")!.activeJob).toBeNull();
 
     // Seat mutual exclusion test across all 6 seats: assign hajimi to seat 0, move to seat 5 (Botanist)
     await gw.assignStarshipSeat(0, "hajimi");
