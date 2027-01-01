@@ -1,4 +1,9 @@
+import { CREW_CATALOG, FREE_FINISH_THRESHOLD_SEC } from "./catalog";
 import type {
+  BuildJobState,
+  FoundryJobState,
+  StationFoundryRecipeDef,
+  StationFoundryRecipeState,
   StationModuleDef,
   StationModuleId,
   StationOrderDef,
@@ -8,6 +13,12 @@ import type {
   StationState,
 } from "./types";
 import { STARSHIP_DECK_CATALOG, type LocalStarshipSave, normalizeLocalStarshipSave } from "./starshipCatalog";
+import {
+  type LocalBuildJobSave,
+  stationBuildDurationSec,
+  stationResearchBuildDurationSec,
+  toBuildJobView,
+} from "./v2Helpers";
 
 export const STATION_LAUNCH_POINTS_COST = 2400;
 export const STATION_LAUNCH_STARDUST_COST = 1200;
@@ -110,8 +121,8 @@ export const STATION_MODULE_CATALOG: readonly StationModuleDef[] = [
     code: "O6",
     name: "主控星环厅",
     nameEn: "Grand Command Ring",
-    subtitle: "星环总控中枢，每级永久反哺地堡积分 +2% 与星舰星尘 +3%",
-    subtitleEn: "Orbital command nexus: +2%/Lv Bunker Points & +3%/Lv Starship StarDust",
+    subtitle: "星环总控中枢，每级永久反哺地堡词元币 +2% 与星舰星尘 +3%",
+    subtitleEn: "Orbital command nexus: +2%/Lv Bunker TC & +3%/Lv Starship StarDust",
     section: "lower",
     bayIndex: 2,
     artFile: "station-o6.webp",
@@ -129,8 +140,8 @@ export const STATION_ORDER_CATALOG: readonly StationOrderDef[] = [
     id: "refine_compute",
     name: "算力微晶订单",
     nameEn: "Compute Wafer Order",
-    subtitle: "将富余地堡积分精炼为轨道晶圆（每日限 3 次）",
-    subtitleEn: "Refine surplus Bunker Points into Orbit Alloy (3/day)",
+    subtitle: "将富余地堡词元币精炼为轨道晶圆（每日限 3 次）",
+    subtitleEn: "Refine surplus Bunker TC into Orbit Alloy (3/day)",
     costPoints: 600,
     rewardOrbitAlloy: 120,
     limitPeriod: "daily",
@@ -228,6 +239,117 @@ export const STATION_RESEARCH_CATALOG: readonly StationResearchDef[] = [
   },
 ] as const;
 
+export const STATION_FOUNDRY_CATALOG: readonly StationFoundryRecipeDef[] = [
+  {
+    id: "craft_promo_badge",
+    name: "晋升徽章锻造",
+    nameEn: "Forge Promo Badge",
+    subtitle: "小马 3★→6★ 升星与品质晋升核心凭证（需 O1 对接星港）",
+    subtitleEn: "Essential emblem for Crew 3★→6★ star-up & promotion (Req O1)",
+    durationSec: 5400,
+    costPoints: 180,
+    costOrbitAlloy: 120,
+    outputMaterial: "promoBadges",
+    outputQty: 1,
+    outputLabel: "晋升徽章 ×1",
+    outputLabelEn: "Promo Badge ×1",
+    requiredModuleId: "docking_port",
+    requiredModuleLevel: 1,
+  },
+  {
+    id: "craft_lattice_core",
+    name: "晶格核心烧结",
+    nameEn: "Sinter Lattice Core",
+    subtitle: "芯片 Lv.5 / Lv.10 升阶与副词条解锁必备（需 O4 晶圆厂）",
+    subtitleEn: "Required for Chip Lv.5 / Lv.10 breakthrough & sub-stats (Req O4)",
+    durationSec: 7200,
+    costStarDust: 160,
+    costOrbitAlloy: 140,
+    outputMaterial: "latticeCores",
+    outputQty: 1,
+    outputLabel: "晶格核心 ×1",
+    outputLabelEn: "Lattice Core ×1",
+    requiredModuleId: "wafer_foundry",
+    requiredModuleLevel: 1,
+  },
+  {
+    id: "craft_hull_plate",
+    name: "星舰装甲板轧制",
+    nameEn: "Roll Hull Plate",
+    subtitle: "星舰无畏/方舟跨阶船体改装核心装甲（需 O4 晶圆厂 Lv.2）",
+    subtitleEn: "Reinforced armor plates for Starship hull tier evolution (Req O4 Lv.2)",
+    durationSec: 10800,
+    costStarDust: 240,
+    costOrbitAlloy: 200,
+    outputMaterial: "hullPlates",
+    outputQty: 1,
+    outputLabel: "星舰装甲板 ×1",
+    outputLabelEn: "Hull Plate ×1",
+    requiredModuleId: "wafer_foundry",
+    requiredModuleLevel: 2,
+  },
+  {
+    id: "craft_colony_pod",
+    name: "拓荒登陆舱总装",
+    nameEn: "Assemble Colony Pod",
+    subtitle: "发起星域策略远征占领新星球的必备登陆舱（需 O5 交易所）",
+    subtitleEn: "Orbital lander required to conquer new planets (Req O5)",
+    durationSec: 21600,
+    costPoints: 320,
+    costStarDust: 240,
+    costOrbitAlloy: 260,
+    costHelium3: 160,
+    outputMaterial: "colonyPods",
+    outputQty: 1,
+    outputLabel: "拓荒登陆舱 ×1",
+    outputLabelEn: "Colony Pod ×1",
+    requiredModuleId: "trade_exchange",
+    requiredModuleLevel: 1,
+  },
+  {
+    id: "craft_cryo_extract",
+    name: "超导冰晶提纯",
+    nameEn: "Refine Cryo Crystals",
+    subtitle: "先遣微重力凝结，用于芯片 Lv.15 UR 终极重铸（需 O5 交易所 Lv.2）",
+    subtitleEn: "Microgravity cryo distillation for Chip UR ascension (Req O5 Lv.2)",
+    durationSec: 14400,
+    costOrbitAlloy: 220,
+    costHelium3: 180,
+    outputMaterial: "cryoCrystals",
+    outputQty: 25,
+    outputLabel: "超导冰晶 ×25",
+    outputLabelEn: "Cryo Crystals ×25",
+    requiredModuleId: "trade_exchange",
+    requiredModuleLevel: 2,
+  },
+  {
+    id: "craft_xeno_serum",
+    name: "星际基因培养",
+    nameEn: "Culture Xeno Genes",
+    subtitle: "轨道生物舱定向培育，用于小马 5★/6★ 与天团执政官觉醒（需 O6 主控环）",
+    subtitleEn: "Orbital bio-culture for Crew 5★/6★ & Squad Exarch awakening (Req O6)",
+    durationSec: 14400,
+    costOrbitAlloy: 240,
+    costHelium3: 200,
+    outputMaterial: "xenoGenes",
+    outputQty: 25,
+    outputLabel: "星际基因 ×25",
+    outputLabelEn: "Xeno Genes ×25",
+    requiredModuleId: "command_ring",
+    requiredModuleLevel: 1,
+  },
+] as const;
+
+export interface LocalFoundryJobSave {
+  id: string;
+  recipeId: StationFoundryRecipeDef["id"];
+  recipeName: string;
+  startedAt: number;
+  endsAt: number;
+  totalSec: number;
+  crewBonus?: boolean;
+}
+
 export interface LocalStationSave {
   launched: boolean;
   launchedAt: number;
@@ -241,6 +363,8 @@ export interface LocalStationSave {
   orderWeekKey: string;
   orderWeeklyCounts: Record<string, number>;
   ordersCompleted: number;
+  foundryQueue?: LocalFoundryJobSave[];
+  assignedCrewId?: string;
 }
 
 export function defaultLocalStationSave(): LocalStationSave {
@@ -307,11 +431,25 @@ export function computeLocalStationView(params: {
   weekKey: string;
   colonyYieldPct?: number;
   colonyOfflineBonusHours?: number;
+  awakenedAuraPct?: number;
+  buildSpeedPct?: number;
+  buildQueue?: LocalBuildJobSave[];
+  helium3?: number;
+  crewStars?: Record<string, number>;
   nowMs?: number;
 }): StationState {
   const nowMs = params.nowMs ?? Date.now();
   const colonyYieldPct = params.colonyYieldPct ?? 0;
   const colonyOfflineH = params.colonyOfflineBonusHours ?? 0;
+  const awakenedAuraPct = params.awakenedAuraPct ?? 0;
+  const buildSpeedPct = params.buildSpeedPct ?? 0;
+  const helium3 = params.helium3 ?? 0;
+  const stationJobs: Record<string, BuildJobState> = {};
+  for (const j of params.buildQueue ?? []) {
+    if (j.realm === "station") {
+      stationJobs[`${j.kind}:${j.targetId}`] = toBuildJobView(j, nowMs);
+    }
+  }
   const base = defaultLocalStationSave();
   const st: LocalStationSave = params.raw
     ? {
@@ -342,8 +480,8 @@ export function computeLocalStationView(params: {
   const canLaunch =
     !st.launched && reqMet && params.points >= STATION_LAUNCH_POINTS_COST && ship.starDust >= STATION_LAUNCH_STARDUST_COST;
   const unlockHint = reqMet
-    ? `星舰舰队已就绪 · 投入 ${STATION_LAUNCH_POINTS_COST} 积分 + ${STATION_LAUNCH_STARDUST_COST} 星尘启动轨道太空站`
-    : `星舰启航且舱室总级 ≥ ${STATION_REQ_STARSHIP_TOTAL_LEVEL}（或解锁 ${STATION_REQ_STARSHIP_UNLOCKED} 舱），投入 ${STATION_LAUNCH_POINTS_COST} 积分 + ${STATION_LAUNCH_STARDUST_COST} 星尘即可建站`;
+    ? `星舰舰队已就绪 · 投入 ${STATION_LAUNCH_POINTS_COST} 词元币 + ${STATION_LAUNCH_STARDUST_COST} 星尘启动轨道太空站`
+    : `星舰启航且舱室总级 ≥ ${STATION_REQ_STARSHIP_TOTAL_LEVEL}（或解锁 ${STATION_REQ_STARSHIP_UNLOCKED} 舱），投入 ${STATION_LAUNCH_POINTS_COST} 词元币 + ${STATION_LAUNCH_STARDUST_COST} 星尘即可建站`;
 
   const modLv = (id: StationModuleId) => (st.modules[id]?.unlocked ? Math.max(1, st.modules[id].level) : 0);
   const solarLv = modLv("solar_ring");
@@ -354,7 +492,7 @@ export function computeLocalStationView(params: {
   const logLv = st.research.logistics_ai ?? 0;
 
   const fleetDockingBonusPct = st.launched ? Math.min(STATION_MAX_FLEET_DOCKING_BONUS, shipTotalLv * 2) : 0;
-  const bonusPct = fleetDockingBonusPct + solarLv * 3 + surveyLv * 8 + colonyYieldPct;
+  const bonusPct = fleetDockingBonusPct + solarLv * 3 + surveyLv * 8 + colonyYieldPct + awakenedAuraPct;
   const ocMult =
     relayLv > 0 && params.overclockMult > 1
       ? 1 + (params.overclockMult - 1) * Math.min(1, 0.4 + relayLv * 0.06)
@@ -363,7 +501,7 @@ export function computeLocalStationView(params: {
   let baseHourlyYield = 0;
   let unlockedModuleCount = 0;
   let totalModuleLevel = 0;
-  const modules = STATION_MODULE_CATALOG.map((mdef) => {
+  const modules = STATION_MODULE_CATALOG.map((mdef, idx) => {
     const rec = st.modules[mdef.id];
     const unlocked = Boolean(rec?.unlocked);
     const level = unlocked ? Math.max(1, rec.level) : 0;
@@ -373,12 +511,20 @@ export function computeLocalStationView(params: {
     }
     const modBase = level * mdef.yieldPerLevel;
     baseHourlyYield += modBase;
+    const activeJob = stationJobs[`upgrade:${mdef.id}`] ?? stationJobs[`unlock:${mdef.id}`] ?? null;
+    const nextBuildSec = !unlocked
+      ? stationBuildDurationSec(idx, 1, true, buildSpeedPct)
+      : level < mdef.maxLevel
+        ? stationBuildDurationSec(idx, level + 1, false, buildSpeedPct)
+        : 0;
     return {
       ...mdef,
       unlocked,
       level,
       nextUpgradeCost: unlocked ? stationModuleUpgradeCost(mdef, level) : null,
       effectiveYield: Math.round(modBase * (1 + bonusPct / 100) * ocMult),
+      activeJob,
+      nextBuildSec,
     };
   });
 
@@ -424,14 +570,82 @@ export function computeLocalStationView(params: {
 
   const research = STATION_RESEARCH_CATALOG.map((rdef) => {
     const lv = st.research[rdef.id] ?? 0;
+    const activeJob = stationJobs[`research:${rdef.id}`] ?? null;
+    const nextBuildSec = lv < rdef.maxLevel ? stationResearchBuildDurationSec(lv + 1, buildSpeedPct) : 0;
     return {
       ...rdef,
       level: lv,
       nextCost: stationResearchNextCost(rdef, lv),
+      activeJob,
+      nextBuildSec,
+    };
+  });
+
+  const foundryMaxSlots = foundryLv >= 3 ? 3 : 2;
+  const rawCrewId = st.assignedCrewId || "";
+  const hasCrewBonus = Boolean(rawCrewId && (params.crewStars?.[rawCrewId] ?? 0) >= 4);
+  const assignedCrewId = hasCrewBonus ? rawCrewId : "";
+  const assignedCrewName = hasCrewBonus ? (CREW_CATALOG.find((c) => c.id === assignedCrewId)?.name ?? "") : "";
+  const rawFoundryQueue = st.foundryQueue ?? [];
+  const foundryQueue: FoundryJobState[] = rawFoundryQueue.map((fj) => {
+    const remMs = Math.max(0, fj.endsAt - nowMs);
+    const remSec = Math.ceil(remMs / 1000);
+    const totalSec = Math.max(1, fj.totalSec);
+    const pct = remSec === 0 ? 100 : Math.min(100, Math.round((Math.max(0, totalSec - remSec) / totalSec) * 100));
+    const rd = STATION_FOUNDRY_CATALOG.find((r) => r.id === fj.recipeId);
+    return {
+      id: fj.id,
+      recipeId: fj.recipeId,
+      recipeName: fj.recipeName,
+      outputLabel: rd?.outputLabel ?? fj.recipeName,
+      startedAt: fj.startedAt,
+      endsAt: fj.endsAt,
+      totalSec,
+      remainingSec: remSec,
+      progressPct: pct,
+      freeFinish: remSec > 0 && remSec <= FREE_FINISH_THRESHOLD_SEC,
+      ready: remSec === 0,
+      crewBonus: Boolean(fj.crewBonus),
+    };
+  });
+  const o4Red = Math.min(20, foundryLv * 2);
+  const foundryRecipes: StationFoundryRecipeState[] = STATION_FOUNDRY_CATALOG.map((fdef) => {
+    const reqLv = modLv(fdef.requiredModuleId);
+    const unlocked = st.launched && reqLv >= fdef.requiredModuleLevel;
+    let lockReason = "";
+    if (!st.launched) lockReason = "需先建成太空站";
+    else if (!unlocked) {
+      const md = STATION_MODULE_CATALOG.find((m) => m.id === fdef.requiredModuleId);
+      lockReason = md ? `需 ${md.code} ${md.name} Lv.${fdef.requiredModuleLevel}` : "模块未满足等级";
+    } else if (rawFoundryQueue.length >= foundryMaxSlots) {
+      lockReason = "工坊产线已满";
+    }
+    let effDur = fdef.durationSec;
+    if (hasCrewBonus) effDur = Math.round(effDur * 0.85);
+    if (o4Red > 0) effDur = Math.round(effDur * (1 - o4Red / 100));
+    effDur = Math.max(300, effDur);
+    const affordable =
+      params.points >= (fdef.costPoints ?? 0) &&
+      ship.starDust >= (fdef.costStarDust ?? 0) &&
+      st.orbitAlloy >= (fdef.costOrbitAlloy ?? 0) &&
+      helium3 >= (fdef.costHelium3 ?? 0);
+    return {
+      ...fdef,
+      effectiveDurationSec: effDur,
+      unlocked,
+      canCraft: unlocked && rawFoundryQueue.length < foundryMaxSlots && affordable,
+      lockReason: lockReason || undefined,
     };
   });
 
   const colonyReadinessPct = st.launched ? Math.min(100, surveyLv * 10 + cmdLv * 2) : 0;
+  const powerCap = st.launched ? 14 + Math.max(1, solarLv) * 4 : 16;
+  let powerUsed = 0;
+  if (st.launched) {
+    for (const m of modules) {
+      if (m.id !== "solar_ring" && m.unlocked) powerUsed += 2 + Math.max(1, m.level);
+    }
+  }
 
   return {
     launched: st.launched,
@@ -452,6 +666,11 @@ export function computeLocalStationView(params: {
     orders,
     ordersCompleted: st.ordersCompleted,
     research,
+    foundryQueue,
+    foundryMaxSlots,
+    foundryRecipes,
+    assignedCrewId,
+    assignedCrewName,
     fleetDockingBonusPct,
     bunkerSynergyBonusPct: cross.bunkerYieldPct,
     starshipSynergyPct: cross.starshipYieldPct,
@@ -462,5 +681,7 @@ export function computeLocalStationView(params: {
     bonusPct,
     offlineCapHours,
     pendingCollect,
+    powerUsed,
+    powerCap,
   };
 }

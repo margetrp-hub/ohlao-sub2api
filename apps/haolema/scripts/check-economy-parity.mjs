@@ -32,6 +32,10 @@ const beEngagement = readFileSync(
   path.join(repoRoot, "backend", "internal", "service", "haolema_engagement_service.go"),
   "utf8",
 );
+const beV2 = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "game_bunker_v2.go"),
+  "utf8",
+);
 const feStarship = readFileSync(path.join(here, "..", "src", "bunker", "starshipCatalog.ts"), "utf8");
 const beStarship = readFileSync(
   path.join(repoRoot, "backend", "internal", "service", "game_starship.go"),
@@ -40,6 +44,11 @@ const beStarship = readFileSync(
 const feStation = readFileSync(path.join(here, "..", "src", "bunker", "stationCatalog.ts"), "utf8");
 const beStation = readFileSync(
   path.join(repoRoot, "backend", "internal", "service", "game_station.go"),
+  "utf8",
+);
+const feGalaxy = readFileSync(path.join(here, "..", "src", "bunker", "galaxyCatalog.ts"), "utf8");
+const beGalaxy = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "game_galaxy_v2.go"),
   "utf8",
 );
 const feColony = readFileSync(path.join(here, "..", "src", "bunker", "colonyCatalog.ts"), "utf8");
@@ -53,7 +62,7 @@ let compared = 0;
 
 function num(raw) {
   if (raw == null) return null;
-  let s = String(raw).trim().replace(/_/g, "");
+  let s = String(raw).replace(/\/\/.*$/, "").trim().replace(/_/g, "");
   s = s.replace(/^int64\((.*)\)$/, "$1").trim();
   if (/^-?\d+(\.\d+)?\s*\*\s*-?\d+(\.\d+)?$/.test(s)) {
     const [a, b] = s.split("*").map((x) => Number(x.trim()));
@@ -121,6 +130,16 @@ const SCALARS = [
   ["AIRDROP_MAX_DAILY_CRATES", "BunkerAirdropMaxDailyCrates", beCatalog],
   ["AIRDROP_POINTS_PER_CRATE", "BunkerAirdropPointsPerCrate", beCatalog],
   ["CORE_OVERDRIVE_MAX_RANK", "BunkerCoreOverdriveMaxRank", beCatalog],
+  ["CREW_MAX_STARS", "BunkerCrewMaxStars", beV2],
+  ["CREW_SYNTH_SHARDS_R", "BunkerCrewSynthShardsR", beV2],
+  ["CREW_SYNTH_SHARDS_SR", "BunkerCrewSynthShardsSR", beV2],
+  ["CREW_SYNTH_SHARDS_SSR", "BunkerCrewSynthShardsSSR", beV2],
+  ["CHIP_MAX_LEVEL", "BunkerChipMaxLevel", beV2],
+  ["VIP_MAX_RANK", "BunkerVIPMaxRank", beV2],
+  ["TICKET_EXCHANGE_DAILY_CAP", "BunkerTicketExchangeDailyCap", beV2],
+  ["FREE_FINISH_THRESHOLD_SEC", "BunkerFreeFinishThresholdSec", beV2],
+  ["TOKEN_SPEEDUP_DAILY_CAP_SEC", "BunkerTokenSpeedupDailyCapSec", beV2],
+  ["TOKEN_SPEEDUP_POOL_CAP_SEC", "BunkerTokenSpeedupPoolCapSec", beV2],
 ];
 
 for (const [feName, beName, beSrc] of SCALARS) {
@@ -135,14 +154,22 @@ for (const [feName, beName, beSrc] of SCALARS) {
 
 // ---- cost/threshold arrays ----
 const ARRAYS = [
-  ["STRESS_TEST_COSTS", "bunkerStressTestCosts"],
-  ["ALCHEMY_COSTS", "bunkerAlchemyCosts"],
-  ["CHIP_UPGRADE_COSTS", "bunkerChipUpgradeCosts"],
-  ["AFFINITY_THRESHOLDS", "bunkerAffinityThresholds"],
+  ["STRESS_TEST_COSTS", "bunkerStressTestCosts", beCatalog],
+  ["ALCHEMY_COSTS", "bunkerAlchemyCosts", beCatalog],
+  ["CHIP_UPGRADE_COSTS", "bunkerChipUpgradeCosts", beCatalog],
+  ["AFFINITY_THRESHOLDS", "bunkerAffinityThresholds", beCatalog],
+  ["TICKET_EXCHANGE_COSTS", "bunkerTicketExchangeCosts", beV2],
+  ["STAR_PROMO_BADGES", "bunkerStarPromoBadges", beV2],
+  ["STAR_XENO_GENES", "bunkerStarXenoGenes", beV2],
+  ["STAR_CORES_REQ", "bunkerStarCoresReq", beV2],
+  ["CHIP_DUST_COSTS", "bunkerChipDustCosts", beV2],
+  ["VIP_RANK_BEACONS", "bunkerVIPRankBeacons", beV2],
+  ["VIP_RANK_XENO_GENES", "bunkerVIPRankXenoGenes", beV2],
+  ["VIP_RANK_STAR_CORES", "bunkerVIPRankStarCores", beV2],
 ];
-for (const [feName, beName] of ARRAYS) {
-  const fe = feCatalog.match(new RegExp(`export const ${feName} = (\\[[^\\]]*\\]);`));
-  const be = beCatalog.match(new RegExp(`\\b${beName}\\s*=\\s*(\\[\\][a-z0-9]+\\{[^}]*\\})`));
+for (const [feName, beName, beSrc] of ARRAYS) {
+  const fe = feCatalog.match(new RegExp(`export const ${feName} = (\\[[^\\]]*\\])(?: as const)?;`));
+  const be = beSrc.match(new RegExp(`\\b${beName}\\s*=\\s*(\\[\\][a-z0-9]+\\{[^}]*\\})`));
   check(
     `array ${feName}`,
     mustFind(`array ${feName} (frontend)`, fe && numArray(fe[1])),
@@ -524,7 +551,7 @@ formulaCheck(
     }
   }
 
-  const feResBlock = sliceTable(feStation, /export const STATION_RESEARCH_CATALOG\b/, [/\nexport interface /]);
+  const feResBlock = sliceTable(feStation, /export const STATION_RESEARCH_CATALOG\b/, [/\nexport const STATION_FOUNDRY_CATALOG/]);
   const beResBlock = sliceTable(beStation, /var StationResearchCatalog\b/, [/\n\/\/ Persisted/, /\ntype /]);
   const feResRows = parseRows(feResBlock, "id", false);
   const beResRows = parseRows(beResBlock, "id", true);
@@ -534,6 +561,28 @@ formulaCheck(
     if (!beSeg) continue;
     for (const [f, b] of [["baseCost", "BaseCost"], ["costMult", "CostMult"]]) {
       check(`STATION_RESEARCH_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feFoundryBlock = sliceTable(feStation, /export const STATION_FOUNDRY_CATALOG\b/, [/\nexport interface /]);
+  const beFoundryBlock = sliceTable(beV2, /var StationFoundryCatalog\b/, [/\n\/\/ /]);
+  const feFoundryRows = parseRows(feFoundryBlock, "id", false);
+  const beFoundryRows = parseRows(beFoundryBlock, "id", true);
+  check("STATION_FOUNDRY_CATALOG ids", [...feFoundryRows.keys()].sort(), [...beFoundryRows.keys()].sort());
+  for (const [id, feSeg] of feFoundryRows) {
+    const beSeg = beFoundryRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["durationSec", "DurationSec"],
+      ["costPoints", "CostPoints"],
+      ["costStarDust", "CostStarDust"],
+      ["costOrbitAlloy", "CostOrbitAlloy"],
+      ["costHelium3", "CostHelium3"],
+      ["outputQty", "OutputQty"],
+      ["requiredModuleLevel", "RequiredModuleLevel"],
+    ]) {
+      const feVal = fieldValue(feSeg, f, "n", false) ?? 0;
+      check(`STATION_FOUNDRY_CATALOG[${id}].${f}`, feVal, fieldValue(beSeg, b, "n", true));
     }
   }
 }
@@ -603,6 +652,112 @@ formulaCheck(
     ]) {
       const feVal = fieldValue(feSeg, f, "n", false) ?? 0;
       check(`COLONY_SHIPMENT_CATALOG[${id}].${f}`, feVal, fieldValue(beSeg, b, "n", true));
+    }
+  }
+}
+
+// ---- Haolema 2.0 Stage 2 parity (Starship Hull Classes, 6-Planet Galaxy, 9-Building City-Builder) ----
+{
+  for (const [feName, beName] of [
+    ["STARSHIP_MAX_HULL_TIER", "StarshipMaxHullTier"],
+    ["PLANET_GRID_COLS", "PlanetGridCols"],
+    ["PLANET_GRID_ROWS", "PlanetGridRows"],
+    ["PLANET_MAX_BUILDING_LEVEL", "PlanetMaxBuildingLevel"],
+    ["PLANET_BASE_OFFLINE_HOURS", "PlanetBaseOfflineHours"],
+    ["PLANET_OBSTACLE_CLEAR_SEC", "PlanetObstacleClearSec"],
+    ["PLANET_OBSTACLE_CLEAR_COST", "PlanetObstacleClearCost"],
+    ["PLANET_WONDER_MIN_CMD_LEVEL", "PlanetWonderMinCmdLevel"],
+    ["PLANET_REFINERY_MIN_CMD_LEVEL", "PlanetRefineryMinCmdLv"],
+    ["PLANET_POWER_AURA_PCT", "PlanetPowerAuraPct"],
+    ["PLANET_OASIS_AURA_PCT", "PlanetOasisAuraPct"],
+    ["PLANET_LOGISTICS_AURA_PCT", "PlanetLogisticsAuraPct"],
+    ["PLANET_WONDER_AURA_PCT", "PlanetWonderAuraPct"],
+    ["PLANET_RICH_VEIN_BONUS_PCT", "PlanetRichVeinBonusPct"],
+    ["PLANET_GEO_RIFT_POWER_PCT", "PlanetGeoRiftPowerPct"],
+  ]) {
+    const fe = feGalaxy.match(new RegExp(`export const ${feName} = ([^;]+);`));
+    const be = beGalaxy.match(new RegExp(`\\b${beName}\\s*=\\s*([^\\n/]+)`));
+    check(`galaxy ${feName}`, mustFind(`${feName} (fe)`, fe && num(fe[1])), mustFind(`${beName} (be)`, be && num(be[1])));
+  }
+
+  const feHullBlock = sliceTable(feGalaxy, /export const STARSHIP_HULL_CLASS_CATALOG\b/, [/\nexport function starshipHullClassDef/]);
+  const beHullBlock = sliceTable(beGalaxy, /var StarshipHullClassCatalog\b/, [/\nfunc ensureBunkerMaterials/, /\nfunc starshipHullClassDef/]);
+  const feHullRows = parseRows(feHullBlock, "tier", false);
+  const beHullRows = parseRows(beHullBlock, "tier", true);
+  check("STARSHIP_HULL_CLASS_CATALOG tiers", [...feHullRows.keys()].sort(), [...beHullRows.keys()].sort());
+  for (const [tier, feSeg] of feHullRows) {
+    const beSeg = beHullRows.get(tier);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["reqTotalDeckLevel", "ReqTotalDeckLevel"],
+      ["costStarDust", "CostStarDust"],
+      ["costHullPlates", "CostHullPlates"],
+      ["costCryoCrystals", "CostCryoCrystals"],
+      ["costXenoGenes", "CostXenoGenes"],
+      ["costAntimatterAlloy", "CostAntimatterAlloy"],
+      ["costNebulaCapacitors", "CostNebulaCapacitors"],
+      ["costStarCores", "CostStarCores"],
+      ["yieldBonusPct", "YieldBonusPct"],
+      ["fleetPowerBonus", "FleetPowerBonus"],
+      ["queueSlots", "QueueSlots"],
+      ["powerCapBonus", "PowerCapBonus"],
+    ]) {
+      check(`STARSHIP_HULL_CLASS_CATALOG[${tier}].${f}`, fieldValue(feSeg, f, "n", false) ?? 0, fieldValue(beSeg, b, "n", true) ?? 0);
+    }
+  }
+
+  const fePlanBlock = sliceTable(feGalaxy, /export const GALAXY_PLANET_CATALOG\b/, [/\nexport const PLANET_BUILDING_CATALOG/]);
+  const bePlanBlock = sliceTable(beGalaxy, /var GalaxyPlanetCatalog\b/, [/\nfunc galaxyPlanetDefByID/]);
+  const fePlanRows = parseRows(fePlanBlock, "id", false);
+  const bePlanRows = parseRows(bePlanBlock, "id", true);
+  check("GALAXY_PLANET_CATALOG ids", [...fePlanRows.keys()].sort(), [...bePlanRows.keys()].sort());
+  for (const [id, feSeg] of fePlanRows) {
+    const beSeg = bePlanRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["reqHullTier", "ReqHullTier"],
+      ["reqStationSurveyLv", "ReqStationSurveyLv"],
+      ["surveyChartsCost", "SurveyChartsCost"],
+      ["conquestPodsCost", "ConquestPodsCost"],
+      ["reqFleetPower", "ReqFleetPower"],
+      ["conquestDurationSec", "ConquestDurationSec"],
+      ["firstClearTickets", "FirstClearTickets"],
+      ["firstClearShards", "FirstClearShards"],
+      ["firstClearStarCores", "FirstClearStarCores"],
+      ["firstClearSpecialty", "FirstClearSpecialty"],
+      ["firstClearHelium3", "FirstClearHelium3"],
+    ]) {
+      check(`GALAXY_PLANET_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false) ?? 0, fieldValue(beSeg, b, "n", true) ?? 0);
+    }
+  }
+
+  const feBldBlock = sliceTable(feGalaxy, /export const PLANET_BUILDING_CATALOG\b/, [/\nexport function planetBuildingDefById/]);
+  const beBldBlock = sliceTable(beGalaxy, /var PlanetBuildingCatalog\b/, [/\nfunc planetBuildingDefByID/]);
+  const feBldRows = parseRows(feBldBlock, "id", false);
+  const beBldRows = parseRows(beBldBlock, "id", true);
+  check("PLANET_BUILDING_CATALOG ids", [...feBldRows.keys()].sort(), [...beBldRows.keys()].sort());
+  for (const [id, feSeg] of feBldRows) {
+    const beSeg = beBldRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["footprintW", "FootprintW"],
+      ["footprintH", "FootprintH"],
+      ["maxCount", "MaxCount"],
+      ["maxLevel", "MaxLevel"],
+      ["reqCmdLevel", "ReqCmdLevel"],
+      ["powerDelta", "PowerDelta"],
+      ["powerPerLevel", "PowerPerLevel"],
+      ["buildCostHe3", "BuildCostHe3"],
+      ["buildCostAlloy", "BuildCostAlloy"],
+      ["baseUpgradeHe3", "BaseUpgradeHe3"],
+      ["baseBuildSec", "BaseBuildSec"],
+      ["he3PerLevel", "He3PerLevel"],
+      ["specPerLevel", "SpecPerLevel"],
+      ["ecoPerLevel", "EcoPerLevel"],
+      ["buildSpeedPerLv", "BuildSpeedPerLv"],
+      ["globalYieldLv", "GlobalYieldLv"],
+    ]) {
+      check(`PLANET_BUILDING_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false) ?? 0, fieldValue(beSeg, b, "n", true) ?? 0);
     }
   }
 }

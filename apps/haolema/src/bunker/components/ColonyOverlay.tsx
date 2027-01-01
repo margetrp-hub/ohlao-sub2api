@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from "react";
 import { COLONY_STAGE_CATALOG, COLONY_STARTER_HELIUM3 } from "../colonyCatalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, ColonyDirectiveId, ColonyOutpostId, ColonyShipmentId } from "../types";
+import { fmtCompactDuration } from "../v2Helpers";
 import { BunkerIcon } from "./BunkerIcon";
 import { RollingNumber, SpringSegmentedControl } from "./KineticWidgets";
 
@@ -23,6 +24,7 @@ export function ColonyOverlay({
   onCollectYield,
   onRunShipment,
   onUpgradeDirective,
+  onSpeedupJob,
 }: {
   data: BunkerAppData;
   selectedOutpost: ColonyOutpostId | null;
@@ -39,6 +41,7 @@ export function ColonyOverlay({
   onCollectYield: (anchor: HTMLElement) => void;
   onRunShipment: (shipmentId: ColonyShipmentId, anchor: HTMLElement) => void;
   onUpgradeDirective: (directiveId: ColonyDirectiveId, anchor: HTMLElement) => void;
+  onSpeedupJob?: (jobId: string, mode: "free" | "speedup") => void;
 }) {
   const { t, isEn } = useBunkerI18n();
   const [tab, setTab] = useState<ColonyTab>("outposts");
@@ -51,7 +54,8 @@ export function ColonyOverlay({
   const col = data.colony;
   if (!col) return null;
 
-  const ptsUnit = isEn && data.pointsLabel === "积分" ? "pts" : data.pointsLabel;
+  const ptsUnit = isEn && (data.pointsLabel === "积分" || data.pointsLabel === "词元币") ? "TC" : data.pointsLabel;
+  const speedupSec = data.bunker.engineeringQueue?.speedupSeconds ?? 0;
   const dustUnit = t("星尘", "Dust");
   const alloyUnit = t("晶圆", "Alloy");
   const he3Unit = t("氦-3", "He-3");
@@ -328,7 +332,35 @@ export function ColonyOverlay({
                       </div>
                     </div>
                     <div className="starship-deck-act">
-                      {!op.unlocked ? (
+                      {op.activeJob && onSpeedupJob ? (
+                        op.activeJob.freeFinish ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            data-colony-op-free={op.activeJob.id}
+                            disabled={busyAction}
+                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                              e.stopPropagation();
+                              onSpeedupJob(op.activeJob!.id, "free");
+                            }}
+                          >
+                            {t("免费秒完", "Free")} ({fmtCompactDuration(op.activeJob.remainingSec, isEn)})
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
+                            data-colony-op-speedup={op.activeJob.id}
+                            disabled={busyAction || speedupSec <= 0}
+                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                              e.stopPropagation();
+                              onSpeedupJob(op.activeJob!.id, "speedup");
+                            }}
+                          >
+                            {t("加速", "Boost")} · {fmtCompactDuration(op.activeJob.remainingSec, isEn)}
+                          </button>
+                        )
+                      ) : !op.unlocked ? (
                         <button
                           type="button"
                           className="action-btn is-colony is-sm"
@@ -339,7 +371,7 @@ export function ColonyOverlay({
                             onUnlockOutpost(op.id, e.currentTarget);
                           }}
                         >
-                          {t("启用", "Open")} · {op.unlockCost} {he3Unit}
+                          {t("排程", "Build")} · {op.unlockCost} {he3Unit}
                         </button>
                       ) : op.nextUpgradeCost !== null ? (
                         <button
@@ -408,7 +440,29 @@ export function ColonyOverlay({
                       <div className="starship-route-sub">{isEn ? dir.descEn : dir.desc}</div>
                       <div className="starship-route-foot">
                         <span className="starship-route-loot is-colony">{isEn ? dir.effectEn : dir.effectTag}</span>
-                        {dir.nextCost !== null ? (
+                        {dir.activeJob && onSpeedupJob ? (
+                          dir.activeJob.freeFinish ? (
+                            <button
+                              type="button"
+                              className="action-btn is-gold is-sm"
+                              data-colony-dir-free={dir.activeJob.id}
+                              disabled={busyAction}
+                              onClick={() => onSpeedupJob(dir.activeJob!.id, "free")}
+                            >
+                              {t("免费秒完", "Free")}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
+                              data-colony-dir-speedup={dir.activeJob.id}
+                              disabled={busyAction || speedupSec <= 0}
+                              onClick={() => onSpeedupJob(dir.activeJob!.id, "speedup")}
+                            >
+                              {t("加速", "Boost")} · {fmtCompactDuration(dir.activeJob.remainingSec, isEn)}
+                            </button>
+                          )
+                        ) : dir.nextCost !== null ? (
                           <button
                             type="button"
                             className={`action-btn is-sm ${canAfford ? "is-colony" : "is-ghost"}`}

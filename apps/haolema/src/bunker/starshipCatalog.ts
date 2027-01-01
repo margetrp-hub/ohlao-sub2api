@@ -1,5 +1,6 @@
-import { AFFINITY_THRESHOLDS, AI_SQUAD_CATALOG } from "./catalog";
+import { AFFINITY_THRESHOLDS, AI_SQUAD_CATALOG, VIP_MAX_RANK } from "./catalog";
 import type {
+  BuildJobState,
   StarshipDeckDef,
   StarshipDeckId,
   StarshipRouteDef,
@@ -9,6 +10,13 @@ import type {
   StarshipSystemDef,
   StarshipSystemId,
 } from "./types";
+import {
+  type LocalBuildJobSave,
+  starshipBuildDurationSec,
+  starshipSystemBuildDurationSec,
+  toBuildJobView,
+  vipRankTitle,
+} from "./v2Helpers";
 
 export const STARSHIP_LAUNCH_COST = 3600;
 export const STARSHIP_STARTER_STARDUST = 400;
@@ -274,6 +282,7 @@ export const STARSHIP_ROUTE_CATALOG: readonly StarshipRouteDef[] = [
 export interface LocalStarshipSave {
   launched: boolean;
   launchedAt: number;
+  hullTier?: number;
   starDust: number;
   starDustSeeded?: boolean;
   totalStarDustEarned?: number;
@@ -295,6 +304,7 @@ export function defaultLocalStarshipSave(): LocalStarshipSave {
   return {
     launched: false,
     launchedAt: 0,
+    hullTier: 1,
     starDust: 0,
     starDustSeeded: false,
     totalStarDustEarned: 0,
@@ -329,16 +339,19 @@ function affinityTier(aff = 0): number {
 export function computeLocalStarshipBunkerBonus(
   st: LocalStarshipSave | undefined,
   vipAffinity: Record<string, number>,
+  vipRank?: Record<string, number>,
 ): number {
   if (!st?.launched) return 0;
   let total = st.systems?.bridge_matrix ?? 0;
   const eng = st.seats?.[2] || "";
   if (eng && AI_SQUAD_CATALOG.some((v) => v.id === eng)) {
-    total += 5 + affinityTier(vipAffinity[eng] || 0);
+    const rMult = 1 + Math.max(0, Math.min(VIP_MAX_RANK, vipRank?.[eng] ?? 0)) * 0.15;
+    total += Math.round((5 + affinityTier(vipAffinity[eng] || 0)) * rMult);
   }
   const bio = st.seats?.[5] || "";
   if (bio && AI_SQUAD_CATALOG.some((v) => v.id === bio)) {
-    total += 4 + affinityTier(vipAffinity[bio] || 0);
+    const rMult = 1 + Math.max(0, Math.min(VIP_MAX_RANK, vipRank?.[bio] ?? 0)) * 0.15;
+    total += Math.round((4 + affinityTier(vipAffinity[bio] || 0)) * rMult);
   }
   return total;
 }
@@ -349,6 +362,7 @@ export function normalizeLocalStarshipSave(raw?: LocalStarshipSave): LocalStarsh
   const st: LocalStarshipSave = {
     ...base,
     ...raw,
+    hullTier: Math.max(1, Math.min(4, raw.hullTier ?? 1)),
     starDust: Math.max(0, raw.starDust ?? 0),
     totalStarDustEarned: Math.max(0, raw.totalStarDustEarned ?? 0),
     decks: { ...base.decks, ...(raw.decks ?? {}) },
@@ -383,9 +397,16 @@ export function computeLocalStarshipView(params: {
   overclockMult: number;
   vipsMet: Record<string, number>;
   vipAffinity: Record<string, number>;
+  vipRank?: Record<string, number>;
   stationYieldPct?: number;
   stationVoyagePct?: number;
   stationOfflineBonusHours?: number;
+  awakenedAuraPct?: number;
+  buildSpeedPct?: number;
+  buildQueue?: LocalBuildJobSave[];
+  materials?: import("./types").BunkerMaterialsState;
+  starCores?: number;
+  hullClasses?: readonly import("./types").StarshipHullClassDef[];
   nowMs?: number;
 }): StarshipState {
   const nowMs = params.nowMs ?? Date.now();
@@ -393,12 +414,20 @@ export function computeLocalStarshipView(params: {
   const stationYieldPct = params.stationYieldPct ?? 0;
   const stationVoyagePct = params.stationVoyagePct ?? 0;
   const stationOfflineH = params.stationOfflineBonusHours ?? 0;
+  const awakenedAuraPct = params.awakenedAuraPct ?? 0;
+  const buildSpeedPct = params.buildSpeedPct ?? 0;
+  const shipJobs: Record<string, BuildJobState> = {};
+  for (const j of params.buildQueue ?? []) {
+    if (j.realm === "starship") {
+      shipJobs[`${j.kind}:${j.targetId}`] = toBuildJobView(j, nowMs);
+    }
+  }
 
   const reqMet = params.curUnderground >= STARSHIP_UNLOCK_MIN_UNDERGROUND || params.era >= 2;
   const canLaunch = !st.launched && reqMet && params.points >= STARSHIP_LAUNCH_COST;
   const unlockHint = reqMet
-    ? `条件已满足 · 投入 ${STARSHIP_LAUNCH_COST} 积分启航星舰（赠 ${STARSHIP_STARTER_STARDUST} 起步星尘）`
-    : `掘通地堡 ${STARSHIP_UNLOCK_MIN_UNDERGROUND} 层（或纪元 II）并投入 ${STARSHIP_LAUNCH_COST} 积分即可启航（附赠 ${STARSHIP_STARTER_STARDUST} 起步星尘）`;
+    ? `条件已满足 · 投入 ${STARSHIP_LAUNCH_COST} 词元币启航星舰（赠 ${STARSHIP_STARTER_STARDUST} 起步星尘）`
+    : `掘通地堡 ${STARSHIP_UNLOCK_MIN_UNDERGROUND} 层（或纪元 II）并投入 ${STARSHIP_LAUNCH_COST} 词元币即可启航（附赠 ${STARSHIP_STARTER_STARDUST} 起步星尘）`;
 
   const deckLv = (id: StarshipDeckId) => (st.decks[id]?.unlocked ? Math.max(1, st.decks[id].level) : 0);
   const bridgeLv = deckLv("bridge");
@@ -440,27 +469,30 @@ export function computeLocalStarshipView(params: {
     seatedCount += 1;
     const aff = params.vipAffinity[vdef.id] || 0;
     const tier = affinityTier(aff);
+    const rank = Math.max(0, Math.min(VIP_MAX_RANK, params.vipRank?.[vdef.id] ?? 0));
+    const rTitle = vipRankTitle(rank).zh;
+    const rankMult = 1 + rank * 0.15;
     let effectText = "";
     if (sdef.id === "captain") {
-      captainYieldPct = 12 + tier * 2;
+      captainYieldPct = Math.round((12 + tier * 2) * rankMult);
       effectText = `全舰星尘 +${captainYieldPct}%`;
     } else if (sdef.id === "navigator") {
-      navigatorSpeedPct = 10 + tier * 2;
+      navigatorSpeedPct = Math.min(30, Math.round((10 + tier * 2) * rankMult));
       effectText = `航线耗时 -${navigatorSpeedPct}%`;
     } else if (sdef.id === "engineer") {
-      engineerShipPct = 8 + tier * 2;
-      engineerBunkerPct = 5 + tier;
+      engineerShipPct = Math.round((8 + tier * 2) * rankMult);
+      engineerBunkerPct = Math.round((5 + tier) * rankMult);
       effectText = `星尘 +${engineerShipPct}% · 反哺地堡 +${engineerBunkerPct}%`;
     } else if (sdef.id === "comms") {
-      commsVoyagePct = 12 + tier * 3;
+      commsVoyagePct = Math.round((12 + tier * 3) * rankMult);
       effectText = `航线收益 +${commsVoyagePct}%`;
     } else if (sdef.id === "quartermaster") {
-      quartermasterShipPct = 8 + tier * 2;
-      quartermasterOfflineH = 2.0 + tier * 0.5;
+      quartermasterShipPct = Math.round((8 + tier * 2) * rankMult);
+      quartermasterOfflineH = 2.0 + tier * 0.5 + rank * 0.5;
       effectText = `星尘 +${quartermasterShipPct}% · 蓄能 +${quartermasterOfflineH.toFixed(1)}h`;
     } else {
-      botanistShipPct = 6 + tier * 2;
-      botanistBunkerPct = 4 + tier;
+      botanistShipPct = Math.round((6 + tier * 2) * rankMult);
+      botanistBunkerPct = Math.round((4 + tier) * rankMult);
       effectText = `星尘 +${botanistShipPct}% · 反哺地堡 +${botanistBunkerPct}%`;
     }
     return {
@@ -472,6 +504,8 @@ export function computeLocalStarshipView(params: {
       met: (params.vipsMet[vdef.id] || 0) > 0,
       affinity: aff,
       affinityTier: tier,
+      rank,
+      rankTitle: rTitle,
       effectText,
     };
   });
@@ -482,13 +516,23 @@ export function computeLocalStarshipView(params: {
   const seatYieldSum = captainYieldPct + engineerShipPct + quartermasterShipPct + botanistShipPct;
   const matrixCrewBoost = Math.round(seatYieldSum * matrixSysLv * 0.06);
 
+  const hullTier = Math.max(1, Math.min(4, st.hullTier ?? 1));
+  const hullYieldTable = [0, 15, 30, 50];
+  const hullPowerBonusTable = [0, 6, 14, 24];
+  const hullFleetBonusTable = [120, 260, 440, 700];
+  const hullNamesZh = ["一阶 · 护卫舰", "二阶 · 巡洋舰", "三阶 · 无畏舰", "四阶 · 星际方舟"];
+  const hullNamesEn = ["Tier I · Frigate", "Tier II · Cruiser", "Tier III · Dreadnought", "Tier IV · Interstellar Ark"];
+  const hullYieldBonusPct = hullYieldTable[hullTier - 1] ?? 0;
+
   const bonusPct =
     bridgeLv * 3 +
     seatYieldSum +
     matrixCrewBoost +
     hydroSynergy +
     thrusterSysLv * 8 +
+    hullYieldBonusPct +
     stationYieldPct +
+    awakenedAuraPct +
     (fullCrewSynergyActive
       ? STARSHIP_FULL_CREW_YIELD_PCT
       : squadCrewSynergyActive
@@ -513,21 +557,34 @@ export function computeLocalStarshipView(params: {
     }
     const deckBase = level * ddef.yieldPerLevel;
     baseHourlyYield += deckBase;
+    const bayRank = ddef.bayIndex + (ddef.section === "lower" ? 3 : 0);
+    const activeJob = shipJobs[`upgrade:${ddef.id}`] ?? shipJobs[`unlock:${ddef.id}`] ?? null;
+    const nextBuildSec = !unlocked
+      ? starshipBuildDurationSec(bayRank, 1, true, buildSpeedPct)
+      : level < ddef.maxLevel
+        ? starshipBuildDurationSec(bayRank, level + 1, false, buildSpeedPct)
+        : 0;
     return {
       ...ddef,
       unlocked,
       level,
       nextUpgradeCost: unlocked ? starshipDeckUpgradeCost(ddef, level) : null,
       effectiveYield: Math.round(deckBase * (1 + bonusPct / 100) * ocMult),
+      activeJob,
+      nextBuildSec,
     };
   });
 
   const systems = STARSHIP_SYSTEM_CATALOG.map((sdef) => {
     const lv = st.systems?.[sdef.id] ?? 0;
+    const activeJob = shipJobs[`system:${sdef.id}`] ?? null;
+    const nextBuildSec = lv < sdef.maxLevel ? starshipSystemBuildDurationSec(lv + 1, buildSpeedPct) : 0;
     return {
       ...sdef,
       level: lv,
       nextCost: starshipSystemNextCost(sdef, lv),
+      activeJob,
+      nextBuildSec,
     };
   });
 
@@ -595,6 +652,31 @@ export function computeLocalStarshipView(params: {
     };
   }
 
+  const powerCap = st.launched ? 14 + Math.max(1, warpLv) * 4 + (hullPowerBonusTable[hullTier - 1] ?? 0) : 16;
+  let powerUsed = 0;
+  if (st.launched) {
+    for (const d of decks) {
+      if (d.id !== "warp_core" && d.unlocked) powerUsed += 2 + Math.max(1, d.level);
+    }
+  }
+  const totalSysLv = Object.values(st.systems ?? {}).reduce((a, b) => a + Math.max(0, b || 0), 0);
+  const fleetPower = st.launched ? (hullFleetBonusTable[hullTier - 1] ?? 120) + totalDeckLevel * 8 + totalSysLv * 12 : 0;
+  const nextHullClass = params.hullClasses && hullTier < 4 ? params.hullClasses[hullTier] ?? null : null;
+  const mats = params.materials;
+  const canAscendHull = Boolean(
+    st.launched &&
+      nextHullClass &&
+      totalDeckLevel >= nextHullClass.reqTotalDeckLevel &&
+      st.starDust >= nextHullClass.costStarDust &&
+      mats &&
+      mats.hullPlates >= nextHullClass.costHullPlates &&
+      mats.cryoCrystals >= nextHullClass.costCryoCrystals &&
+      mats.xenoGenes >= nextHullClass.costXenoGenes &&
+      mats.antimatterAlloy >= nextHullClass.costAntimatterAlloy &&
+      mats.nebulaCapacitors >= nextHullClass.costNebulaCapacitors &&
+      (params.starCores ?? 0) >= nextHullClass.costStarCores,
+  );
+
   return {
     launched: st.launched,
     canLaunch,
@@ -624,5 +706,14 @@ export function computeLocalStarshipView(params: {
     activeVoyage,
     voyagesCompleted: st.voyagesCompleted,
     totalStarshipPoints: st.totalStarshipPoints,
+    hullTier,
+    hullName: hullNamesZh[hullTier - 1] ?? hullNamesZh[0],
+    hullNameEn: hullNamesEn[hullTier - 1] ?? hullNamesEn[0],
+    hullYieldBonusPct,
+    nextHullClass,
+    canAscendHull,
+    powerUsed,
+    powerCap,
+    fleetPower,
   };
 }

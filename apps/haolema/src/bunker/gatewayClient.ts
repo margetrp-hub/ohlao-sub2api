@@ -10,15 +10,22 @@ import {
   ALCHEMY_RECIPES,
   BOSS_POKE_HITS_THRESHOLD,
   CHIP_CATALOG,
+  CHIP_DISMANTLE_DUST,
+  CHIP_DUST_COSTS,
+  CHIP_MAX_LEVEL,
   CHIP_SET_DEFS,
   CHIP_UPGRADE_COSTS,
   CORE_OVERDRIVE_MAX_RANK,
   CREW_CATALOG,
+  CREW_MAX_STARS,
   CREW_SYNERGY_DEFS,
   ECONOMY_VERSION,
   ERA_TITLES,
   EXPEDITION_DEFS,
   FLOOR_CATALOG,
+  FREE_FINISH_THRESHOLD_SEC,
+  TICKET_EXCHANGE_DAILY_CAP,
+  TICKET_EXCHANGE_COSTS,
   GACHA_FIFTY_COST,
   GACHA_HAJIMI_SSR_PITY_CAP,
   GACHA_HUNDRED_COST,
@@ -42,12 +49,15 @@ import {
   SITE_MILESTONE_ASCEND_POINTS,
   SITE_MILESTONE_B10_POINTS,
   SITE_MILESTONE_B5_POINTS,
+  TOKEN_SPEEDUP_DAILY_CAP_SEC,
+  TOKEN_SPEEDUP_POOL_CAP_SEC,
   STATION_MILESTONE_DEFS,
   STRESS_GRADE_TABLE,
   STRESS_TEST_COSTS,
   TECH_CATALOG,
   VIP_GIFT_COST,
   VIP_MAX_BATCH_INVITE,
+  VIP_MAX_RANK,
   WONDER_CONTRIBUTE_COST,
   WONDER_TIERS,
   alchemyPrimaryFormula,
@@ -85,6 +95,7 @@ import {
   type LocalStarshipSave,
 } from "./starshipCatalog";
 import {
+  STATION_FOUNDRY_CATALOG,
   STATION_LAUNCH_POINTS_COST,
   STATION_LAUNCH_STARDUST_COST,
   STATION_MODULE_CATALOG,
@@ -98,6 +109,7 @@ import {
   defaultLocalStationSave,
   stationModuleUpgradeCost,
   stationResearchNextCost,
+  type LocalFoundryJobSave,
   type LocalStationSave,
 } from "./stationCatalog";
 import {
@@ -117,12 +129,67 @@ import {
   defaultLocalColonySave,
   type LocalColonySave,
 } from "./colonyCatalog";
+import {
+  CREW_PASSIVE2_MAP,
+  type LocalBuildJobSave,
+  bunkerFloorBuildDurationSec,
+  bunkerTechBuildDurationSec,
+  chipDismantleDust,
+  chipGradeV2,
+  chipNextUpgradeReq,
+  chipScaleV2,
+  chipSubStatsForDef,
+  colonyBuildDurationSec,
+  colonyDirectiveBuildDurationSec,
+  crewEffectiveRarity,
+  crewGradeForStars,
+  crewNextStarReq,
+  crewSynthShards,
+  defaultMaterials,
+  fmtCompactDuration,
+  starshipBuildDurationSec,
+  starshipSystemBuildDurationSec,
+  stationBuildDurationSec,
+  stationResearchBuildDurationSec,
+  toBuildJobView,
+  vipBreakthroughReq,
+  vipCombatLevelCap,
+  vipCombatLevelFromXp,
+  vipRankTitle,
+} from "./v2Helpers";
+import {
+  GALAXY_PLANET_CATALOG,
+  PLANET_BUILDING_CATALOG,
+  PLANET_MAX_BUILDING_LEVEL,
+  PLANET_OBSTACLE_CLEAR_COST,
+  PLANET_OBSTACLE_CLEAR_SEC,
+  STARSHIP_HULL_CLASS_CATALOG,
+  STARSHIP_MAX_HULL_TIER,
+  computeLocalGalaxyView,
+  computeLocalSquadFleetPower,
+  computeLocalStarshipPowerLoad,
+  computeLocalStationPowerLoad,
+  defaultPlanetPlacements,
+  galaxyPlanetDefById,
+  normalizeLocalGalaxySave,
+  planetBuildingBuildDurationSec,
+  planetBuildingDefById,
+  planetBuildingUpgradeCostHe3,
+  planetCanPlaceFootprint,
+  planetQueueMaxForSave,
+  planetTileKey,
+  starshipHullClassDef,
+  type LocalGalaxySave,
+} from "./galaxyCatalog";
 import type {
   ActiveModelCoder,
+  ActiveRealm,
   BrandRuntimeConfig,
+  BuildJobState,
   BunkerAppData,
   BunkerEventKind,
   BunkerFloorState,
+  BunkerMaterialsState,
   BunkerPlayer,
   BunkerRankingSnapshot,
   ChipSetId,
@@ -130,19 +197,24 @@ import type {
   ColonyOutpostId,
   ColonyShipmentId,
   ColonyState,
+  EngineeringQueueState,
   FloorId,
   GachaRewardItem,
   GachaRollCount,
   GachaRollSummary,
+  GalaxyPlanetId,
+  GalaxyState,
   GatewayCapabilities,
   GatewayMode,
   NeighborBunkerSnapshot,
+  PlanetBuildingId,
   Rarity,
   RankingPeriod,
   StarshipDeckId,
   StarshipRouteId,
   StarshipState,
   StarshipSystemId,
+  StationFoundryRecipeId,
   StationModuleId,
   StationOrderId,
   StationResearchId,
@@ -197,7 +269,7 @@ const DEMO_USERS = [
   { userId: 110, name: "佛系养马人", tokens: 294_000, requests: 190 },
 ];
 
-const STAR_SHARDS = [0, 2, 4, 6, 10];
+const STAR_SHARDS = [0, 15, 30, 50, 80, 120];
 const LOCAL_KEY = "oh_haolema_bunker_v4";
 const GUEST_KEY = "oh_haolema_guest_id";
 
@@ -265,9 +337,19 @@ interface LocalBunkerSave {
   claimedWonderTiers: Record<string, number[]>;
   coreOverdriveRank: number;
   economyVersion: number;
+  materials: BunkerMaterialsState;
+  crewShards: Record<string, number>;
+  vipCombatXp: Record<string, number>;
+  vipRank: Record<string, number>;
+  speedupSeconds: number;
+  speedupDailyEarnedSec: number;
+  ticketExchangesToday: number;
+  buildQueue: LocalBuildJobSave[];
+  v2MaterialsSeeded?: boolean;
   starship?: LocalStarshipSave;
   station?: LocalStationSave;
   colony?: LocalColonySave;
+  galaxy?: LocalGalaxySave;
 }
 
 function shanghaiDayKey(nowMs = Date.now()): string {
@@ -299,7 +381,7 @@ function slotsForLevel(level: number): number {
 }
 
 function chipScale(level: number): number {
-  return 1 + (Math.max(1, Math.min(5, level)) - 1) * 0.18;
+  return chipScaleV2(level);
 }
 
 function techNextCost(baseCost: number, costMult: number, level: number, maxLevel: number): number | null {
@@ -384,11 +466,20 @@ function makeDefaultLocal(): LocalBunkerSave {
     alchemyBuffUntil: 0,
     alchemyBuffPct: 0,
     helpedTargetsToday: [],
-    neighborLogs: ["液冷老工程师 顺路帮你紧固了 B2 铜阀，留下 +15 积分"],
+    neighborLogs: ["液冷老工程师 顺路帮你紧固了 B2 铜阀，留下 +15 词元币"],
     wonderContributed: 0,
     claimedWonderTiers: {},
     coreOverdriveRank: 0,
     economyVersion: ECONOMY_VERSION,
+    materials: defaultMaterials(),
+    crewShards: {},
+    vipCombatXp: { cmei: 65, hajimi: 50 },
+    vipRank: {},
+    speedupSeconds: 1800,
+    speedupDailyEarnedSec: 1800,
+    ticketExchangesToday: 0,
+    buildQueue: [],
+    v2MaterialsSeeded: true,
     starship: defaultLocalStarshipSave(),
     station: defaultLocalStationSave(),
     colony: defaultLocalColonySave(),
@@ -478,6 +569,15 @@ function loadLocal(): LocalBunkerSave {
       claimedWonderTiers: p.claimedWonderTiers ?? {},
       coreOverdriveRank: Math.max(0, Math.min(CORE_OVERDRIVE_MAX_RANK, Number(p.coreOverdriveRank || 0))),
       economyVersion: Number(p.economyVersion || 0),
+      materials: { ...defaultMaterials(), ...(p.materials ?? {}) },
+      crewShards: p.crewShards ?? {},
+      vipCombatXp: p.vipCombatXp ?? { ...defaults.vipCombatXp },
+      vipRank: p.vipRank ?? {},
+      speedupSeconds: Math.max(0, Math.min(TOKEN_SPEEDUP_POOL_CAP_SEC, Number(p.speedupSeconds ?? defaults.speedupSeconds))),
+      speedupDailyEarnedSec: same ? Math.max(0, Number(p.speedupDailyEarnedSec || 0)) : 0,
+      ticketExchangesToday: same ? Math.max(0, Number(p.ticketExchangesToday || 0)) : 0,
+      buildQueue: Array.isArray(p.buildQueue) ? p.buildQueue : [],
+      v2MaterialsSeeded: Boolean(p.v2MaterialsSeeded),
       starship: normalizeLocalStarshipSave(p.starship),
       station: p.station
         ? {
@@ -487,6 +587,8 @@ function loadLocal(): LocalBunkerSave {
             research: { ...defaultLocalStationSave().research, ...(p.station.research ?? {}) },
             orderDailyCounts: p.station.orderDayKey === today ? { ...(p.station.orderDailyCounts ?? {}) } : {},
             orderWeeklyCounts: p.station.orderWeekKey === shanghaiWeekKey() ? { ...(p.station.orderWeeklyCounts ?? {}) } : {},
+            foundryQueue: Array.isArray(p.station.foundryQueue) ? p.station.foundryQueue : [],
+            assignedCrewId: typeof p.station.assignedCrewId === "string" ? p.station.assignedCrewId : "",
           }
         : defaultLocalStationSave(),
       colony: p.colony
@@ -530,7 +632,19 @@ function squishLegacyLocal(s: LocalBunkerSave): LocalBunkerSave {
     if (ch && ch.count > 50) ch.count = 50;
   }
   for (const cr of Object.values(s.crew)) {
-    if (cr && cr.shards > 50) cr.shards = 50;
+    if (cr && cr.shards > 120) cr.shards = 120;
+  }
+  if (!s.v2MaterialsSeeded) {
+    s.materials = {
+      ...defaultMaterials(),
+      ...(s.materials ?? {}),
+      chipDust: Math.max(s.materials?.chipDust ?? 0, 80 + Object.keys(s.chips).length * 25),
+      promoBadges: Math.max(s.materials?.promoBadges ?? 0, 4),
+      latticeCores: Math.max(s.materials?.latticeCores ?? 0, 4),
+      computeBeacons: Math.max(s.materials?.computeBeacons ?? 0, 3),
+    };
+    s.speedupSeconds = Math.max(s.speedupSeconds || 0, 1800);
+    s.v2MaterialsSeeded = true;
   }
   saveLocal(s);
   return s;
@@ -565,7 +679,7 @@ function readRuntime(): { apiBase: string; forceDemo: boolean; token: string; br
   const brand: BrandRuntimeConfig = {
     emblem: String(rt.brand?.emblem || "OH!").trim().slice(0, 6) || "OH!",
     title: String(rt.brand?.title || "薅乐马算力地堡").trim().slice(0, 24) || "薅乐马算力地堡",
-    pointsLabel: String(rt.brand?.pointsLabel || "积分").trim().slice(0, 8) || "积分",
+    pointsLabel: String(rt.brand?.pointsLabel || "词元币").trim().slice(0, 8) || "词元币",
   };
   return { apiBase, forceDemo, token, brand };
 }
@@ -749,30 +863,271 @@ export class BunkerGatewayClient {
     };
   }
 
+  private ensureLocalMaterials(): BunkerMaterialsState {
+    if (!this.local.materials) this.local.materials = defaultMaterials();
+    return this.local.materials;
+  }
+
+  private localBuildSpeedBonusPct(): number {
+    let pct = 0;
+    for (const [cid, rec] of Object.entries(this.local.crew)) {
+      if (rec && rec.stars >= 3) {
+        pct += CREW_PASSIVE2_MAP[cid]?.buildSpeedPct ?? 0;
+      }
+    }
+    const seen = new Set<string>();
+    for (const f of FLOOR_CATALOG) {
+      if (f.id === "surface") continue;
+      const fs = this.local.floors[f.id];
+      if (!fs?.unlocked) continue;
+      for (const cid of (fs.chips || []).slice(0, slotsForLevel(fs.level))) {
+        if (seen.has(cid)) continue;
+        seen.add(cid);
+        const rec = this.local.chips[cid];
+        const cdef = CHIP_CATALOG.find((c) => c.id === cid);
+        if (rec && cdef && rec.level >= 5) {
+          pct += chipSubStatsForDef(cdef).sub1BuildPct;
+        }
+      }
+    }
+    return Math.min(30, pct);
+  }
+
+  private localAwakenedAuraPct(): number {
+    let count = 0;
+    for (const rec of Object.values(this.local.crew)) {
+      if (rec && rec.stars >= 6) count += 1;
+    }
+    return Math.min(40, count * 5);
+  }
+
+  private localRealmQueueCap(realm: ActiveRealm): number {
+    if (realm === "bunker") {
+      return this.local.floors.b5?.unlocked || this.local.era >= 2 ? 2 : 1;
+    }
+    if (realm === "starship") {
+      const hullSlots = starshipHullClassDef(this.local.starship?.hullTier ?? 1).queueSlots;
+      const legacySlots =
+        this.local.starship?.decks?.bridge?.level && this.local.starship.decks.bridge.level >= 5 ? 2 : 1;
+      return Math.max(hullSlots, legacySlots);
+    }
+    if (realm === "station") {
+      return this.local.station?.modules?.command_ring?.unlocked ? 2 : 1;
+    }
+    return this.local.colony?.outposts?.space_elevator?.unlocked ? 2 : 1;
+  }
+
+  private settleLocalBuildQueue(nowMs = Date.now()): number {
+    if (!Array.isArray(this.local.buildQueue) || this.local.buildQueue.length === 0) return 0;
+    const remaining: LocalBuildJobSave[] = [];
+    let completed = 0;
+    for (const j of this.local.buildQueue) {
+      if (j.endsAt > nowMs) {
+        remaining.push(j);
+        continue;
+      }
+      completed += 1;
+      if (j.realm === "bunker") {
+        if (j.kind === "unlock") {
+          const prev = this.local.floors[j.targetId];
+          this.local.floors[j.targetId] = { unlocked: true, level: Math.max(1, prev?.level || 1), chips: prev?.chips || [] };
+          this.local.stats.totalUpgrades += 1;
+          this.addLocalSeasonXp(25);
+        } else if (j.kind === "upgrade") {
+          const prev = this.local.floors[j.targetId];
+          if (prev?.unlocked) {
+            const cap = floorMaxLevelForEra(
+              FLOOR_CATALOG.find((f) => f.id === j.targetId)?.maxLevel ?? 10,
+              this.local.era,
+            );
+            prev.level = Math.min(cap, Math.max(prev.level + 1, j.targetLevel));
+            this.local.stats.totalUpgrades += 1;
+            this.addLocalSeasonXp(15);
+          }
+        } else if (j.kind === "tech") {
+          const def = TECH_CATALOG.find((t) => t.id === j.targetId);
+          if (def) {
+            this.local.tech[j.targetId] = Math.min(def.maxLevel, Math.max((this.local.tech[j.targetId] || 0) + 1, j.targetLevel));
+            this.addLocalSeasonXp(15);
+          }
+        }
+      } else if (j.realm === "starship") {
+        const st = this.ensureLocalStarship();
+        if (j.kind === "unlock") {
+          st.decks[j.targetId as StarshipDeckId] = { unlocked: true, level: 1 };
+          this.addLocalSeasonXp(35);
+        } else if (j.kind === "upgrade") {
+          const slot = st.decks[j.targetId as StarshipDeckId];
+          if (slot?.unlocked) slot.level = Math.min(10, Math.max(slot.level + 1, j.targetLevel));
+          this.addLocalSeasonXp(25);
+        } else if (j.kind === "system") {
+          if (!st.systems) st.systems = { thruster_tuning: 0, bridge_matrix: 0, cargo_expansion: 0 };
+          const cur = st.systems[j.targetId as StarshipSystemId] ?? 0;
+          st.systems[j.targetId as StarshipSystemId] = Math.min(10, Math.max(cur + 1, j.targetLevel));
+          this.addLocalSeasonXp(30);
+        }
+      } else if (j.realm === "station") {
+        const st = this.ensureLocalStation();
+        if (j.kind === "unlock") {
+          st.modules[j.targetId as StationModuleId] = { unlocked: true, level: 1 };
+          this.addLocalSeasonXp(40);
+        } else if (j.kind === "upgrade") {
+          const slot = st.modules[j.targetId as StationModuleId];
+          if (slot?.unlocked) slot.level = Math.min(10, Math.max(slot.level + 1, j.targetLevel));
+          this.addLocalSeasonXp(30);
+        } else if (j.kind === "research") {
+          const cur = st.research[j.targetId as StationResearchId] ?? 0;
+          st.research[j.targetId as StationResearchId] = Math.min(10, Math.max(cur + 1, j.targetLevel));
+          this.addLocalSeasonXp(35);
+        }
+      } else if (j.realm === "colony") {
+        const col = this.ensureLocalColony();
+        if (j.kind === "unlock") {
+          col.outposts[j.targetId as ColonyOutpostId] = { unlocked: true, level: 1 };
+          this.addLocalSeasonXp(45);
+        } else if (j.kind === "upgrade") {
+          const slot = col.outposts[j.targetId as ColonyOutpostId];
+          if (slot?.unlocked) slot.level = Math.min(10, Math.max(slot.level + 1, j.targetLevel));
+          this.addLocalSeasonXp(35);
+        } else if (j.kind === "directive") {
+          const cur = col.directives[j.targetId as ColonyDirectiveId] ?? 0;
+          col.directives[j.targetId as ColonyDirectiveId] = Math.min(10, Math.max(cur + 1, j.targetLevel));
+          this.addLocalSeasonXp(40);
+        } else if (j.kind === "planet_clear" || j.kind === "planet_place" || j.kind === "planet_upgrade") {
+          const gal = this.ensureLocalGalaxy(nowMs);
+          const sep = j.targetId.indexOf(":");
+          if (sep > 0) {
+            const pid = j.targetId.slice(0, sep) as GalaxyPlanetId;
+            const sub = j.targetId.slice(sep + 1);
+            const ps = gal.planets[pid];
+            if (ps) {
+              if (j.kind === "planet_clear") {
+                if (!ps.clearedObstacles.includes(sub)) ps.clearedObstacles.push(sub);
+                const mats = this.ensureLocalMaterials();
+                mats.chipDust += 20;
+                this.addLocalSeasonXp(20);
+              } else if (j.kind === "planet_place") {
+                const pl = ps.placements.find((p) => p.instanceId === sub);
+                if (pl) {
+                  pl.underBuild = false;
+                  if (pl.level < 1) pl.level = 1;
+                  this.addLocalSeasonXp(30);
+                }
+              } else if (j.kind === "planet_upgrade") {
+                const pl = ps.placements.find((p) => p.instanceId === sub);
+                if (pl) {
+                  pl.level = Math.min(PLANET_MAX_BUILDING_LEVEL, Math.max(pl.level + 1, j.targetLevel));
+                  this.addLocalSeasonXp(25);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    if (completed > 0) {
+      this.local.buildQueue = remaining;
+      saveLocal(this.local);
+    }
+    return completed;
+  }
+
+  private enqueueLocalBuildJob(
+    realm: ActiveRealm,
+    kind: BuildJobState["kind"],
+    targetId: string,
+    targetName: string,
+    targetLevel: number,
+    durationSec: number,
+  ): { ok: boolean; error?: string; job?: LocalBuildJobSave } {
+    this.settleLocalBuildQueue();
+    const used = this.local.buildQueue.filter((j) => j.realm === realm).length;
+    const cap = this.localRealmQueueCap(realm);
+    if (used >= cap) {
+      return { ok: false, error: `当前基地施工队列已满（${used}/${cap}），可使用算力加速或等完工后再排程` };
+    }
+    if (this.local.buildQueue.some((j) => j.realm === realm && j.targetId === targetId)) {
+      return { ok: false, error: `${targetName} 正在施工中，请先加速或等待完工` };
+    }
+    const nowMs = Date.now();
+    const dur = Math.max(30, Math.round(durationSec));
+    const job: LocalBuildJobSave = {
+      id: `job_${realm}_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      realm,
+      kind,
+      targetId,
+      targetName,
+      targetLevel,
+      startedAt: nowMs,
+      endsAt: nowMs + dur * 1000,
+      totalSec: dur,
+    };
+    this.local.buildQueue.push(job);
+    saveLocal(this.local);
+    return { ok: true, job };
+  }
+
   private buildLocalAppData(): BunkerAppData {
     const nowMs = Date.now();
+    this.settleLocalBuildQueue(nowMs);
     const weekKey = this.local.weekKey;
     const era = this.local.era;
+    const buildSpeedPct = this.localBuildSpeedBonusPct();
+    const awakenedAuraPct = this.localAwakenedAuraPct();
+    const materials = this.ensureLocalMaterials();
+    const bunkerJobs: Record<string, BuildJobState> = {};
+    const queueViews: BuildJobState[] = [];
+    const realmUsed: Record<ActiveRealm, number> = { bunker: 0, starship: 0, station: 0, colony: 0 };
+    for (const j of this.local.buildQueue) {
+      realmUsed[j.realm] += 1;
+      const v = toBuildJobView(j, nowMs);
+      queueViews.push(v);
+      if (j.realm === "bunker") {
+        bunkerJobs[`${j.kind}:${j.targetId}`] = v;
+      }
+    }
+    const engineeringQueue: EngineeringQueueState = {
+      jobs: queueViews,
+      caps: {
+        bunker: { used: realmUsed.bunker, max: this.localRealmQueueCap("bunker") },
+        starship: { used: realmUsed.starship, max: this.localRealmQueueCap("starship") },
+        station: { used: realmUsed.station, max: this.localRealmQueueCap("station") },
+        colony: { used: realmUsed.colony, max: this.localRealmQueueCap("colony") },
+      },
+      speedupSeconds: Math.max(0, this.local.speedupSeconds || 0),
+      speedupPoolCapSec: TOKEN_SPEEDUP_POOL_CAP_SEC,
+      speedupDailyEarnedSec: Math.max(0, this.local.speedupDailyEarnedSec || 0),
+      speedupDailyCapSec: TOKEN_SPEEDUP_DAILY_CAP_SEC,
+      freeFinishThresholdSec: FREE_FINISH_THRESHOLD_SEC,
+      buildSpeedBonusPct: buildSpeedPct,
+    };
 
     const tech = TECH_CATALOG.map((def) => {
       const level = this.local.tech[def.id] || 0;
       let currentEffect = "未研发";
       if (level > 0) {
-        if (def.id === "drilling") currentEffect = `建造成本 -${level * 3}%`;
-        else if (def.id === "battery") currentEffect = `离线蓄能 +${(level * 1.5).toFixed(1)}h`;
-        else if (def.id === "compound") currentEffect = `全堡产出 +${level * 8}%`;
-        else if (def.id === "elevator") currentEffect = `岗位共鸣 +${level * 5}%`;
-        else if (def.id === "vip_magnet") currentEffect = `天团奖励 +${level * 10}%`;
-        else if (def.id === "gacha_luck") currentEffect = `高阶掉率 +${(level * 1.2).toFixed(1)}%`;
+        if (def.id === "drilling") currentEffect = `建造成本 -${level * 2}%`;
+        else if (def.id === "battery") currentEffect = `离线蓄能 +${level}h`;
+        else if (def.id === "compound") currentEffect = `全堡产出 +${level * 4}%`;
+        else if (def.id === "elevator") currentEffect = `岗位共鸣 +${level * 3}%`;
+        else if (def.id === "vip_magnet") currentEffect = `天团奖励 +${level * 5}%`;
+        else if (def.id === "gacha_luck") currentEffect = `高阶掉率 +${(level * 0.6).toFixed(1)}%`;
       }
-      return { ...def, level, nextCost: techNextCost(def.baseCost, def.costMult, level, def.maxLevel), currentEffect };
+      return {
+        ...def,
+        level,
+        nextCost: techNextCost(def.baseCost, def.costMult, level, def.maxLevel),
+        currentEffect,
+        activeJob: bunkerJobs[`tech:${def.id}`] ?? null,
+        nextBuildSec: level < def.maxLevel ? bunkerTechBuildDurationSec(level + 1, buildSpeedPct) : 0,
+      };
     });
 
     const relics = RELIC_CATALOG.map((def) => {
       const level = this.local.relics[def.id] || 0;
       let currentEffect = "未激活";
       if (level > 0) {
-        if (def.id === "relic_drill") currentEffect = `飞升初始 +${level * 80} 积分，造价 -${level}%`;
+        if (def.id === "relic_drill") currentEffect = `飞升初始 +${level * 80} 词元币，造价 -${level}%`;
         else if (def.id === "relic_crit") currentEffect = `1.5x 暴击概率 ${Math.min(35, level * 2)}%`;
         else if (def.id === "relic_battery") currentEffect = `离线蓄能 +${(level * 1.5).toFixed(1)}h`;
         else if (def.id === "relic_expedition") currentEffect = `耗时 -${level * 2}%，奖励 +${level * 5}%`;
@@ -814,7 +1169,15 @@ export class BunkerGatewayClient {
         if (!seenGlobalChips.has(cid)) {
           seenGlobalChips.add(cid);
           const sc = chipScale(rec.level) * chipEffectMult;
+          const subs = chipSubStatsForDef(cdef);
           globalChipPct += Math.round(cdef.globalPct * sc);
+          if (rec.level >= 5 && subs.sub1CritPct > 0) critChancePct = Math.min(45, critChancePct + subs.sub1CritPct);
+          if (rec.level >= 10) {
+            globalChipPct += subs.sub2GlobalPct;
+            globalCrewResonanceBonus += subs.sub2ResPct;
+            offlineHoursBonus += subs.sub2OfflineH;
+          }
+          if (rec.level >= CHIP_MAX_LEVEL) globalChipPct += 5;
           offlineHoursBonus += cdef.offlineHoursBonus;
           overclockChipBonus += Number((cdef.overclockBonus * sc).toFixed(2));
           globalCrewResonanceBonus += Math.round(cdef.crewResonancePct * sc);
@@ -854,21 +1217,46 @@ export class BunkerGatewayClient {
     globalChipPct = Math.min(80, globalChipPct);
 
     const busyCrew = new Set(this.local.expeditions.map((e) => e.crewId));
+    let crewPassiveGlobalPct = 0;
+    let crewPassiveOfflineH = 0;
+    let crewPassiveM1Pct = 0;
+    const crewStarsMap: Record<string, number> = {};
     const crew = CREW_CATALOG.map((def) => {
       const rec = this.local.crew[def.id];
       const owned = Boolean(rec);
-      const stars = owned ? Math.max(1, Math.min(5, rec.stars)) : 0;
+      const stars = owned ? Math.max(1, Math.min(CREW_MAX_STARS, rec.stars)) : 0;
+      if (owned) crewStarsMap[def.id] = stars;
+      const p2 = CREW_PASSIVE2_MAP[def.id];
+      const passive2Unlocked = owned && stars >= 3;
+      if (passive2Unlocked && p2) {
+        crewPassiveGlobalPct += p2.globalYield ?? 0;
+        crewPassiveOfflineH += p2.offlineHours ?? 0;
+        crewPassiveM1Pct += p2.m1BonusPct ?? 0;
+        if (p2.critPct) critChancePct = Math.min(45, critChancePct + p2.critPct);
+      }
       const assignedFloor: UndergroundFloorId | "" = owned && rec.assignedFloor && this.local.floors[rec.assignedFloor]?.unlocked ? rec.assignedFloor : "";
       const resonating = Boolean(assignedFloor && (assignedFloor === def.specialtyFloor || def.id === "star_admiral"));
-      const starMult = owned ? 1 + (stars - 1) * 0.15 : 0;
+      const starMult = owned ? 1 + (stars - 1) * 0.16 + (stars >= 6 ? 0.12 : 0) : 0;
       const resMult = resonating ? 1 + globalCrewResonanceBonus / 100 : 0.6;
       const powerPct = owned ? Math.round(def.specialtyBonus * starMult * resMult) : def.specialtyBonus;
+      const shards = owned ? rec.shards : Number(this.local.crewShards[def.id] || 0);
+      const synthShards = crewSynthShards(def.rarity);
       return {
         ...def,
         owned,
         stars,
-        shards: owned ? rec.shards : 0,
-        nextStarShards: owned && stars < 5 ? STAR_SHARDS[stars] : null,
+        shards,
+        synthShards,
+        canSynthesize: !owned && shards >= synthShards,
+        nextStarShards: owned && stars < CREW_MAX_STARS ? STAR_SHARDS[stars] : null,
+        nextStarReq: owned ? crewNextStarReq(stars) : null,
+        grade: crewGradeForStars(stars),
+        effectiveRarity: crewEffectiveRarity(def.rarity, stars),
+        passive2Unlocked,
+        passive2Label: p2?.label,
+        passive2LabelEn: p2?.labelEn,
+        crossBaseUnlocked: owned && stars >= 4,
+        awakened: owned && stars >= 6,
         assignedFloor,
         resonating,
         powerPct,
@@ -879,14 +1267,26 @@ export class BunkerGatewayClient {
     const chips = CHIP_CATALOG.map((def) => {
       const rec = this.local.chips[def.id];
       const owned = Boolean(rec && rec.count > 0);
-      const level = owned ? Math.max(1, Math.min(5, rec.level)) : 1;
+      const level = owned ? Math.max(1, Math.min(CHIP_MAX_LEVEL, rec.level)) : 1;
+      const req = owned ? chipNextUpgradeReq(level) : null;
+      const subs = chipSubStatsForDef(def);
       return {
         ...def,
         owned,
         count: owned ? rec.count : 0,
         level,
-        maxLevel: 5,
-        upgradeCost: owned && level < 5 ? CHIP_UPGRADE_COSTS[level] : null,
+        maxLevel: CHIP_MAX_LEVEL,
+        grade: owned ? chipGradeV2(def.rarity, level) : "C",
+        isUr: owned && level >= CHIP_MAX_LEVEL,
+        upgradeCost: req ? req.dust : null,
+        nextUpgradeReq: req,
+        subStat1: subs.sub1Label,
+        subStat1En: subs.sub1LabelEn,
+        subStat1Unlocked: owned && level >= 5,
+        subStat2: subs.sub2Label,
+        subStat2En: subs.sub2LabelEn,
+        subStat2Unlocked: owned && level >= 10,
+        dismantleDust: chipDismantleDust(def.rarity),
         equippedOn: equippedMap.get(def.id) || [],
       };
     });
@@ -895,6 +1295,18 @@ export class BunkerGatewayClient {
       const metCount = Number(this.local.vipsMet[def.id] || 0);
       const affinityXp = Number(this.local.vipAffinity[def.id] || 0) + metCount * 10;
       const prog = affinityProgressForXp(affinityXp);
+      const rank = Math.max(0, Math.min(VIP_MAX_RANK, Number(this.local.vipRank[def.id] || 0)));
+      const combatXp = Math.max(0, Number(this.local.vipCombatXp[def.id] || 0));
+      const cProg = vipCombatLevelFromXp(combatXp, rank);
+      const rTitle = vipRankTitle(rank);
+      const bReq = vipBreakthroughReq(rank);
+      const canBreakthrough = Boolean(
+        cProg.atRankCap &&
+          bReq &&
+          materials.computeBeacons >= bReq.computeBeacons &&
+          materials.xenoGenes >= bReq.xenoGenes &&
+          this.local.starCores >= bReq.starCores,
+      );
       return {
         ...def,
         metCount,
@@ -904,6 +1316,17 @@ export class BunkerGatewayClient {
         nextAffinityXp: prog.nextXp,
         canSignAdvisor: prog.level >= 3,
         isAdvisor: advisorId === def.id,
+        combatXp,
+        combatLevel: cProg.level,
+        combatLevelCap: vipCombatLevelCap(rank),
+        combatLevelXp: cProg.curXp,
+        combatNextXp: cProg.nextXp,
+        rank,
+        rankTitle: rTitle.zh,
+        rankTitleEn: rTitle.en,
+        atRankCap: cProg.atRankCap,
+        breakthroughReq: bReq,
+        canBreakthrough,
       };
     });
 
@@ -913,13 +1336,14 @@ export class BunkerGatewayClient {
       const c2 = crew.find((c) => c.id === syn.crewIds[1]);
       const sameFloor = Boolean(c1?.owned && c2?.owned && c1.assignedFloor && c1.assignedFloor === c2.assignedFloor);
       const activeFloor: UndergroundFloorId | "" = sameFloor ? (c1!.assignedFloor as UndergroundFloorId) : "";
-      if (sameFloor) floorSynergyPct[activeFloor] = (floorSynergyPct[activeFloor] || 0) + syn.bonusPct;
+      const effSynBonus = c1 && c2 && c1.stars >= 5 && c2.stars >= 5 ? syn.bonusPct * 2 : syn.bonusPct;
+      if (sameFloor) floorSynergyPct[activeFloor] = (floorSynergyPct[activeFloor] || 0) + effSynBonus;
       return {
         id: syn.id,
         name: syn.name,
         crewIds: syn.crewIds,
         crewNames: [c1?.name || syn.crewIds[0], c2?.name || syn.crewIds[1]] as [string, string],
-        bonusPct: syn.bonusPct,
+        bonusPct: effSynBonus,
         desc: syn.desc,
         banter: syn.banter,
         activeFloor,
@@ -995,7 +1419,23 @@ export class BunkerGatewayClient {
     const demoOverclock = computeOverclock(2_496_500, Number(overclockChipBonus.toFixed(2)));
     const stationCross = computeLocalStationCrossBonuses(this.local.station);
     const colonyCross = computeLocalColonyCrossBonuses(this.local.colony);
-    const starshipBunkerBonusPct = computeLocalStarshipBunkerBonus(this.local.starship, this.local.vipAffinity);
+    const { galaxy: galaxyView, cross: galaxyCross } = computeLocalGalaxyView({
+      raw: this.local.galaxy,
+      colony: this.local.colony,
+      starship: this.local.starship,
+      station: this.local.station,
+      materials: this.ensureLocalMaterials(),
+      vipRank: this.local.vipRank,
+      crew: this.local.crew,
+      bunkerBuildSpeedPct: buildSpeedPct,
+      buildQueue: this.local.buildQueue,
+      nowMs,
+    });
+    colonyCross.bunkerYieldPct += galaxyCross.globalYieldPct;
+    colonyCross.starshipYieldPct += galaxyCross.globalYieldPct;
+    colonyCross.stationYieldPct += galaxyCross.globalYieldPct;
+    colonyCross.offlineBonusHours += galaxyCross.offlineBonusHrs;
+    const starshipBunkerBonusPct = computeLocalStarshipBunkerBonus(this.local.starship, this.local.vipAffinity, this.local.vipRank);
     const globalRawBonusPct =
       globalChipPct +
       (this.local.tech.compound || 0) * 4 +
@@ -1005,6 +1445,8 @@ export class BunkerGatewayClient {
       advisorYieldPct +
       wonderYieldPct +
       nightOwlPct +
+      crewPassiveGlobalPct +
+      awakenedAuraPct +
       starshipBunkerBonusPct +
       stationCross.bunkerYieldPct +
       colonyCross.bunkerYieldPct;
@@ -1076,9 +1518,10 @@ export class BunkerGatewayClient {
         statusText: "本周在岗",
       },
     ];
-    const modelHubBonusPct = demoActiveModels
-      .slice(0, 5)
-      .reduce((acc, m) => acc + 5 + (m.activeNow ? 5 : 0), 0);
+    const modelHubBonusPct =
+      demoActiveModels.slice(0, 5).reduce((acc, m) => acc + 5 + (m.activeNow ? 5 : 0), 0) +
+      crewPassiveM1Pct +
+      vips.reduce((acc, v) => acc + (v.rank ?? 0) * 4, 0);
 
     const capstone = eraCapstoneSpec(era);
     let unlockedCount = 0;
@@ -1092,7 +1535,7 @@ export class BunkerGatewayClient {
     let hourlyYield = 0;
     let deepestCode = "B1";
 
-    const floors: BunkerFloorState[] = FLOOR_CATALOG.map((def) => {
+    const floors: BunkerFloorState[] = FLOOR_CATALOG.map((def, floorIdx) => {
       const eraLocked = (def.minEra ?? 1) > era;
       const cur = this.local.floors[def.id] ?? { unlocked: false, level: 0, chips: [] };
       const unlocked = !eraLocked && (def.id === "surface" || def.id === "m1" ? true : Boolean(cur.unlocked));
@@ -1122,7 +1565,9 @@ export class BunkerGatewayClient {
           const cdef = CHIP_CATALOG.find((c) => c.id === cid);
           const rec = this.local.chips[cid];
           if (!cdef || !rec) return s;
-          return s + Math.round(cdef.floorPct * chipScale(rec.level) * chipEffectMult);
+          const subs = chipSubStatsForDef(cdef);
+          const sub1 = rec.level >= 5 ? subs.sub1FloorPct : 0;
+          return s + Math.round(cdef.floorPct * chipScale(rec.level) * chipEffectMult) + sub1;
         }, 0);
         const liveModelPct = def.isModelHub ? modelHubBonusPct : 0;
         const floorEffPct = softCapYieldBonusPct(crewPct + localChipPct + liveModelPct + globalRawBonusPct);
@@ -1134,6 +1579,12 @@ export class BunkerGatewayClient {
       const rawNext = unlocked && level < maxLevel ? floorUpgradeCostForLevel(def, level) : null;
       const nextUpgradeCost = rawNext !== null ? Math.max(10, Math.round(rawNext * eraCostMult * (1 - safeDrillDiscount))) : null;
       const discountedUnlockCost = def.unlockCost > 0 ? Math.max(10, Math.round(def.unlockCost * eraCostMult * (1 - safeDrillDiscount))) : 0;
+      const activeJob = bunkerJobs[`upgrade:${def.id}`] ?? bunkerJobs[`unlock:${def.id}`] ?? null;
+      const nextBuildSec = !unlocked && !eraLocked
+        ? bunkerFloorBuildDurationSec(floorIdx, 1, true, buildSpeedPct)
+        : unlocked && level < maxLevel
+          ? bunkerFloorBuildDurationSec(floorIdx, level + 1, false, buildSpeedPct)
+          : 0;
       return {
         ...def,
         maxLevel,
@@ -1154,13 +1605,15 @@ export class BunkerGatewayClient {
         assignedCrewIds: assignedCrew.map((c) => c.id),
         equippedChipIds: equippedChips,
         effectiveYield,
+        activeJob,
+        nextBuildSec,
       };
     });
 
     const starSum = crew.reduce((s, c) => s + c.stars, 0);
     const techSum = tech.reduce((s, t) => s + t.level, 0);
     const prosperity = unlockedCount * 40 + totalLevel * 35 + starSum * 25 + chipsCollected * 20 + vipsMet * 30 + techSum * 20 + overdriveProsperity;
-    const offlineCapHours = Math.min(48, Number((8 + offlineHoursBonus + techOfflineHours + stationCross.offlineBonusHours + colonyCross.offlineBonusHours).toFixed(1)));
+    const offlineCapHours = Math.min(48, Number((8 + offlineHoursBonus + techOfflineHours + crewPassiveOfflineH + stationCross.offlineBonusHours + colonyCross.offlineBonusHours).toFixed(1)));
     const elapsedH = Math.max(0, Math.min(offlineCapHours, (nowMs - this.local.lastCollectAt) / 3600000));
     const pendingCollect = Math.max(0, Math.floor(elapsedH * hourlyYield));
 
@@ -1232,10 +1685,10 @@ export class BunkerGatewayClient {
 
     const quests = [
       { key: "checkin", label: "每日开堡签到", description: "连签逐日递增 + 1 扭蛋币 + 120 经验，同步触发站内签到积分", rewardPoints: 15, done: this.local.checkin },
-      { key: "bunker_upgrade", label: "建设升级一层", description: "升级任意楼层或向下开挖（+10 积分 + 45 经验）", rewardPoints: 10, done: this.local.upgradesToday > 0 },
-      { key: "practice_clear", label: "极限压测抢修", description: "参与 30 秒压测救火达 500 分（+15 地堡积分 + 8 站内积分）", rewardPoints: 15, done: this.local.practiceClear },
-      { key: "boss_poke", label: "汇报牛老板", description: "点击 B1 牛老板互动满 10 次（+5 地堡积分 + 3 站内积分）", rewardPoints: 5, done: this.local.bossPoke },
-      { key: "kudos_give", label: "请同站喝咖啡", description: "给榜上大佬送一杯冰红茶（+5 地堡积分 + 2 站内积分）", rewardPoints: 5, done: this.local.kudosGive },
+      { key: "bunker_upgrade", label: "建设升级一层", description: "排程开挖或升级任意楼层（+10 词元币 + 45 经验）", rewardPoints: 10, done: this.local.upgradesToday > 0 },
+      { key: "practice_clear", label: "极限压测抢修", description: "参与 30 秒压测救火达 500 分（+15 词元币 + 8 站内积分）", rewardPoints: 15, done: this.local.practiceClear },
+      { key: "boss_poke", label: "汇报牛老板", description: "点击 B1 牛老板互动满 10 次（+5 词元币 + 3 站内积分）", rewardPoints: 5, done: this.local.bossPoke },
+      { key: "kudos_give", label: "请同站喝咖啡", description: "给榜上大佬送一杯冰红茶（+5 词元币 + 2 站内积分）", rewardPoints: 5, done: this.local.kudosGive },
     ];
 
     const leaderboard = [
@@ -1260,7 +1713,7 @@ export class BunkerGatewayClient {
       day: this.local.day,
       weekKey,
       points: this.local.points,
-      pointsLabel: this.capabilities.mode === "sub2api-embedded" ? "PTS" : "积分",
+      pointsLabel: "词元币",
       sitePoints: null,
       siteCheckedIn: null,
       myPracticeBest: this.local.allTimeBest,
@@ -1332,6 +1785,13 @@ export class BunkerGatewayClient {
         vips,
         gacha: {
           tickets: this.local.gacha.tickets,
+          ticketOnly: true,
+          exchangeToday: this.local.ticketExchangesToday || 0,
+          exchangeCap: TICKET_EXCHANGE_DAILY_CAP,
+          nextExchangeCost:
+            (this.local.ticketExchangesToday || 0) < TICKET_EXCHANGE_DAILY_CAP
+              ? TICKET_EXCHANGE_COSTS[this.local.ticketExchangesToday || 0]
+              : null,
           singleCost: GACHA_SINGLE_COST,
           tenCost: GACHA_TEN_COST,
           fiftyCost: GACHA_FIFTY_COST,
@@ -1461,6 +1921,9 @@ export class BunkerGatewayClient {
           recentLogs: this.local.neighborLogs,
         },
         nightOwlActive,
+        materials: { ...materials },
+        engineeringQueue,
+        awakenedAuraPct,
       },
       starship: computeLocalStarshipView({
         raw: this.local.starship,
@@ -1470,9 +1933,16 @@ export class BunkerGatewayClient {
         overclockMult: demoOverclock.totalMultiplier,
         vipsMet: this.local.vipsMet,
         vipAffinity: this.local.vipAffinity,
+        vipRank: this.local.vipRank,
         stationYieldPct: stationCross.starshipYieldPct + colonyCross.starshipYieldPct,
         stationVoyagePct: stationCross.starshipVoyagePct,
         stationOfflineBonusHours: stationCross.offlineBonusHours + colonyCross.offlineBonusHours,
+        awakenedAuraPct,
+        buildSpeedPct: Math.min(40, buildSpeedPct + galaxyCross.buildSpeedPct),
+        buildQueue: this.local.buildQueue,
+        materials,
+        starCores: this.local.starCores,
+        hullClasses: STARSHIP_HULL_CLASS_CATALOG,
         nowMs,
       }),
       station: computeLocalStationView({
@@ -1484,6 +1954,11 @@ export class BunkerGatewayClient {
         weekKey,
         colonyYieldPct: colonyCross.stationYieldPct,
         colonyOfflineBonusHours: colonyCross.offlineBonusHours,
+        awakenedAuraPct,
+        buildSpeedPct,
+        buildQueue: this.local.buildQueue,
+        helium3: this.local.colony?.helium3 ?? 0,
+        crewStars: crewStarsMap,
         nowMs,
       }),
       colony: computeLocalColonyView({
@@ -1493,8 +1968,12 @@ export class BunkerGatewayClient {
         overclockMult: demoOverclock.totalMultiplier,
         dayKey: this.local.day,
         weekKey,
+        awakenedAuraPct,
+        buildSpeedPct: Math.min(40, buildSpeedPct + galaxyCross.buildSpeedPct),
+        buildQueue: this.local.buildQueue,
         nowMs,
       }),
+      galaxy: galaxyView,
     };
   }
 
@@ -1522,12 +2001,15 @@ export class BunkerGatewayClient {
       modelHubBonusPct: Number(rawB.modelHubBonusPct ?? 0),
       rules: { ...fallback.bunker.rules!, ...(rawB.rules ?? {}) },
       gacha: { ...fallback.bunker.gacha, ...(rawB.gacha ?? {}) },
+      materials: { ...defaultMaterials(), ...(rawB.materials ?? {}) },
+      engineeringQueue: rawB.engineeringQueue ?? fallback.bunker.engineeringQueue,
+      awakenedAuraPct: Number(rawB.awakenedAuraPct ?? fallback.bunker.awakenedAuraPct ?? 0),
     };
     return {
       day: String(d.day || fallback.day),
       weekKey: String(d.weekKey || fallback.weekKey),
       points: Number(d.gamePoints ?? fallback.points),
-      pointsLabel: this.capabilities.mode === "sub2api-embedded" ? "PTS" : "积分",
+      pointsLabel: "词元币",
       sitePoints: typeof d.sitePoints === "number" ? d.sitePoints : null,
       siteCheckedIn: typeof d.siteCheckedIn === "boolean" ? d.siteCheckedIn : null,
       myPracticeBest: Number(d.myPracticeBest ?? 0),
@@ -1544,6 +2026,7 @@ export class BunkerGatewayClient {
       starship: (d.starship as StarshipState | undefined) ?? fallback.starship,
       station: (d.station as StationState | undefined) ?? fallback.station,
       colony: (d.colony as ColonyState | undefined) ?? fallback.colony,
+      galaxy: (d.galaxy as GalaxyState | undefined) ?? fallback.galaxy,
     };
   }
 
@@ -1585,10 +2068,13 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "开挖失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const sitePts = Number(d.sitePointsAwarded || 0);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
         sitePointsAwarded: sitePts,
-        message: `${floorId.toUpperCase()} 开挖完成（+25 赛季经验${sitePts > 0 ? ` · 站内积分 +${sitePts}` : ""}）`,
+        message: d.queued && job
+          ? `${floorId.toUpperCase()} 已排程施工（预计 ${fmtCompactDuration(job.totalSec)}${job.freeFinish ? " · 可免费秒完" : ""}）`
+          : `${floorId.toUpperCase()} 开挖完成（+25 赛季经验${sitePts > 0 ? ` · 站内积分 +${sitePts}` : ""}）`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -1602,18 +2088,22 @@ export class BunkerGatewayClient {
     if (idx > 0 && !this.local.floors[FLOOR_CATALOG[idx - 1].id]?.unlocked) return { ok: false, message: `请先开挖 ${FLOOR_CATALOG[idx - 1].code}`, data: this.buildLocalAppData() };
     const view = this.buildLocalAppData();
     const cost = view.bunker.floors[idx].discountedUnlockCost;
-    if (this.local.points < cost) return { ok: false, message: `积分不足，需 ${cost} 积分`, data: view };
+    if (this.local.points < cost) return { ok: false, message: `词元币不足，需 ${cost} 词元币`, data: view };
+    const dur = bunkerFloorBuildDurationSec(idx, 1, true, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("bunker", "unlock", floorId, `${def.code} ${def.name}`, 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "施工队列已满", data: view };
     this.local.points -= cost;
-    this.local.floors[floorId] = { unlocked: true, level: 1, chips: [] };
-    this.local.stats.totalUpgrades += 1;
     if (this.local.upgradesToday === 0) {
       this.addLocalPoints(10);
       this.addLocalSeasonXp(45);
     }
     this.local.upgradesToday += 1;
-    this.addLocalSeasonXp(25);
     saveLocal(this.local);
-    return { ok: true, message: `成功掘通 ${def.code} ${def.name}（+25 赛季经验）`, data: this.buildLocalAppData() };
+    return {
+      ok: true,
+      message: `${def.code} ${def.name} 已开工掘进（预计 ${fmtCompactDuration(dur)}${dur <= FREE_FINISH_THRESHOLD_SEC ? " · 可免费秒完" : ""}）`,
+      data: this.buildLocalAppData(),
+    };
   }
 
   async upgradeFloor(floorId: FloorId): Promise<{ ok: boolean; hitMilestone?: boolean; message: string; data: BunkerAppData }> {
@@ -1621,6 +2111,14 @@ export class BunkerGatewayClient {
       const { ok, body } = await this.postBunker("/api/v1/game/bunker/upgrade", { floorId });
       if (!ok) return { ok: false, message: String(body.message || "升级失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
+      const job = d.job as BuildJobState | undefined;
+      if (d.queued && job) {
+        return {
+          ok: true,
+          message: `${floorId.toUpperCase()} Lv.${job.targetLevel} 已排程施工（预计 ${fmtCompactDuration(job.totalSec)}${job.freeFinish ? " · 可免费秒完" : ""}）`,
+          data: this.mapServerView(d.engagement as Record<string, unknown>),
+        };
+      }
       const hitMilestone = Boolean(d.hitMilestone);
       return {
         ok: true,
@@ -1630,27 +2128,25 @@ export class BunkerGatewayClient {
       };
     }
     const view = this.buildLocalAppData();
-    const f = view.bunker.floors.find((x) => x.id === floorId);
+    const fIdx = view.bunker.floors.findIndex((x) => x.id === floorId);
+    const f = view.bunker.floors[fIdx];
     if (!f || !f.unlocked || f.nextUpgradeCost === null) return { ok: false, message: "暂不可升级", data: view };
-    if (this.local.points < f.nextUpgradeCost) return { ok: false, message: `积分不足，需 ${f.nextUpgradeCost} 积分`, data: view };
+    if (this.local.points < f.nextUpgradeCost) return { ok: false, message: `词元币不足，需 ${f.nextUpgradeCost} 词元币`, data: view };
+    const nextLv = f.level + 1;
+    const dur = bunkerFloorBuildDurationSec(fIdx, nextLv, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("bunker", "upgrade", floorId, `${f.code} ${f.name}`, nextLv, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "施工队列已满", data: view };
     this.local.points -= f.nextUpgradeCost;
-    this.local.floors[floorId].level += 1;
-    this.local.stats.totalUpgrades += 1;
     if (this.local.upgradesToday === 0) {
       this.addLocalPoints(10);
       this.addLocalSeasonXp(45);
     }
     this.local.upgradesToday += 1;
-    this.addLocalSeasonXp(15);
-    const hitMilestone = this.local.floors[floorId].level % 5 === 0;
     saveLocal(this.local);
-    const next = this.buildLocalAppData();
-    const nf = next.bunker.floors.find((x) => x.id === floorId)!;
     return {
       ok: true,
-      hitMilestone,
-      message: hitMilestone ? `${nf.code} 质变突破 Lv.${nf.level}（产速 x${nf.milestoneMult}）` : `${nf.code} 升至 Lv.${nf.level}「${nf.tierName}」`,
-      data: next,
+      message: `${f.code} 升级至 Lv.${nextLv} 已排程（预计 ${fmtCompactDuration(dur)}${dur <= FREE_FINISH_THRESHOLD_SEC ? " · 可免费秒完" : ""}）`,
+      data: this.buildLocalAppData(),
     };
   }
 
@@ -1659,19 +2155,31 @@ export class BunkerGatewayClient {
       const { ok, body } = await this.postBunker("/api/v1/game/bunker/tech/upgrade", { techId });
       if (!ok) return { ok: false, message: String(body.message || "研发失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
-      return { ok: true, message: `科技升级至 Lv.${d.newLevel}`, data: this.mapServerView(d.engagement as Record<string, unknown>) };
+      const job = d.job as BuildJobState | undefined;
+      return {
+        ok: true,
+        message: d.queued && job
+          ? `${job.targetName} Lv.${job.targetLevel} 已加入研发队列（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `科技升级至 Lv.${d.newLevel}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
     }
     const def = TECH_CATALOG.find((t) => t.id === techId);
     const cur = this.local.tech[techId] || 0;
     if (!def) return { ok: false, message: "未知科技", data: this.buildLocalAppData() };
     const cost = techNextCost(def.baseCost, def.costMult, cur, def.maxLevel);
     if (cost === null) return { ok: false, message: "已达满级", data: this.buildLocalAppData() };
-    if (this.local.points < cost) return { ok: false, message: `积分不足，需 ${cost} 积分`, data: this.buildLocalAppData() };
+    if (this.local.points < cost) return { ok: false, message: `词元币不足，需 ${cost} 词元币`, data: this.buildLocalAppData() };
+    const dur = bunkerTechBuildDurationSec(cur + 1, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("bunker", "tech", techId, def.name, cur + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "施工队列已满", data: this.buildLocalAppData() };
     this.local.points -= cost;
-    this.local.tech[techId] = cur + 1;
-    this.addLocalSeasonXp(15);
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} 研发至 Lv.${cur + 1}`, data: this.buildLocalAppData() };
+    return {
+      ok: true,
+      message: `${def.name} Lv.${cur + 1} 已加入研发队列（预计 ${fmtCompactDuration(dur)}）`,
+      data: this.buildLocalAppData(),
+    };
   }
 
   async startExpedition(missionId: string, crewId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -1719,7 +2227,9 @@ export class BunkerGatewayClient {
     this.local.starCores += m.starCores;
     this.local.totalStarCoresEarned += m.starCores;
     this.local.stats.expeditionsDone += 1;
-    if (crewRec && Math.random() < m.shardChance) crewRec.shards += greatSuccess ? 2 : 1;
+    const dustDrop = m.id === "exp_24h" ? 140 : m.id === "exp_8h" ? 75 : m.id === "exp_2h" ? 35 : 15;
+    this.ensureLocalMaterials().chipDust += Math.round(dustDrop * (greatSuccess ? 1.5 : 1));
+    if (crewRec && Math.random() < m.shardChance) crewRec.shards += greatSuccess ? 6 : 3;
     if (m.grantChip) {
       const pool = CHIP_CATALOG.filter((x) => x.rarity === "SR" || x.rarity === "SSR");
       const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1731,7 +2241,7 @@ export class BunkerGatewayClient {
     return {
       ok: true,
       greatSuccess,
-      message: `${greatSuccess ? "大成功 " : ""}${c?.name || "小队"}${m.flavor}，收获 +${pts} 积分`,
+      message: `${greatSuccess ? "大成功 " : ""}${c?.name || "小队"}${m.flavor}，收获 +${pts} 词元币 · +${Math.round(dustDrop * (greatSuccess ? 1.5 : 1))} 芯片粉尘`,
       data: this.buildLocalAppData(),
     };
   }
@@ -1804,6 +2314,7 @@ export class BunkerGatewayClient {
     for (const rec of Object.values(this.local.crew)) {
       if (rec.assignedFloor && !this.local.floors[rec.assignedFloor]?.unlocked) rec.assignedFloor = "";
     }
+    this.local.buildQueue = this.local.buildQueue.filter((j) => j.realm !== "bunker");
     this.local.points = 120 + (this.local.relics.relic_drill || 0) * 120;
     this.local.lastCollectAt = Date.now();
     this.addLocalSeasonXp(150);
@@ -1835,13 +2346,37 @@ export class BunkerGatewayClient {
     if (this.supportsServerBunker) {
       const { ok, body } = await this.postBunker("/api/v1/game/bunker/crew/recruit", { crewId });
       if (!ok) return { ok: false, message: String(body.message || "招募失败"), data: await this.fetchBunker() };
-      return { ok: true, message: "新小马已报到", data: this.mapServerView((body.data as Record<string, unknown>).engagement as Record<string, unknown>) };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: d.synthesized ? "碎片合成成功！新小马已入队" : "新小马已报到",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
     }
     const def = CREW_CATALOG.find((c) => c.id === crewId);
     if (!def || this.local.crew[crewId]) return { ok: false, message: "已在编队中", data: this.buildLocalAppData() };
-    if (this.local.points < def.recruitCost) return { ok: false, message: `积分不足，需 ${def.recruitCost}`, data: this.buildLocalAppData() };
+    const needShards = crewSynthShards(def.rarity);
+    const haveShards = Number(this.local.crewShards[crewId] || 0);
+    if (haveShards >= needShards) {
+      this.local.crewShards[crewId] = haveShards - needShards;
+      this.local.crew[crewId] = { stars: 1, shards: this.local.crewShards[crewId], assignedFloor: "" };
+      delete this.local.crewShards[crewId];
+      this.addLocalSeasonXp(35);
+      saveLocal(this.local);
+      return { ok: true, message: `消耗 ${needShards} 碎片成功合成 ${def.name}！`, data: this.buildLocalAppData() };
+    }
+    if (def.recruitCost <= 0) {
+      return {
+        ok: false,
+        message: `${def.name}（${def.rarity}）需集齐 ${needShards} 片碎片合成（当前 ${haveShards}/${needShards}）`,
+        data: this.buildLocalAppData(),
+      };
+    }
+    if (this.local.points < def.recruitCost) return { ok: false, message: `词元币不足，需 ${def.recruitCost}`, data: this.buildLocalAppData() };
     this.local.points -= def.recruitCost;
-    this.local.crew[crewId] = { stars: 1, shards: 0, assignedFloor: "" };
+    const carry = Number(this.local.crewShards[crewId] || 0);
+    delete this.local.crewShards[crewId];
+    this.local.crew[crewId] = { stars: 1, shards: carry, assignedFloor: "" };
     this.addLocalSeasonXp(25);
     saveLocal(this.local);
     return { ok: true, message: `成功招募 ${def.name}`, data: this.buildLocalAppData() };
@@ -1953,17 +2488,33 @@ export class BunkerGatewayClient {
       const { ok, body } = await this.postBunker("/api/v1/game/bunker/crew/star", { crewId });
       if (!ok) return { ok: false, message: String(body.message || "升星失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
-      return { ok: true, message: `成功升至 ${d.newStars} 星`, data: this.mapServerView(d.engagement as Record<string, unknown>) };
+      return {
+        ok: true,
+        message: Number(d.newStars) >= 6 ? "EX 觉醒达成！全文明四基地产速 +5%" : `成功晋升至 ${d.newStars}★`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
     }
     const rec = this.local.crew[crewId];
-    if (!rec || rec.stars >= 5) return { ok: false, message: "已达满星", data: this.buildLocalAppData() };
-    const need = STAR_SHARDS[rec.stars];
-    if (rec.shards < need) return { ok: false, message: `碎片不足，需 ${need} 片`, data: this.buildLocalAppData() };
-    rec.shards -= need;
+    if (!rec || rec.stars >= CREW_MAX_STARS) return { ok: false, message: "已达 6★ EX 满星觉醒", data: this.buildLocalAppData() };
+    const req = crewNextStarReq(rec.stars);
+    if (!req) return { ok: false, message: "已达满星", data: this.buildLocalAppData() };
+    const mats = this.ensureLocalMaterials();
+    if (rec.shards < req.shards) return { ok: false, message: `碎片不足，需 ${req.shards} 片`, data: this.buildLocalAppData() };
+    if (mats.promoBadges < req.promoBadges) return { ok: false, message: `晋升徽章不足，需 ${req.promoBadges} 枚（太空站工坊打造）`, data: this.buildLocalAppData() };
+    if (mats.xenoGenes < req.xenoGenes) return { ok: false, message: `星际基因不足，需 ${req.xenoGenes} 份`, data: this.buildLocalAppData() };
+    if (this.local.starCores < req.starCores) return { ok: false, message: `奇点星核不足，需 ${req.starCores} 枚`, data: this.buildLocalAppData() };
+    rec.shards -= req.shards;
+    mats.promoBadges -= req.promoBadges;
+    mats.xenoGenes -= req.xenoGenes;
+    this.local.starCores -= req.starCores;
     rec.stars += 1;
-    this.addLocalSeasonXp(30);
+    this.addLocalSeasonXp(35);
     saveLocal(this.local);
-    return { ok: true, message: `成功升至 ${rec.stars} 星`, data: this.buildLocalAppData() };
+    return {
+      ok: true,
+      message: rec.stars >= 6 ? "6★ EX 觉醒达成！全文明四基地产速 +5%" : `成功晋升至 ${rec.stars}★`,
+      data: this.buildLocalAppData(),
+    };
   }
 
   async equipChip(floorId: UndergroundFloorId, slotIndex: number, chipId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -2162,17 +2713,37 @@ export class BunkerGatewayClient {
       const { ok, body } = await this.postBunker("/api/v1/game/bunker/chip/upgrade", { chipId });
       if (!ok) return { ok: false, message: String(body.message || "强化失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
-      return { ok: true, message: `芯片强化至 Lv.${d.newLevel}`, data: this.mapServerView(d.engagement as Record<string, unknown>) };
+      return {
+        ok: true,
+        message: Number(d.newLevel) >= CHIP_MAX_LEVEL ? "UR 传奇重铸完成！全堡光环 +5%" : `芯片强化至 Lv.${d.newLevel}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
     }
     const rec = this.local.chips[chipId];
-    if (!rec || rec.level >= 5) return { ok: false, message: "已达满级", data: this.buildLocalAppData() };
-    const cost = CHIP_UPGRADE_COSTS[rec.level];
-    if (this.local.points < cost) return { ok: false, message: `积分不足，需 ${cost}`, data: this.buildLocalAppData() };
-    this.local.points -= cost;
+    if (!rec || rec.level >= CHIP_MAX_LEVEL) return { ok: false, message: "已达 Lv.15 UR 满级", data: this.buildLocalAppData() };
+    const req = chipNextUpgradeReq(rec.level);
+    if (!req) return { ok: false, message: "已达满级", data: this.buildLocalAppData() };
+    const mats = this.ensureLocalMaterials();
+    if (mats.chipDust < req.dust) return { ok: false, message: `芯片粉尘不足，需 ${req.dust} 粉尘（可分解多余芯片获取）`, data: this.buildLocalAppData() };
+    if (req.duplicates > 0 && rec.count - 1 < req.duplicates) {
+      return { ok: false, message: `同类富余芯片不足，突破需消耗 ${req.duplicates} 枚多余副本（当前富余 ${Math.max(0, rec.count - 1)}）`, data: this.buildLocalAppData() };
+    }
+    if (mats.latticeCores < req.latticeCores) return { ok: false, message: `晶格核心不足，需 ${req.latticeCores} 枚（太空站工坊打造）`, data: this.buildLocalAppData() };
+    if (mats.cryoCrystals < req.cryoCrystals) return { ok: false, message: `超导冰晶不足，需 ${req.cryoCrystals} 份`, data: this.buildLocalAppData() };
+    if (this.local.starCores < req.starCores) return { ok: false, message: `奇点星核不足，需 ${req.starCores} 枚`, data: this.buildLocalAppData() };
+    mats.chipDust -= req.dust;
+    rec.count -= req.duplicates;
+    mats.latticeCores -= req.latticeCores;
+    mats.cryoCrystals -= req.cryoCrystals;
+    this.local.starCores -= req.starCores;
     rec.level += 1;
-    this.addLocalSeasonXp(20);
+    this.addLocalSeasonXp(25);
     saveLocal(this.local);
-    return { ok: true, message: `芯片强化至 Lv.${rec.level}`, data: this.buildLocalAppData() };
+    return {
+      ok: true,
+      message: rec.level >= CHIP_MAX_LEVEL ? "Lv.15 UR 传奇重铸完成！全堡光环 +5%" : `芯片强化至 Lv.${rec.level}${req.isBreakthrough ? "（副词条突破解锁！）" : ""}`,
+      data: this.buildLocalAppData(),
+    };
   }
 
   async rollGacha(count: GachaRollCount): Promise<{
@@ -2182,16 +2753,10 @@ export class BunkerGatewayClient {
     summary?: GachaRollSummary;
     data: BunkerAppData;
   }> {
-    const labelMap: Record<GachaRollCount, string> = { 1: "单抽", 10: "十连", 50: "50连", 100: "百连" };
-    const unitCostMap: Record<GachaRollCount, number> = {
-      1: GACHA_SINGLE_COST,
-      10: GACHA_TEN_COST / 10,
-      50: GACHA_FIFTY_COST / 50,
-      100: GACHA_HUNDRED_COST / 100,
-    };
-    const label = labelMap[count] ?? "单抽";
+    const safeCount = count === 50 || count === 100 ? 50 : count === 10 ? 10 : 1;
+    const label = safeCount === 50 ? "50连" : safeCount === 10 ? "十连" : "单抽";
     if (this.supportsServerBunker) {
-      const { ok, body } = await this.postBunker("/api/v1/game/bunker/gacha/roll", { count });
+      const { ok, body } = await this.postBunker("/api/v1/game/bunker/gacha/roll", { count: safeCount });
       if (!ok) return { ok: false, message: String(body.message || "扭蛋失败"), rewards: [], data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       return {
@@ -2203,34 +2768,30 @@ export class BunkerGatewayClient {
       };
     }
     const g = this.local.gacha;
-    const spentTickets = Math.min(count, Math.max(0, g.tickets));
-    const remainPulls = count - spentTickets;
-    const needPoints = remainPulls * unitCostMap[count];
-    if (needPoints > 0 && this.local.points < needPoints) {
+    if (g.tickets < safeCount) {
       return {
         ok: false,
-        message: `积分不足，${label}还需 ${needPoints} 积分（已抵扣 ${spentTickets} 枚扭蛋币）`,
+        message: `扭蛋币不足（当前 ${g.tickets}/${safeCount}），可通过每日签到、远征或每日限额词元币兑换获取`,
         rewards: [],
         data: this.buildLocalAppData(),
       };
     }
-    g.tickets -= spentTickets;
-    this.local.points -= needPoints;
+    g.tickets -= safeCount;
 
     const luck = (this.local.tech.gacha_luck || 0) * 0.006;
     const rawRewards: GachaRewardItem[] = [];
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < safeCount; i += 1) {
       g.totalRolls += 1;
       g.pitySr += 1;
       g.pitySsr += 1;
       const r = Math.random();
       let rarity: Rarity = "R";
-      const ssrCap = this.local.advisorVipId === "hajimi" ? 24 : 30;
+      const ssrCap = this.local.advisorVipId === "hajimi" ? GACHA_HAJIMI_SSR_PITY_CAP : GACHA_SSR_PITY_CAP;
       if (g.pitySsr >= ssrCap || r < 0.045 + luck * 0.3) {
         rarity = "SSR";
         g.pitySsr = 0;
         g.pitySr = 0;
-      } else if (g.pitySr >= 10 || r < 0.22 + luck) {
+      } else if (g.pitySr >= GACHA_SR_PITY_CAP || r < 0.22 + luck) {
         rarity = "SR";
         g.pitySr = 0;
       }
@@ -2239,10 +2800,26 @@ export class BunkerGatewayClient {
         const pool = CREW_CATALOG.filter((c) => c.rarity === rarity);
         const pick = pool[Math.floor(Math.random() * pool.length)] || CREW_CATALOG[0];
         if (!this.local.crew[pick.id]) {
-          this.local.crew[pick.id] = { stars: 1, shards: 0, assignedFloor: "" };
-          rawRewards.push({ kind: "crew", id: pick.id, name: pick.name, rarity: pick.rarity, detail: `新入队 ${pick.role}`, isNew: true });
+          if (pick.rarity === "R") {
+            const carry = Number(this.local.crewShards[pick.id] || 0);
+            delete this.local.crewShards[pick.id];
+            this.local.crew[pick.id] = { stars: 1, shards: carry, assignedFloor: "" };
+            rawRewards.push({ kind: "crew", id: pick.id, name: pick.name, rarity: pick.rarity, detail: `新入队 ${pick.role}`, isNew: true });
+          } else {
+            const grant = pick.rarity === "SSR" ? 20 : 10;
+            this.local.crewShards[pick.id] = (this.local.crewShards[pick.id] || 0) + grant;
+            const need = crewSynthShards(pick.rarity);
+            rawRewards.push({
+              kind: "shard",
+              id: pick.id,
+              name: `${pick.name} 碎片`,
+              rarity: pick.rarity,
+              detail: `+${grant} 合成碎片（${this.local.crewShards[pick.id]}/${need}）`,
+              isNew: this.local.crewShards[pick.id] >= need,
+            });
+          }
         } else {
-          const add = rarity === "SSR" ? 2 : 1;
+          const add = rarity === "SSR" ? 18 : rarity === "SR" ? 10 : 5;
           this.local.crew[pick.id].shards += add;
           rawRewards.push({ kind: "shard", id: pick.id, name: `${pick.name} 碎片`, rarity: pick.rarity, detail: `+${add} 升星碎片` });
         }
@@ -2257,10 +2834,10 @@ export class BunkerGatewayClient {
         this.local.vipInvites += 1;
         const pts = rarity === "SSR" ? 15 : rarity === "SR" ? 8 : 4;
         this.addLocalPoints(pts);
-        rawRewards.push({ kind: "invite", id: "vip_invite", name: "AI 天团邀请函", rarity, detail: `+1 邀请函与 +${pts} 积分` });
+        rawRewards.push({ kind: "invite", id: "vip_invite", name: "AI 天团邀请函", rarity, detail: `+1 邀请函与 +${pts} 词元币` });
       }
     }
-    this.addLocalSeasonXp(Math.min(120, count * 2));
+    this.addLocalSeasonXp(Math.min(120, safeCount * 2));
     saveLocal(this.local);
 
     const summary: GachaRollSummary = {
@@ -2271,7 +2848,7 @@ export class BunkerGatewayClient {
       newCount: rawRewards.filter((x) => x.isNew).length,
     };
     let rewards = rawRewards;
-    if (count > 10) {
+    if (safeCount > 10) {
       const merged = new Map<string, GachaRewardItem>();
       for (const it of rawRewards) {
         const k = `${it.kind}:${it.id}:${it.rarity}`;
@@ -2323,6 +2900,7 @@ export class BunkerGatewayClient {
     this.addLocalSeasonXp((isFavoriteModel ? 35 : 25) * actual);
     this.local.vipsMet[def.id] = (this.local.vipsMet[def.id] || 0) + actual;
     this.local.vipAffinity[def.id] = (this.local.vipAffinity[def.id] || 0) + (isFavoriteModel ? 40 : 20) * actual;
+    this.local.vipCombatXp[def.id] = (this.local.vipCombatXp[def.id] || 0) + 15 * actual;
     this.local.stats.vipsTotal += actual;
     let extra = "";
     if (def.id === "cmei" || def.id === "doubao") {
@@ -2773,10 +3351,11 @@ export class BunkerGatewayClient {
     if (this.local.vipGiftsToday >= MAX_DAILY_VIP_GIFTS) {
       return { ok: false, message: `今日特调投喂已达 ${MAX_DAILY_VIP_GIFTS} 次上限`, data: this.buildLocalAppData() };
     }
-    if (this.local.points < VIP_GIFT_COST) return { ok: false, message: `积分不足，特调饮品需 ${VIP_GIFT_COST} 积分`, data: this.buildLocalAppData() };
+    if (this.local.points < VIP_GIFT_COST) return { ok: false, message: `词元币不足，特调饮品需 ${VIP_GIFT_COST} 词元币`, data: this.buildLocalAppData() };
     this.local.points -= VIP_GIFT_COST;
     this.local.vipGiftsToday += 1;
     this.local.vipAffinity[def.id] = (this.local.vipAffinity[def.id] || 0) + 25;
+    this.local.vipCombatXp[def.id] = (this.local.vipCombatXp[def.id] || 0) + 35;
     const lv = affinityProgressForXp(this.local.vipAffinity[def.id] + (this.local.vipsMet[def.id] || 0) * 10).level;
     this.addLocalSeasonXp(20);
     saveLocal(this.local);
@@ -3292,9 +3871,12 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "启用舱室失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = STARSHIP_DECK_CATALOG.find((x) => x.id === deckId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `已启用星舰舱室 ${def ? `${def.code} ${def.name}` : deckId}`,
+        message: d.queued && job
+          ? `${def ? `${def.code} ${def.name}` : deckId} 已排程施工（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `已启用星舰舱室 ${def ? `${def.code} ${def.name}` : deckId}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -3307,11 +3889,19 @@ export class BunkerGatewayClient {
     if (st.starDust < def.unlockCost) {
       return { ok: false, message: `星尘不足，开启 ${def.name} 需 ${def.unlockCost} 星尘`, data: cur };
     }
+    if (deckId !== "warp_core") {
+      const { used, cap } = computeLocalStarshipPowerLoad(st);
+      if (used + 3 > cap) {
+        return { ok: false, message: `星舰电力负载不足（${used}/${cap}，开启需 +3⚡），请先升级 S1 曲率引擎舱或舰体升阶`, data: cur };
+      }
+    }
+    const bayRank = def.bayIndex + (def.section === "lower" ? 3 : 0);
+    const dur = starshipBuildDurationSec(bayRank, 1, true, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("starship", "unlock", deckId, `${def.code} ${def.name}`, 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
     st.starDust -= def.unlockCost;
-    st.decks[deckId] = { unlocked: true, level: 1 };
-    this.addLocalSeasonXp(35);
     saveLocal(this.local);
-    return { ok: true, message: `已启用星舰舱室 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} 已排程组装（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async upgradeStarshipDeck(deckId: StarshipDeckId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -3320,9 +3910,12 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "升级舱室失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = STARSHIP_DECK_CATALOG.find((x) => x.id === deckId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `${def ? `${def.code} ${def.name}` : deckId} 升级至 Lv.${d.level ?? ""}`,
+        message: d.queued && job
+          ? `${def ? `${def.code} ${def.name}` : deckId} Lv.${job.targetLevel} 已排程改装（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `${def ? `${def.code} ${def.name}` : deckId} 升级至 Lv.${d.level ?? ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -3338,11 +3931,19 @@ export class BunkerGatewayClient {
     if (st.starDust < cost) {
       return { ok: false, message: `星尘不足，升级 ${def.name} 需 ${cost} 星尘`, data: cur };
     }
+    if (deckId !== "warp_core") {
+      const { used, cap } = computeLocalStarshipPowerLoad(st);
+      if (used + 1 > cap) {
+        return { ok: false, message: `星舰电力负载不足（${used}/${cap}，升级需 +1⚡），请先升级 S1 曲率引擎舱或舰体升阶`, data: cur };
+      }
+    }
+    const bayRank = def.bayIndex + (def.section === "lower" ? 3 : 0);
+    const dur = starshipBuildDurationSec(bayRank, slot.level + 1, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("starship", "upgrade", deckId, `${def.code} ${def.name}`, slot.level + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
     st.starDust -= cost;
-    slot.level += 1;
-    this.addLocalSeasonXp(25);
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} 升级至 Lv.${slot.level}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} Lv.${slot.level + 1} 已排程改装（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async upgradeStarshipSystem(systemId: StarshipSystemId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -3351,9 +3952,12 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "改装升级失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = STARSHIP_SYSTEM_CATALOG.find((x) => x.id === systemId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `${def?.name ?? systemId} 改装升至 Lv.${d.level ?? ""}`,
+        message: d.queued && job
+          ? `${def?.name ?? systemId} Lv.${job.targetLevel} 已排程研发（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `${def?.name ?? systemId} 改装升至 Lv.${d.level ?? ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -3368,12 +3972,12 @@ export class BunkerGatewayClient {
     if (st.starDust < cost) {
       return { ok: false, message: `星尘不足，升级 ${def.name} 需 ${cost} 星尘`, data: cur };
     }
+    const dur = starshipSystemBuildDurationSec(curLv + 1, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("starship", "system", systemId, def.name, curLv + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "星舰施工队列已满", data: cur };
     st.starDust -= cost;
-    if (!st.systems) st.systems = { thruster_tuning: 0, bridge_matrix: 0, cargo_expansion: 0 };
-    st.systems[systemId] = curLv + 1;
-    this.addLocalSeasonXp(30);
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} 改装升至 Lv.${curLv + 1}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.name} Lv.${curLv + 1} 已排程改装（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async assignStarshipSeat(seatIndex: number, vipId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -3553,12 +4157,17 @@ export class BunkerGatewayClient {
       this.local.starCores += starCores;
       this.local.totalStarCoresEarned += starCores;
     }
+    const beacons = st.activeVoyage.routeId === "nebula_frontier" ? 3 : st.activeVoyage.routeId === "mars_corridor" ? 2 : 1;
+    const charts = st.activeVoyage.routeId === "nebula_frontier" ? 2 : 1;
+    const mats = this.ensureLocalMaterials();
+    mats.computeBeacons += beacons;
+    mats.starCharts += charts;
     this.addLocalSeasonXp(45);
     st.totalStarshipPoints += pts;
     st.voyagesCompleted += 1;
     st.activeVoyage = null;
     saveLocal(this.local);
-    const parts = [`+${dust} 星尘`, `+${pts} 积分`];
+    const parts = [`+${dust} 星尘`, `+${pts} 词元币`, `+${beacons} 算力信标`, `+${charts} 星图`];
     if (tickets > 0) parts.push(`+${tickets} 扭蛋币`);
     if (shards > 0) parts.push(`+${shards} 碎片`);
     if (starCores > 0) parts.push(`+${starCores} 星核`);
@@ -3631,26 +4240,37 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "启用太空站模块失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = STATION_MODULE_CATALOG.find((m) => m.id === moduleId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `已启用太空站模块 ${def ? `${def.code} ${def.name}` : moduleId}`,
+        message: d.queued && job
+          ? `${def ? `${def.code} ${def.name}` : moduleId} 已排程施工（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `已启用太空站模块 ${def ? `${def.code} ${def.name}` : moduleId}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
     const cur = this.buildLocalAppData();
     const st = this.ensureLocalStation();
-    const def = STATION_MODULE_CATALOG.find((m) => m.id === moduleId);
+    const idx = STATION_MODULE_CATALOG.findIndex((m) => m.id === moduleId);
+    const def = STATION_MODULE_CATALOG[idx];
     if (!def) return { ok: false, message: "无效的太空站模块", data: cur };
     if (!st.launched) return { ok: false, message: "请先建成轨道太空站", data: cur };
     if (st.modules[moduleId]?.unlocked) return { ok: false, message: "该模块已启用", data: cur };
     if (st.orbitAlloy < def.unlockCost) {
       return { ok: false, message: `轨道晶圆不足，启用 ${def.name} 需 ${def.unlockCost} 晶圆`, data: cur };
     }
+    if (moduleId !== "solar_ring") {
+      const { used, cap } = computeLocalStationPowerLoad(st);
+      if (used + 3 > cap) {
+        return { ok: false, message: `太空站能源负载不足（${used}/${cap}，开启需 +3⚡），请先升级 O2 太阳能环阵扩容`, data: cur };
+      }
+    }
+    const dur = stationBuildDurationSec(idx, 1, true, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("station", "unlock", moduleId, `${def.code} ${def.name}`, 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
     st.orbitAlloy -= def.unlockCost;
-    st.modules[moduleId] = { unlocked: true, level: 1 };
-    this.addLocalSeasonXp(40);
     saveLocal(this.local);
-    return { ok: true, message: `已启用太空站模块 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} 已排程建造（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async upgradeStationModule(moduleId: StationModuleId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -3659,15 +4279,19 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "升级太空站模块失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = STATION_MODULE_CATALOG.find((m) => m.id === moduleId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `${def ? `${def.code} ${def.name}` : moduleId} 升至 Lv.${d.level ?? ""}`,
+        message: d.queued && job
+          ? `${def ? `${def.code} ${def.name}` : moduleId} Lv.${job.targetLevel} 已排程升级（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `${def ? `${def.code} ${def.name}` : moduleId} 升至 Lv.${d.level ?? ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
     const cur = this.buildLocalAppData();
     const st = this.ensureLocalStation();
-    const def = STATION_MODULE_CATALOG.find((m) => m.id === moduleId);
+    const idx = STATION_MODULE_CATALOG.findIndex((m) => m.id === moduleId);
+    const def = STATION_MODULE_CATALOG[idx];
     if (!def) return { ok: false, message: "无效的太空站模块", data: cur };
     if (!st.launched) return { ok: false, message: "请先建成轨道太空站", data: cur };
     const slot = st.modules[moduleId];
@@ -3677,11 +4301,18 @@ export class BunkerGatewayClient {
     if (st.orbitAlloy < cost) {
       return { ok: false, message: `轨道晶圆不足，升级 ${def.name} 需 ${cost} 晶圆`, data: cur };
     }
+    if (moduleId !== "solar_ring") {
+      const { used, cap } = computeLocalStationPowerLoad(st);
+      if (used + 1 > cap) {
+        return { ok: false, message: `太空站能源负载不足（${used}/${cap}，升级需 +1⚡），请先升级 O2 太阳能环阵扩容`, data: cur };
+      }
+    }
+    const dur = stationBuildDurationSec(idx, slot.level + 1, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("station", "upgrade", moduleId, `${def.code} ${def.name}`, slot.level + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
     st.orbitAlloy -= cost;
-    slot.level += 1;
-    this.addLocalSeasonXp(30);
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} 升至 Lv.${slot.level}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} Lv.${slot.level + 1} 已排程施工（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async collectStationYield(): Promise<{ ok: boolean; collected: number; message: string; data: BunkerAppData }> {
@@ -3837,9 +4468,12 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "轨道科研升级失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = STATION_RESEARCH_CATALOG.find((r) => r.id === researchId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `${def?.name ?? researchId} 科研升至 Lv.${d.level ?? ""}`,
+        message: d.queued && job
+          ? `${def?.name ?? researchId} Lv.${job.targetLevel} 已排程科研（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `${def?.name ?? researchId} 科研升至 Lv.${d.level ?? ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -3854,11 +4488,12 @@ export class BunkerGatewayClient {
     if (st.orbitAlloy < cost) {
       return { ok: false, message: `轨道晶圆不足，研发 ${def.name} 需 ${cost} 晶圆`, data: cur };
     }
+    const dur = stationResearchBuildDurationSec(curLv + 1, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("station", "research", researchId, def.name, curLv + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "太空站施工队列已满", data: cur };
     st.orbitAlloy -= cost;
-    st.research[researchId] = curLv + 1;
-    this.addLocalSeasonXp(35);
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} 科研升至 Lv.${curLv + 1}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.name} Lv.${curLv + 1} 已排程科研（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   /** Demo/QA-only helper to seed a launched Starship with 6 seated AI Bridge Officers, StarDust & optional warp voyage. */
@@ -4033,26 +4668,31 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "启用殖民地前哨失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = COLONY_OUTPOST_CATALOG.find((o) => o.id === outpostId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `已启用殖民地前哨 ${def ? `${def.code} ${def.name}` : outpostId}`,
+        message: d.queued && job
+          ? `${def ? `${def.code} ${def.name}` : outpostId} 已排程施工（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `已启用殖民地前哨 ${def ? `${def.code} ${def.name}` : outpostId}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
     const cur = this.buildLocalAppData();
     const col = this.ensureLocalColony();
-    const def = COLONY_OUTPOST_CATALOG.find((o) => o.id === outpostId);
+    const idx = COLONY_OUTPOST_CATALOG.findIndex((o) => o.id === outpostId);
+    const def = COLONY_OUTPOST_CATALOG[idx];
     if (!def) return { ok: false, message: "无效的殖民地前哨", data: cur };
     if (!col.launched) return { ok: false, message: "请先建立行星殖民地", data: cur };
     if (col.outposts[outpostId]?.unlocked) return { ok: false, message: "该前哨已启用", data: cur };
     if (col.helium3 < def.unlockCost) {
       return { ok: false, message: `氦-3 不足，启用 ${def.name} 需 ${def.unlockCost} 氦-3`, data: cur };
     }
+    const dur = colonyBuildDurationSec(idx, 1, true, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("colony", "unlock", outpostId, `${def.code} ${def.name}`, 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
     col.helium3 -= def.unlockCost;
-    col.outposts[outpostId] = { unlocked: true, level: 1 };
-    this.addLocalSeasonXp(45);
     saveLocal(this.local);
-    return { ok: true, message: `已启用殖民地前哨 ${def.code} ${def.name}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} 已排程建造（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async upgradeColonyOutpost(outpostId: ColonyOutpostId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
@@ -4061,15 +4701,19 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "升级殖民地前哨失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = COLONY_OUTPOST_CATALOG.find((o) => o.id === outpostId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `${def ? `${def.code} ${def.name}` : outpostId} 升至 Lv.${d.level ?? ""}`,
+        message: d.queued && job
+          ? `${def ? `${def.code} ${def.name}` : outpostId} Lv.${job.targetLevel} 已排程扩建（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `${def ? `${def.code} ${def.name}` : outpostId} 升至 Lv.${d.level ?? ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
     const cur = this.buildLocalAppData();
     const col = this.ensureLocalColony();
-    const def = COLONY_OUTPOST_CATALOG.find((o) => o.id === outpostId);
+    const idx = COLONY_OUTPOST_CATALOG.findIndex((o) => o.id === outpostId);
+    const def = COLONY_OUTPOST_CATALOG[idx];
     if (!def) return { ok: false, message: "无效的殖民地前哨", data: cur };
     if (!col.launched) return { ok: false, message: "请先建立行星殖民地", data: cur };
     const slot = col.outposts[outpostId];
@@ -4079,11 +4723,12 @@ export class BunkerGatewayClient {
     if (col.helium3 < cost) {
       return { ok: false, message: `氦-3 不足，升级 ${def.name} 需 ${cost} 氦-3`, data: cur };
     }
+    const dur = colonyBuildDurationSec(idx, slot.level + 1, false, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("colony", "upgrade", outpostId, `${def.code} ${def.name}`, slot.level + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
     col.helium3 -= cost;
-    slot.level += 1;
-    this.addLocalSeasonXp(35);
     saveLocal(this.local);
-    return { ok: true, message: `${def.code} ${def.name} 升至 Lv.${slot.level}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${def.code} ${def.name} Lv.${slot.level + 1} 已排程扩建（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
   }
 
   async collectColonyYield(): Promise<{ ok: boolean; collected: number; message: string; data: BunkerAppData }> {
@@ -4225,6 +4870,11 @@ export class BunkerGatewayClient {
       this.local.starCores += cores;
       this.local.totalStarCoresEarned += cores;
     }
+    if (def.id === "gaia_singularity") {
+      const mats = this.ensureLocalMaterials();
+      mats.cryoCrystals += 20;
+      mats.xenoGenes += 20;
+    }
     if (def.limitPeriod === "weekly") {
       col.shipmentWeeklyCounts[def.id] = (col.shipmentWeeklyCounts[def.id] || 0) + 1;
     } else {
@@ -4235,11 +4885,12 @@ export class BunkerGatewayClient {
     saveLocal(this.local);
     const parts: string[] = [];
     if (he3 > 0) parts.push(`+${he3} 氦-3`);
-    if (pts > 0) parts.push(`+${pts} 积分`);
+    if (pts > 0) parts.push(`+${pts} 词元币`);
     if (dust > 0) parts.push(`+${dust} 星尘`);
     if (tickets > 0) parts.push(`+${tickets} 扭蛋币`);
     if (shards > 0) parts.push(`+${shards} 碎片`);
     if (cores > 0) parts.push(`+${cores} 星核`);
+    if (def.id === "gaia_singularity") parts.push("+20 超导冰晶", "+20 星际基因");
     return {
       ok: true,
       rewardHelium3: he3,
@@ -4259,9 +4910,12 @@ export class BunkerGatewayClient {
       if (!ok) return { ok: false, message: String(body.message || "推进生态法令失败"), data: await this.fetchBunker() };
       const d = body.data as Record<string, unknown>;
       const def = COLONY_DIRECTIVE_CATALOG.find((x) => x.id === directiveId);
+      const job = d.job as BuildJobState | undefined;
       return {
         ok: true,
-        message: `${def?.name ?? directiveId} 升至 Lv.${d.level ?? ""}`,
+        message: d.queued && job
+          ? `${def?.name ?? directiveId} Lv.${job.targetLevel} 已排程推进（预计 ${fmtCompactDuration(job.totalSec)}）`
+          : `${def?.name ?? directiveId} 升至 Lv.${d.level ?? ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
     }
@@ -4276,11 +4930,1060 @@ export class BunkerGatewayClient {
     if (col.helium3 < cost) {
       return { ok: false, message: `氦-3 不足，推进 ${def.name} 需 ${cost} 氦-3`, data: cur };
     }
+    const dur = colonyDirectiveBuildDurationSec(curLv + 1, this.localBuildSpeedBonusPct());
+    const enq = this.enqueueLocalBuildJob("colony", "directive", directiveId, def.name, curLv + 1, dur);
+    if (!enq.ok) return { ok: false, message: enq.error || "殖民地施工队列已满", data: cur };
     col.helium3 -= cost;
-    col.directives[directiveId] = curLv + 1;
+    saveLocal(this.local);
+    return { ok: true, message: `${def.name} Lv.${curLv + 1} 已排程推进（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+  }
+
+  // ==================== Haolema 2.0 Stage 1 Endpoints ====================
+
+  async speedupJob(
+    jobId: string,
+    mode: "free" | "speedup",
+    seconds = 0,
+  ): Promise<{ ok: boolean; completed?: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/bunker/queue/speedup", { jobId, mode, seconds });
+      if (!ok) return { ok: false, message: String(body.message || "工程加速失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const completed = Boolean(d.completed);
+      return {
+        ok: true,
+        completed,
+        message: mode === "free" ? "免费秒完施工已生效" : completed ? "算力加速完成，工程已竣工！" : "算力加速已注入",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    this.settleLocalBuildQueue(nowMs);
+    const bIdx = this.local.buildQueue.findIndex((j) => j.id === jobId);
+    const st = this.ensureLocalStation();
+    const fQueue = st.foundryQueue ?? [];
+    const fIdx = bIdx < 0 ? fQueue.findIndex((j) => j.id === jobId) : -1;
+    const gal = this.ensureLocalGalaxy(nowMs);
+    const conquestMatch = bIdx < 0 && fIdx < 0 && gal.activeConquest?.id === jobId;
+    if (bIdx < 0 && fIdx < 0 && !conquestMatch) {
+      return { ok: false, message: "未找到对应施工、制造或远征任务", data: this.buildLocalAppData() };
+    }
+    const target =
+      bIdx >= 0 ? this.local.buildQueue[bIdx] : fIdx >= 0 ? fQueue[fIdx] : gal.activeConquest!;
+    const remSec = Math.ceil(Math.max(0, target.endsAt - nowMs) / 1000);
+    if (remSec <= 0) {
+      this.settleLocalBuildQueue(nowMs);
+      return { ok: true, completed: true, message: "任务已完工", data: this.buildLocalAppData() };
+    }
+    if (mode === "free") {
+      if (remSec > FREE_FINISH_THRESHOLD_SEC) {
+        return { ok: false, message: `仅剩 ≤ ${Math.floor(FREE_FINISH_THRESHOLD_SEC / 60)} 分钟时可免费秒完`, data: this.buildLocalAppData() };
+      }
+      target.endsAt = nowMs;
+      this.settleLocalBuildQueue(nowMs);
+      saveLocal(this.local);
+      return { ok: true, completed: true, message: "免费秒完施工已生效", data: this.buildLocalAppData() };
+    }
+    const avail = Math.max(0, this.local.speedupSeconds || 0);
+    if (avail <= 0) {
+      return { ok: false, message: "算力加速时长不足（通过 Sub2API 正常调用模型自动充能）", data: this.buildLocalAppData() };
+    }
+    const reqSec = seconds > 0 ? seconds : remSec;
+    const spend = Math.min(avail, remSec, reqSec);
+    this.local.speedupSeconds = avail - spend;
+    target.endsAt = Math.max(nowMs, target.endsAt - spend * 1000);
+    const completed = target.endsAt <= nowMs;
+    this.settleLocalBuildQueue(nowMs);
+    saveLocal(this.local);
+    return {
+      ok: true,
+      completed,
+      message: completed
+        ? `消耗 ${fmtCompactDuration(spend)} 算力加速，工程立即竣工！`
+        : `注入 ${fmtCompactDuration(spend)} 算力加速，进度大幅推进`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async syncQueues(): Promise<{ ok: boolean; completedCount: number; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/bunker/queue/sync", {});
+      if (!ok) return { ok: false, completedCount: 0, data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        completedCount: Number(d.completedCount || 0),
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const completedCount = this.settleLocalBuildQueue(Date.now());
+    return { ok: true, completedCount, data: this.buildLocalAppData() };
+  }
+
+  async exchangeGachaTicket(): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/bunker/gacha/exchange", {});
+      if (!ok) return { ok: false, message: String(body.message || "兑换扭蛋币失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: `兑换成功 +1 扭蛋币（今日 ${d.exchangeToday ?? ""}/${TICKET_EXCHANGE_DAILY_CAP}）`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const used = this.local.ticketExchangesToday || 0;
+    if (used >= TICKET_EXCHANGE_DAILY_CAP) {
+      return { ok: false, message: `今日限额兑换已达上限（${TICKET_EXCHANGE_DAILY_CAP}/${TICKET_EXCHANGE_DAILY_CAP}）`, data: this.buildLocalAppData() };
+    }
+    const cost = TICKET_EXCHANGE_COSTS[used];
+    if (this.local.points < cost) {
+      return { ok: false, message: `词元币不足，本次兑换需 ${cost} 词元币`, data: this.buildLocalAppData() };
+    }
+    this.local.points -= cost;
+    this.local.gacha.tickets += 1;
+    this.local.ticketExchangesToday = used + 1;
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: `消耗 ${cost} 词元币兑换 +1 扭蛋币（今日 ${this.local.ticketExchangesToday}/${TICKET_EXCHANGE_DAILY_CAP}）`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async dismantleChip(chipId: string, batchAll = false): Promise<{ ok: boolean; gainDust: number; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/bunker/chip/dismantle", { chipId, batchAll });
+      if (!ok) return { ok: false, gainDust: 0, message: String(body.message || "分解芯片失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const gainDust = Number(d.gainDust || 0);
+      return {
+        ok: true,
+        gainDust,
+        message: `分解富余芯片，收获 +${gainDust} 芯片粉尘`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const mats = this.ensureLocalMaterials();
+    let gainDust = 0;
+    let totalCount = 0;
+    if (batchAll) {
+      for (const cdef of CHIP_CATALOG) {
+        const rec = this.local.chips[cdef.id];
+        if (!rec || rec.count <= 1) continue;
+        const surplus = rec.count - 1;
+        rec.count = 1;
+        gainDust += surplus * chipDismantleDust(cdef.rarity);
+        totalCount += surplus;
+      }
+    } else {
+      const cdef = CHIP_CATALOG.find((c) => c.id === chipId);
+      const rec = this.local.chips[chipId];
+      if (!cdef || !rec || rec.count <= 1) {
+        return { ok: false, gainDust: 0, message: "该芯片没有多余副本可分解（保留至少 1 枚本体）", data: this.buildLocalAppData() };
+      }
+      rec.count -= 1;
+      gainDust = chipDismantleDust(cdef.rarity);
+      totalCount = 1;
+    }
+    if (totalCount <= 0) {
+      return { ok: false, gainDust: 0, message: "当前没有富余芯片副本可分解", data: this.buildLocalAppData() };
+    }
+    mats.chipDust += gainDust;
+    saveLocal(this.local);
+    return {
+      ok: true,
+      gainDust,
+      message: `分解 ${totalCount} 枚富余芯片，入账 +${gainDust} 芯片粉尘`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async breakthroughVip(vipId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/bunker/vip/breakthrough", { vipId });
+      if (!ok) return { ok: false, message: String(body.message || "位阶突破失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: `位阶突破成功！晋升为「${String(d.rankTitle || "")}」`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const def = AI_SQUAD_CATALOG.find((v) => v.id === vipId);
+    if (!def) return { ok: false, message: "未知 AI 天团角色", data: this.buildLocalAppData() };
+    const rank = Math.max(0, Math.min(VIP_MAX_RANK, Number(this.local.vipRank[vipId] || 0)));
+    const req = vipBreakthroughReq(rank);
+    if (!req) return { ok: false, message: "已达最高执政官位阶", data: this.buildLocalAppData() };
+    const cProg = vipCombatLevelFromXp(this.local.vipCombatXp[vipId] || 0, rank);
+    if (!cProg.atRankCap) {
+      return { ok: false, message: `需先将 ${def.name} 实战等级练至 Lv.${vipCombatLevelCap(rank)}`, data: this.buildLocalAppData() };
+    }
+    const mats = this.ensureLocalMaterials();
+    if (mats.computeBeacons < req.computeBeacons) {
+      return { ok: false, message: `算力信标不足，需 ${req.computeBeacons} 枚（星舰远航掉落）`, data: this.buildLocalAppData() };
+    }
+    if (mats.xenoGenes < req.xenoGenes) {
+      return { ok: false, message: `星际基因不足，需 ${req.xenoGenes} 份`, data: this.buildLocalAppData() };
+    }
+    if (this.local.starCores < req.starCores) {
+      return { ok: false, message: `奇点星核不足，需 ${req.starCores} 枚`, data: this.buildLocalAppData() };
+    }
+    mats.computeBeacons -= req.computeBeacons;
+    mats.xenoGenes -= req.xenoGenes;
+    this.local.starCores -= req.starCores;
+    this.local.vipRank[vipId] = rank + 1;
+    this.addLocalSeasonXp(50);
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: `${def.name} 突破位阶，晋升「${req.nextRankTitle}」`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async startStationFoundry(recipeId: StationFoundryRecipeId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/station/foundry/start", { recipeId });
+      if (!ok) return { ok: false, message: String(body.message || "启动工坊制造失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const def = STATION_FOUNDRY_CATALOG.find((r) => r.id === recipeId);
+      return {
+        ok: true,
+        message: `轨道工坊已开工打造「${def?.name ?? recipeId}」`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStation();
+    const ship = this.ensureLocalStarship();
+    const col = this.ensureLocalColony();
+    const recipe = cur.station?.foundryRecipes?.find((r) => r.id === recipeId);
+    if (!recipe) return { ok: false, message: "无效的工坊蓝图", data: cur };
+    if (!recipe.unlocked) return { ok: false, message: recipe.lockReason || "蓝图未解锁", data: cur };
+    const queue = st.foundryQueue ?? [];
+    const maxSlots = cur.station?.foundryMaxSlots ?? 2;
+    if (queue.length >= maxSlots) return { ok: false, message: `工坊产线已满（${queue.length}/${maxSlots}）`, data: cur };
+    if (this.local.points < (recipe.costPoints ?? 0)) return { ok: false, message: `词元币不足，需 ${recipe.costPoints}`, data: cur };
+    if (ship.starDust < (recipe.costStarDust ?? 0)) return { ok: false, message: `星尘不足，需 ${recipe.costStarDust}`, data: cur };
+    if (st.orbitAlloy < (recipe.costOrbitAlloy ?? 0)) return { ok: false, message: `轨道晶圆不足，需 ${recipe.costOrbitAlloy}`, data: cur };
+    if (col.helium3 < (recipe.costHelium3 ?? 0)) return { ok: false, message: `氦-3 不足，需 ${recipe.costHelium3}`, data: cur };
+    this.local.points -= recipe.costPoints ?? 0;
+    ship.starDust -= recipe.costStarDust ?? 0;
+    st.orbitAlloy -= recipe.costOrbitAlloy ?? 0;
+    col.helium3 -= recipe.costHelium3 ?? 0;
+    const nowMs = Date.now();
+    const dur = Math.max(300, recipe.effectiveDurationSec);
+    const job: LocalFoundryJobSave = {
+      id: `fnd_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      recipeId,
+      recipeName: recipe.name,
+      startedAt: nowMs,
+      endsAt: nowMs + dur * 1000,
+      totalSec: dur,
+      crewBonus: Boolean(cur.station?.assignedCrewId),
+    };
+    st.foundryQueue = [...queue, job];
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: `轨道工坊已启动「${recipe.name}」（预计 ${fmtCompactDuration(dur)}）`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async claimStationFoundry(jobId = ""): Promise<{ ok: boolean; claimedCount: number; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/station/foundry/claim", { jobId });
+      if (!ok) return { ok: false, claimedCount: 0, message: String(body.message || "领取工坊产物失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        claimedCount: Number(d.claimedCount || 1),
+        message: String(d.summary || "工坊成品已入库"),
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    const st = this.ensureLocalStation();
+    const queue = st.foundryQueue ?? [];
+    const mats = this.ensureLocalMaterials();
+    const remaining: LocalFoundryJobSave[] = [];
+    const parts: string[] = [];
+    let claimedCount = 0;
+    for (const fj of queue) {
+      const match = !jobId || fj.id === jobId;
+      if (!match || fj.endsAt > nowMs) {
+        remaining.push(fj);
+        continue;
+      }
+      const def = STATION_FOUNDRY_CATALOG.find((r) => r.id === fj.recipeId);
+      if (def) {
+        const crit = fj.crewBonus && Math.random() < 0.15;
+        const qty = def.outputQty * (crit ? 2 : 1);
+        mats[def.outputMaterial] = (mats[def.outputMaterial] ?? 0) + qty;
+        parts.push(`${def.name} +${qty}${crit ? "（暴击翻倍！）" : ""}`);
+      }
+      claimedCount += 1;
+    }
+    if (claimedCount <= 0) {
+      return { ok: false, claimedCount: 0, message: "暂无已完工的工坊产物", data: this.buildLocalAppData() };
+    }
+    st.foundryQueue = remaining;
+    this.addLocalSeasonXp(claimedCount * 20);
+    saveLocal(this.local);
+    return {
+      ok: true,
+      claimedCount,
+      message: `工坊入库：${parts.join(" · ")}`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async assignStationCrew(crewId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/station/crew/assign", { crewId });
+      if (!ok) return { ok: false, message: String(body.message || "太空站外派失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: crewId ? `已外派驻站专家：工坊耗时 -15% · 15% 暴击双倍产出` : "已撤回太空站外派小马",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const st = this.ensureLocalStation();
+    if (!st.launched) return { ok: false, message: "请先建成轨道太空站", data: this.buildLocalAppData() };
+    if (!crewId) {
+      st.assignedCrewId = "";
+      saveLocal(this.local);
+      return { ok: true, message: "已撤回太空站外派小马", data: this.buildLocalAppData() };
+    }
+    const rec = this.local.crew[crewId];
+    if (!rec || rec.stars < 4) {
+      return { ok: false, message: "需 4★ 及以上小马才可跨基地外派至太空站工坊", data: this.buildLocalAppData() };
+    }
+    const cdef = CREW_CATALOG.find((c) => c.id === crewId);
+    st.assignedCrewId = crewId;
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: `${cdef?.name ?? crewId} 已外派轨道工坊（制造耗时 -15% · 15% 暴击双产）`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  // ==================== Haolema 2.0 Stage 2 Endpoints (Hull Ascension + Galaxy Conquest + City-Builder) ====================
+
+  private ensureLocalGalaxy(nowMs = Date.now()): LocalGalaxySave {
+    this.local.galaxy = normalizeLocalGalaxySave(this.local.galaxy, this.local.colony, nowMs);
+    return this.local.galaxy;
+  }
+
+  async ascendStarshipHull(): Promise<{ ok: boolean; newTier?: number; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/starship/hull/ascend", {});
+      if (!ok) return { ok: false, message: String(body.message || "星舰升阶失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        newTier: Number(d.newTier || 2),
+        message: `星舰升阶成功！晋升「${String(d.tierName || "")}」`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const st = this.ensureLocalStarship();
+    if (!st.launched) return { ok: false, message: "请先启航建造独立星舰", data: cur };
+    const curTier = Math.max(1, st.hullTier ?? 1);
+    if (curTier >= STARSHIP_MAX_HULL_TIER) return { ok: false, message: "星舰已达终极四阶「星际方舟」", data: cur };
+    const next = starshipHullClassDef(curTier + 1);
+    const totalDeckLv = Object.values(st.decks).reduce((acc, d) => acc + (d?.unlocked ? Math.max(1, d.level) : 0), 0);
+    if (totalDeckLv < next.reqTotalDeckLevel) {
+      return { ok: false, message: `需星舰舱室总级 ≥ ${next.reqTotalDeckLevel}（当前 ${totalDeckLv}）`, data: cur };
+    }
+    const mats = this.ensureLocalMaterials();
+    if (st.starDust < next.costStarDust) return { ok: false, message: `星尘不足，需 ${next.costStarDust}`, data: cur };
+    if (mats.hullPlates < next.costHullPlates) return { ok: false, message: `星舰装甲板不足，需 ${next.costHullPlates}`, data: cur };
+    if (mats.cryoCrystals < next.costCryoCrystals) return { ok: false, message: `超导冰晶不足，需 ${next.costCryoCrystals}`, data: cur };
+    if (mats.xenoGenes < next.costXenoGenes) return { ok: false, message: `星际基因不足，需 ${next.costXenoGenes}`, data: cur };
+    if (mats.antimatterAlloy < next.costAntimatterAlloy) return { ok: false, message: `反物质合金不足，需 ${next.costAntimatterAlloy}`, data: cur };
+    if (mats.nebulaCapacitors < next.costNebulaCapacitors) return { ok: false, message: `星云电容不足，需 ${next.costNebulaCapacitors}`, data: cur };
+    if (this.local.starCores < next.costStarCores) return { ok: false, message: `奇点星核不足，需 ${next.costStarCores}`, data: cur };
+
+    st.starDust -= next.costStarDust;
+    mats.hullPlates -= next.costHullPlates;
+    mats.cryoCrystals -= next.costCryoCrystals;
+    mats.xenoGenes -= next.costXenoGenes;
+    mats.antimatterAlloy -= next.costAntimatterAlloy;
+    mats.nebulaCapacitors -= next.costNebulaCapacitors;
+    this.local.starCores -= next.costStarCores;
+    st.hullTier = next.tier;
+    this.addLocalSeasonXp(120);
+    saveLocal(this.local);
+    return { ok: true, newTier: next.tier, message: `星舰成功晋升「${next.name}」！`, data: this.buildLocalAppData() };
+  }
+
+  async surveyGalaxyPlanet(planetId: GalaxyPlanetId): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/survey", { planetId });
+      if (!ok) return { ok: false, message: String(body.message || "勘探星球失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const pdef = galaxyPlanetDefById(planetId);
+      return {
+        ok: true,
+        message: `星图迷雾已驱散！${pdef ? `${pdef.code} ${pdef.name}` : planetId} 地貌与矿脉坐标已锁定`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const pdef = galaxyPlanetDefById(planetId);
+    if (!pdef) return { ok: false, message: "未知目标星球", data: cur };
+    const gal = this.ensureLocalGalaxy();
+    const ps = gal.planets[planetId];
+    if (ps.surveyed || ps.conquered) return { ok: false, message: "该星球已完成勘探", data: cur };
+    if (pdef.prevPlanetId && !gal.planets[pdef.prevPlanetId]?.conquered) {
+      return { ok: false, message: "需先占领前置航路星球", data: cur };
+    }
+    const mats = this.ensureLocalMaterials();
+    if (mats.starCharts < pdef.surveyChartsCost) {
+      return { ok: false, message: `跃迁星图不足，需 ${pdef.surveyChartsCost} 张（星舰远航掉落）`, data: cur };
+    }
+    mats.starCharts -= pdef.surveyChartsCost;
+    ps.surveyed = true;
     this.addLocalSeasonXp(40);
     saveLocal(this.local);
-    return { ok: true, message: `${def.name} 升至 Lv.${curLv + 1}`, data: this.buildLocalAppData() };
+    return { ok: true, message: `${pdef.code} ${pdef.name} 勘探完成，富矿脉已标定！`, data: this.buildLocalAppData() };
+  }
+
+  async startGalaxyConquest(
+    planetId: GalaxyPlanetId,
+    leadVipId: string,
+    vanguardCrewIds: string[],
+  ): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/conquest/start", {
+        planetId,
+        leadVipId,
+        vanguardCrewIds,
+      });
+      if (!ok) return { ok: false, message: String(body.message || "派遣星域远征失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: "远征舰队点火跃迁，开始攻占目标星球！",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    const cur = this.buildLocalAppData();
+    const pdef = galaxyPlanetDefById(planetId);
+    if (!pdef) return { ok: false, message: "未知目标星球", data: cur };
+    const gal = this.ensureLocalGalaxy(nowMs);
+    if (gal.activeConquest) return { ok: false, message: "当前已有正在执行的星域远征任务", data: cur };
+    const ps = gal.planets[planetId];
+    if (!ps.surveyed) return { ok: false, message: "请先勘探该星球", data: cur };
+    if (ps.conquered) return { ok: false, message: "该星球已被占领", data: cur };
+    const pv = cur.galaxy?.planets.find((p) => p.id === planetId);
+    if (pv?.lockReason) return { ok: false, message: pv.lockReason, data: cur };
+    if (!AI_SQUAD_CATALOG.some((v) => v.id === leadVipId)) {
+      return { ok: false, message: "请指定一名 AI 天团主帅带队", data: cur };
+    }
+    const validCrew = vanguardCrewIds.filter((cid) => Boolean(this.local.crew[cid])).slice(0, 2);
+    const fleetPower = computeLocalSquadFleetPower({
+      ship: this.local.starship,
+      leadVipId,
+      vanguardCrewIds: validCrew,
+      vipRank: this.local.vipRank,
+      vipCombatXp: this.local.vipCombatXp,
+      vipAffinity: this.local.vipAffinity,
+      crew: this.local.crew,
+    });
+    if (fleetPower < pdef.reqFleetPower) {
+      return {
+        ok: false,
+        message: `远征战力不足（${fleetPower}/${pdef.reqFleetPower}，需达 ${pdef.reqPowerGrade} 级）`,
+        data: cur,
+      };
+    }
+    const mats = this.ensureLocalMaterials();
+    if (mats.colonyPods < pdef.conquestPodsCost) {
+      return { ok: false, message: `拓荒登陆舱不足，需 ${pdef.conquestPodsCost} 具（太空站工坊锻造）`, data: cur };
+    }
+    mats.colonyPods -= pdef.conquestPodsCost;
+    const speedRatio = Math.max(0.65, Math.min(1.0, pdef.reqFleetPower / Math.max(1, fleetPower)));
+    const effSec = Math.max(3600, Math.round(pdef.conquestDurationSec * speedRatio));
+    gal.activeConquest = {
+      id: `conq_${planetId}_${nowMs.toString(36)}`,
+      planetId,
+      leadVipId,
+      vanguardCrewIds: validCrew,
+      fleetPower,
+      startedAt: nowMs,
+      endsAt: nowMs + effSec * 1000,
+      totalSec: effSec,
+    };
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: `远征舰队出征 ${pdef.code} ${pdef.name}（预计 ${fmtCompactDuration(effSec)}）`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async claimGalaxyConquest(): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/conquest/claim", {});
+      if (!ok) return { ok: false, message: String(body.message || "插旗占领失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: `插旗成功！已正式占领「${String(d.planetName || "")}」并开启首通宝箱`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    const cur = this.buildLocalAppData();
+    const gal = this.ensureLocalGalaxy(nowMs);
+    const ac = gal.activeConquest;
+    if (!ac) return { ok: false, message: "当前没有可结算的星域占领任务", data: cur };
+    if (ac.endsAt > nowMs) return { ok: false, message: "远征舰队尚未抵达，可使用算力加速", data: cur };
+    const pdef = galaxyPlanetDefById(ac.planetId);
+    if (!pdef) return { ok: false, message: "目标星球异常", data: cur };
+    const ps = gal.planets[ac.planetId];
+    ps.surveyed = true;
+    ps.conquered = true;
+    ps.conqueredAt = nowMs;
+    ps.lastCollectAt = nowMs;
+    if (ps.placements.length === 0) ps.placements = defaultPlanetPlacements(ac.planetId);
+    gal.activeConquest = null;
+
+    const col = this.ensureLocalColony();
+    if (!col.launched) {
+      col.launched = true;
+      col.launchedAt = nowMs;
+      col.lastCollectAt = nowMs;
+    }
+    col.helium3 += pdef.firstClearHelium3;
+    col.totalHelium3Earned += pdef.firstClearHelium3;
+    this.local.gacha.tickets += pdef.firstClearTickets;
+    this.local.starCores += pdef.firstClearStarCores;
+    this.local.totalStarCoresEarned += pdef.firstClearStarCores;
+    if (pdef.firstClearShards > 0) {
+      const targetCrew = ac.vanguardCrewIds[0] || "tensor_sage";
+      this.local.crewShards[targetCrew] = (this.local.crewShards[targetCrew] ?? 0) + pdef.firstClearShards;
+    }
+    const mats = this.ensureLocalMaterials();
+    if (pdef.firstClearSpecialty > 0 && pdef.specialtyMaterial !== "helium3") {
+      mats[pdef.specialtyMaterial] = (mats[pdef.specialtyMaterial] ?? 0) + pdef.firstClearSpecialty;
+    }
+    this.addLocalSeasonXp(180);
+    saveLocal(this.local);
+    return {
+      ok: true,
+      message: `插旗成功！${pdef.code} ${pdef.name} 纳入帝国版图 · 首通宝箱已发放`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  async clearPlanetObstacle(planetId: GalaxyPlanetId, x: number, y: number): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/obstacle/clear", { planetId, x, y });
+      if (!ok) return { ok: false, message: String(body.message || "清理障碍失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: "星球工程队已派出清理障碍，完工返还 +20 芯片粉尘",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    const cur = this.buildLocalAppData();
+    const pv = cur.galaxy?.planets.find((p) => p.id === planetId);
+    if (!pv || !pv.conquered) return { ok: false, message: "需先占领该星球", data: cur };
+    const tile = pv.tiles.find((t) => t.x === x && t.y === y);
+    if (!tile || !tile.obstacle) return { ok: false, message: "该地块没有需要清理的障碍", data: cur };
+    if (pv.queueUsed >= pv.queueMax) return { ok: false, message: `本星工程队已满（${pv.queueUsed}/${pv.queueMax}）`, data: cur };
+    const col = this.ensureLocalColony();
+    if (col.helium3 < PLANET_OBSTACLE_CLEAR_COST) {
+      return { ok: false, message: `氦-3 不足，清障需 ${PLANET_OBSTACLE_CLEAR_COST} 氦-3`, data: cur };
+    }
+    col.helium3 -= PLANET_OBSTACLE_CLEAR_COST;
+    const dur = tile.clearSec || PLANET_OBSTACLE_CLEAR_SEC;
+    const k = planetTileKey(x, y);
+    this.local.buildQueue.push({
+      id: `pclr_${planetId}_${x}_${y}_${nowMs.toString(36)}`,
+      realm: "colony",
+      kind: "planet_clear",
+      targetId: `${planetId}:${k}`,
+      targetName: `${pv.code} 清障 (${x},${y})`,
+      targetLevel: 1,
+      startedAt: nowMs,
+      endsAt: nowMs + dur * 1000,
+      totalSec: dur,
+    });
+    saveLocal(this.local);
+    return { ok: true, message: `工程队已出发清理 (${x},${y}) 障碍（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+  }
+
+  async placePlanetBuilding(
+    planetId: GalaxyPlanetId,
+    buildingId: PlanetBuildingId,
+    x: number,
+    y: number,
+    flipped = false,
+  ): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/building/place", {
+        planetId,
+        buildingId,
+        x,
+        y,
+        flipped,
+      });
+      if (!ok) return { ok: false, message: String(body.message || "建造失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      const bdef = planetBuildingDefById(buildingId);
+      return {
+        ok: true,
+        message: `${bdef?.name ?? buildingId} 已在 (${x},${y}) 开工兴建！`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    const cur = this.buildLocalAppData();
+    const pv = cur.galaxy?.planets.find((p) => p.id === planetId);
+    const bdef = planetBuildingDefById(buildingId);
+    if (!pv || !pv.conquered) return { ok: false, message: "需先占领该星球", data: cur };
+    if (!bdef) return { ok: false, message: "无效的星球建筑", data: cur };
+    const gal = this.ensureLocalGalaxy(nowMs);
+    const ps = gal.planets[planetId];
+    if (pv.commandLevel < bdef.reqCmdLevel) {
+      return { ok: false, message: `需先遣指挥舱 Lv.${bdef.reqCmdLevel} 才可建造 ${bdef.name}`, data: cur };
+    }
+    const sameCount = ps.placements.filter((p) => p.buildingId === buildingId).length;
+    if (sameCount >= bdef.maxCount) return { ok: false, message: `${bdef.name} 在单颗星球最多建造 ${bdef.maxCount} 座`, data: cur };
+    if (ps.placements.length >= pv.buildingCap) return { ok: false, message: `本星建筑数已达上限（${pv.buildingCap}），请升级先遣指挥舱`, data: cur };
+    const qMax = planetQueueMaxForSave(ps);
+    if (pv.queueUsed >= qMax) return { ok: false, message: `本星工程队已满（${pv.queueUsed}/${qMax}）`, data: cur };
+    if (bdef.powerDelta < 0 && pv.powerUsed + -bdef.powerDelta > pv.powerCap) {
+      return { ok: false, message: `电力负载不足（${pv.powerUsed}/${pv.powerCap}），请先建造或升级地热反应堆`, data: cur };
+    }
+    const blockReason = planetCanPlaceFootprint(pv, x, y, bdef.footprintW, bdef.footprintH);
+    if (blockReason) return { ok: false, message: blockReason, data: cur };
+    const col = this.ensureLocalColony();
+    const st = this.ensureLocalStation();
+    if (col.helium3 < bdef.buildCostHe3) return { ok: false, message: `氦-3 不足，需 ${bdef.buildCostHe3}`, data: cur };
+    if (st.orbitAlloy < bdef.buildCostAlloy) return { ok: false, message: `轨道晶圆不足，需 ${bdef.buildCostAlloy}`, data: cur };
+
+    col.helium3 -= bdef.buildCostHe3;
+    st.orbitAlloy -= bdef.buildCostAlloy;
+    const instId = `pb_${buildingId}_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    ps.placements.push({ instanceId: instId, buildingId, x, y, level: 1, flipped, underBuild: true });
+    const dur = planetBuildingBuildDurationSec(bdef, 1, true, pv.buildSpeedBonusPct);
+    this.local.buildQueue.push({
+      id: `pjob_${instId}`,
+      realm: "colony",
+      kind: "planet_place",
+      targetId: `${planetId}:${instId}`,
+      targetName: `${pv.code} ${bdef.name}`,
+      targetLevel: 1,
+      startedAt: nowMs,
+      endsAt: nowMs + dur * 1000,
+      totalSec: dur,
+    });
+    saveLocal(this.local);
+    return { ok: true, message: `${bdef.name} 已在 (${x},${y}) 动工（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+  }
+
+  async upgradePlanetBuilding(planetId: GalaxyPlanetId, instanceId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/building/upgrade", { planetId, instanceId });
+      if (!ok) return { ok: false, message: String(body.message || "升级建筑失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return { ok: true, message: "星球建筑升级已加入施工队列！", data: this.mapServerView(d.engagement as Record<string, unknown>) };
+    }
+    const nowMs = Date.now();
+    const cur = this.buildLocalAppData();
+    const pv = cur.galaxy?.planets.find((p) => p.id === planetId);
+    if (!pv || !pv.conquered) return { ok: false, message: "需先占领该星球", data: cur };
+    const gal = this.ensureLocalGalaxy(nowMs);
+    const ps = gal.planets[planetId];
+    const pl = ps.placements.find((p) => p.instanceId === instanceId);
+    if (!pl) return { ok: false, message: "未找到该建筑实例", data: cur };
+    if (pl.underBuild) return { ok: false, message: "该建筑尚在建造中", data: cur };
+    const bdef = planetBuildingDefById(pl.buildingId);
+    if (!bdef) return { ok: false, message: "无效建筑类型", data: cur };
+    const cost = planetBuildingUpgradeCostHe3(bdef, pl.level);
+    if (cost === null) return { ok: false, message: "该建筑已升至满级", data: cur };
+    if (pv.queueUsed >= planetQueueMaxForSave(ps)) return { ok: false, message: "本星工程队已满", data: cur };
+    const targetId = `${planetId}:${instanceId}`;
+    if (this.local.buildQueue.some((j) => j.realm === "colony" && j.targetId === targetId)) {
+      return { ok: false, message: "该建筑正在升级中", data: cur };
+    }
+    const col = this.ensureLocalColony();
+    if (col.helium3 < cost) return { ok: false, message: `氦-3 不足，升级需 ${cost}`, data: cur };
+    col.helium3 -= cost;
+    const nextLv = pl.level + 1;
+    const dur = planetBuildingBuildDurationSec(bdef, nextLv, false, pv.buildSpeedBonusPct);
+    this.local.buildQueue.push({
+      id: `pupg_${instanceId}_${nowMs.toString(36)}`,
+      realm: "colony",
+      kind: "planet_upgrade",
+      targetId,
+      targetName: `${pv.code} ${bdef.name} Lv.${nextLv}`,
+      targetLevel: nextLv,
+      startedAt: nowMs,
+      endsAt: nowMs + dur * 1000,
+      totalSec: dur,
+    });
+    saveLocal(this.local);
+    return { ok: true, message: `${bdef.name} Lv.${nextLv} 施工开始（预计 ${fmtCompactDuration(dur)}）`, data: this.buildLocalAppData() };
+  }
+
+  async movePlanetBuilding(
+    planetId: GalaxyPlanetId,
+    instanceId: string,
+    x: number,
+    y: number,
+    flipped = false,
+  ): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/building/move", {
+        planetId,
+        instanceId,
+        x,
+        y,
+        flipped,
+      });
+      if (!ok) return { ok: false, message: String(body.message || "移动布局失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return { ok: true, message: "无损布局调整完成 · 邻接光环实时生效！", data: this.mapServerView(d.engagement as Record<string, unknown>) };
+    }
+    const cur = this.buildLocalAppData();
+    const pv = cur.galaxy?.planets.find((p) => p.id === planetId);
+    if (!pv || !pv.conquered) return { ok: false, message: "需先占领该星球", data: cur };
+    const gal = this.ensureLocalGalaxy();
+    const ps = gal.planets[planetId];
+    const pl = ps.placements.find((p) => p.instanceId === instanceId);
+    if (!pl) return { ok: false, message: "未找到该建筑", data: cur };
+    const bdef = planetBuildingDefById(pl.buildingId);
+    if (!bdef) return { ok: false, message: "无效建筑", data: cur };
+    if (x === pl.x && y === pl.y) {
+      pl.flipped = flipped;
+      saveLocal(this.local);
+      return { ok: true, message: "已翻转建筑朝向", data: this.buildLocalAppData() };
+    }
+    const destTile = pv.tiles.find((t) => t.x === x && t.y === y);
+    if (bdef.footprintW === 1 && bdef.footprintH === 1 && destTile?.occupiedBy && destTile.occupiedBy !== instanceId) {
+      const other = ps.placements.find((p) => p.instanceId === destTile.occupiedBy);
+      const odef = other ? planetBuildingDefById(other.buildingId) : undefined;
+      if (other && odef && odef.footprintW === 1 && odef.footprintH === 1) {
+        const ox = pl.x;
+        const oy = pl.y;
+        pl.x = x;
+        pl.y = y;
+        pl.flipped = flipped;
+        other.x = ox;
+        other.y = oy;
+        saveLocal(this.local);
+        return { ok: true, message: "已无损互换两座建筑坐标 · 邻接光环已刷新！", data: this.buildLocalAppData() };
+      }
+    }
+    const blockReason = planetCanPlaceFootprint(pv, x, y, bdef.footprintW, bdef.footprintH, instanceId);
+    if (blockReason) return { ok: false, message: blockReason, data: cur };
+    pl.x = x;
+    pl.y = y;
+    pl.flipped = flipped;
+    saveLocal(this.local);
+    return { ok: true, message: `已无损迁址至 (${x},${y}) · 邻接光环实时生效！`, data: this.buildLocalAppData() };
+  }
+
+  async demolishPlanetBuilding(planetId: GalaxyPlanetId, instanceId: string): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/building/demolish", { planetId, instanceId });
+      if (!ok) return { ok: false, message: String(body.message || "拆除失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return { ok: true, message: "建筑已拆除并返还 50% 氦-3 建造成本", data: this.mapServerView(d.engagement as Record<string, unknown>) };
+    }
+    const cur = this.buildLocalAppData();
+    const gal = this.ensureLocalGalaxy();
+    const ps = gal.planets[planetId];
+    if (!ps?.conquered) return { ok: false, message: "需先占领该星球", data: cur };
+    const idx = ps.placements.findIndex((p) => p.instanceId === instanceId);
+    if (idx < 0) return { ok: false, message: "未找到该建筑", data: cur };
+    const pl = ps.placements[idx];
+    const bdef = planetBuildingDefById(pl.buildingId);
+    if (!bdef || !bdef.canDemolish) return { ok: false, message: "先遣指挥舱不可拆除（可在布局模式自由挪动）", data: cur };
+    const refund = Math.floor(bdef.buildCostHe3 / 2);
+    ps.placements.splice(idx, 1);
+    const targetId = `${planetId}:${instanceId}`;
+    this.local.buildQueue = this.local.buildQueue.filter((j) => !(j.realm === "colony" && j.targetId === targetId));
+    const col = this.ensureLocalColony();
+    col.helium3 += refund;
+    saveLocal(this.local);
+    return { ok: true, message: `已拆除 ${bdef.name}，返还 +${refund} 氦-3`, data: this.buildLocalAppData() };
+  }
+
+  async assignPlanetGovernor(
+    planetId: GalaxyPlanetId,
+    actorKind: "" | "vip" | "crew",
+    actorId: string,
+  ): Promise<{ ok: boolean; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/governor/assign", {
+        planetId,
+        actorKind,
+        actorId,
+      });
+      if (!ok) return { ok: false, message: String(body.message || "指派总督失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        message: actorId ? "行星总督已就位 · 产出增益即刻生效！" : "已撤回行星总督",
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const cur = this.buildLocalAppData();
+    const gal = this.ensureLocalGalaxy();
+    const ps = gal.planets[planetId];
+    if (!ps?.conquered) return { ok: false, message: "需先占领该星球", data: cur };
+    if (!actorId) {
+      ps.governorKind = "";
+      ps.governorId = "";
+      saveLocal(this.local);
+      return { ok: true, message: "已撤回行星总督", data: this.buildLocalAppData() };
+    }
+    if (actorKind === "crew") {
+      const cr = this.local.crew[actorId];
+      if (!cr || cr.stars < 4) return { ok: false, message: "仅 4★ 及以上小马可出任行星总督", data: cur };
+    } else if (actorKind === "vip") {
+      if (!AI_SQUAD_CATALOG.some((v) => v.id === actorId)) return { ok: false, message: "未知 AI 天团角色", data: cur };
+    }
+    for (const p of Object.values(gal.planets)) {
+      if (p.planetId !== planetId && p.governorKind === actorKind && p.governorId === actorId) {
+        p.governorKind = "";
+        p.governorId = "";
+      }
+    }
+    ps.governorKind = actorKind;
+    ps.governorId = actorId;
+    saveLocal(this.local);
+    return { ok: true, message: "行星总督已就任 · 全星产能已提速！", data: this.buildLocalAppData() };
+  }
+
+  async collectGalaxyPlanet(planetId: GalaxyPlanetId | "" = ""): Promise<{ ok: boolean; he3: number; spec: number; message: string; data: BunkerAppData }> {
+    if (this.supportsServerBunker) {
+      const { ok, body } = await this.postBunker("/api/v1/game/galaxy/planet/collect", { planetId });
+      if (!ok) return { ok: false, he3: 0, spec: 0, message: String(body.message || "收菜失败"), data: await this.fetchBunker() };
+      const d = body.data as Record<string, unknown>;
+      return {
+        ok: true,
+        he3: Number(d.collectedHe3 || 0),
+        spec: Number(d.collectedSpec || 0),
+        message: `星域收菜完成：+${Number(d.collectedHe3 || 0)} 氦-3${Number(d.collectedSpec || 0) > 0 ? ` · +${Number(d.collectedSpec || 0)} 异星特产` : ""}`,
+        data: this.mapServerView(d.engagement as Record<string, unknown>),
+      };
+    }
+    const nowMs = Date.now();
+    const cur = this.buildLocalAppData();
+    const gal = this.ensureLocalGalaxy(nowMs);
+    const col = this.ensureLocalColony();
+    const mats = this.ensureLocalMaterials();
+    let totalHe3 = 0;
+    let totalSpec = 0;
+    for (const pv of cur.galaxy?.planets ?? []) {
+      if (!pv.conquered) continue;
+      if (planetId && pv.id !== planetId) continue;
+      if (pv.pendingHe3 <= 0 && pv.pendingSpec <= 0) continue;
+      totalHe3 += pv.pendingHe3;
+      totalSpec += pv.pendingSpec;
+      col.helium3 += pv.pendingHe3;
+      col.totalHelium3Earned += pv.pendingHe3;
+      if (pv.pendingSpec > 0 && pv.specialtyMaterial !== "helium3") {
+        mats[pv.specialtyMaterial] = (mats[pv.specialtyMaterial] ?? 0) + pv.pendingSpec;
+      }
+      gal.planets[pv.id].lastCollectAt = nowMs;
+    }
+    if (totalHe3 <= 0 && totalSpec <= 0) {
+      return { ok: false, he3: 0, spec: 0, message: "当前星球暂无可收取的氦-3 或异星特产", data: cur };
+    }
+    this.addLocalSeasonXp(20);
+    saveLocal(this.local);
+    return {
+      ok: true,
+      he3: totalHe3,
+      spec: totalSpec,
+      message: `星域入账：+${totalHe3} 氦-3${totalSpec > 0 ? ` · +${totalSpec} 异星特产` : ""}`,
+      data: this.buildLocalAppData(),
+    };
+  }
+
+  /** Demo/QA-only helper to seed Haolema 2.0 Stage 2 (Starship Tier 2 ready for Tier 3, P1 & P2 conquered with 4-synergy 7x5 cities, P3 active conquest). */
+  seedDemoGalaxy(): BunkerAppData {
+    if (this.capabilities.live) return this.buildLocalAppData();
+    this.seedDemoV2();
+    const nowMs = Date.now();
+    const ship = this.ensureLocalStarship();
+    ship.hullTier = 2;
+    ship.starDust = Math.max(ship.starDust, 4500);
+    ship.decks = {
+      bridge: { unlocked: true, level: 5 },
+      warp_core: { unlocked: true, level: 5 },
+      observatory: { unlocked: true, level: 4 },
+      cargo_bay: { unlocked: true, level: 4 },
+      hydroponics: { unlocked: true, level: 3 },
+      hangar: { unlocked: true, level: 3 },
+    };
+    const mats = this.ensureLocalMaterials();
+    mats.hullPlates = Math.max(mats.hullPlates, 14);
+    mats.starCharts = Math.max(mats.starCharts, 12);
+    mats.colonyPods = Math.max(mats.colonyPods, 6);
+    mats.cryoCrystals = Math.max(mats.cryoCrystals, 180);
+    mats.xenoGenes = Math.max(mats.xenoGenes, 220);
+
+    const gal = this.ensureLocalGalaxy(nowMs);
+    gal.legacyMigrated = true;
+    gal.planets.p1_crimson = {
+      planetId: "p1_crimson",
+      surveyed: true,
+      conquered: true,
+      conqueredAt: nowMs - 86400_000,
+      governorKind: "vip",
+      governorId: "cmei",
+      clearedObstacles: ["1,0", "5,4"],
+      lastCollectAt: nowMs - 3 * 3600_000,
+      placements: [
+        { instanceId: "p1_hub", buildingId: "command_hub", x: 3, y: 2, level: 4 },
+        { instanceId: "p1_geo", buildingId: "geo_reactor", x: 2, y: 2, level: 4 },
+        { instanceId: "p1_drill", buildingId: "helium_drill", x: 4, y: 2, level: 4 },
+        { instanceId: "p1_pad", buildingId: "launch_pad", x: 4, y: 3, level: 3 },
+        { instanceId: "p1_bio", buildingId: "bio_dome", x: 2, y: 1, level: 3 },
+        { instanceId: "p1_atmo", buildingId: "atmo_tower", x: 3, y: 1, level: 3 },
+        { instanceId: "p1_wonder", buildingId: "planet_wonder", x: 2, y: 3, level: 1 },
+      ],
+    };
+    gal.planets.p2_cryo = {
+      planetId: "p2_cryo",
+      surveyed: true,
+      conquered: true,
+      conqueredAt: nowMs - 36000_000,
+      governorKind: "crew",
+      governorId: "tea_ju",
+      clearedObstacles: ["2,0"],
+      lastCollectAt: nowMs - 2 * 3600_000,
+      placements: [
+        { instanceId: "p2_hub", buildingId: "command_hub", x: 3, y: 2, level: 2 },
+        { instanceId: "p2_geo", buildingId: "geo_reactor", x: 3, y: 1, level: 2 },
+        { instanceId: "p2_ref", buildingId: "specialty_refinery", x: 1, y: 1, level: 2 },
+        { instanceId: "p2_drill", buildingId: "helium_drill", x: 2, y: 3, level: 2 },
+      ],
+    };
+    gal.planets.p3_spore = {
+      planetId: "p3_spore",
+      surveyed: true,
+      conquered: false,
+      placements: [],
+      clearedObstacles: [],
+      lastCollectAt: 0,
+    };
+    gal.activeConquest = {
+      id: "conq_p3_demo",
+      planetId: "p3_spore",
+      leadVipId: "hajimi",
+      vanguardCrewIds: ["tea_ju", "wrench_qiang"],
+      fleetPower: 620,
+      startedAt: nowMs - 18000_000,
+      endsAt: nowMs + 240_000,
+      totalSec: 18240,
+    };
+    saveLocal(this.local);
+    return this.buildLocalAppData();
+  }
+
+  /** Demo/QA-only helper to seed Haolema 2.0 Stage 1 features (queues, materials, 4★/6★ crew, chips, VIP rank cap, foundry). */
+  seedDemoV2(): BunkerAppData {
+    if (this.capabilities.live) return this.buildLocalAppData();
+    this.seedDemoColony({ launched: true, ecoStage: 2 });
+    const nowMs = Date.now();
+    this.local.points = Math.max(this.local.points, 6500);
+    this.local.starCores = Math.max(this.local.starCores, 8);
+    this.local.gacha.tickets = Math.max(this.local.gacha.tickets, 15);
+    this.local.speedupSeconds = 5400; // 1.5h compute speedup pool
+    this.local.speedupDailyEarnedSec = 5400;
+    this.local.materials = {
+      ...defaultMaterials(),
+      chipDust: 680,
+      promoBadges: 24,
+      latticeCores: 12,
+      computeBeacons: 12,
+      hullPlates: 6,
+      starCharts: 8,
+      colonyPods: 4,
+      cryoCrystals: 180,
+      xenoGenes: 220,
+      antimatterAlloy: 0,
+      nebulaCapacitors: 0,
+      gaiaCores: 0,
+    };
+    this.local.crew.wrench_qiang = { stars: 4, shards: 95, assignedFloor: "b2" };
+    this.local.crew.tea_ju = { stars: 5, shards: 130, assignedFloor: "b3" };
+    this.local.crew.cryo_chen = { stars: 3, shards: 55, assignedFloor: "b5" };
+    this.local.crewShards.tensor_sage = 60; // Ready to synthesize SSR!
+    this.local.crewShards.alch_laoma = 30; // Ready to synthesize SR!
+    this.local.chips.copper_turbo = { count: 4, level: 4 }; // Ready for Lv.5 S breakthrough + surplus dismantle
+    this.local.chips.cryo_matrix = { count: 5, level: 9 }; // Ready for Lv.10 SS breakthrough
+    this.local.chips.gold_prism = { count: 5, level: 14 }; // Ready for Lv.15 UR reforging
+    this.local.vipCombatXp.cmei = 1500; // At Rank 0 cap Lv.10, ready for breakthrough
+    this.local.vipRank.cmei = 0;
+    this.local.vipCombatXp.hajimi = 3500;
+    this.local.vipRank.hajimi = 1;
+    this.local.buildQueue = [
+      {
+        id: `job_bunker_demo1`,
+        realm: "bunker",
+        kind: "upgrade",
+        targetId: "b3",
+        targetName: "B3 冰红茶与扭蛋休闲厅",
+        targetLevel: 4,
+        startedAt: nowMs - 120_000,
+        endsAt: nowMs + 220_000, // <= 5m free finishable!
+        totalSec: 340,
+      },
+      {
+        id: `job_starship_demo1`,
+        realm: "starship",
+        kind: "upgrade",
+        targetId: "warp_core",
+        targetName: "S1 曲率引擎舱",
+        targetLevel: 6,
+        startedAt: nowMs - 600_000,
+        endsAt: nowMs + 4200_000, // Needs compute speedup
+        totalSec: 4800,
+      },
+    ];
+    const st = this.ensureLocalStation();
+    st.assignedCrewId = "wrench_qiang";
+    st.foundryQueue = [
+      {
+        id: `fnd_demo_ready`,
+        recipeId: "craft_promo_badge",
+        recipeName: "晋升徽章锻造",
+        startedAt: nowMs - 3600_000,
+        endsAt: nowMs - 5_000,
+        totalSec: 3600,
+        crewBonus: true,
+      },
+      {
+        id: `fnd_demo_running`,
+        recipeId: "craft_lattice_core",
+        recipeName: "晶格核心烧结",
+        startedAt: nowMs - 1200_000,
+        endsAt: nowMs + 240_000,
+        totalSec: 1440,
+        crewBonus: true,
+      },
+    ];
+    saveLocal(this.local);
+    return this.buildLocalAppData();
   }
 
   /** Demo/QA-only helper to seed Planetary Colony (drydock or launched at a chosen Ecological Evolution Stage 0..3). */

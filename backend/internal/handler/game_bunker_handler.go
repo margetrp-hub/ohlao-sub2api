@@ -74,6 +74,27 @@ type gameBunker interface {
 	ColonyCollectYield(context.Context, service.BunkerActor) (map[string]any, error)
 	ColonyRunShipment(context.Context, service.BunkerActor, string) (map[string]any, error)
 	ColonyUpgradeDirective(context.Context, service.BunkerActor, string) (map[string]any, error)
+	// Haolema 2.0 Stage 1 endpoints
+	BunkerSpeedupJob(context.Context, service.BunkerActor, string, string, int) (map[string]any, error)
+	BunkerSyncQueues(context.Context, service.BunkerActor) (map[string]any, error)
+	BunkerExchangeGachaTicket(context.Context, service.BunkerActor) (map[string]any, error)
+	BunkerDismantleChip(context.Context, service.BunkerActor, string, bool) (map[string]any, error)
+	BunkerBreakthroughVIP(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StationStartFoundry(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StationClaimFoundry(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StationAssignCrew(context.Context, service.BunkerActor, string) (map[string]any, error)
+	// Haolema 2.0 Stage 2 endpoints (Starship Hull Ascension + Galaxy Conquest + Planetary City-Builder)
+	StarshipAscendHull(context.Context, service.BunkerActor) (map[string]any, error)
+	GalaxySurveyPlanet(context.Context, service.BunkerActor, string) (map[string]any, error)
+	GalaxyStartConquest(context.Context, service.BunkerActor, string, string, []string) (map[string]any, error)
+	GalaxyClaimConquest(context.Context, service.BunkerActor) (map[string]any, error)
+	GalaxyClearObstacle(context.Context, service.BunkerActor, string, int, int) (map[string]any, error)
+	GalaxyPlaceBuilding(context.Context, service.BunkerActor, string, string, int, int, bool) (map[string]any, error)
+	GalaxyUpgradeBuilding(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+	GalaxyMoveBuilding(context.Context, service.BunkerActor, string, string, int, int, bool) (map[string]any, error)
+	GalaxyDemolishBuilding(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+	GalaxyAssignGovernor(context.Context, service.BunkerActor, string, string, string) (map[string]any, error)
+	GalaxyCollectPlanet(context.Context, service.BunkerActor, string) (map[string]any, error)
 }
 
 type gameWeeklyTokenProvider interface {
@@ -1101,4 +1122,294 @@ func (h *GameHandler) ColonyDirectiveUpgrade(c *gin.Context) {
 	}
 	res, err := h.bunker.ColonyUpgradeDirective(c.Request.Context(), actor, req.DirectiveID)
 	writeBunkerResponse(c, res, err, "推进生态改造法令失败")
+}
+
+// ==================== Haolema 2.0 Stage 1 Handlers ====================
+
+func (h *GameHandler) BunkerQueueSpeedup(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		JobID   string `json:"jobId"`
+		Mode    string `json:"mode"`
+		Seconds int    `json:"seconds"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerSpeedupJob(c.Request.Context(), actor, req.JobID, req.Mode, req.Seconds)
+	writeBunkerResponse(c, res, err, "工程加速失败")
+}
+
+func (h *GameHandler) BunkerQueueSync(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerSyncQueues(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "同步施工队列失败")
+}
+
+func (h *GameHandler) BunkerGachaExchange(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerExchangeGachaTicket(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "兑换扭蛋币失败")
+}
+
+func (h *GameHandler) BunkerChipDismantle(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ChipID   string `json:"chipId"`
+		BatchAll bool   `json:"batchAll"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.bunker.BunkerDismantleChip(c.Request.Context(), actor, req.ChipID, req.BatchAll)
+	writeBunkerResponse(c, res, err, "分解芯片失败")
+}
+
+func (h *GameHandler) BunkerVIPBreakthrough(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		VIPID string `json:"vipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerBreakthroughVIP(c.Request.Context(), actor, req.VIPID)
+	writeBunkerResponse(c, res, err, "AI 天团位阶突破失败")
+}
+
+func (h *GameHandler) StationFoundryStart(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		RecipeID string `json:"recipeId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StationStartFoundry(c.Request.Context(), actor, req.RecipeID)
+	writeBunkerResponse(c, res, err, "启动轨道工坊制造失败")
+}
+
+func (h *GameHandler) StationFoundryClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		JobID string `json:"jobId"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.bunker.StationClaimFoundry(c.Request.Context(), actor, req.JobID)
+	writeBunkerResponse(c, res, err, "领取工坊产物失败")
+}
+
+func (h *GameHandler) StationCrewAssign(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		CrewID string `json:"crewId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StationAssignCrew(c.Request.Context(), actor, req.CrewID)
+	writeBunkerResponse(c, res, err, "太空站派驻 4★+ 小马失败")
+}
+
+// ==================== Haolema 2.0 Stage 2 Handlers ====================
+
+func (h *GameHandler) StarshipHullAscend(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.StarshipAscendHull(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "星舰舰级升阶失败")
+}
+
+func (h *GameHandler) GalaxyPlanetSurvey(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID string `json:"planetId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxySurveyPlanet(c.Request.Context(), actor, req.PlanetID)
+	writeBunkerResponse(c, res, err, "勘探星球失败")
+}
+
+func (h *GameHandler) GalaxyConquestStart(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID        string   `json:"planetId"`
+		LeadVipID       string   `json:"leadVipId"`
+		VanguardCrewIDs []string `json:"vanguardCrewIds"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyStartConquest(c.Request.Context(), actor, req.PlanetID, req.LeadVipID, req.VanguardCrewIDs)
+	writeBunkerResponse(c, res, err, "派遣星域占领远征失败")
+}
+
+func (h *GameHandler) GalaxyConquestClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.GalaxyClaimConquest(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "插旗占领星球失败")
+}
+
+func (h *GameHandler) GalaxyPlanetObstacleClear(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID string `json:"planetId"`
+		X        int    `json:"x"`
+		Y        int    `json:"y"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyClearObstacle(c.Request.Context(), actor, req.PlanetID, req.X, req.Y)
+	writeBunkerResponse(c, res, err, "清理地表障碍失败")
+}
+
+func (h *GameHandler) GalaxyPlanetBuildingPlace(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID   string `json:"planetId"`
+		BuildingID string `json:"buildingId"`
+		X          int    `json:"x"`
+		Y          int    `json:"y"`
+		Flipped    bool   `json:"flipped"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyPlaceBuilding(c.Request.Context(), actor, req.PlanetID, req.BuildingID, req.X, req.Y, req.Flipped)
+	writeBunkerResponse(c, res, err, "放置星球建筑失败")
+}
+
+func (h *GameHandler) GalaxyPlanetBuildingUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID   string `json:"planetId"`
+		InstanceID string `json:"instanceId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyUpgradeBuilding(c.Request.Context(), actor, req.PlanetID, req.InstanceID)
+	writeBunkerResponse(c, res, err, "升级星球建筑失败")
+}
+
+func (h *GameHandler) GalaxyPlanetBuildingMove(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID   string `json:"planetId"`
+		InstanceID string `json:"instanceId"`
+		X          int    `json:"x"`
+		Y          int    `json:"y"`
+		Flipped    bool   `json:"flipped"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyMoveBuilding(c.Request.Context(), actor, req.PlanetID, req.InstanceID, req.X, req.Y, req.Flipped)
+	writeBunkerResponse(c, res, err, "调整星球建筑布局失败")
+}
+
+func (h *GameHandler) GalaxyPlanetBuildingDemolish(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID   string `json:"planetId"`
+		InstanceID string `json:"instanceId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyDemolishBuilding(c.Request.Context(), actor, req.PlanetID, req.InstanceID)
+	writeBunkerResponse(c, res, err, "拆除星球建筑失败")
+}
+
+func (h *GameHandler) GalaxyPlanetGovernorAssign(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID  string `json:"planetId"`
+		ActorKind string `json:"actorKind"`
+		ActorID   string `json:"actorId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.GalaxyAssignGovernor(c.Request.Context(), actor, req.PlanetID, req.ActorKind, req.ActorID)
+	writeBunkerResponse(c, res, err, "指派星球总督失败")
+}
+
+func (h *GameHandler) GalaxyPlanetCollect(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		PlanetID string `json:"planetId"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.bunker.GalaxyCollectPlanet(c.Request.Context(), actor, req.PlanetID)
+	writeBunkerResponse(c, res, err, "收取星球产出失败")
 }

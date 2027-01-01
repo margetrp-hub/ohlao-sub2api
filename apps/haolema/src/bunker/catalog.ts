@@ -19,7 +19,29 @@ import type {
   TechDef,
 } from "./types";
 
-export const ECONOMY_VERSION = 3;
+export const ECONOMY_VERSION = 4;
+export const FREE_FINISH_THRESHOLD_SEC = 300;
+export const TOKEN_SPEEDUP_PER_100K_SEC = 300;
+export const TOKEN_SPEEDUP_DAILY_CAP_SEC = 10800;
+export const TOKEN_SPEEDUP_POOL_CAP_SEC = 36000;
+export const TICKET_EXCHANGE_DAILY_CAP = 2;
+export const TICKET_EXCHANGE_COSTS = [150, 300];
+export const CREW_MAX_STARS = 6;
+export const CREW_SYNTH_SHARDS_R = 15;
+export const CREW_SYNTH_SHARDS_SR = 30;
+export const CREW_SYNTH_SHARDS_SSR = 60;
+export const STAR_PROMO_BADGES = [0, 0, 2, 5, 10, 18];
+export const STAR_XENO_GENES = [0, 0, 0, 0, 60, 160];
+export const STAR_CORES_REQ = [0, 0, 0, 0, 0, 2];
+export const CHIP_MAX_LEVEL = 15;
+export const CHIP_DUST_COSTS = [0, 30, 45, 65, 90, 120, 150, 185, 225, 270, 320, 370, 420, 480, 560];
+export const CHIP_DISMANTLE_DUST = { R: 15, SR: 45, SSR: 150 } as const;
+export const VIP_MAX_RANK = 4;
+export const VIP_RANK_TITLES = ["见习", "核心", "首席", "传奇", "执政官"] as const;
+export const VIP_RANK_TITLES_EN = ["Trainee", "Core", "Chief", "Legend", "Exarch"] as const;
+export const VIP_RANK_BEACONS = [2, 5, 10, 18] as const;
+export const VIP_RANK_XENO_GENES = [0, 0, 0, 100] as const;
+export const VIP_RANK_STAR_CORES = [0, 0, 1, 2] as const;
 export const SEASON_MAX_LEVEL = 30;
 export const SEASON_XP_PER_LEVEL = 300;
 export const GACHA_SINGLE_COST = 120;
@@ -121,26 +143,26 @@ export const CREW_CATALOG: CrewDef[] = [
   { id: "drill_zhuang", name: "钻头大壮", role: "深井掘进手", rarity: "R", spriteRow: 2, specialtyFloor: "b4", specialtyBonus: 14, recruitCost: 180, trait: "岩脉爆破" },
   { id: "code_xiaoma", name: "摸鱼码农马", role: "全栈值班员", rarity: "R", spriteRow: 0, specialtyFloor: "b1", specialtyBonus: 14, recruitCost: 260, trait: "手速如飞" },
   { id: "model_broker", name: "模型管家马", role: "模型调度官", rarity: "R", spriteRow: 1, specialtyFloor: "m1", specialtyBonus: 16, recruitCost: 380, trait: "热切换快手" },
-  { id: "cryo_chen", name: "液氮陈工", role: "低温超频师", rarity: "SR", spriteRow: 0, specialtyFloor: "b5", specialtyBonus: 18, recruitCost: 650, trait: "极寒调优" },
-  { id: "alch_laoma", name: "炼丹老马", role: "首席炼丹师", rarity: "SR", spriteRow: 1, specialtyFloor: "b6", specialtyBonus: 20, recruitCost: 1200, trait: "零 429 体质" },
-  { id: "vault_guard", name: "暗金守卫马", role: "金库总巡查", rarity: "SR", spriteRow: 2, specialtyFloor: "b7", specialtyBonus: 22, recruitCost: 2400, trait: "紫晶寻脉" },
-  { id: "tensor_sage", name: "张量学霸马", role: "量子架构师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b8", specialtyBonus: 26, recruitCost: 4500, trait: "并行奇才" },
-  { id: "dyson_chief", name: "炉心熔铸长", role: "恒星能源官", rarity: "SSR", spriteRow: 2, specialtyFloor: "b9", specialtyBonus: 29, recruitCost: 7800, trait: "熔炉增压" },
-  { id: "star_admiral", name: "星际总工长", role: "传奇总控官", rarity: "SSR", spriteRow: 1, specialtyFloor: "b10", specialtyBonus: 32, recruitCost: 12500, trait: "全层共鸣王" },
-  { id: "photon_rider", name: "光子骑手马", role: "波导工程师", rarity: "SR", spriteRow: 0, specialtyFloor: "b11", specialtyBonus: 28, recruitCost: 17500, trait: "波导疾驰" },
-  { id: "antimatter_smith", name: "反物质铁匠马", role: "磁约束匠师", rarity: "SR", spriteRow: 2, specialtyFloor: "b12", specialtyBonus: 31, recruitCost: 24000, trait: "磁约束大师" },
-  { id: "warp_pilot", name: "曲率领航马", role: "超光速航行长", rarity: "SSR", spriteRow: 1, specialtyFloor: "b13", specialtyBonus: 35, recruitCost: 32000, trait: "超光速定标" },
-  { id: "string_weaver", name: "超弦织梦马", role: "高维谐振师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b14", specialtyBonus: 38, recruitCost: 42000, trait: "高维谐振" },
-  { id: "singularity_king", name: "奇点元首马", role: "奇点大统领", rarity: "SSR", spriteRow: 2, specialtyFloor: "b15", specialtyBonus: 42, recruitCost: 55000, trait: "万维算力核" },
+  { id: "cryo_chen", name: "液氮陈工", role: "低温超频师", rarity: "SR", spriteRow: 0, specialtyFloor: "b5", specialtyBonus: 18, recruitCost: 0, trait: "极寒调优" },
+  { id: "alch_laoma", name: "炼丹老马", role: "首席炼丹师", rarity: "SR", spriteRow: 1, specialtyFloor: "b6", specialtyBonus: 20, recruitCost: 0, trait: "零 429 体质" },
+  { id: "vault_guard", name: "暗金守卫马", role: "金库总巡查", rarity: "SR", spriteRow: 2, specialtyFloor: "b7", specialtyBonus: 22, recruitCost: 0, trait: "紫晶寻脉" },
+  { id: "tensor_sage", name: "张量学霸马", role: "量子架构师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b8", specialtyBonus: 26, recruitCost: 0, trait: "并行奇才" },
+  { id: "dyson_chief", name: "炉心熔铸长", role: "恒星能源官", rarity: "SSR", spriteRow: 2, specialtyFloor: "b9", specialtyBonus: 29, recruitCost: 0, trait: "熔炉增压" },
+  { id: "star_admiral", name: "星际总工长", role: "传奇总控官", rarity: "SSR", spriteRow: 1, specialtyFloor: "b10", specialtyBonus: 32, recruitCost: 0, trait: "全层共鸣王" },
+  { id: "photon_rider", name: "光子骑手马", role: "波导工程师", rarity: "SR", spriteRow: 0, specialtyFloor: "b11", specialtyBonus: 28, recruitCost: 0, trait: "波导疾驰" },
+  { id: "antimatter_smith", name: "反物质铁匠马", role: "磁约束匠师", rarity: "SR", spriteRow: 2, specialtyFloor: "b12", specialtyBonus: 31, recruitCost: 0, trait: "磁约束大师" },
+  { id: "warp_pilot", name: "曲率领航马", role: "超光速航行长", rarity: "SSR", spriteRow: 1, specialtyFloor: "b13", specialtyBonus: 35, recruitCost: 0, trait: "超光速定标" },
+  { id: "string_weaver", name: "超弦织梦马", role: "高维谐振师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b14", specialtyBonus: 38, recruitCost: 0, trait: "高维谐振" },
+  { id: "singularity_king", name: "奇点元首马", role: "奇点大统领", rarity: "SSR", spriteRow: 2, specialtyFloor: "b15", specialtyBonus: 42, recruitCost: 0, trait: "万维算力核" },
 ];
 
 export const CHIP_CATALOG: ChipDef[] = [
   { id: "copper_turbo", name: "铜管涡轮芯片", rarity: "R", setId: "cryo", setName: "极寒超导套", effectLabel: "本层产出 +12%", floorPct: 12, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
   { id: "iced_tea_cap", name: "冰茶蓄能模块", rarity: "R", setId: "slacker", setName: "带薪摸鱼套", effectLabel: "离线蓄能 +1.5h，本层 +8%", floorPct: 8, globalPct: 0, offlineHoursBonus: 1.5, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
   { id: "brass_gear", name: "黄铜齿轮组", rarity: "R", setId: "singularity", setName: "量子奇点套", effectLabel: "本层产出 +10%，小马共鸣 +5%", floorPct: 10, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 5 },
-  { id: "coffee_heater", name: "暖炉提神模组", rarity: "R", setId: "slacker", setName: "带薪摸鱼套", effectLabel: "点击事件 +1 积分，本层 +10%", floorPct: 10, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 1, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
+  { id: "coffee_heater", name: "暖炉提神模组", rarity: "R", setId: "slacker", setName: "带薪摸鱼套", effectLabel: "点击事件 +1 词元币，本层 +10%", floorPct: 10, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 1, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
   { id: "cryo_matrix", name: "液冷超导矩阵", rarity: "SR", setId: "cryo", setName: "极寒超导套", effectLabel: "本层产出 +22%", floorPct: 22, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
-  { id: "event_magnet", name: "事件磁吸模组", rarity: "SR", setId: "slacker", setName: "带薪摸鱼套", effectLabel: "点击事件 +2 积分，本层 +12%", floorPct: 12, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 2, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
+  { id: "event_magnet", name: "事件磁吸模组", rarity: "SR", setId: "slacker", setName: "带薪摸鱼套", effectLabel: "点击事件 +2 词元币，本层 +12%", floorPct: 12, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 2, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
   { id: "shield_429", name: "429 熔断护盾", rarity: "SR", setId: "cryo", setName: "极寒超导套", effectLabel: "全堡全局 +8%（同类唯一）", floorPct: 0, globalPct: 8, offlineHoursBonus: 0, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
   { id: "resonance_coil", name: "同频共振线圈", rarity: "SR", setId: "singularity", setName: "量子奇点套", effectLabel: "小马共鸣 +12%，本层 +14%", floorPct: 14, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 12 },
   { id: "gold_prism", name: "黄金晶石增幅器", rarity: "SSR", setId: "singularity", setName: "量子奇点套", effectLabel: "本层产出 +35%", floorPct: 35, globalPct: 0, offlineHoursBonus: 0, eventPointsBonus: 0, overclockBonus: 0, vipBonusPct: 0, crewResonancePct: 0 },
@@ -151,13 +173,13 @@ export const CHIP_CATALOG: ChipDef[] = [
 
 export const CHIP_SET_DEFS = [
   { id: "cryo" as const, name: "极寒超导套", tier2Desc: "2件：暴击率 +5%，全堡产速 +6%", tier4Desc: "4件：暴击率 +10%，全堡产速 +14%" },
-  { id: "slacker" as const, name: "带薪摸鱼套", tier2Desc: "2件：离线蓄能 +3h，全堡产速 +6%", tier4Desc: "4件：离线蓄能 +7h，事件积分 +2" },
+  { id: "slacker" as const, name: "带薪摸鱼套", tier2Desc: "2件：离线蓄能 +3h，全堡产速 +6%", tier4Desc: "4件：离线蓄能 +7h，事件词元币 +2" },
   { id: "singularity" as const, name: "量子奇点套", tier2Desc: "2件：小马共鸣 +10%，全堡产速 +8%", tier4Desc: "4件：小马共鸣 +20%，全堡产速 +18%" },
 ];
 
 export const CREW_SYNERGY_DEFS = [
   { id: "syn_cryo_pair", name: "师徒焊死散热管", crewIds: ["wrench_qiang", "cryo_chen"] as [string, string], bonusPct: 18, desc: "同层值班时，该层总产出额外 +18%", banter: ["师父递扳手！", "液氮阀焊死零降频！"] as [string, string] },
-  { id: "syn_tea_code", name: "下午茶永动机", crewIds: ["code_xiaoma", "tea_ju"] as [string, string], bonusPct: 15, desc: "同层值班时，该层总产出 +15% 且事件积分 +1", banter: ["冰红茶续命到账！", "手速拉满零 Bug！"] as [string, string] },
+  { id: "syn_tea_code", name: "下午茶永动机", crewIds: ["code_xiaoma", "tea_ju"] as [string, string], bonusPct: 15, desc: "同层值班时，该层总产出 +15% 且事件词元币 +1", banter: ["冰红茶续命到账！", "手速拉满零 Bug！"] as [string, string] },
   { id: "syn_deep_gold", name: "深岩黄金搭档", crewIds: ["drill_zhuang", "vault_guard"] as [string, string], bonusPct: 20, desc: "同层值班时，该层总产出额外 +20%", banter: ["钻头全功率破岩！", "高纯晶石全部入库！"] as [string, string] },
   { id: "syn_model_sages", name: "千亿参数双圣", crewIds: ["alch_laoma", "tensor_sage"] as [string, string], bonusPct: 24, desc: "同层值班时，该层总产出额外 +24%", banter: ["梯度收敛丝滑！", "张量阵列全并行！"] as [string, string] },
   { id: "syn_star_command", name: "星海恒星统帅", crewIds: ["dyson_chief", "star_admiral"] as [string, string], bonusPct: 28, desc: "同层值班时，该层总产出额外 +28%", banter: ["戴森炉满载供能！", "银河航线全绿起航！"] as [string, string] },
@@ -167,14 +189,14 @@ export const CREW_SYNERGY_DEFS = [
 ];
 
 export const ALCHEMY_RECIPES = [
-  { id: "pill_sota", name: "神级满血权重丹", rarity: "SSR" as const, summary: "20 分钟全堡产速 +25% 与 +32 积分 + 1 扭蛋币", flavor: "Loss 曲线一竿子插到底，评测榜单全线屠榜", hint: "线索：最长上下文 2M 配合超频批次，温度保持严谨或均衡" },
-  { id: "pill_lora", name: "黄金 LoRA 结晶", rarity: "SR" as const, summary: "随机获得 1 枚增益芯片与 +18 积分", flavor: "低秩微调四两拨千斤，炼出高纯度算力贴片", hint: "线索：中等上下文 128K + 均衡稳健，或严谨超频" },
-  { id: "pill_flash", name: "极速蒸馏内核", rarity: "SR" as const, summary: "15 分钟全堡产速 +18% 与 +18 积分 + 1 小马碎片", flavor: "首字延迟压进毫秒级，小马干活快出残影", hint: "线索：精简 32K 上下文（或均衡 128K）拉满超频批次" },
-  { id: "pill_cot", name: "深度慢思考金丹", rarity: "SR" as const, summary: "+26 积分与 +30 赛季经验", flavor: "反复推演十万步思维链，悟出高阶调度真谛", hint: "线索：2M 超长上下文 + 稳健批次，严谨或狂野温度" },
-  { id: "pill_rag", name: "外挂知识库灵丸", rarity: "R" as const, summary: "+18 积分，概率附赠 VIP 邀请函", flavor: "百万文档秒级召回，连牛老板都挑不出毛病", hint: "线索：稳健批次搭配严谨 128K 或均衡 2M" },
-  { id: "pill_repeat", name: "复读机废丹", rarity: "R" as const, summary: "奇葩图鉴收集 +12 积分", flavor: "你好你好你好你好……虽然废了但极具收藏价值", hint: "线索：32K 小窗口 + 稳健批次，保守参数反而容易复读" },
-  { id: "pill_halluc", name: "赛博幻觉奇丹", rarity: "R" as const, summary: "奇葩图鉴收集 +14 积分 + 1 小马碎片", flavor: "一本正经胡说八道但语气极其自信，顺手摸出一片碎片", hint: "线索：狂野采样温度配合 32K 或 128K 稳健炉火" },
-  { id: "pill_oom", name: "显存炸炉焦丹", rarity: "R" as const, summary: "奇葩图鉴收集 +15 积分", flavor: "CUDA out of memory！炉盖蹦飞但炸出了焦香金块", hint: "线索：狂野温度叠加 128K/2M 大窗口直接拉超频" },
+  { id: "pill_sota", name: "神级满血权重丹", rarity: "SSR" as const, summary: "20 分钟全堡产速 +25% 与 +32 词元币 + 1 扭蛋币", flavor: "Loss 曲线一竿子插到底，评测榜单全线屠榜", hint: "线索：最长上下文 2M 配合超频批次，温度保持严谨或均衡" },
+  { id: "pill_lora", name: "黄金 LoRA 结晶", rarity: "SR" as const, summary: "随机获得 1 枚增益芯片与 +18 词元币", flavor: "低秩微调四两拨千斤，炼出高纯度算力贴片", hint: "线索：中等上下文 128K + 均衡稳健，或严谨超频" },
+  { id: "pill_flash", name: "极速蒸馏内核", rarity: "SR" as const, summary: "15 分钟全堡产速 +18% 与 +18 词元币 + 1 小马碎片", flavor: "首字延迟压进毫秒级，小马干活快出残影", hint: "线索：精简 32K 上下文（或均衡 128K）拉满超频批次" },
+  { id: "pill_cot", name: "深度慢思考金丹", rarity: "SR" as const, summary: "+26 词元币与 +30 赛季经验", flavor: "反复推演十万步思维链，悟出高阶调度真谛", hint: "线索：2M 超长上下文 + 稳健批次，严谨或狂野温度" },
+  { id: "pill_rag", name: "外挂知识库灵丸", rarity: "R" as const, summary: "+18 词元币，概率附赠 VIP 邀请函", flavor: "百万文档秒级召回，连牛老板都挑不出毛病", hint: "线索：稳健批次搭配严谨 128K 或均衡 2M" },
+  { id: "pill_repeat", name: "复读机废丹", rarity: "R" as const, summary: "奇葩图鉴收集 +12 词元币", flavor: "你好你好你好你好……虽然废了但极具收藏价值", hint: "线索：32K 小窗口 + 稳健批次，保守参数反而容易复读" },
+  { id: "pill_halluc", name: "赛博幻觉奇丹", rarity: "R" as const, summary: "奇葩图鉴收集 +14 词元币 + 1 小马碎片", flavor: "一本正经胡说八道但语气极其自信，顺手摸出一片碎片", hint: "线索：狂野采样温度配合 32K 或 128K 稳健炉火" },
+  { id: "pill_oom", name: "显存炸炉焦丹", rarity: "R" as const, summary: "奇葩图鉴收集 +15 词元币", flavor: "CUDA out of memory！炉盖蹦飞但炸出了焦香金块", hint: "线索：狂野温度叠加 128K/2M 大窗口直接拉超频" },
 ];
 
 export const STRESS_GRADE_TABLE = [
@@ -191,10 +213,10 @@ export const AIRDROP_POINTS_PER_CRATE = 45;
 export const CORE_OVERDRIVE_MAX_RANK = 50;
 
 export const WONDER_TIERS = [
-  { tier: 1, target: 2500, minContrib: 120, points: 50, tickets: 1, starCores: 0, yieldPct: 3, rewardSummary: "50 积分 + 1 扭蛋币 + 全服本周 +3% 产速" },
-  { tier: 2, target: 7500, minContrib: 360, points: 100, tickets: 1, starCores: 1, yieldPct: 6, rewardSummary: "100 积分 + 1 扭蛋币 + 1 星核 + 全服本周 +6% 产速" },
-  { tier: 3, target: 18000, minContrib: 900, points: 180, tickets: 2, starCores: 1, yieldPct: 9, rewardSummary: "180 积分 + 2 扭蛋币 + 1 星核 + 全服本周 +9% 产速" },
-  { tier: 4, target: 40000, minContrib: 1800, points: 300, tickets: 2, starCores: 1, yieldPct: 12, rewardSummary: "300 积分 + 2 扭蛋币 + 1 星核 + 全服本周 +12% 产速" },
+  { tier: 1, target: 2500, minContrib: 120, points: 50, tickets: 1, starCores: 0, yieldPct: 3, rewardSummary: "50 词元币 + 1 扭蛋币 + 全服本周 +3% 产速" },
+  { tier: 2, target: 7500, minContrib: 360, points: 100, tickets: 1, starCores: 1, yieldPct: 6, rewardSummary: "100 词元币 + 1 扭蛋币 + 1 星核 + 全服本周 +6% 产速" },
+  { tier: 3, target: 18000, minContrib: 900, points: 180, tickets: 2, starCores: 1, yieldPct: 9, rewardSummary: "180 词元币 + 2 扭蛋币 + 1 星核 + 全服本周 +9% 产速" },
+  { tier: 4, target: 40000, minContrib: 1800, points: 300, tickets: 2, starCores: 1, yieldPct: 12, rewardSummary: "300 词元币 + 2 扭蛋币 + 1 星核 + 全服本周 +12% 产速" },
 ];
 
 export const TECH_CATALOG: TechDef[] = [
@@ -202,24 +224,24 @@ export const TECH_CATALOG: TechDef[] = [
   { id: "battery", name: "离线蓄能电池", desc: "延长离线放置收益累计上限", maxLevel: 10, baseCost: 110, costMult: 1.58, perLevelLabel: "离线蓄能 +1h/级" },
   { id: "compound", name: "算力复利调度", desc: "全局提升全部已开挖楼层产速", maxLevel: 10, baseCost: 160, costMult: 1.62, perLevelLabel: "全堡产出 +4%/级" },
   { id: "elevator", name: "黄铜电梯提速", desc: "提高全部在岗小马的岗位共鸣效率", maxLevel: 10, baseCost: 140, costMult: 1.60, perLevelLabel: "岗位共鸣 +3%/级" },
-  { id: "vip_magnet", name: "天团引力信标", desc: "提升 AI 天团串门接待积分与收益", maxLevel: 10, baseCost: 130, costMult: 1.58, perLevelLabel: "天团奖励 +5%/级" },
+  { id: "vip_magnet", name: "天团引力信标", desc: "提升 AI 天团串门接待词元币与收益", maxLevel: 10, baseCost: 130, costMult: 1.58, perLevelLabel: "天团奖励 +5%/级" },
   { id: "gacha_luck", name: "扭蛋欧皇磁铁", desc: "提升 B3 扭蛋机 SR 与 SSR 掉率", maxLevel: 10, baseCost: 180, costMult: 1.62, perLevelLabel: "高阶掉率 +0.6%/级" },
 ];
 
 export const RELIC_CATALOG: RelicDef[] = [
-  { id: "relic_drill", name: "开荒量子钻", desc: "飞升开局赠送启动资金并降低全堡造价", maxLevel: 20, baseCost: 2, costStep: 1, perLevelLabel: "开局 +80 积分，造价 -1%/级" },
+  { id: "relic_drill", name: "开荒量子钻", desc: "飞升开局赠送启动资金并降低全堡造价", maxLevel: 20, baseCost: 2, costStep: 1, perLevelLabel: "开局 +80 词元币，造价 -1%/级" },
   { id: "relic_crit", name: "超频暴击核心", desc: "收取离线产出与处理事件触发 1.5x 超级暴击", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "1.5x 暴击概率 +2%/级（最高 35%）" },
   { id: "relic_battery", name: "星际长效反应堆", desc: "离线蓄能上限突破 24h，最高扩至 48 小时", maxLevel: 20, baseCost: 2, costStep: 1, perLevelLabel: "离线蓄能 +1.5h/级" },
-  { id: "relic_expedition", name: "远征跃迁引擎", desc: "缩短远征耗时并放大远征积分与掉落收益", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "耗时 -2%/级，奖励 +5%/级" },
-  { id: "relic_troupe", name: "天团引力灯塔", desc: "稳步提升官方 AI 天团来访积分收益", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "天团奖励 +6%/级" },
+  { id: "relic_expedition", name: "远征跃迁引擎", desc: "缩短远征耗时并放大远征词元币与掉落收益", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "耗时 -2%/级，奖励 +5%/级" },
+  { id: "relic_troupe", name: "天团引力灯塔", desc: "稳步提升官方 AI 天团来访词元币收益", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "天团奖励 +6%/级" },
   { id: "relic_singularity", name: "复利奇点圣炉", desc: "为全堡产速叠加跨纪元永久全局光环", maxLevel: 20, baseCost: 4, costStep: 3, perLevelLabel: "全堡永久产速 +4%/级" },
 ];
 
 export const EXPEDITION_DEFS = [
-  { id: "exp_15m", name: "管道快修巡检", durationSec: 15 * 60, durationLabel: "15 分钟", points: 25, seasonXp: 18, tickets: 0, invites: 0, starCores: 0, shardChance: 0.35, ticketChance: 0.25, grantChip: false, summary: "25 积分 + 18 赛季经验，概率掉扭蛋币/小马碎片", flavor: "顺手紧固了 B2 液冷铜阀，还从管道缝里摸出备用补给箱" },
-  { id: "exp_2h", name: "深岩晶石勘探", durationSec: 2 * 3600, durationLabel: "2 小时", points: 80, seasonXp: 40, tickets: 1, invites: 0, starCores: 0, shardChance: 0.65, ticketChance: 0.85, grantChip: false, summary: "80 积分 + 1 扭蛋币 + 40 赛季经验 + 高概率碎片", flavor: "沿着金色矿脉凿出整箱高纯晶石，顺带给全队带回冰红茶" },
-  { id: "exp_8h", name: "跨站光纤押运", durationSec: 8 * 3600, durationLabel: "8 小时", points: 210, seasonXp: 80, tickets: 1, invites: 1, starCores: 1, shardChance: 0.9, ticketChance: 1.0, grantChip: false, summary: "210 积分 + 1 扭蛋币 + 1 邀请函 + 1 星核 + 80 经验", flavor: "连夜打通跨区算力高速干线，满载加密晶块与星核平安返航" },
-  { id: "exp_24h", name: "异界大模型淘金", durationSec: 24 * 3600, durationLabel: "24 小时", points: 520, seasonXp: 150, tickets: 2, invites: 1, starCores: 1, shardChance: 1.0, ticketChance: 1.0, grantChip: true, summary: "520 积分 + 2 扭蛋币 + 1 星核 + 必得增益芯片 + 150 经验", flavor: "在万亿参数星云深处满载而归，抱回稀有芯片与高能星核" },
+  { id: "exp_15m", name: "管道快修巡检", durationSec: 15 * 60, durationLabel: "15 分钟", points: 25, seasonXp: 18, tickets: 0, invites: 0, starCores: 0, shardChance: 0.35, ticketChance: 0.25, grantChip: false, summary: "25 词元币 + 15 芯片粉尘 + 18 经验，概率掉扭蛋币/碎片", flavor: "顺手紧固了 B2 液冷铜阀，还从管道缝里摸出备用补给箱" },
+  { id: "exp_2h", name: "深岩晶石勘探", durationSec: 2 * 3600, durationLabel: "2 小时", points: 80, seasonXp: 40, tickets: 1, invites: 0, starCores: 0, shardChance: 0.65, ticketChance: 0.85, grantChip: false, summary: "80 词元币 + 35 粉尘 + 1 扭蛋币 + 40 经验 + 高概率碎片", flavor: "沿着金色矿脉凿出整箱高纯晶石，顺带给全队带回冰红茶" },
+  { id: "exp_8h", name: "跨站光纤押运", durationSec: 8 * 3600, durationLabel: "8 小时", points: 210, seasonXp: 80, tickets: 1, invites: 1, starCores: 1, shardChance: 0.9, ticketChance: 1.0, grantChip: false, summary: "210 词元币 + 75 粉尘 + 1 扭蛋币 + 1 星核 + 碎片补给", flavor: "连夜打通跨区算力高速干线，满载加密晶块与星核平安返航" },
+  { id: "exp_24h", name: "异界大模型淘金", durationSec: 24 * 3600, durationLabel: "24 小时", points: 520, seasonXp: 150, tickets: 2, invites: 1, starCores: 1, shardChance: 1.0, ticketChance: 1.0, grantChip: true, summary: "520 词元币 + 140 粉尘 + 2 扭蛋币 + 1 星核 + 芯片 + 碎片", flavor: "在万亿参数星云深处满载而归，抱回稀有芯片与高能星核" },
 ];
 
 export const ACHIEVEMENT_DEFS = [
@@ -231,10 +253,10 @@ export const ACHIEVEMENT_DEFS = [
   { id: "ach_up_10", category: "建设", name: "装修起步", desc: "累计完成 10 次楼层建设升级", metric: "totalUpgrades", target: 10, points: 25, tickets: 1, starCores: 0},
   { id: "ach_up_50", category: "建设", name: "基建狂马", desc: "累计完成 50 次楼层建设升级", metric: "totalUpgrades", target: 50, points: 95, tickets: 1, starCores: 1},
   { id: "ach_up_200", category: "建设", name: "地下建筑大师", desc: "累计完成 200 次楼层建设升级", metric: "totalUpgrades", target: 200, points: 280, tickets: 3, starCores: 2},
-  { id: "ach_earn_500", category: "收益", name: "第一桶算力金", desc: "累计收获 300 放置与互动积分", metric: "lifetimePoints", target: 300, points: 20, tickets: 1, starCores: 0},
-  { id: "ach_earn_5k", category: "收益", name: "千分地堡主", desc: "累计收获 2,500 积分", metric: "lifetimePoints", target: 2_500, points: 65, tickets: 1, starCores: 1},
-  { id: "ach_earn_50k", category: "收益", name: "算力大亨", desc: "累计收获 15,000 积分", metric: "lifetimePoints", target: 15_000, points: 180, tickets: 2, starCores: 1},
-  { id: "ach_earn_500k", category: "收益", name: "算力帝国领袖", desc: "累计收获 80,000 积分", metric: "lifetimePoints", target: 80_000, points: 420, tickets: 4, starCores: 3},
+  { id: "ach_earn_500", category: "收益", name: "第一桶算力金", desc: "累计收获 300 放置与互动词元币", metric: "lifetimePoints", target: 300, points: 20, tickets: 1, starCores: 0},
+  { id: "ach_earn_5k", category: "收益", name: "千币地堡主", desc: "累计收获 2,500 词元币", metric: "lifetimePoints", target: 2_500, points: 65, tickets: 1, starCores: 1},
+  { id: "ach_earn_50k", category: "收益", name: "算力大亨", desc: "累计收获 15,000 词元币", metric: "lifetimePoints", target: 15_000, points: 180, tickets: 2, starCores: 1},
+  { id: "ach_earn_500k", category: "收益", name: "算力帝国领袖", desc: "累计收获 80,000 词元币", metric: "lifetimePoints", target: 80_000, points: 420, tickets: 4, starCores: 3},
   { id: "ach_crew_5", category: "马团", name: "五马临门", desc: "招募或收集 5 位 3A 小马船员", metric: "crewCollected", target: 5, points: 40, tickets: 1, starCores: 0},
   { id: "ach_crew_10", category: "马团", name: "十全马团长", desc: "招募或收集 10 位 3A 小马船员", metric: "crewCollected", target: 10, points: 150, tickets: 2, starCores: 1},
   { id: "ach_exp_3", category: "远征", name: "初次探险", desc: "累计完成 3 次地心远征派遣", metric: "expeditionsDone", target: 3, points: 35, tickets: 1, starCores: 0},
@@ -340,14 +362,14 @@ export function surfaceArtForEra(era = 1): string {
 }
 
 export const AI_SQUAD_CATALOG: AiVipDef[] = [
-  { id: "hajimi", name: "哈吉米", title: "电子猫娘", spriteIndex: 0, accentColor: "#ff70a6", quote: "哼哼，今天线路全绿超丝滑喵！快夸夸哈吉米和我的四色星发夹", bondQuote: "既然给了草莓奶昔，本喵就坐镇 B1 帮你把欧气拉满喵！", favDrink: "草莓猫爪奶昔", advisorTitle: "欧气猫娘顾问", advisorPassive: "B3 扭蛋 SSR 保底降至 24 抽，全堡产速 +8%", rewardPoints: 12, rewardSummary: "12 积分与 10 分钟 +18% 产速" },
-  { id: "cmei", name: "C 妹", title: "架构洁癖大小姐", spriteIndex: 1, accentColor: "#c97b63", quote: "红茶刚泡好，节点全绿。别拿凑合的 Prompt 敷衍我", bondQuote: "看在伯爵红茶温度刚好的份上，你的地堡工程预算我亲自重构。", favDrink: "皇家伯爵红茶", advisorTitle: "首席架构顾问", advisorPassive: "楼层与科技升级造价额外 -5%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 积分与 1 枚免费扭蛋币" },
-  { id: "gmei", name: "G 妹", title: "银发白龙御姐", spriteIndex: 2, accentColor: "#5b8def", quote: "全线绿灯，这点流量还不值得姐放下手里的拿铁，放心冲", bondQuote: "冰博克够醇。有姐给你镇场子，超频阈值尽管往上推。", favDrink: "冰博克生椰拿铁", advisorTitle: "白龙超频统帅", advisorPassive: "Token 超频倍率额外 +0.15x，全堡产速 +10%", rewardPoints: 14, rewardSummary: "14 积分与 10 分钟 +15% 产速" },
-  { id: "dafeiyu", name: "大肥鱼", title: "干饭鲸鱼娘", spriteIndex: 3, accentColor: "#38bdf8", quote: "哇今天的 Token 白米饭管够又便宜！这是流体力学黄金流线型", bondQuote: "嗝！大碗白米饭太香啦，我把储备粮仓也给你扩了一倍！", favDrink: "特盛海鲜白米饭", advisorTitle: "深海仓储总监", advisorPassive: "离线蓄能上限 +4h，收菜额外附赠 +8 积分", rewardPoints: 13, rewardSummary: "13 积分与 1 张 VIP 邀请函" },
-  { id: "luna-lab", name: "红后", title: "蜂巢主控 AI", spriteIndex: 4, accentColor: "#ef4444", quote: "推眼镜。全站多池健康度正常，冰美式还剩半杯，无须人工干预", bondQuote: "冰美式已接收。地堡异常事件已接管为全自动秒收模式。", favDrink: "双份冷萃冰美式", advisorTitle: "全自动防御主控", advisorPassive: "在线自动秒收随机事件气泡，事件积分 +2", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
-  { id: "xiaoman", name: "小满", title: "站点总务大管家", spriteIndex: 5, accentColor: "#f59e0b", quote: "刚核完一轮全站日志，各项指标都稳稳的，后院交给我看着", bondQuote: "桂花乌龙真暖胃，远征队路线和干粮我都提前打点妥当啦。", favDrink: "热泡桂花乌龙茶", advisorTitle: "总务远征大管家", advisorPassive: "所有地心远征耗时缩短 15%，远征积分 +12%", rewardPoints: 15, rewardSummary: "15 积分大管家专项补给" },
-  { id: "doubao", name: "豆包", title: "邻家元气妹妹", spriteIndex: 6, accentColor: "#22c55e", quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", bondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气加成惊喜哦！", favDrink: "手打青柠气泡水", advisorTitle: "外交元气大使", advisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", rewardPoints: 11, rewardSummary: "11 积分与 1 枚免费扭蛋币" },
-  { id: "kmei", name: "K 妹", title: "越之安学霸甜妹", spriteIndex: 7, accentColor: "#c08497", quote: "银色弯月发夹信号满格，两秒用荧光笔帮你划完 200 万字重点", bondQuote: "蓝莓果茶收到！所有芯片参数我都帮你重新推导了一遍最优解。", favDrink: "蓝莓护眼果茶", advisorTitle: "超长上下文首席学者", advisorPassive: "所有已装备芯片加成放大 +15%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
+  { id: "hajimi", name: "哈吉米", title: "电子猫娘", spriteIndex: 0, accentColor: "#ff70a6", quote: "哼哼，今天线路全绿超丝滑喵！快夸夸哈吉米和我的四色星发夹", bondQuote: "既然给了草莓奶昔，本喵就坐镇 B1 帮你把欧气拉满喵！", favDrink: "草莓猫爪奶昔", advisorTitle: "欧气猫娘顾问", advisorPassive: "B3 扭蛋 SSR 保底降至 24 抽，全堡产速 +8%", rewardPoints: 12, rewardSummary: "12 词元币与 10 分钟 +18% 产速" },
+  { id: "cmei", name: "C 妹", title: "架构洁癖大小姐", spriteIndex: 1, accentColor: "#c97b63", quote: "红茶刚泡好，节点全绿。别拿凑合的 Prompt 敷衍我", bondQuote: "看在伯爵红茶温度刚好的份上，你的地堡工程预算我亲自重构。", favDrink: "皇家伯爵红茶", advisorTitle: "首席架构顾问", advisorPassive: "楼层与科技升级造价额外 -5%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 词元币与 1 枚免费扭蛋币" },
+  { id: "gmei", name: "G 妹", title: "银发白龙御姐", spriteIndex: 2, accentColor: "#5b8def", quote: "全线绿灯，这点流量还不值得姐放下手里的拿铁，放心冲", bondQuote: "冰博克够醇。有姐给你镇场子，超频阈值尽管往上推。", favDrink: "冰博克生椰拿铁", advisorTitle: "白龙超频统帅", advisorPassive: "Token 超频倍率额外 +0.15x，全堡产速 +10%", rewardPoints: 14, rewardSummary: "14 词元币与 10 分钟 +15% 产速" },
+  { id: "dafeiyu", name: "大肥鱼", title: "干饭鲸鱼娘", spriteIndex: 3, accentColor: "#38bdf8", quote: "哇今天的 Token 白米饭管够又便宜！这是流体力学黄金流线型", bondQuote: "嗝！大碗白米饭太香啦，我把储备粮仓也给你扩了一倍！", favDrink: "特盛海鲜白米饭", advisorTitle: "深海仓储总监", advisorPassive: "离线蓄能上限 +4h，收菜额外附赠 +8 词元币", rewardPoints: 13, rewardSummary: "13 词元币与 1 张 VIP 邀请函" },
+  { id: "luna-lab", name: "红后", title: "蜂巢主控 AI", spriteIndex: 4, accentColor: "#ef4444", quote: "推眼镜。全站多池健康度正常，冰美式还剩半杯，无须人工干预", bondQuote: "冰美式已接收。地堡异常事件已接管为全自动秒收模式。", favDrink: "双份冷萃冰美式", advisorTitle: "全自动防御主控", advisorPassive: "在线自动秒收随机事件气泡，事件词元币 +2", rewardPoints: 10, rewardSummary: "10 词元币与 1 枚随机增益芯片" },
+  { id: "xiaoman", name: "小满", title: "站点总务大管家", spriteIndex: 5, accentColor: "#f59e0b", quote: "刚核完一轮全站日志，各项指标都稳稳的，后院交给我看着", bondQuote: "桂花乌龙真暖胃，远征队路线和干粮我都提前打点妥当啦。", favDrink: "热泡桂花乌龙茶", advisorTitle: "总务远征大管家", advisorPassive: "所有地心远征耗时缩短 15%，远征词元币 +12%", rewardPoints: 15, rewardSummary: "15 词元币大管家专项补给" },
+  { id: "doubao", name: "豆包", title: "邻家元气妹妹", spriteIndex: 6, accentColor: "#22c55e", quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", bondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气加成惊喜哦！", favDrink: "手打青柠气泡水", advisorTitle: "外交元气大使", advisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", rewardPoints: 11, rewardSummary: "11 词元币与 1 枚免费扭蛋币" },
+  { id: "kmei", name: "K 妹", title: "越之安学霸甜妹", spriteIndex: 7, accentColor: "#c08497", quote: "银色弯月发夹信号满格，两秒用荧光笔帮你划完 200 万字重点", bondQuote: "蓝莓果茶收到！所有芯片参数我都帮你重新推导了一遍最优解。", favDrink: "蓝莓护眼果茶", advisorTitle: "超长上下文首席学者", advisorPassive: "所有已装备芯片加成放大 +15%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 词元币与 1 枚随机增益芯片" },
 ];
 
 export const OVERCLOCK_TIERS = [
@@ -361,12 +383,12 @@ export const OVERCLOCK_TIERS = [
 ];
 
 export const STATION_MILESTONE_DEFS = [
-  { id: "ms_500m", label: "全站周耗 500M", targetTokens: 500_000_000, minProsperity: 360, points: 30, tickets: 1, invites: 0, rewardSummary: "30 积分 + 1 扭蛋币" },
-  { id: "ms_2b", label: "全站周耗 2B", targetTokens: 2_000_000_000, minProsperity: 560, points: 50, tickets: 1, invites: 1, rewardSummary: "50 积分 + 1 扭蛋币 + 1 邀请函" },
-  { id: "ms_6b", label: "全站周耗 6B", targetTokens: 6_000_000_000, minProsperity: 950, points: 85, tickets: 1, invites: 1, rewardSummary: "85 积分 + 1 扭蛋币 + 1 邀请函" },
-  { id: "ms_15b", label: "全站周耗 15B", targetTokens: 15_000_000_000, minProsperity: 1550, points: 130, tickets: 2, invites: 1, rewardSummary: "130 积分 + 2 扭蛋币 + 1 邀请函" },
-  { id: "ms_35b", label: "全站周耗 35B", targetTokens: 35_000_000_000, minProsperity: 2400, points: 200, tickets: 2, invites: 1, rewardSummary: "200 积分 + 2 扭蛋币 + 1 邀请函" },
-  { id: "ms_80b", label: "全站周耗 80B", targetTokens: 80_000_000_000, minProsperity: 3600, points: 320, tickets: 3, invites: 2, rewardSummary: "320 积分 + 3 扭蛋币 + 2 邀请函" },
+  { id: "ms_500m", label: "全站周耗 500M", targetTokens: 500_000_000, minProsperity: 360, points: 30, tickets: 1, invites: 0, rewardSummary: "30 词元币 + 1 扭蛋币" },
+  { id: "ms_2b", label: "全站周耗 2B", targetTokens: 2_000_000_000, minProsperity: 560, points: 50, tickets: 1, invites: 1, rewardSummary: "50 词元币 + 1 扭蛋币 + 1 邀请函" },
+  { id: "ms_6b", label: "全站周耗 6B", targetTokens: 6_000_000_000, minProsperity: 950, points: 85, tickets: 1, invites: 1, rewardSummary: "85 词元币 + 1 扭蛋币 + 1 邀请函" },
+  { id: "ms_15b", label: "全站周耗 15B", targetTokens: 15_000_000_000, minProsperity: 1550, points: 130, tickets: 2, invites: 1, rewardSummary: "130 词元币 + 2 扭蛋币 + 1 邀请函" },
+  { id: "ms_35b", label: "全站周耗 35B", targetTokens: 35_000_000_000, minProsperity: 2400, points: 200, tickets: 2, invites: 1, rewardSummary: "200 词元币 + 2 扭蛋币 + 1 邀请函" },
+  { id: "ms_80b", label: "全站周耗 80B", targetTokens: 80_000_000_000, minProsperity: 3600, points: 320, tickets: 3, invites: 2, rewardSummary: "320 词元币 + 3 扭蛋币 + 2 邀请函" },
 ];
 
 export function floorMaxLevelForEra(baseMax: number, era = 1): number {
@@ -466,7 +488,7 @@ export function seasonRewardForLevel(level: number) {
   const tickets = isMajor ? 2 : isMid ? 1 : lv % 3 === 0 ? 1 : 0;
   const invites = isMajor ? 1 : lv === 15 ? 1 : 0;
   const starCores = isMajor ? 1 : 0;
-  const parts = [`${points} 积分`];
+  const parts = [`${points} 词元币`];
   if (tickets) parts.push(`${tickets} 扭蛋币`);
   if (invites) parts.push(`${invites} 邀请函`);
   if (starCores) parts.push(`${starCores} 星核`);

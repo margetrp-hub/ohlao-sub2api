@@ -1,24 +1,13 @@
 import type { CSSProperties } from "react";
 import {
-  GACHA_FIFTY_COST,
-  GACHA_HUNDRED_COST,
   GACHA_SR_PITY_CAP,
   GACHA_SSR_PITY_CAP,
+  TICKET_EXCHANGE_COSTS,
+  TICKET_EXCHANGE_DAILY_CAP,
 } from "../catalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, GachaRewardItem, GachaRollCount, GachaRollSummary } from "../types";
 import { BunkerIcon } from "./BunkerIcon";
-
-function computeMixedRollCost(
-  count: GachaRollCount,
-  tickets: number,
-  totalPointsCost: number,
-): { usedTickets: number; needPoints: number } {
-  const usedTickets = Math.min(count, Math.max(0, tickets));
-  const remain = count - usedTickets;
-  const unit = totalPointsCost / count;
-  return { usedTickets, needPoints: Math.round(remain * unit) };
-}
 
 export function GachaPanel({
   data,
@@ -28,6 +17,7 @@ export function GachaPanel({
   summary,
   resolveAssetUrl,
   onRoll,
+  onExchangeTicket,
   onOpenChips,
 }: {
   data: BunkerAppData;
@@ -37,31 +27,35 @@ export function GachaPanel({
   summary: GachaRollSummary | null;
   resolveAssetUrl: (rel: string) => string;
   onRoll: (count: GachaRollCount) => void;
+  onExchangeTicket?: () => void;
   onOpenChips: () => void;
 }) {
   const { t, isEn, crewNameById, chipText, rewardSummary } = useBunkerI18n();
   const g = data.bunker.gacha;
-  const fiftyCost = g.fiftyCost ?? GACHA_FIFTY_COST;
-  const hundredCost = g.hundredCost ?? GACHA_HUNDRED_COST;
   const srRemain = Math.max(1, (g.pitySrCap ?? GACHA_SR_PITY_CAP) - g.pitySr);
   const ssrRemain = Math.max(1, (g.pitySsrCap ?? GACHA_SSR_PITY_CAP) - g.pitySsr);
+  const exUsed = g.exchangeToday ?? 0;
+  const exCap = g.exchangeCap ?? TICKET_EXCHANGE_DAILY_CAP;
+  const exCost = g.nextExchangeCost !== undefined
+    ? g.nextExchangeCost
+    : exUsed < exCap
+      ? TICKET_EXCHANGE_COSTS[exUsed]
+      : null;
+  const canExchange = exCost !== null && data.points >= exCost && !spinning;
 
   const rollOptions: Array<{
     count: GachaRollCount;
     title: string;
-    totalCost: number;
   }> = [
-    { count: 1, title: t("单抽", "1× Pull"), totalCost: g.singleCost },
-    { count: 10, title: t("十连", "10× Pull"), totalCost: g.tenCost },
-    { count: 50, title: t("50连", "50× Pull"), totalCost: fiftyCost },
-    { count: 100, title: t("100连", "100× Pull"), totalCost: hundredCost },
+    { count: 1, title: t("单抽", "1× Pull") },
+    { count: 10, title: t("十连", "10× Pull") },
+    { count: 50, title: t("50连", "50× Pull") },
   ];
 
-  const evaluatedRolls = rollOptions.map((opt) => {
-    const cost = computeMixedRollCost(opt.count, g.tickets, opt.totalCost);
-    const affordable = data.points >= cost.needPoints;
-    return { ...opt, ...cost, affordable };
-  });
+  const evaluatedRolls = rollOptions.map((opt) => ({
+    ...opt,
+    affordable: g.tickets >= opt.count,
+  }));
   const primaryCount: GachaRollCount | null =
     evaluatedRolls.find((r) => r.count === 10 && r.affordable)?.count ??
     evaluatedRolls.find((r) => r.count === 1 && r.affordable)?.count ??
@@ -72,9 +66,9 @@ export function GachaPanel({
     <div className="modal-pane-enter" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="hairline-ledger">
         <div className="hairline-ledger-cell">
-          <span className="hairline-ledger-lbl">{t("扭蛋币 / 积分", "Tickets / Pts")}</span>
+          <span className="hairline-ledger-lbl">{t("扭蛋币 / 词元币", "Tickets / TC")}</span>
           <span className="hairline-ledger-val is-gold">
-            {isEn ? `${g.tickets} Tix · ${data.points}` : `${g.tickets} 币 · ${data.points}`}
+            {isEn ? `${g.tickets} Tix · ${data.points} TC` : `${g.tickets} 币 · ${data.points} 词元币`}
           </span>
         </div>
         <div className="hairline-ledger-cell">
@@ -87,8 +81,40 @@ export function GachaPanel({
         </div>
       </div>
 
+      {/* 2.0 Ticket-Only Daily Capped Exchange Strip */}
+      <div className="gacha-exchange-bar" data-gacha-exchange-bar>
+        <div className="gacha-exchange-info">
+          <strong style={{ color: "var(--ui-text-primary)", fontSize: 12 }}>
+            {t("词元币限额兑换扭蛋币", "Daily Ticket Exchange")}
+          </strong>
+          <span className="row-meta">
+            {isEn
+              ? `Ticket-only machine (${exUsed}/${exCap} today · earn free tickets via Check-in, Expeditions & Season Pass)`
+              : `纯票券扭蛋（今日 ${exUsed}/${exCap} · 每日签到/远征/通行证稳定送币；未拥有 SR/SSR 掉落合成碎片）`}
+          </span>
+        </div>
+        {onExchangeTicket && (
+          <button
+            type="button"
+            className={`action-btn is-sm ${canExchange ? "is-cyan" : "is-ghost"}`}
+            data-gacha-exchange
+            disabled={!canExchange}
+            onClick={onExchangeTicket}
+          >
+            <BunkerIcon name="gift" size={12} />
+            <span>
+              {exCost === null
+                ? t("今日已兑满", "Maxed Today")
+                : isEn
+                  ? `+1 Tix · ${exCost} TC`
+                  : `兑换 +1 币 · ${exCost} 词元币`}
+            </span>
+          </button>
+        )}
+      </div>
+
       <div className="row-meta" style={{ textAlign: "center", padding: "0 6px 2px", wordBreak: "keep-all" }}>
-        {t("概率：SSR 4.5% · SR 17.5% · R 78% ｜ 小马 48% · 芯片 48% · 邀请函 4% ｜ 优先扣扭蛋币 · 10抽保SR · 30抽保SSR（哈吉米24抽）", "Rates: SSR 4.5% · SR 17.5% · R 78% | Crew 48% · Chip 48% · Invite 4% | Tickets first · Pity: 10 SR · 30 SSR (Hajimi 24)")}
+        {t("概率：SSR 4.5% · SR 17.5% · R 78% ｜ 小马/碎片 48% · 芯片 48% · 邀请函 4% ｜ 10抽保SR · 30抽保SSR（哈吉米24抽）", "Rates: SSR 4.5% · SR 17.5% · R 78% | Crew/Shards 48% · Chip 48% · Invite 4% | Pity: 10 SR · 30 SSR (Hajimi 24)")}
       </div>
       <div className="gacha-stage">
         <div className={`gacha-hero-frame${spinning ? " is-shaking" : ""}`}>
@@ -99,15 +125,15 @@ export function GachaPanel({
           />
           <div className="gacha-hero-overlay">
             <span className="floor-code">B3</span>
-            <span className="gacha-hero-caption">{t("小马碎片 · 增益芯片 · 天团邀请函", "Crew Shards · Boost Chips · Invites")}</span>
+            <span className="gacha-hero-caption">{t("SR/SSR 合成碎片 · 增益芯片 · 天团邀请函", "SR/SSR Shards · Boost Chips · Invites")}</span>
             <button type="button" className="micro-pill is-link gacha-chip-link" onClick={onOpenChips}>
               <BunkerIcon name="chip" size={11} />
-              <span>{t("去重铸芯片 →", "Forge Chips →")}</span>
+              <span>{t("去分解/重铸芯片 →", "Dust & Forge Chips →")}</span>
             </button>
           </div>
         </div>
 
-        <div className="gacha-btn-grid">
+        <div className="gacha-btn-grid is-three">
           {evaluatedRolls.map((opt) => {
             const tone =
               opt.count === primaryCount
@@ -115,18 +141,7 @@ export function GachaPanel({
                 : opt.affordable
                   ? "is-tonal"
                   : "is-ghost";
-            const costLabel =
-              opt.needPoints === 0
-                ? isEn
-                  ? `${opt.usedTickets} Tix`
-                  : `${opt.usedTickets} 币`
-                : opt.usedTickets > 0
-                  ? isEn
-                    ? `${opt.usedTickets}T+${opt.needPoints}p`
-                    : `${opt.usedTickets}币+${opt.needPoints}分`
-                  : isEn
-                    ? `${opt.needPoints} pts`
-                    : `${opt.needPoints} 分`;
+            const costLabel = isEn ? `${opt.count} Tix` : `${opt.count} 扭蛋币`;
             return (
               <button
                 key={opt.count}

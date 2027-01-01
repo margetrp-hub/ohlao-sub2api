@@ -519,7 +519,15 @@ export function localizeRewardSummary(raw: string, locale: BunkerLocale): string
     .replace(/扭蛋币/g, "Tickets")
     .replace(/邀请函/g, "Invites")
     .replace(/星核/g, "Star Cores")
-    .replace(/积分/g, "pts")
+    .replace(/芯片粉尘/g, "Chip Dust")
+    .replace(/晋升徽章/g, "Promo Badges")
+    .replace(/晶格核心/g, "Lattice Cores")
+    .replace(/算力信标/g, "Compute Beacons")
+    .replace(/超导冰晶/g, "Cryo Crystals")
+    .replace(/星际基因/g, "Xeno Genes")
+    .replace(/词元币/g, "TC")
+    .replace(/站内积分/g, "Site pts")
+    .replace(/积分/g, "TC")
     .replace(/经验/g, "XP")
     .replace(/随机芯片/g, "Random Chip")
     .replace(/小马碎片/g, "Crew Shard");
@@ -546,18 +554,32 @@ export function localizeServerMessage(raw: string, locale: BunkerLocale): string
     "炼丹失败": "Alchemy brew failed",
     "压力测试启动失败": "Stress drill failed to start",
     "暂无可领取的离线产出": "No offline yield ready yet",
+    "免费秒完施工已生效": "Free instant finish completed",
+    "算力加速已注入": "Compute speedup applied",
+    "兑换成功 +1 扭蛋币": "Exchanged +1 Gacha Ticket",
+    "芯片分解完成": "Chip dismantled into Dust",
+    "天团位阶突破成功": "AI Squad rank breakthrough complete",
+    "工坊产线已启动": "Foundry production started",
+    "工坊成品已入库": "Foundry output claimed",
+    "太空站外派调度已更新": "Station crew dispatch updated",
   };
   if (exact[raw]) return exact[raw];
   return raw
-    .replace(/积分不足/g, "Insufficient points")
+    .replace(/词元币不足/g, "Insufficient TC")
+    .replace(/积分不足/g, "Insufficient TC")
     .replace(/星核不足/g, "Insufficient Star Cores")
+    .replace(/芯片粉尘不足/g, "Insufficient Chip Dust")
+    .replace(/晋升徽章不足/g, "Insufficient Promo Badges")
+    .replace(/晶格核心不足/g, "Insufficient Lattice Cores")
+    .replace(/算力信标不足/g, "Insufficient Compute Beacons")
     .replace(/今日已达上限/g, "Daily cap reached")
     .replace(/扭蛋币/g, "Tickets")
     .replace(/邀请函/g, "Invites")
     .replace(/星核/g, "Star Cores")
     .replace(/小马碎片/g, "Crew Shards")
     .replace(/站内积分/g, "Site pts")
-    .replace(/积分/g, "pts")
+    .replace(/词元币/g, "TC")
+    .replace(/积分/g, "TC")
     .replace(/级/g, "Lv")
     .replace(/次/g, "x")
     .replace(/枚/g, "");

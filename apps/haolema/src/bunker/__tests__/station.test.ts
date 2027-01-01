@@ -55,10 +55,11 @@ describe("Independent Orbital Space Station Realm & Cross-Base Multi-Currency Ec
     expect(launch.data.points).toBe(ptsBefore - STATION_LAUNCH_POINTS_COST);
     expect(launch.data.starship!.starDust).toBe(dustBefore - STATION_LAUNCH_STARDUST_COST);
 
-    // Unlock O3 Quantum Relay using OrbitAlloy (280) -> 20 left
+    // Unlock O3 Quantum Relay using OrbitAlloy (280) -> 20 left, queued in 2.0 build queue
     const unlockO3 = await gw.unlockStationModule("quantum_relay");
     expect(unlockO3.ok).toBe(true);
-    expect(unlockO3.data.station?.modules.find((m) => m.id === "quantum_relay")?.unlocked).toBe(true);
+    const o3Job = unlockO3.data.station?.modules.find((m) => m.id === "quantum_relay")?.activeJob;
+    expect(o3Job).toBeTruthy();
     expect(unlockO3.data.station?.orbitAlloy).toBe(STATION_STARTER_ORBIT_ALLOY - 280);
 
     // Run Points -> OrbitAlloy refining order 3x (daily cap)
@@ -70,19 +71,15 @@ describe("Independent Orbital Space Station Realm & Cross-Base Multi-Currency Ec
     const capped = await gw.runStationOrder("refine_compute");
     expect(capped.ok).toBe(false);
 
-    // Upgrade Orbital Battery research -> raises offline cap across Bunker, Starship & Station
-    const capBefore = capped.data.bunker.offlineCapHours;
-    const shipCapBefore = capped.data.starship!.offlineCapHours;
-    const resUp = await gw.upgradeStationResearch("orbital_battery");
-    expect(resUp.ok).toBe(true);
-    expect(resUp.data.bunker.offlineCapHours).toBeGreaterThan(capBefore);
-    expect(resUp.data.starship!.offlineCapHours).toBeGreaterThan(shipCapBefore);
-
-    // Seed full station -> collect OrbitAlloy yield & verify cross-base Bunker/Starship buffs
+    // Seed full station (command_ring unlocked -> 2 station queue slots) & enqueue Orbital Battery research
     const full = gw.seedDemoStation({ launched: true });
     expect(full.station!.bunkerSynergyBonusPct).toBeGreaterThan(0);
     expect(full.station!.starshipSynergyPct).toBeGreaterThan(0);
     expect(full.station!.pendingCollect).toBeGreaterThan(0);
+    const resUp = await gw.upgradeStationResearch("orbital_battery");
+    expect(resUp.ok).toBe(true);
+    expect(resUp.data.station?.research.find((r) => r.id === "orbital_battery")?.activeJob).toBeTruthy();
+
     const col = await gw.collectStationYield();
     expect(col.ok).toBe(true);
     expect(col.collected).toBeGreaterThan(0);

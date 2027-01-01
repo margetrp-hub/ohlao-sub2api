@@ -192,6 +192,7 @@ type StarshipVoyageSave struct {
 type StarshipCoreState struct {
 	Launched            bool                         `json:"launched"`
 	LaunchedAt          int64                        `json:"launchedAt,omitempty"`
+	HullTier            int                          `json:"hullTier,omitempty"`
 	StarDust            int64                        `json:"starDust"`
 	StarDustSeeded      bool                         `json:"starDustSeeded,omitempty"`
 	TotalStarDustEarned int64                        `json:"totalStarDustEarned,omitempty"`
@@ -208,16 +209,20 @@ type StarshipCoreState struct {
 
 type StarshipDeckView struct {
 	StarshipDeckDef
-	Unlocked        bool   `json:"unlocked"`
-	Level           int    `json:"level"`
-	NextUpgradeCost *int64 `json:"nextUpgradeCost"`
-	EffectiveYield  int64  `json:"effectiveYield"`
+	Unlocked        bool          `json:"unlocked"`
+	Level           int           `json:"level"`
+	NextUpgradeCost *int64        `json:"nextUpgradeCost"`
+	EffectiveYield  int64         `json:"effectiveYield"`
+	ActiveJob       *BuildJobView `json:"activeJob,omitempty"`
+	NextBuildSec    int           `json:"nextBuildSec,omitempty"`
 }
 
 type StarshipSystemView struct {
 	StarshipSystemDef
-	Level    int    `json:"level"`
-	NextCost *int64 `json:"nextCost"`
+	Level        int           `json:"level"`
+	NextCost     *int64        `json:"nextCost"`
+	ActiveJob    *BuildJobView `json:"activeJob,omitempty"`
+	NextBuildSec int           `json:"nextBuildSec,omitempty"`
 }
 
 type StarshipSeatView struct {
@@ -229,6 +234,8 @@ type StarshipSeatView struct {
 	Met          bool   `json:"met"`
 	Affinity     int    `json:"affinity"`
 	AffinityTier int    `json:"affinityTier"`
+	Rank         int    `json:"rank"`
+	RankTitle    string `json:"rankTitle"`
 	EffectText   string `json:"effectText"`
 }
 
@@ -281,6 +288,15 @@ type StarshipView struct {
 	ActiveVoyage           *StarshipActiveVoyageView `json:"activeVoyage"`
 	VoyagesCompleted       int                       `json:"voyagesCompleted"`
 	TotalStarshipPoints    int64                     `json:"totalStarshipPoints"`
+	HullTier               int                       `json:"hullTier"`
+	HullName               string                    `json:"hullName"`
+	HullNameEn             string                    `json:"hullNameEn"`
+	HullYieldBonusPct      int                       `json:"hullYieldBonusPct"`
+	NextHullClass          *StarshipHullClassDef     `json:"nextHullClass,omitempty"`
+	CanAscendHull          bool                      `json:"canAscendHull"`
+	PowerUsed              int                       `json:"powerUsed"`
+	PowerCap               int                       `json:"powerCap"`
+	FleetPower             int                       `json:"fleetPower"`
 }
 
 func defaultStarshipCoreState() *StarshipCoreState {
@@ -299,6 +315,7 @@ func defaultStarshipCoreState() *StarshipCoreState {
 	}
 	return &StarshipCoreState{
 		Launched: false,
+		HullTier: 1,
 		Decks:    decks,
 		Systems:  systems,
 	}
@@ -310,9 +327,17 @@ func normalizeStarshipCoreState(raw *StarshipCoreState, nowMs int64) *StarshipCo
 		return def
 	}
 	totalStarshipPts := maxInt64(0, raw.TotalStarshipPoints)
+	hullTier := raw.HullTier
+	if hullTier < 1 {
+		hullTier = 1
+	}
+	if hullTier > StarshipMaxHullTier {
+		hullTier = StarshipMaxHullTier
+	}
 	out := &StarshipCoreState{
 		Launched:            raw.Launched,
 		LaunchedAt:          raw.LaunchedAt,
+		HullTier:            hullTier,
 		StarDust:            maxInt64(0, raw.StarDust),
 		StarDustSeeded:      raw.StarDustSeeded,
 		TotalStarDustEarned: maxInt64(0, raw.TotalStarDustEarned),
@@ -497,12 +522,20 @@ func countBunkerDiggableUnlocked(b *BunkerCoreState) int {
 	return n
 }
 
-func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metrics BunkerMetricsView, gamePoints int64, now time.Time, stationCrossOpt ...stationCrossBonuses) StarshipView {
+func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metrics BunkerMetricsView, gamePoints int64, now time.Time, buildQueue []BuildJobSave, stationCrossOpt ...stationCrossBonuses) StarshipView {
 	nowMs := now.UnixMilli()
 	st := normalizeStarshipCoreState(raw, nowMs)
 	var stationCross stationCrossBonuses
 	if len(stationCrossOpt) > 0 {
 		stationCross = stationCrossOpt[0]
+	}
+	buildSpeedPct := bunkerBuildSpeedBonusPct(bunker)
+	shipJobs := map[string]*BuildJobView{}
+	for _, bj := range buildQueue {
+		if bj.Realm == "starship" {
+			v := toBuildJobView(bj, nowMs)
+			shipJobs[bj.Kind+":"+bj.TargetID] = &v
+		}
 	}
 
 	curUG := countBunkerDiggableUnlocked(bunker)
@@ -512,9 +545,9 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	}
 	reqMet := curUG >= StarshipUnlockMinUnderground || era >= 2
 	canLaunch := !st.Launched && reqMet && gamePoints >= StarshipLaunchCost
-	unlockHint := fmt.Sprintf("掘通地堡 %d 层（或纪元 II）并投入 %d 积分即可启航（附赠 %d 起步星尘）", StarshipUnlockMinUnderground, StarshipLaunchCost, StarshipStarterStarDust)
+	unlockHint := fmt.Sprintf("掘通地堡 %d 层（或纪元 II）并投入 %d 词元币即可启航（附赠 %d 起步星尘）", StarshipUnlockMinUnderground, StarshipLaunchCost, StarshipStarterStarDust)
 	if reqMet && !st.Launched {
-		unlockHint = fmt.Sprintf("条件已满足 · 投入 %d 积分启航星舰（赠 %d 起步星尘）", StarshipLaunchCost, StarshipStarterStarDust)
+		unlockHint = fmt.Sprintf("条件已满足 · 投入 %d 词元币启航星舰（赠 %d 起步星尘）", StarshipLaunchCost, StarshipStarterStarDust)
 	}
 
 	deckLv := func(id string) int {
@@ -553,11 +586,15 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 				seatedCount++
 				aff := 0
 				met := false
+				rank := 0
 				if bunker != nil {
 					aff = bunker.VIPAffinity[vid]
 					met = bunker.VIPsMet[vid] > 0
+					rank = max(0, min(BunkerVIPMaxRank, bunker.VIPRank[vid]))
 				}
 				tier := starshipAffinityTier(aff)
+				rankTitle, _ := bunkerVIPRankTitle(rank)
+				rankMult := 1.0 + float64(rank)*0.15
 				sv.VipID = vdef.ID
 				sv.VipName = vdef.Name
 				sv.VipTitle = vdef.Title
@@ -565,27 +602,29 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 				sv.Met = met
 				sv.Affinity = aff
 				sv.AffinityTier = tier
+				sv.Rank = rank
+				sv.RankTitle = rankTitle
 				switch sdef.ID {
 				case "captain":
-					captainYieldPct = 12 + tier*2
+					captainYieldPct = int(math.Round(float64(12+tier*2) * rankMult))
 					sv.EffectText = fmt.Sprintf("全舰星尘 +%d%%", captainYieldPct)
 				case "navigator":
-					navigatorSpeedPct = 10 + tier*2
+					navigatorSpeedPct = min(30, int(math.Round(float64(10+tier*2)*rankMult)))
 					sv.EffectText = fmt.Sprintf("航线耗时 -%d%%", navigatorSpeedPct)
 				case "engineer":
-					engineerShipPct = 8 + tier*2
-					engineerBunkerPct = 5 + tier
+					engineerShipPct = int(math.Round(float64(8+tier*2) * rankMult))
+					engineerBunkerPct = int(math.Round(float64(5+tier) * rankMult))
 					sv.EffectText = fmt.Sprintf("星尘 +%d%% · 反哺地堡 +%d%%", engineerShipPct, engineerBunkerPct)
 				case "comms":
-					commsVoyagePct = 12 + tier*3
+					commsVoyagePct = int(math.Round(float64(12+tier*3) * rankMult))
 					sv.EffectText = fmt.Sprintf("航线收益 +%d%%", commsVoyagePct)
 				case "quartermaster":
-					quartermasterShipPct = 8 + tier*2
-					quartermasterOfflineH = 2.0 + float64(tier)*0.5
+					quartermasterShipPct = int(math.Round(float64(8+tier*2) * rankMult))
+					quartermasterOfflineH = 2.0 + float64(tier)*0.5 + float64(rank)*0.5
 					sv.EffectText = fmt.Sprintf("星尘 +%d%% · 蓄能 +%.1fh", quartermasterShipPct, quartermasterOfflineH)
 				case "botanist":
-					botanistShipPct = 6 + tier*2
-					botanistBunkerPct = 4 + tier
+					botanistShipPct = int(math.Round(float64(6+tier*2) * rankMult))
+					botanistBunkerPct = int(math.Round(float64(4+tier) * rankMult))
 					sv.EffectText = fmt.Sprintf("星尘 +%d%% · 反哺地堡 +%d%%", botanistShipPct, botanistBunkerPct)
 				}
 			}
@@ -602,7 +641,8 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	seatYieldSum := captainYieldPct + engineerShipPct + quartermasterShipPct + botanistShipPct
 	matrixCrewBoost := int(math.Round(float64(seatYieldSum) * float64(matrixSysLv) * 0.06))
 
-	bonusPct := bridgeLv*3 + seatYieldSum + matrixCrewBoost + hydroSynergyBonus + thrusterSysLv*8 + stationCross.StarshipYieldPct
+	hullDef := starshipHullClassDef(st.HullTier)
+	bonusPct := bridgeLv*3 + seatYieldSum + matrixCrewBoost + hydroSynergyBonus + thrusterSysLv*8 + hullDef.YieldBonusPct + stationCross.StarshipYieldPct + bunkerAwakenedCrewAuraPct(bunker)
 	if fullCrewSynergy {
 		bonusPct += StarshipFullCrewBonusYieldPct
 	} else if squadSynergy {
@@ -618,7 +658,7 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 	var baseYield int64
 	unlockedCount := 0
 	totalLv := 0
-	for _, ddef := range StarshipDeckCatalog {
+	for deckIdx, ddef := range StarshipDeckCatalog {
 		ds := st.Decks[ddef.ID]
 		unlocked := ds != nil && ds.Unlocked
 		lv := 0
@@ -634,22 +674,40 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 		if unlocked {
 			nextCost = starshipDeckUpgradeCost(ddef, lv)
 		}
+		activeJob := shipJobs["upgrade:"+ddef.ID]
+		if activeJob == nil {
+			activeJob = shipJobs["unlock:"+ddef.ID]
+		}
+		nextBuildSec := 0
+		if !unlocked {
+			nextBuildSec = starshipBuildDurationSec(deckIdx, 1, true, buildSpeedPct)
+		} else if lv < ddef.MaxLevel {
+			nextBuildSec = starshipBuildDurationSec(deckIdx, lv+1, false, buildSpeedPct)
+		}
 		decks = append(decks, StarshipDeckView{
 			StarshipDeckDef: ddef,
 			Unlocked:        unlocked,
 			Level:           lv,
 			NextUpgradeCost: nextCost,
 			EffectiveYield:  eff,
+			ActiveJob:       activeJob,
+			NextBuildSec:    nextBuildSec,
 		})
 	}
 
 	systems := make([]StarshipSystemView, 0, len(StarshipSystemCatalog))
 	for _, sdef := range StarshipSystemCatalog {
 		lv := st.Systems[sdef.ID]
+		nextSec := 0
+		if lv < sdef.MaxLevel {
+			nextSec = starshipSystemBuildDurationSec(lv+1, buildSpeedPct)
+		}
 		systems = append(systems, StarshipSystemView{
 			StarshipSystemDef: sdef,
 			Level:             lv,
 			NextCost:          starshipSystemNextCost(sdef, lv),
+			ActiveJob:         shipJobs["system:"+sdef.ID],
+			NextBuildSec:      nextSec,
 		})
 	}
 
@@ -739,6 +797,26 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 		}
 	}
 
+	powerUsed, powerCap := computeStarshipPowerLoad(st)
+	fleetPower := computeBaseFleetPower(&BunkerUserBlob{Bunker: bunker, Starship: st})
+	var nextHull *StarshipHullClassDef
+	canAscendHull := false
+	if st.HullTier < StarshipMaxHullTier {
+		nh := starshipHullClassDef(st.HullTier + 1)
+		nextHull = &nh
+		if st.Launched && totalLv >= nh.ReqTotalDeckLevel && st.StarDust >= nh.CostStarDust && bunker != nil {
+			m := bunker.Materials
+			if m.HullPlates >= nh.CostHullPlates &&
+				m.CryoCrystals >= nh.CostCryoCrystals &&
+				m.XenoGenes >= nh.CostXenoGenes &&
+				m.AntimatterAlloy >= nh.CostAntimatterAlloy &&
+				m.NebulaCapacitors >= nh.CostNebulaCapacitors &&
+				bunker.StarCores >= nh.CostStarCores {
+				canAscendHull = true
+			}
+		}
+	}
+
 	return StarshipView{
 		Launched:               st.Launched,
 		CanLaunch:              canLaunch,
@@ -768,6 +846,15 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 		ActiveVoyage:           activeVoyage,
 		VoyagesCompleted:       st.VoyagesCompleted,
 		TotalStarshipPoints:    st.TotalStarshipPoints,
+		HullTier:               hullDef.Tier,
+		HullName:               hullDef.Name,
+		HullNameEn:             hullDef.NameEn,
+		HullYieldBonusPct:      hullDef.YieldBonusPct,
+		NextHullClass:          nextHull,
+		CanAscendHull:          canAscendHull,
+		PowerUsed:              powerUsed,
+		PowerCap:               powerCap,
+		FleetPower:             fleetPower,
 	}
 }
 
@@ -794,7 +881,7 @@ func (s *UsageService) StarshipLaunch(ctx context.Context, actor BunkerActor) (m
 			return bunkerBadRequest("starship_locked", fmt.Sprintf("需先掘通至少 %d 层地堡或飞升至纪元 II", StarshipUnlockMinUnderground))
 		}
 		if rec.GamePoints < StarshipLaunchCost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，星舰启航需 %d 积分", StarshipLaunchCost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，星舰启航需 %d 词元币", StarshipLaunchCost))
 		}
 		rec.GamePoints -= StarshipLaunchCost
 		st.Launched = true
@@ -847,6 +934,7 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		st := normalizeStarshipCoreState(rec.Blob.Starship, nowMs)
 		if !st.Launched {
 			return bunkerBadRequest("starship_not_launched", "请先启航建造星舰")
@@ -855,13 +943,41 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 		if cur != nil && cur.Unlocked {
 			return bunkerBadRequest("deck_already_unlocked", "该舱室已启用")
 		}
+		if findActiveBuildJob(rec.Blob, "starship", "", ddef.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", ddef.Code, ddef.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "starship")
+		if countRealmActiveJobs(rec.Blob, "starship") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("星舰轨道工程臂已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if st.StarDust < ddef.UnlockCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星尘不足，开启 %s 需 %d 星尘", ddef.Name, ddef.UnlockCost))
 		}
+		if ddef.ID != "warp_core" {
+			used, cap := computeStarshipPowerLoad(st)
+			if used+3 > cap {
+				return bunkerBadRequest("power_overload", fmt.Sprintf("星舰电力负载不足（%d/%d，开启需 +3⚡），请先升级 S1 曲率引擎舱或舰体升阶扩容", used, cap))
+			}
+		}
 		st.StarDust -= ddef.UnlockCost
-		st.Decks[ddef.ID] = &StarshipDeckSave{Unlocked: true, Level: 1}
 		rec.Blob.Starship = st
-		bunkerAddSeasonXP(rec, 35)
+		bayRank := ddef.BayIndex
+		if ddef.Section == "lower" {
+			bayRank += 3
+		}
+		durSec := starshipBuildDurationSec(bayRank, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_s_%s_%d", ddef.ID, nowMs),
+			Realm:       "starship",
+			Kind:        "unlock",
+			TargetID:    ddef.ID,
+			TargetName:  fmt.Sprintf("%s %s", ddef.Code, ddef.Name),
+			TargetLevel: 1,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -871,6 +987,8 @@ func (s *UsageService) StarshipUnlockDeck(ctx context.Context, actor BunkerActor
 		}
 		out = map[string]any{
 			"deckId":     ddef.ID,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
 			"cost":       ddef.UnlockCost,
 			"starDust":   st.StarDust,
 			"balance":    rec.GamePoints,
@@ -897,6 +1015,7 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		st := normalizeStarshipCoreState(rec.Blob.Starship, nowMs)
 		if !st.Launched {
 			return bunkerBadRequest("starship_not_launched", "请先启航建造星舰")
@@ -909,13 +1028,42 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 		if nextCost == nil {
 			return bunkerBadRequest("deck_max_level", "该舱室已升至满级")
 		}
+		if findActiveBuildJob(rec.Blob, "starship", "", ddef.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", ddef.Code, ddef.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "starship")
+		if countRealmActiveJobs(rec.Blob, "starship") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("星舰轨道工程臂已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if st.StarDust < *nextCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星尘不足，升级 %s 需 %d 星尘", ddef.Name, *nextCost))
 		}
+		if ddef.ID != "warp_core" {
+			used, cap := computeStarshipPowerLoad(st)
+			if used+1 > cap {
+				return bunkerBadRequest("power_overload", fmt.Sprintf("星舰电力负载不足（%d/%d，升级需 +1⚡），请先升级 S1 曲率引擎舱或舰体升阶扩容", used, cap))
+			}
+		}
 		st.StarDust -= *nextCost
-		cur.Level++
 		rec.Blob.Starship = st
-		bunkerAddSeasonXP(rec, 25)
+		bayRank := ddef.BayIndex
+		if ddef.Section == "lower" {
+			bayRank += 3
+		}
+		targetLv := cur.Level + 1
+		durSec := starshipBuildDurationSec(bayRank, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_s_%s_%d", ddef.ID, nowMs),
+			Realm:       "starship",
+			Kind:        "upgrade",
+			TargetID:    ddef.ID,
+			TargetName:  fmt.Sprintf("%s %s → Lv.%d", ddef.Code, ddef.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -925,7 +1073,9 @@ func (s *UsageService) StarshipUpgradeDeck(ctx context.Context, actor BunkerActo
 		}
 		out = map[string]any{
 			"deckId":     ddef.ID,
-			"level":      cur.Level,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"targetLv":   targetLv,
 			"cost":       *nextCost,
 			"starDust":   st.StarDust,
 			"balance":    rec.GamePoints,
@@ -952,6 +1102,7 @@ func (s *UsageService) StarshipUpgradeSystem(ctx context.Context, actor BunkerAc
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		st := normalizeStarshipCoreState(rec.Blob.Starship, nowMs)
 		if !st.Launched {
 			return bunkerBadRequest("starship_not_launched", "请先启航建造星舰")
@@ -961,13 +1112,32 @@ func (s *UsageService) StarshipUpgradeSystem(ctx context.Context, actor BunkerAc
 		if nextCost == nil {
 			return bunkerBadRequest("system_max_level", "该改装已达满级")
 		}
+		if findActiveBuildJob(rec.Blob, "starship", "system", sdef.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s 正在改装施工中", sdef.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "starship")
+		if countRealmActiveJobs(rec.Blob, "starship") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("星舰轨道工程臂已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if st.StarDust < *nextCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星尘不足，升级 %s 需 %d 星尘", sdef.Name, *nextCost))
 		}
 		st.StarDust -= *nextCost
-		st.Systems[sdef.ID] = curLv + 1
 		rec.Blob.Starship = st
-		bunkerAddSeasonXP(rec, 30)
+		targetLv := curLv + 1
+		durSec := starshipSystemBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_ss_%s_%d", sdef.ID, nowMs),
+			Realm:       "starship",
+			Kind:        "system",
+			TargetID:    sdef.ID,
+			TargetName:  fmt.Sprintf("%s → Lv.%d", sdef.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -977,7 +1147,9 @@ func (s *UsageService) StarshipUpgradeSystem(ctx context.Context, actor BunkerAc
 		}
 		out = map[string]any{
 			"systemId":   sdef.ID,
-			"level":      curLv + 1,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"targetLv":   targetLv,
 			"cost":       *nextCost,
 			"starDust":   st.StarDust,
 			"engagement": view,
@@ -1060,7 +1232,7 @@ func (s *UsageService) StarshipCollectYield(ctx context.Context, actor BunkerAct
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
 		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
-		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, stationCross)
+		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCross)
 		collected := sv.PendingCollect
 		if collected > 0 {
 			st.StarDust += collected
@@ -1116,7 +1288,7 @@ func (s *UsageService) StarshipStartVoyage(ctx context.Context, actor BunkerActo
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
 		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
-		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, stationCross)
+		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCross)
 		var matched *StarshipRouteView
 		for i := range sv.Routes {
 			if sv.Routes[i].ID == rdef.ID {
@@ -1187,7 +1359,7 @@ func (s *UsageService) StarshipClaimVoyage(ctx context.Context, actor BunkerActo
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
 		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
-		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, stationCross)
+		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCross)
 		starDustGain := rdef.BaseStarDust
 		pts := rdef.BasePoints
 		for _, rv := range sv.Routes {
@@ -1217,6 +1389,25 @@ func (s *UsageService) StarshipClaimVoyage(ctx context.Context, actor BunkerActo
 			rec.Blob.Bunker.StarCores++
 			rec.Blob.Bunker.TotalStarCoresEarned++
 		}
+		// Haolema 2.0: Deep-space voyages drop ComputeBeacons (AI Squad breakthrough) & StarCharts (new planet survey)
+		beacons := 0
+		starCharts := 0
+		switch rdef.ID {
+		case "moon_relay":
+			if randv2.Float64() < 0.35+commsDropBonus {
+				beacons = 1
+			}
+		case "mars_corridor":
+			beacons = 1
+			if randv2.Float64() < 0.50+commsDropBonus {
+				starCharts = 1
+			}
+		case "nebula_frontier":
+			beacons = 2
+			starCharts = 1
+		}
+		rec.Blob.Bunker.Materials.ComputeBeacons += beacons
+		rec.Blob.Bunker.Materials.StarCharts += starCharts
 		st.StarDust += starDustGain
 		st.TotalStarDustEarned += starDustGain
 		bunkerAddPoints(rec, pts)
@@ -1236,15 +1427,17 @@ func (s *UsageService) StarshipClaimVoyage(ctx context.Context, actor BunkerActo
 			return err
 		}
 		out = map[string]any{
-			"starDustGain":  starDustGain,
-			"points":        pts,
-			"tickets":       tickets,
-			"shards":        shards,
-			"shardCrewName": shardCrewName,
-			"starCores":     starCores,
-			"starDust":      st.StarDust,
-			"balance":       rec.GamePoints,
-			"engagement":    view,
+			"starDustGain":   starDustGain,
+			"points":         pts,
+			"tickets":        tickets,
+			"shards":         shards,
+			"shardCrewName":  shardCrewName,
+			"starCores":      starCores,
+			"computeBeacons": beacons,
+			"starCharts":     starCharts,
+			"starDust":       st.StarDust,
+			"balance":        rec.GamePoints,
+			"engagement":     view,
 		}
 		return nil
 	})

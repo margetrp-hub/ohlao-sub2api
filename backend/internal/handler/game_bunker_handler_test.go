@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -220,6 +221,63 @@ func (s *gameBunkerStub) ColonyRunShipment(_ context.Context, actor service.Bunk
 }
 func (s *gameBunkerStub) ColonyUpgradeDirective(_ context.Context, actor service.BunkerActor, directiveID string) (map[string]any, error) {
 	return s.record(actor, "colony_directive_upgrade:"+directiveID), nil
+}
+func (s *gameBunkerStub) BunkerSpeedupJob(_ context.Context, actor service.BunkerActor, jobID, mode string, seconds int) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("queue_speedup:%s:%s:%d", jobID, mode, seconds)), nil
+}
+func (s *gameBunkerStub) BunkerSyncQueues(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "queue_sync"), nil
+}
+func (s *gameBunkerStub) BunkerExchangeGachaTicket(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "gacha_exchange"), nil
+}
+func (s *gameBunkerStub) BunkerDismantleChip(_ context.Context, actor service.BunkerActor, chipID string, batchAll bool) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("chip_dismantle:%s:%v", chipID, batchAll)), nil
+}
+func (s *gameBunkerStub) BunkerBreakthroughVIP(_ context.Context, actor service.BunkerActor, vipID string) (map[string]any, error) {
+	return s.record(actor, "vip_breakthrough:"+vipID), nil
+}
+func (s *gameBunkerStub) StationStartFoundry(_ context.Context, actor service.BunkerActor, recipeID string) (map[string]any, error) {
+	return s.record(actor, "station_foundry_start:"+recipeID), nil
+}
+func (s *gameBunkerStub) StationClaimFoundry(_ context.Context, actor service.BunkerActor, jobID string) (map[string]any, error) {
+	return s.record(actor, "station_foundry_claim:"+jobID), nil
+}
+func (s *gameBunkerStub) StationAssignCrew(_ context.Context, actor service.BunkerActor, crewID string) (map[string]any, error) {
+	return s.record(actor, "station_crew_assign:"+crewID), nil
+}
+func (s *gameBunkerStub) StarshipAscendHull(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "starship_hull_ascend"), nil
+}
+func (s *gameBunkerStub) GalaxySurveyPlanet(_ context.Context, actor service.BunkerActor, planetID string) (map[string]any, error) {
+	return s.record(actor, "galaxy_survey:"+planetID), nil
+}
+func (s *gameBunkerStub) GalaxyStartConquest(_ context.Context, actor service.BunkerActor, planetID, leadVipID string, _ []string) (map[string]any, error) {
+	return s.record(actor, "galaxy_conquest_start:"+planetID+":"+leadVipID), nil
+}
+func (s *gameBunkerStub) GalaxyClaimConquest(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "galaxy_conquest_claim"), nil
+}
+func (s *gameBunkerStub) GalaxyClearObstacle(_ context.Context, actor service.BunkerActor, planetID string, x, y int) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("galaxy_clear:%s:%d,%d", planetID, x, y)), nil
+}
+func (s *gameBunkerStub) GalaxyPlaceBuilding(_ context.Context, actor service.BunkerActor, planetID, buildingID string, x, y int, _ bool) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("galaxy_place:%s:%s:%d,%d", planetID, buildingID, x, y)), nil
+}
+func (s *gameBunkerStub) GalaxyUpgradeBuilding(_ context.Context, actor service.BunkerActor, planetID, instanceID string) (map[string]any, error) {
+	return s.record(actor, "galaxy_upgrade:"+planetID+":"+instanceID), nil
+}
+func (s *gameBunkerStub) GalaxyMoveBuilding(_ context.Context, actor service.BunkerActor, planetID, instanceID string, x, y int, _ bool) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("galaxy_move:%s:%s:%d,%d", planetID, instanceID, x, y)), nil
+}
+func (s *gameBunkerStub) GalaxyDemolishBuilding(_ context.Context, actor service.BunkerActor, planetID, instanceID string) (map[string]any, error) {
+	return s.record(actor, "galaxy_demolish:"+planetID+":"+instanceID), nil
+}
+func (s *gameBunkerStub) GalaxyAssignGovernor(_ context.Context, actor service.BunkerActor, planetID, actorKind, actorID string) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("galaxy_governor:%s:%s:%s", planetID, actorKind, actorID)), nil
+}
+func (s *gameBunkerStub) GalaxyCollectPlanet(_ context.Context, actor service.BunkerActor, planetID string) (map[string]any, error) {
+	return s.record(actor, "galaxy_collect:"+planetID), nil
 }
 
 type gameWeeklySnapshotStub struct {

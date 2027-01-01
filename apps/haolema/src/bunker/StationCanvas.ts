@@ -1,4 +1,5 @@
 import type { BunkerLocale } from "./i18n";
+import { drawConstructionScaffolding, drawEmptyKeelBay } from "./constructionOverlay";
 import type { StationModuleId, StationModuleState, StationState } from "./types";
 
 // World coordinate system anchored to verified 3A station-hull.webp (1280x705)
@@ -572,11 +573,8 @@ export class StationCanvas {
       ctx.clip();
 
       const img = this.moduleImgs.get(bay.id);
-      if (img) {
+      if (isUnlocked && img) {
         ctx.save();
-        if (!isUnlocked) {
-          ctx.filter = "grayscale(0.8) brightness(0.32) contrast(1.06)";
-        }
         const ir = img.width / Math.max(1, img.height);
         const br = bw / bh;
         let dw = bw;
@@ -593,8 +591,14 @@ export class StationCanvas {
         ctx.drawImage(img, dx, dy, dw, dh);
         ctx.restore();
       } else {
-        ctx.fillStyle = "#08141e";
-        ctx.fillRect(bx, by, bw, bh);
+        drawEmptyKeelBay(ctx, bx, by, bw, bh, "110, 231, 183", this.elapsed);
+        if (img) {
+          ctx.save();
+          ctx.globalAlpha = 0.14;
+          ctx.filter = "grayscale(1) contrast(1.2)";
+          ctx.drawImage(img, bx, by, bw, bh);
+          ctx.restore();
+        }
       }
 
       // Inner metallic bevel shadow so each 3A chamber sits physically recessed in the ring
@@ -644,6 +648,10 @@ export class StationCanvas {
           ctx.textBaseline = "middle";
           ctx.fillText(lockText, bx + bw * 0.5, by + bh * 0.58);
         }
+      }
+
+      if (mod?.activeJob) {
+        drawConstructionScaffolding(ctx, { x: bx, y: by, w: bw, h: bh }, mod.activeJob, Date.now(), this.locale === "en");
       }
 
       // Module title plaque (top-left) & OrbitAlloy yield pill (top-right)

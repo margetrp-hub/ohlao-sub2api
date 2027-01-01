@@ -27,6 +27,7 @@ export function CrewPanel({
   onAutoAssignCrew,
   onStarUpCrew,
   onUpgradeChip,
+  onDismantleChip,
   onForgeChip,
   onForgeChipsBatch,
   onAutoEquipAllChips,
@@ -34,6 +35,7 @@ export function CrewPanel({
   onSummonVip,
   onBatchInviteVip,
   onSetAdvisorVip,
+  onBreakthroughVip,
   onStartExpedition,
   onClaimExpedition,
   onClaimAllExpeditions,
@@ -51,6 +53,7 @@ export function CrewPanel({
   onAutoAssignCrew: (anchor: HTMLElement) => void;
   onStarUpCrew: (crewId: string, anchor: HTMLElement) => void;
   onUpgradeChip: (chipId: string, anchor: HTMLElement) => void;
+  onDismantleChip?: (chipId: string, batchAll: boolean, anchor: HTMLElement) => void;
   onForgeChip: (chipId: string, anchor: HTMLElement) => void;
   onForgeChipsBatch: (opts: { setId?: ChipSetId | ""; includeSsr?: boolean }, anchor: HTMLElement) => void;
   onAutoEquipAllChips: (anchor: HTMLElement) => void;
@@ -58,6 +61,7 @@ export function CrewPanel({
   onSummonVip: (vipId: string) => void;
   onBatchInviteVip: (vipId: string, count: number, anchor: HTMLElement) => void;
   onSetAdvisorVip: (vipId: string, anchor: HTMLElement) => void;
+  onBreakthroughVip?: (vipId: string, anchor: HTMLElement) => void;
   onStartExpedition: (missionId: string, crewId: string, anchor: HTMLElement) => void;
   onClaimExpedition: (expId: string, anchor: HTMLElement) => void;
   onClaimAllExpeditions: (anchor: HTMLElement) => void;
@@ -71,6 +75,7 @@ export function CrewPanel({
   const [showAllSynergies, setShowAllSynergies] = useState(false);
 
   const b = data.bunker;
+  const mats = b.materials;
   const cult = useMemo(() => computeBunkerCultivationSummary(data), [data]);
   const unlockedFloors = b.floors.filter((f) => f.unlocked && f.id !== "surface");
   const exp = b.expeditions;
@@ -80,6 +85,16 @@ export function CrewPanel({
   const hasAnyOwnedChip = b.chips.some((c) => c.owned);
   const favVip = ranking?.favoriteVipId ? b.vips.find((x) => x.id === ranking.favoriteVipId) : null;
   const favVipName = favVip ? vipText(favVip).name : "";
+
+  const totalSurplusDust = useMemo(() => {
+    let sum = 0;
+    for (const ch of b.chips) {
+      if (ch.owned && ch.count > 1) {
+        sum += (ch.count - 1) * (ch.dismantleDust ?? (ch.rarity === "SSR" ? 150 : ch.rarity === "SR" ? 45 : 15));
+      }
+    }
+    return sum;
+  }, [b.chips]);
 
   const forgeableBySet = useMemo(() => {
     const counts: Record<string, number> = { all: 0, cryo: 0, slacker: 0, singularity: 0 };
@@ -188,6 +203,40 @@ export function CrewPanel({
         )}
       </div>
 
+      {/* Compact 2.0 Strategic Cultivation Materials Bar */}
+      {mats && (
+        <div className="materials-strip" data-materials-strip>
+          <span className="mat-chip" title={t("分解富余芯片与远征获取，用于强化芯片", "Earned by dismantling surplus chips & expeditions")}>
+            <span>{t("粉尘", "Dust")}</span>
+            <strong>{mats.chipDust}</strong>
+          </span>
+          <span className="mat-chip" title={t("太空站工坊打造，用于 3★+ 小马升星", "Crafted in Station Foundry for 3★+ Crew star-ups")}>
+            <span>{t("徽章", "Badges")}</span>
+            <strong>{mats.promoBadges}</strong>
+          </span>
+          <span className="mat-chip" title={t("太空站工坊打造，用于芯片 Lv.5/Lv.10 副词条突破", "Crafted in Station Foundry for Chip Lv.5/10 breakthroughs")}>
+            <span>{t("晶格", "Lattice")}</span>
+            <strong>{mats.latticeCores}</strong>
+          </span>
+          <span className="mat-chip" title={t("星舰远航掉落，用于 AI 天团位阶突破", "Dropped from Starship voyages for AI Squad rank breakthroughs")}>
+            <span>{t("信标", "Beacons")}</span>
+            <strong>{mats.computeBeacons}</strong>
+          </span>
+          <span className="mat-chip" title={t("殖民地/工坊产出，用于芯片 Lv.15 UR 传奇重铸", "Colony/Foundry material for Chip Lv.15 UR Ascension")}>
+            <span>{t("冰晶", "Cryo")}</span>
+            <strong>{mats.cryoCrystals}</strong>
+          </span>
+          <span className="mat-chip" title={t("殖民地/工坊产出，用于 5★/6★ 小马觉醒与天团执政官突破", "Colony/Foundry material for 5★/6★ Crew & Squad Exarch")}>
+            <span>{t("基因", "Genes")}</span>
+            <strong>{mats.xenoGenes}</strong>
+          </span>
+          <span className="mat-chip is-gold" title={t("纪元飞升、远征与星舰获取的终极稀缺核心", "Rare core from Ascension, Expeditions & Voyages")}>
+            <span>{t("星核", "Cores")}</span>
+            <strong>{b.prestige.starCores}</strong>
+          </span>
+        </div>
+      )}
+
       {/* TAB 1: Crew Roster + Compact Collapsible Synergy Strip */}
       {tab === "roster" && (
         <div key="crew:roster" className="modal-pane-enter" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -243,12 +292,35 @@ export function CrewPanel({
             {b.crew.map((c) => {
               const ct = crewText(c);
               const rank = crewRankForStars(c.stars, c.owned);
-              const canStar = Boolean(c.owned && c.nextStarShards !== null && c.shards >= c.nextStarShards);
-              const starPct = c.nextStarShards ? Math.min(100, Math.round((c.shards / c.nextStarShards) * 100)) : 100;
+              const req = c.nextStarReq;
+              const needShards = req?.shards ?? c.nextStarShards;
+              const canStar = Boolean(
+                c.owned &&
+                  needShards !== null &&
+                  c.shards >= needShards &&
+                  (!req ||
+                    ((mats?.promoBadges ?? 0) >= req.promoBadges &&
+                      (mats?.xenoGenes ?? 0) >= req.xenoGenes &&
+                      b.prestige.starCores >= req.starCores)),
+              );
+              const synthTarget = c.synthShards ?? (c.rarity === "SSR" ? 60 : c.rarity === "SR" ? 30 : 15);
+              const starPct = c.owned
+                ? needShards
+                  ? Math.min(100, Math.round((c.shards / needShards) * 100))
+                  : 100
+                : Math.min(100, Math.round((c.shards / Math.max(1, synthTarget)) * 100));
+              const effRar = c.effectiveRarity ?? c.rarity;
+              const reqParts: string[] = [];
+              if (req) {
+                reqParts.push(`${c.shards}/${req.shards}${t("片", "sh")}`);
+                if (req.promoBadges > 0) reqParts.push(`${req.promoBadges}${t("徽章", "Bdg")}`);
+                if (req.xenoGenes > 0) reqParts.push(`${req.xenoGenes}${t("基因", "Gen")}`);
+                if (req.starCores > 0) reqParts.push(`${req.starCores}${t("星核", "Core")}`);
+              }
               return (
                 <div
                   key={c.id}
-                  className={`grouped-row${c.resonating || canStar ? " is-highlight" : ""}${lastFlashKey === `crew:${c.id}` ? " is-just-upgraded" : ""}`}
+                  className={`grouped-row${c.resonating || canStar || c.canSynthesize ? " is-highlight" : ""}${lastFlashKey === `crew:${c.id}` ? " is-just-upgraded" : ""}`}
                   data-flash-key={`crew:${c.id}`}
                 >
                   <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "center" }}>
@@ -264,21 +336,38 @@ export function CrewPanel({
                     <div style={{ minWidth: 0 }}>
                     <div className="row-title">
                       <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
+                      <span className={`rarity-tag rarity-${effRar === "UR" ? "SSR" : effRar}`}>{effRar}</span>
                       <span>{ct.name}</span>
                       <span className="row-lv-tag">
-                        {c.owned ? <><BunkerIcon name="star" size={12} /> {c.stars}/5</> : t("未招募", "Locked")}
+                        {c.owned ? <><BunkerIcon name="star" size={12} /> {c.stars}/6</> : t("未拥有", "Locked")}
                       </span>
+                      {c.awakened && <span className="tier-pill is-t3">{t("EX觉醒", "EX")}</span>}
+                      {c.crossBaseUnlocked && !c.awakened && <span className="tier-pill is-t2">{t("可外派", "Station")}</span>}
                       {c.onExpedition && <span className="tier-pill is-t2">{t("远征", "Mission")}</span>}
                     </div>
                     <div className="row-meta row-meta-tokens">
                       <span>{t("专精", "Spec")} {c.specialtyFloor.toUpperCase()}</span>
                       <span>· +{c.owned ? c.powerPct : c.specialtyBonus}%{c.resonating ? t(" 共鸣", " Sync") : ""}</span>
-                      {c.owned && c.nextStarShards !== null && (
-                        <span>· {t("碎片", "Shards")} {c.shards}/{c.nextStarShards}</span>
-                      )}
                     </div>
-                    {c.owned && (
-                      <div className="hairline-bar" style={{ marginTop: 6, maxWidth: 220 }}>
+                    {c.owned && reqParts.length > 0 && (
+                      <div className="row-meta">
+                        {t("升星需", "Next")}: {reqParts.join(" + ")}
+                      </div>
+                    )}
+                    {!c.owned && c.recruitCost === 0 && (
+                      <div className="row-meta">
+                        {t("碎片合成", "Synth")}: {c.shards}/{synthTarget}
+                      </div>
+                    )}
+                    {c.passive2Label && (
+                      <div className="row-meta" style={{ color: c.passive2Unlocked ? "var(--ui-accent-cyan)" : "var(--ui-text-muted)" }}>
+                        {c.passive2Unlocked ? "★3 " : "☆3 "}
+                        {isEn ? (c.passive2LabelEn || c.passive2Label) : c.passive2Label}
+                        {c.awakened ? t(" · ★6 全四基地产速 +5%", " · ★6 All-4-Realms +5%") : ""}
+                      </div>
+                    )}
+                    {(c.owned || c.shards > 0) && (
+                      <div className="hairline-bar" style={{ marginTop: 5, maxWidth: 220 }}>
                         <div className="hairline-fill" style={{ width: `${starPct}%` }} />
                       </div>
                     )}
@@ -286,15 +375,35 @@ export function CrewPanel({
                   </div>
                   <div>
                     {!c.owned ? (
-                      <button
-                        type="button"
-                        className="action-btn is-tonal is-sm"
-                        data-crew-recruit={c.id}
-                        disabled={data.points < c.recruitCost}
-                        onClick={(e: MouseEvent<HTMLButtonElement>) => onRecruitCrew(c.id, e.currentTarget)}
-                      >
-                        {t("招募", "Recruit")} ({c.recruitCost})
-                      </button>
+                      c.canSynthesize ? (
+                        <button
+                          type="button"
+                          className="action-btn is-gold is-sm"
+                          data-crew-recruit={c.id}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => onRecruitCrew(c.id, e.currentTarget)}
+                        >
+                          {t("碎片合成", "Synthesize")} ({c.shards}/{synthTarget})
+                        </button>
+                      ) : c.recruitCost > 0 ? (
+                        <button
+                          type="button"
+                          className="action-btn is-tonal is-sm"
+                          data-crew-recruit={c.id}
+                          disabled={data.points < c.recruitCost}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => onRecruitCrew(c.id, e.currentTarget)}
+                        >
+                          {t("招募", "Recruit")} ({c.recruitCost})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="action-btn is-ghost is-sm"
+                          data-crew-recruit={c.id}
+                          disabled
+                        >
+                          {t("碎片", "Shards")} {c.shards}/{synthTarget}
+                        </button>
+                      )
                     ) : (
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
                         <select
@@ -311,18 +420,18 @@ export function CrewPanel({
                             </option>
                           ))}
                         </select>
-                        {c.nextStarShards !== null ? (
+                        {needShards !== null ? (
                           <button
                             type="button"
-                            className={`action-btn is-sm crew-star-slot ${canStar ? "is-tonal" : "is-ghost"}`}
+                            className={`action-btn is-sm crew-star-slot ${canStar ? (c.stars >= 5 ? "is-gold" : "is-tonal") : "is-ghost"}`}
                             data-crew-star={c.id}
                             disabled={!canStar}
                             onClick={(e: MouseEvent<HTMLButtonElement>) => onStarUpCrew(c.id, e.currentTarget)}
                           >
-                            {t("升星", "Star")} {c.shards}/{c.nextStarShards}
+                            {c.stars >= 5 ? t("EX觉醒", "EX Awaken") : t("晋升", "Star")} {c.stars + 1}★
                           </button>
                         ) : (
-                          <span className="row-max-label crew-star-slot is-max-star"><BunkerIcon name="star" size={12} /> {t("满星 5", "MAX 5")}</span>
+                          <span className="row-max-label crew-star-slot is-max-star"><BunkerIcon name="star" size={12} /> {t("EX 满星 6★", "EX MAX 6★")}</span>
                         )}
                       </div>
                     )}
@@ -363,6 +472,24 @@ export function CrewPanel({
                 <BunkerIcon name="spark" size={13} />
                 <span>{t("全堡一键配装", "Auto-Equip All")}</span>
               </button>
+              {onDismantleChip && (
+                <button
+                  type="button"
+                  className={`action-btn is-sm ${totalSurplusDust > 0 ? "is-tonal" : "is-ghost"}`}
+                  data-chip-dismantle-all
+                  disabled={totalSurplusDust <= 0}
+                  onClick={(e: MouseEvent<HTMLButtonElement>) => onDismantleChip("", true, e.currentTarget)}
+                >
+                  <BunkerIcon name="pickaxe" size={13} />
+                  <span>
+                    {totalSurplusDust > 0
+                      ? isEn
+                        ? `Dust All (+${totalSurplusDust})`
+                        : `一键分解 (+${totalSurplusDust}粉尘)`
+                      : t("无可分解", "No Surplus")}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 className="action-btn is-cyan is-sm"
@@ -417,22 +544,42 @@ export function CrewPanel({
             {b.chips.map((ch) => {
               const cht = chipText(ch);
               const rank = chipRankForItem(ch.rarity, ch.level, ch.owned);
+              const gradeLabel = ch.isUr ? "UR" : (ch.grade ?? rank);
               const lvPct = ch.owned ? Math.min(100, Math.round((ch.level / Math.max(1, ch.maxLevel)) * 100)) : 0;
+              const uReq = ch.nextUpgradeReq;
+              const canUpgradeChip = Boolean(
+                ch.owned &&
+                  uReq &&
+                  (mats?.chipDust ?? 0) >= uReq.dust &&
+                  ch.count - 1 >= uReq.duplicates &&
+                  (mats?.latticeCores ?? 0) >= uReq.latticeCores &&
+                  (mats?.cryoCrystals ?? 0) >= uReq.cryoCrystals &&
+                  b.prestige.starCores >= uReq.starCores,
+              );
+              const reqTags: string[] = [];
+              if (uReq) {
+                reqTags.push(`${uReq.dust}${t("粉尘", "D")}`);
+                if (uReq.duplicates > 0) reqTags.push(`${uReq.duplicates}${t("副本", "Dup")}`);
+                if (uReq.latticeCores > 0) reqTags.push(`${uReq.latticeCores}${t("晶格", "Lat")}`);
+                if (uReq.cryoCrystals > 0) reqTags.push(`${uReq.cryoCrystals}${t("冰晶", "Cryo")}`);
+                if (uReq.starCores > 0) reqTags.push(`${uReq.starCores}${t("星核", "Core")}`);
+              }
               return (
                 <div
                   key={ch.id}
-                  className={`grouped-row${ch.equippedOn.length > 0 ? " is-highlight" : ""}${lastFlashKey === `chip:${ch.id}` ? " is-just-upgraded" : ""}`}
+                  className={`grouped-row${ch.equippedOn.length > 0 || canUpgradeChip ? " is-highlight" : ""}${lastFlashKey === `chip:${ch.id}` ? " is-just-upgraded" : ""}`}
                   data-flash-key={`chip:${ch.id}`}
                 >
                   <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "center" }}>
                     <ItemArt rel={`bunker-aaa/items/chip-${ch.id}.webp`} size={36} dim={!ch.owned} />
                     <div style={{ minWidth: 0 }}>
                     <div className="row-title">
-                      <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
+                      <span className={`rank-badge is-${rank.toLowerCase()}`}>{gradeLabel}</span>
                       <span>{cht.name}</span>
                       <span className="row-lv-tag">
                         {ch.owned ? `Lv.${ch.level}/${ch.maxLevel} · ×${ch.count}` : t("未拥有", "Locked")}
                       </span>
+                      {ch.isUr && <span className="tier-pill is-t3">{t("UR光环+5%", "UR +5%")}</span>}
                     </div>
                     <div className="row-meta row-meta-tokens">
                       <span>{cht.effectLabel}</span>
@@ -441,14 +588,52 @@ export function CrewPanel({
                         <span>· {ch.equippedOn.map((e) => e.floorId.toUpperCase()).join("/")}</span>
                       )}
                     </div>
+                    {ch.owned && (ch.subStat1 || ch.subStat2) && (
+                      <div className="row-meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+                        {ch.subStat1 && (
+                          <span style={{ color: ch.subStat1Unlocked ? "var(--ui-accent-cyan)" : "var(--ui-text-muted)" }}>
+                            {ch.subStat1Unlocked ? "✓ " : "○ "}
+                            {isEn ? (ch.subStat1En || ch.subStat1) : ch.subStat1}
+                          </span>
+                        )}
+                        {ch.subStat2 && (
+                          <span style={{ color: ch.subStat2Unlocked ? "var(--ui-accent-gold-strong)" : "var(--ui-text-muted)" }}>
+                            {ch.subStat2Unlocked ? "✓ " : "○ "}
+                            {isEn ? (ch.subStat2En || ch.subStat2) : ch.subStat2}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {ch.owned && uReq && (
+                      <div className="row-meta" style={{ marginTop: 2 }}>
+                        {uReq.isBreakthrough ? (
+                          <strong style={{ color: "var(--ui-accent-gold-strong)" }}>
+                            {uReq.targetTierTag} · {reqTags.join(" + ")}
+                          </strong>
+                        ) : (
+                          <span>{t("强化需", "Cost")}: {reqTags.join(" + ")}</span>
+                        )}
+                      </div>
+                    )}
                     {ch.owned && (
-                      <div className="hairline-bar" style={{ marginTop: 6, maxWidth: 220 }}>
+                      <div className="hairline-bar" style={{ marginTop: 5, maxWidth: 220 }}>
                         <div className="hairline-fill" style={{ width: `${lvPct}%` }} />
                       </div>
                     )}
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    {ch.owned && ch.count > 1 && onDismantleChip && (
+                      <button
+                        type="button"
+                        className="action-btn is-ghost is-sm"
+                        data-chip-dismantle={ch.id}
+                        title={isEn ? `Dismantle 1 copy for +${ch.dismantleDust ?? 15} Dust` : `分解 1 枚富余副本换 +${ch.dismantleDust ?? 15} 粉尘`}
+                        onClick={(e: MouseEvent<HTMLButtonElement>) => onDismantleChip(ch.id, false, e.currentTarget)}
+                      >
+                        {t("分解", "Dust")} +{ch.dismantleDust ?? 15}
+                      </button>
+                    )}
                     {ch.owned && (ch.rarity === "SSR" ? ch.count >= 5 : ch.count >= 3) && (
                       <button
                         type="button"
@@ -461,18 +646,22 @@ export function CrewPanel({
                     )}
                     {!ch.owned ? (
                       <span className="row-locked-pill">{t("扭蛋获取", "Gacha")}</span>
-                    ) : ch.upgradeCost !== null ? (
+                    ) : uReq ? (
                       <button
                         type="button"
-                        className="action-btn is-tonal is-sm"
+                        className={`action-btn is-sm ${canUpgradeChip ? (uReq.isBreakthrough ? "is-gold" : "is-tonal") : "is-ghost"}`}
                         data-chip-up={ch.id}
-                        disabled={data.points < ch.upgradeCost}
+                        disabled={!canUpgradeChip}
                         onClick={(e: MouseEvent<HTMLButtonElement>) => onUpgradeChip(ch.id, e.currentTarget)}
                       >
-                        {isEn ? `Lv.${ch.level + 1} (${ch.upgradeCost})` : `Lv.${ch.level + 1} (${ch.upgradeCost})`}
+                        {uReq.isBreakthrough
+                          ? isEn
+                            ? `Break Lv.${ch.level + 1}`
+                            : `突破 Lv.${ch.level + 1}`
+                          : `Lv.${ch.level + 1} (${uReq.dust})`}
                       </button>
                     ) : (
-                      <span className="row-max-label">{t("满级", "MAX")}</span>
+                      <span className="row-max-label">{t("UR 满级", "UR MAX")}</span>
                     )}
                   </div>
                 </div>
@@ -500,13 +689,25 @@ export function CrewPanel({
           <div className="grouped-list">
             {b.vips.map((v) => {
               const vt = vipText(v);
-              const rank = vipRankForAffinity(v.affinityLevel);
+              const vRank = v.rank ?? 0;
+              const rank = vipRankForAffinity(v.affinityLevel, vRank);
               const maxBatch = Math.min(b.vipInvites, rules.vipMaxBatchInvite);
-              const affPct = Math.min(100, Math.round((v.affinityLevel / 10) * 100));
+              const combatLv = v.combatLevel ?? 1;
+              const combatCap = v.combatLevelCap ?? 10;
+              const combatPct = v.combatNextXp
+                ? Math.min(100, Math.round(((v.combatLevelXp ?? 0) / Math.max(1, v.combatNextXp)) * 100))
+                : 100;
+              const bReq = v.breakthroughReq;
+              const bReqParts: string[] = [];
+              if (bReq) {
+                if (bReq.computeBeacons > 0) bReqParts.push(`${bReq.computeBeacons}${t("信标", "Bcn")}`);
+                if (bReq.xenoGenes > 0) bReqParts.push(`${bReq.xenoGenes}${t("基因", "Gen")}`);
+                if (bReq.starCores > 0) bReqParts.push(`${bReq.starCores}${t("星核", "Core")}`);
+              }
               return (
                 <div
                   key={v.id}
-                  className={`vip-card${v.isAdvisor || v.id === ranking?.favoriteVipId ? " is-highlight" : ""}${lastFlashKey === `vip:${v.id}` ? " is-just-upgraded" : ""}`}
+                  className={`vip-card${v.isAdvisor || v.canBreakthrough || v.id === ranking?.favoriteVipId ? " is-highlight" : ""}${lastFlashKey === `vip:${v.id}` ? " is-just-upgraded" : ""}`}
                   data-flash-key={`vip:${v.id}`}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
@@ -520,16 +721,28 @@ export function CrewPanel({
                       <div className="row-title">
                         <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
                         <span style={{ color: v.accentColor, fontWeight: 600 }}>{vt.name}</span>
-                        <span className="row-lv-tag">Lv.{v.affinityLevel}/10</span>
+                        <span className="tier-pill is-t3">
+                          {isEn ? (v.rankTitleEn || "Trainee") : (v.rankTitle || "见习")}
+                        </span>
+                        <span className="row-lv-tag">
+                          {t("实战", "Combat")} Lv.{combatLv}/{combatCap} · {t("羁绊", "Bond")} {v.affinityLevel}/10
+                        </span>
                         {v.isAdvisor ? (
                           <span className="tier-pill is-t2">{t("首席顾问", "Advisor")}</span>
                         ) : !v.canSignAdvisor ? (
-                          <span className="row-lv-tag">{t("· Lv.3 解锁顾问", "· Advisor @Lv.3")}</span>
+                          <span className="row-lv-tag">{t("· 羁绊Lv.3可签", "· Bond Lv.3")}</span>
                         ) : null}
                       </div>
                       <div className="row-meta">{vt.advisorPassive}</div>
+                      {v.atRankCap && bReq && (
+                        <div className="row-meta" style={{ color: "var(--ui-accent-gold-strong)", marginTop: 2 }}>
+                          {isEn
+                            ? `Breakthrough → ${bReq.nextRankTitleEn}: ${bReqParts.join(" + ")}`
+                            : `位阶瓶颈 → 晋升「${bReq.nextRankTitle}」需：${bReqParts.join(" + ")}`}
+                        </div>
+                      )}
                       <div className="hairline-bar" style={{ marginTop: 6, maxWidth: 220 }}>
-                        <div className="hairline-fill" style={{ width: `${affPct}%` }} />
+                        <div className="hairline-fill" style={{ width: `${v.atRankCap ? 100 : combatPct}%` }} />
                       </div>
                     </div>
                   </div>
@@ -571,6 +784,21 @@ export function CrewPanel({
                         </button>
                       )}
                     </div>
+                    {v.atRankCap && bReq && onBreakthroughVip && (
+                      <button
+                        type="button"
+                        className={`action-btn is-sm ${v.canBreakthrough ? "is-gold" : "is-ghost"}`}
+                        style={{ width: "100%" }}
+                        data-vip-breakthrough={v.id}
+                        disabled={!v.canBreakthrough}
+                        onClick={(e: MouseEvent<HTMLButtonElement>) => onBreakthroughVip(v.id, e.currentTarget)}
+                      >
+                        <BunkerIcon name="bolt" size={12} />
+                        <span>
+                          {isEn ? `Promote → ${bReq.nextRankTitleEn}` : `突破 → ${bReq.nextRankTitle}`}
+                        </span>
+                      </button>
+                    )}
                     {(v.isAdvisor || v.canSignAdvisor) && (
                       <button
                         type="button"

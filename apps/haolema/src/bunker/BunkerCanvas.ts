@@ -1,4 +1,5 @@
 import { createBunkerI18n, localizeVisualTierText, type BunkerLocale } from "./i18n";
+import { drawConstructionScaffolding } from "./constructionOverlay";
 import {
   ANIMATED_SQUAD_IDS,
   BunkerResidentManager,
@@ -3295,11 +3296,14 @@ export class BunkerCanvas {
           ? `Ascend to Era ${minEra} to excavate · Base +${floor.yieldPerLevel}/h`
           : `需先飞升至纪元 ${minEra} 开放掘进  基础产出 +${floor.yieldPerLevel}/时`
         : this.locale === "en"
-          ? `Tap to dig (${floor.discountedUnlockCost} pts) · Base +${floor.yieldPerLevel}/h`
-          : `点击开挖 ${floor.discountedUnlockCost} 积分  基础产出 +${floor.yieldPerLevel}/时`,
+          ? `Tap to dig (${floor.discountedUnlockCost} TC) · Base +${floor.yieldPerLevel}/h`
+          : `点击排程开挖 ${floor.discountedUnlockCost} 词元币  基础产出 +${floor.yieldPerLevel}/时`,
       px + 56,
       py + 48,
     );
+    if (floor.activeJob) {
+      drawConstructionScaffolding(ctx, r, floor.activeJob, Date.now(), this.locale === "en");
+    }
   }
 
   private drawFloorPlaque(
@@ -3309,6 +3313,9 @@ export class BunkerCanvas {
     visualTier: VisualTier,
   ): void {
     if (!floor) return;
+    if (floor.activeJob) {
+      drawConstructionScaffolding(ctx, r, floor.activeJob, Date.now(), this.locale === "en");
+    }
     const isSelected = this.selectedFloor === floor.id;
     const isHovered = this.hoveredFloor === floor.id;
 

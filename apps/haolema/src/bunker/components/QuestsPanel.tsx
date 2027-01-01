@@ -83,7 +83,7 @@ export function QuestsPanel({
               ? t("颁授永久全勤勋章 (+5% 全局产速)", "Permanent Attendance Medal (+5% global yield)")
               : dayNum % 7 === 0
                 ? t("周满签额外 +2 扭蛋币 +1 邀请函", "Weekly streak bonus +2 Tickets +1 Invite")
-                : t("每日签到 +积分 +1 扭蛋币 +120 EXP", "Daily check-in +pts +1 Ticket +120 XP"),
+                : t("每日签到 +词元币 +1 扭蛋币 +120 EXP", "Daily check-in +TC +1 Ticket +120 XP"),
           statusText: done
             ? t("已打卡", "Checked")
             : isMilestone
@@ -465,7 +465,7 @@ export function QuestsPanel({
                       <span className="floor-code">{at.category}</span>
                       <span>{at.name}</span>
                       <span style={{ fontSize: 11, color: "var(--ui-accent-gold)" }}>
-                        +{a.points} {t("积分", "pts")}
+                        +{a.points} {t("词元币", "TC")}
                         {a.tickets ? ` +${a.tickets} ${t("扭蛋币", "Tix")}` : ""}
                         {a.starCores ? ` +${a.starCores} ${t("星核", "Core")}` : ""}
                       </span>

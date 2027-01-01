@@ -260,13 +260,13 @@ func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
 	require.Equal(t, int64(500), m1MultiSameVIP.ActiveModels[1].Tokens24h)
 	require.Contains(t, m1MultiSameVIP.ActiveModels[1].DisplayName, "+1")
 
-	// 4c. Gacha 50/100 batch specs and reward aggregation.
+	// 4c. Gacha 50-pull batch spec (100 normalizes cleanly to 50 under v2.0 ticket-only cap) and reward aggregation.
 	c50, u50, _ := bunkerGachaBatchSpec(50)
 	c100, u100, _ := bunkerGachaBatchSpec(100)
 	require.Equal(t, 50, c50)
 	require.Equal(t, int64(104), u50)
-	require.Equal(t, 100, c100)
-	require.Equal(t, int64(100), u100)
+	require.Equal(t, 50, c100)
+	require.Equal(t, int64(104), u100)
 	grp, sum := bunkerAggregateGachaRewards([]BunkerGachaRewardItem{
 		{Kind: "chip", ID: "copper_turbo", Name: "铜管", Rarity: "R"},
 		{Kind: "chip", ID: "copper_turbo", Name: "铜管", Rarity: "R"},
@@ -440,7 +440,7 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 	nowMs := now.UnixMilli()
 	bunker := defaultBunkerCoreState(nowMs)
 	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
-	svLocked := computeStarshipView(nil, bunker, metrics, 500, now)
+	svLocked := computeStarshipView(nil, bunker, metrics, 500, now, nil)
 	require.False(t, svLocked.Launched)
 	require.False(t, svLocked.CanLaunch)
 	require.Equal(t, 2, svLocked.CurUnderground)
@@ -450,7 +450,7 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 	bunker.Floors["b4"] = &BunkerFloorSave{Unlocked: true, Level: 1}
 	bunker.Floors["b5"] = &BunkerFloorSave{Unlocked: true, Level: 1}
 	bunker.Floors["b6"] = &BunkerFloorSave{Unlocked: true, Level: 1}
-	svReady := computeStarshipView(nil, bunker, metrics, StarshipLaunchCost, now)
+	svReady := computeStarshipView(nil, bunker, metrics, StarshipLaunchCost, now, nil)
 	require.True(t, svReady.CanLaunch)
 
 	// Verify legacy 4-seat JSON unmarshals seamlessly into 6-seat array
@@ -475,7 +475,7 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 	mBuffed, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{StarshipBunkerBonusPct: crossBonus})
 	require.Greater(t, mBuffed.RawBonusPct, mBase.RawBonusPct)
 
-	sv := computeStarshipView(st, bunker, mBuffed, 400, now)
+	sv := computeStarshipView(st, bunker, mBuffed, 400, now, nil)
 	require.True(t, sv.Launched)
 	require.Equal(t, 6, sv.SeatedCount)
 	require.True(t, sv.FullCrewSynergyActive)
@@ -506,7 +506,7 @@ func TestStationMultiCurrencyAndCrossBaseSynergy(t *testing.T) {
 
 	// 1. Starship not launched -> Station cannot launch
 	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
-	stLocked := computeStationView(nil, nil, metrics, 5000, now)
+	stLocked := computeStationView(nil, nil, nil, bunker, metrics, 5000, now, nil)
 	require.False(t, stLocked.Launched)
 	require.False(t, stLocked.CanLaunch)
 
@@ -522,7 +522,7 @@ func TestStationMultiCurrencyAndCrossBaseSynergy(t *testing.T) {
 	ship.Decks["warp_core"] = &StarshipDeckSave{Unlocked: true, Level: 6}
 	ship.Decks["bridge"] = &StarshipDeckSave{Unlocked: true, Level: 4}
 	ship.Decks["observatory"] = &StarshipDeckSave{Unlocked: true, Level: 3}
-	stReady := computeStationView(nil, ship, metrics, StationLaunchPointsCost, now)
+	stReady := computeStationView(nil, ship, nil, bunker, metrics, StationLaunchPointsCost, now, nil)
 	require.True(t, stReady.CanLaunch)
 	require.Equal(t, 13, stReady.CurStarshipTotalLevel)
 
@@ -551,11 +551,11 @@ func TestStationMultiCurrencyAndCrossBaseSynergy(t *testing.T) {
 	require.Equal(t, 11.0, mWithStation.OfflineCapHours) // 8.0 base + 3.0 orbital_battery
 	require.Greater(t, mWithStation.RawBonusPct, metrics.RawBonusPct)
 
-	shipWithStation := computeStarshipView(ship, bunker, mWithStation, 3000, now, cross)
+	shipWithStation := computeStarshipView(ship, bunker, mWithStation, 3000, now, nil, cross)
 	require.Equal(t, 14, shipWithStation.StationSynergyBonusPct)
 	require.Equal(t, 12.5, shipWithStation.OfflineCapHours) // 8 base + 1.5 cargo_expansion Lv1 + 3.0 orbital_battery
 
-	sv := computeStationView(station, ship, mWithStation, 3000, now)
+	sv := computeStationView(station, ship, nil, bunker, mWithStation, 3000, now, nil)
 	require.True(t, sv.Launched)
 	require.Equal(t, 26, sv.FleetDockingBonusPct) // 13 ship levels * 2%
 	require.Equal(t, sv.HourlyYield*2, sv.PendingCollect)
@@ -573,7 +573,7 @@ func TestColonyMultiCurrencyEcoEvolutionAndQuadBaseSynergy(t *testing.T) {
 	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 
 	// 1. Space Station not launched -> Colony locked
-	colLocked := computeColonyView(nil, nil, nil, metrics, now)
+	colLocked := computeColonyView(nil, nil, nil, bunker, metrics, now, nil)
 	require.False(t, colLocked.Launched)
 	require.False(t, colLocked.CanLaunch)
 	require.Equal(t, 0, colLocked.EcoStage)
@@ -592,7 +592,7 @@ func TestColonyMultiCurrencyEcoEvolutionAndQuadBaseSynergy(t *testing.T) {
 	station.Modules["quantum_relay"] = &StationModuleSave{Unlocked: true, Level: 3}
 	station.Modules["wafer_foundry"] = &StationModuleSave{Unlocked: true, Level: 3}
 
-	colReady := computeColonyView(nil, station, ship, metrics, now)
+	colReady := computeColonyView(nil, station, ship, bunker, metrics, now, nil)
 	require.True(t, colReady.CanLaunch)
 	require.Equal(t, 14, colReady.CurStationTotalLevel)
 
@@ -618,12 +618,12 @@ func TestColonyMultiCurrencyEcoEvolutionAndQuadBaseSynergy(t *testing.T) {
 	require.Equal(t, 40, cross.StationYieldPct)  // 30 + cryo_pipeline 2*5
 	require.Equal(t, 4.0, cross.OfflineBonusHours) // 2.0 (Stage 2) + 2.0 (gaia_archive Lv2)
 
-	stationBuffed := computeStationView(station, ship, metrics, 3000, now, cross)
-	stationBase := computeStationView(station, ship, metrics, 3000, now)
+	stationBuffed := computeStationView(station, ship, colony, bunker, metrics, 3000, now, nil, cross)
+	stationBase := computeStationView(station, ship, colony, bunker, metrics, 3000, now, nil)
 	require.Greater(t, stationBuffed.HourlyYield, stationBase.HourlyYield)
 	require.Equal(t, stationBase.OfflineCapHours+4.0, stationBuffed.OfflineCapHours)
 
-	cv := computeColonyView(colony, station, ship, metrics, now)
+	cv := computeColonyView(colony, station, ship, bunker, metrics, now, nil)
 	require.True(t, cv.Launched)
 	require.Equal(t, 69, cv.TerraformingPct)
 	require.Equal(t, 2, cv.EcoStage)
@@ -634,4 +634,279 @@ func TestColonyMultiCurrencyEcoEvolutionAndQuadBaseSynergy(t *testing.T) {
 	require.True(t, cv.Shipments[0].CanRun) // orbital_alloy_drop (1500 >= 450)
 	require.True(t, cv.Shipments[1].CanRun) // helium_dividend (C5 unlocked, 1600 >= 420)
 	require.True(t, cv.Shipments[2].CanRun) // gaia_singularity (C5 unlocked, 1600 >= 1100 & 1500 >= 500)
+}
+
+func TestHaolema20Stage1CultivationBuildQueueAndFoundry(t *testing.T) {
+	now := time.Date(2027, 1, 1, 15, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+
+	// 1. Legacy v3 save migrates idempotently to v4 with non-destructive starter materials
+	legacy := &BunkerUserRecord{
+		ActorKey:   "u:77",
+		GamePoints: 2500,
+		Blob: normalizeBunkerUserBlob(&BunkerUserBlob{
+			Bunker: &BunkerCoreState{
+				EconomyVersion: 3,
+				Era:            2,
+				Floors: map[string]*BunkerFloorSave{
+					"surface": {Unlocked: true, Level: 4},
+					"m1":      {Unlocked: true, Level: 4},
+					"b1":      {Unlocked: true, Level: 6},
+					"b2":      {Unlocked: true, Level: 6},
+					"b3":      {Unlocked: true, Level: 5},
+					"b4":      {Unlocked: true, Level: 5},
+				},
+				Crew: map[string]*BunkerCrewSave{
+					"wrench_qiang": {Stars: 3, Shards: 20, AssignedFloor: "b2"},
+					"tea_ju":       {Stars: 6, Shards: 0, AssignedFloor: "b1"},
+				},
+				Chips: map[string]*BunkerChipSave{
+					"copper_turbo": {Count: 5, Level: 15},
+				},
+				VIPAffinity: map[string]int{"cmei": 200},
+			},
+		}, nowMs),
+	}
+	require.True(t, squishLegacyBunkerRecord(legacy))
+	require.Equal(t, BunkerEconomyVersion, legacy.Blob.Bunker.EconomyVersion)
+	require.True(t, legacy.Blob.Bunker.V2MaterialsSeeded)
+	require.Greater(t, legacy.Blob.Bunker.Materials.ChipDust, int64(0))
+	require.Greater(t, legacy.Blob.Bunker.Materials.PromoBadges, 0)
+	require.Greater(t, legacy.Blob.Bunker.Materials.LatticeCores, 0)
+	require.Greater(t, legacy.Blob.Bunker.Materials.ComputeBeacons, 0)
+	require.GreaterOrEqual(t, legacy.Blob.Bunker.SpeedupSeconds, 1800)
+	// Idempotent second run
+	require.False(t, squishLegacyBunkerRecord(legacy))
+
+	// 2. Sub2API real token sync -> speedup pool + AI Squad real combat XP
+	tCtx := BunkerTokenContext{
+		PersonalLifetimeTokens: 1_500_000,
+		ActiveModels: []BunkerActiveModel{
+			{Model: "claude-opus-4-6", VIPID: "cmei", Tokens24h: 500_000, ActiveNow: true},
+		},
+	}
+	require.True(t, syncSub2APIRealtimeProgress(legacy, tCtx, now))
+	require.GreaterOrEqual(t, legacy.Blob.Bunker.VIPCombatXP["cmei"], 20)
+	// Incremental 200K more tokens -> +10m (600s) engineering speedup
+	tCtx.PersonalLifetimeTokens = 1_700_000
+	beforePool := legacy.Blob.Bunker.SpeedupSeconds
+	require.True(t, syncSub2APIRealtimeProgress(legacy, tCtx, now))
+	require.Equal(t, beforePool+600, legacy.Blob.Bunker.SpeedupSeconds)
+
+	// 3. Crew 6* EX awakening aura + Chip Lv.15 UR + Ticket-only Gacha view
+	legacy.Blob.Bunker.CrewShards["cryo_chen"] = 30
+	metrics, _ := computeBunkerMetrics(legacy.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	require.Equal(t, 5, metrics.AwakenedAuraPct) // 1 awakened 6* crew -> +5% all realms
+	require.True(t, metrics.Gacha.TicketOnly)
+	require.Equal(t, BunkerTicketExchangeDailyCap, metrics.Gacha.ExchangeCap)
+	var foundCryo, foundTea bool
+	for _, cr := range metrics.Crew {
+		if cr.ID == "cryo_chen" {
+			foundCryo = true
+			require.False(t, cr.Owned)
+			require.Equal(t, 30, cr.SynthShards)
+			require.True(t, cr.CanSynthesize)
+		}
+		if cr.ID == "tea_ju" {
+			foundTea = true
+			require.True(t, cr.Awakened)
+			require.Equal(t, "EX", cr.Grade)
+			require.Equal(t, "SR", cr.EffectiveRarity) // R promoted at 5* -> SR!
+			require.Nil(t, cr.NextStarReq)
+		}
+	}
+	require.True(t, foundCryo && foundTea)
+	require.True(t, metrics.Chips[0].IsUR)
+	require.Equal(t, "UR", metrics.Chips[0].Grade)
+	require.True(t, metrics.Chips[0].SubStat1Unlocked)
+	require.True(t, metrics.Chips[0].SubStat2Unlocked)
+
+	// 4. Server-authoritative build queue settlement across realms
+	legacy.Blob.BuildQueue = []BuildJobSave{
+		{
+			ID: "job_done_1", Realm: "bunker", Kind: "upgrade", TargetID: "b1",
+			TargetName: "B1 -> Lv.7", TargetLevel: 7,
+			StartedAt: nowMs - 600_000, EndsAt: nowMs - 1000, TotalSec: 600,
+		},
+		{
+			ID: "job_active_2", Realm: "bunker", Kind: "unlock", TargetID: "b5",
+			TargetName: "B5", TargetLevel: 1,
+			StartedAt: nowMs - 60_000, EndsAt: nowMs + 180_000, TotalSec: 240,
+		},
+	}
+	settled := settleCompletedBuildJobsTx(context.Background(), nil, BunkerActor{Key: "u:77"}, legacy, now)
+	require.Equal(t, 1, settled)
+	require.Equal(t, 7, legacy.Blob.Bunker.Floors["b1"].Level)
+	require.Len(t, legacy.Blob.BuildQueue, 1)
+	qView := computeEngineeringQueueView(legacy.Blob, ensureBunkerDaily(legacy.Blob, bunkerShanghaiDayKey(now)), now)
+	require.Len(t, qView.Jobs, 1)
+	require.True(t, qView.Jobs[0].FreeFinish) // 180s <= 300s free threshold!
+	require.Equal(t, 3, qView.Caps["bunker"].Max) // Era 2 expands bunker queue to 3!
+
+	// 5. Build duration brisk long-term ceiling (<= 16h)
+	require.LessOrEqual(t, bunkerFloorBuildDurationSec(16, 20, false, 0), BunkerMaxBuildDurationSec)
+	require.LessOrEqual(t, starshipBuildDurationSec(5, 10, false, 0), BunkerMaxBuildDurationSec)
+	require.LessOrEqual(t, stationBuildDurationSec(5, 10, false, 0), BunkerMaxBuildDurationSec)
+	require.LessOrEqual(t, colonyBuildDurationSec(5, 10, false, 0), BunkerMaxBuildDurationSec)
+
+	// 6. Station Timed Foundry recipes & 4*+ cross-base crew dispatch
+	station := normalizeStationCoreState(&StationCoreState{
+		Launched:       true,
+		OrbitAlloy:     800,
+		AssignedCrewID: "tea_ju", // 6* >= 4* -> valid cross-base dispatch (-15% crafting time)
+	}, now)
+	station.Modules["wafer_foundry"] = &StationModuleSave{Unlocked: true, Level: 3}
+	sv := computeStationView(station, legacy.Blob.Starship, legacy.Blob.Colony, legacy.Blob.Bunker, metrics, 1000, now, legacy.Blob.BuildQueue)
+	require.Equal(t, 3, sv.FoundryMaxSlots) // O4 Lv.3 -> 3 manufacturing lines
+	require.Equal(t, "tea_ju", sv.AssignedCrewID)
+	require.Len(t, sv.FoundryRecipes, 6)
+	require.True(t, sv.FoundryRecipes[0].CanCraft) // craft_promo_badge unlocked & affordable
+	require.Less(t, sv.FoundryRecipes[0].EffectiveDurationSec, sv.FoundryRecipes[0].DurationSec)
+}
+
+func TestHaolema20Stage2StarshipHullGalaxyConquestAndCityBuilder(t *testing.T) {
+	now := time.Date(2026, 12, 31, 18, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+
+	// 1. Starship 4-tier Hull Class & Power Load
+	ship := normalizeStarshipCoreState(&StarshipCoreState{
+		Launched: true,
+		HullTier: 2,
+		StarDust: 5000,
+		Decks: map[string]*StarshipDeckSave{
+			"bridge":      {Unlocked: true, Level: 5},
+			"warp_core":   {Unlocked: true, Level: 5},
+			"observatory": {Unlocked: true, Level: 4},
+			"cargo_bay":   {Unlocked: true, Level: 4},
+			"hydroponics": {Unlocked: true, Level: 3},
+			"hangar":      {Unlocked: true, Level: 3},
+		},
+		Systems: map[string]int{"thruster_tuning": 2, "bridge_matrix": 2},
+	}, nowMs)
+	usedP, capP := computeStarshipPowerLoad(ship)
+	require.Greater(t, usedP, 0)
+	require.GreaterOrEqual(t, capP, usedP)
+	require.Equal(t, 2, realmQueueMaxSlots(&BunkerUserBlob{Starship: ship}, "starship"))
+
+	bunker := defaultBunkerCoreState(nowMs)
+	bunker.StarCores = 4
+	bunker.Materials = BunkerMaterialsSave{
+		HullPlates: 12, StarCharts: 10, ColonyPods: 6,
+		CryoCrystals: 100, XenoGenes: 100, AntimatterAlloy: 150, NebulaCapacitors: 80,
+	}
+	bunker.VIPRank = map[string]int{"cmei": 3}
+	bunker.VIPCombatXP = map[string]int{"cmei": 2200}
+	bunker.VIPAffinity = map[string]int{"cmei": 350}
+	bunker.Crew = map[string]*BunkerCrewSave{
+		"tea_ju":    {Stars: 6},
+		"cryo_chen": {Stars: 4},
+	}
+
+	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	sv := computeStarshipView(ship, bunker, metrics, 2000, now, nil)
+	require.Equal(t, 2, sv.HullTier)
+	require.Equal(t, 15, sv.HullYieldBonusPct)
+	require.NotNil(t, sv.NextHullClass)
+	require.Equal(t, 3, sv.NextHullClass.Tier)
+	require.True(t, sv.CanAscendHull) // totalDeckLv=24, dust/plates/cryo/xeno/cores all met!
+	require.Equal(t, usedP, sv.PowerUsed)
+	require.Equal(t, capP, sv.PowerCap)
+	require.Greater(t, sv.FleetPower, 400)
+
+	// 2. Station Power Load
+	station := normalizeStationCoreState(&StationCoreState{
+		Launched: true,
+		Modules: map[string]*StationModuleSave{
+			"docking_port":  {Unlocked: true, Level: 3},
+			"solar_ring":    {Unlocked: true, Level: 3},
+			"wafer_foundry": {Unlocked: true, Level: 2},
+		},
+		Research: map[string]int{"colony_survey": 3},
+	}, now)
+	stUsed, stCap := computeStationPowerLoad(station)
+	require.Equal(t, 9, stUsed)  // (2+3)+(2+2)
+	require.Equal(t, 26, stCap)  // 14+3*4
+	stView := computeStationView(station, ship, nil, bunker, metrics, 2000, now, nil)
+	require.Equal(t, stUsed, stView.PowerUsed)
+	require.Equal(t, stCap, stView.PowerCap)
+
+	// 3. Legacy Colony -> P1 non-destructive migration
+	legacyColony := normalizeColonyCoreState(&ColonyCoreState{
+		Launched:   true,
+		LaunchedAt: nowMs - 86400_000,
+		Helium3:    600,
+		Outposts: map[string]*ColonyOutpostSave{
+			"helium_extractor": {Unlocked: true, Level: 3},
+			"bio_dome":         {Unlocked: true, Level: 2},
+			"geo_reactor":      {Unlocked: true, Level: 2},
+			"atmo_tower":       {Unlocked: true, Level: 2},
+			"space_elevator":   {Unlocked: true, Level: 1},
+		},
+	}, now)
+	gal := normalizeGalaxyCoreState(nil, legacyColony, nowMs)
+	require.True(t, gal.LegacyMigrated)
+	p1 := gal.Planets["p1_crimson"]
+	require.NotNil(t, p1)
+	require.True(t, p1.Conquered)
+	require.GreaterOrEqual(t, len(p1.Placements), 6) // hub + 5 migrated outposts
+
+	// 4. All 4 adjacency synergies + rich veins + 2x2 Planet Wonder + Governor
+	p1.GovernorKind = "vip"
+	p1.GovernorID = "cmei"
+	p1.Placements = []PlanetPlacementSave{
+		{InstanceID: "p1_hub", BuildingID: "command_hub", X: 3, Y: 2, Level: 4},
+		{InstanceID: "p1_geo", BuildingID: "geo_reactor", X: 2, Y: 2, Level: 3},        // geo_rift (+40% power) & 3x3 aura
+		{InstanceID: "p1_drill", BuildingID: "helium_drill", X: 4, Y: 2, Level: 3},     // he3_vein (+50%) + adj launch_pad (+25%) + adj hub
+		{InstanceID: "p1_pad", BuildingID: "launch_pad", X: 4, Y: 3, Level: 2},         // adj drill
+		{InstanceID: "p1_bio", BuildingID: "bio_dome", X: 2, Y: 1, Level: 3},           // in geo 3x3 (+15%) + adj atmo (+30%) + adj wonder (+20%)
+		{InstanceID: "p1_atmo", BuildingID: "atmo_tower", X: 3, Y: 1, Level: 3},        // in geo 3x3 (+15%) + adj bio (+30%) + adj wonder (+20%)
+		{InstanceID: "p1_wonder", BuildingID: "planet_wonder", X: 2, Y: 3, Level: 1},   // 2x2 at (2,3)-(3,4) adj geo & hub & pad
+	}
+	p1.LastCollectAt = nowMs - 2*3600_000
+	blob := &BunkerUserBlob{Bunker: bunker, Starship: ship, Station: station, Colony: legacyColony, Galaxy: gal}
+	gv := buildGalaxyView(blob, now)
+	require.Equal(t, 1, gv.ConqueredCount)
+	require.Equal(t, 6, gv.TotalPlanets)
+	require.Greater(t, gv.TotalPendingHe3, int64(0))
+	require.Greater(t, gv.EmpireYieldExport, 0)
+
+	p1v := gv.Planets[0]
+	require.Equal(t, 2, p1v.QueueMax) // command_hub Lv.4 -> 2 queues
+	require.Equal(t, "cmei", p1v.GovernorID)
+	require.Equal(t, 28, p1v.GovernorBonusPct) // 10 + 3*6
+	seenKinds := map[string]bool{}
+	for _, lk := range p1v.SynergyLinks {
+		seenKinds[lk.Kind] = true
+	}
+	require.True(t, seenKinds["power"], "expected 3x3 power aura link")
+	require.True(t, seenKinds["oasis"], "expected bio_dome <-> atmo_tower oasis link")
+	require.True(t, seenKinds["logistics"], "expected launch_pad <-> helium_drill logistics link")
+	require.True(t, seenKinds["wonder"], "expected 2x2 planet_wonder adjacency link")
+
+	// 2x2 Wonder footprint collision check
+	require.NotEmpty(t, planetCanPlaceFootprint(p1v, 2, 2, 2, 2, ""))
+	// P2 ready for survey (prev P1 conquered + StarCharts >= 3)
+	require.True(t, gv.Planets[1].CanSurvey)
+
+	// 5. Squad Fleet Power calculation + Planet Build Job settlement
+	sqPower := computeSquadFleetPower(blob, "cmei", []string{"tea_ju", "cryo_chen"})
+	require.Greater(t, sqPower, gv.BaseFleetPower+200)
+	require.Equal(t, "SSS", fleetPowerGrade(700))
+
+	rec := &BunkerUserRecord{ActorKey: "u:99", Blob: blob}
+	rec.Blob.BuildQueue = []BuildJobSave{
+		{
+			ID: "pjob_clear", Realm: "colony", Kind: "planet_clear",
+			TargetID: "p1_crimson:0,0", TargetName: "清理障碍",
+			StartedAt: nowMs - 10_000, EndsAt: nowMs - 1000, TotalSec: 9,
+		},
+		{
+			ID: "pjob_upg", Realm: "colony", Kind: "planet_upgrade",
+			TargetID: "p1_crimson:p1_drill", TargetName: "钻井 Lv.4", TargetLevel: 4,
+			StartedAt: nowMs - 10_000, EndsAt: nowMs - 1000, TotalSec: 9,
+		},
+	}
+	require.Equal(t, 2, settleCompletedBuildJobsTx(context.Background(), nil, BunkerActor{Key: "u:99"}, rec, now))
+	require.Contains(t, rec.Blob.Galaxy.Planets["p1_crimson"].ClearedObstacles, "0,0")
+	require.Equal(t, 4, rec.Blob.Galaxy.Planets["p1_crimson"].Placements[2].Level)
 }

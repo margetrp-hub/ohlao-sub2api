@@ -1,4 +1,5 @@
 import { AI_SQUAD_CATALOG } from "./catalog";
+import { drawConstructionScaffolding, drawEmptyKeelBay } from "./constructionOverlay";
 import { ANIMATED_SQUAD_IDS } from "./bunkerResidents";
 import type { BunkerLocale } from "./i18n";
 import type { StarshipDeckId, StarshipDeckState, StarshipState } from "./types";
@@ -912,15 +913,12 @@ export class StarshipCanvas {
       roundedRectPath(ctx, bx, by, bw, bh, 5);
       ctx.clip();
 
-      // 1. Background 3A room illustration (with -t2/-t3 tier evolution!)
+      // 1. Background 3A room illustration (with -t2/-t3 tier evolution) or empty steel-keel cavity when locked
       const artBase = deck?.artBase ?? DECK_ART_BASE[bay.id];
       const suf = isUnlocked && deck ? deckTierSuffix(deck.level) : "";
       const img = this.roomImgs.get(`${artBase}${suf}`) ?? this.roomImgs.get(artBase);
-      if (img) {
+      if (isUnlocked && img) {
         ctx.save();
-        if (!isUnlocked) {
-          ctx.filter = "grayscale(0.78) brightness(0.34) contrast(1.08)";
-        }
         const ir = img.width / Math.max(1, img.height);
         const br = bw / bh;
         let dw = bw;
@@ -937,8 +935,14 @@ export class StarshipCanvas {
         ctx.drawImage(img, dx, dy, dw, dh);
         ctx.restore();
       } else {
-        ctx.fillStyle = "#0a0f1a";
-        ctx.fillRect(bx, by, bw, bh);
+        drawEmptyKeelBay(ctx, bx, by, bw, bh, "103, 232, 249", this.elapsed);
+        if (img) {
+          ctx.save();
+          ctx.globalAlpha = 0.14;
+          ctx.filter = "grayscale(1) contrast(1.2)";
+          ctx.drawImage(img, bx, by, bw, bh);
+          ctx.restore();
+        }
       }
 
       // Recessed inner-cavity metallic drop shadow so the 3A room sits physically inside the armored hull
@@ -1003,6 +1007,11 @@ export class StarshipCanvas {
           ctx.textBaseline = "middle";
           ctx.fillText(lockText, bx + bw * 0.5, by + bh * 0.56);
         }
+      }
+
+      // 5b. Active construction scaffolding & plasma welding overlay
+      if (deck?.activeJob) {
+        drawConstructionScaffolding(ctx, { x: bx, y: by, w: bw, h: bh }, deck.activeJob, Date.now(), this.locale === "en");
       }
 
       // 6. Compact bay plaque (top-left) & yield pill (top-right)

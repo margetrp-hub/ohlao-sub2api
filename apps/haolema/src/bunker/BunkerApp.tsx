@@ -28,6 +28,7 @@ import { FloorInspector } from "./components/FloorInspector";
 import { StarshipOverlay } from "./components/StarshipOverlay";
 import { StationOverlay } from "./components/StationOverlay";
 import { ColonyOverlay } from "./components/ColonyOverlay";
+import { GalaxyColonyOverlay, type GalaxyViewMode } from "./components/GalaxyColonyOverlay";
 import { StarshipCanvas } from "./StarshipCanvas";
 import { StationCanvas } from "./StationCanvas";
 import { ColonyCanvas } from "./ColonyCanvas";
@@ -63,12 +64,15 @@ import type {
   FloorId,
   GachaRewardItem,
   GachaRollSummary,
+  GalaxyPlanetId,
   GatewayCapabilities,
   NeighborBunkerSnapshot,
+  PlanetBuildingId,
   RankingPeriod,
   StarshipDeckId,
   StarshipRouteId,
   StarshipSystemId,
+  StationFoundryRecipeId,
   StationModuleId,
   StationOrderId,
   StationResearchId,
@@ -168,6 +172,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const [colonyMounted, setColonyMounted] = useState(false);
   const [selectedColonyOutpost, setSelectedColonyOutpost] = useState<ColonyOutpostId | null>("helium_extractor");
   const [colonyExpanded, setColonyExpanded] = useState(false);
+  const [colonyViewMode, setColonyViewMode] = useState<GalaxyViewMode>("map");
+  const [selectedGalaxyPlanet, setSelectedGalaxyPlanet] = useState<GalaxyPlanetId>("p1_crimson");
 
   const [activePanel, setActivePanel] = useState<ActivePanel>("none");
   const [modalClosing, setModalClosing] = useState(false);
@@ -1127,6 +1133,68 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           }
         }
       }
+      // Haolema 2.0: live 1s countdown on active build jobs & Station Foundry jobs + auto-settle when finished
+      const engJobs = cur.bunker.engineeringQueue?.jobs ?? [];
+      const fJobs = cur.station?.foundryQueue ?? [];
+      if (engJobs.length > 0 || fJobs.length > 0) {
+        const now = Date.now();
+        const anyBuildFinished = engJobs.some((j) => j.endsAt <= now);
+        if (anyBuildFinished) {
+          void gateway.syncQueues().then((res) => {
+            if (!cancelled) {
+              setAppData(res.data);
+              if (res.completedCount > 0) {
+                sound.playEvolution();
+                showToast(stateRef.current.i18n.t(`已有 ${res.completedCount} 项工程竣工投产！`, `${res.completedCount} build job(s) completed!`));
+              }
+            }
+          });
+        } else {
+          const patchJob = <T extends { endsAt: number; totalSec: number; remainingSec: number; progressPct: number; freeFinish: boolean; ready: boolean }>(j: T): T => {
+            const remSec = Math.max(0, Math.ceil((j.endsAt - now) / 1000));
+            const tot = Math.max(1, j.totalSec);
+            const pct = remSec === 0 ? 100 : Math.min(100, Math.round((Math.max(0, tot - remSec) / tot) * 100));
+            return { ...j, remainingSec: remSec, progressPct: pct, freeFinish: remSec > 0 && remSec <= 300, ready: remSec === 0 };
+          };
+          setAppData((prev) => {
+            if (!prev) return prev;
+            const nextJobs = (prev.bunker.engineeringQueue?.jobs ?? []).map(patchJob);
+            const byKey = new Map(nextJobs.map((j) => [`${j.realm}:${j.targetId}`, j]));
+            const nextFoundry = prev.station?.foundryQueue ? prev.station.foundryQueue.map(patchJob) : undefined;
+            return {
+              ...prev,
+              bunker: {
+                ...prev.bunker,
+                floors: prev.bunker.floors.map((f) => (f.activeJob ? { ...f, activeJob: byKey.get(`bunker:${f.id}`) ?? patchJob(f.activeJob) } : f)),
+                tech: prev.bunker.tech.map((tc) => (tc.activeJob ? { ...tc, activeJob: byKey.get(`bunker:${tc.id}`) ?? patchJob(tc.activeJob) } : tc)),
+                engineeringQueue: prev.bunker.engineeringQueue ? { ...prev.bunker.engineeringQueue, jobs: nextJobs } : prev.bunker.engineeringQueue,
+              },
+              starship: prev.starship
+                ? {
+                    ...prev.starship,
+                    decks: prev.starship.decks.map((d) => (d.activeJob ? { ...d, activeJob: byKey.get(`starship:${d.id}`) ?? patchJob(d.activeJob) } : d)),
+                    systems: prev.starship.systems.map((s) => (s.activeJob ? { ...s, activeJob: byKey.get(`starship:${s.id}`) ?? patchJob(s.activeJob) } : s)),
+                  }
+                : prev.starship,
+              station: prev.station
+                ? {
+                    ...prev.station,
+                    modules: prev.station.modules.map((m) => (m.activeJob ? { ...m, activeJob: byKey.get(`station:${m.id}`) ?? patchJob(m.activeJob) } : m)),
+                    research: prev.station.research.map((r) => (r.activeJob ? { ...r, activeJob: byKey.get(`station:${r.id}`) ?? patchJob(r.activeJob) } : r)),
+                    foundryQueue: nextFoundry ?? prev.station.foundryQueue,
+                  }
+                : prev.station,
+              colony: prev.colony
+                ? {
+                    ...prev.colony,
+                    outposts: prev.colony.outposts.map((o) => (o.activeJob ? { ...o, activeJob: byKey.get(`colony:${o.id}`) ?? patchJob(o.activeJob) } : o)),
+                    directives: prev.colony.directives.map((d) => (d.activeJob ? { ...d, activeJob: byKey.get(`colony:${d.id}`) ?? patchJob(d.activeJob) } : d)),
+                  }
+                : prev.colony,
+            };
+          });
+        }
+      }
       if (
         stateRef.current.activePanel === "crew" &&
         stateRef.current.crewTab === "expeditions" &&
@@ -1827,6 +1895,344 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     [captureAnchorPoint, gateway, showToast, sound],
   );
 
+  // ==================== Haolema 2.0 Stage 1 Action Handlers ====================
+
+  const handleSpeedupJob = useCallback(
+    async (jobId: string, mode: "free" | "speedup") => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.speedupJob(jobId, mode);
+        setAppData(res.data);
+        if (res.ok) {
+          if (res.completed) sound.playEvolution();
+          else sound.playUpgrade();
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleExchangeGachaTicket = useCallback(async () => {
+    if (stateRef.current.busyAction) return;
+    setBusyAction(true);
+    try {
+      const res = await gateway.exchangeGachaTicket();
+      setAppData(res.data);
+      if (res.ok) sound.playCoin();
+      showToast(res.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }, [gateway, showToast, sound]);
+
+  const handleDismantleChip = useCallback(
+    async (chipId: string, batchAll: boolean, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.dismantleChip(chipId, batchAll);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playCoin();
+          if (chipId) triggerRowFlash(`chip:${chipId}`);
+          if (viewportRef.current && res.gainDust > 0) {
+            spawnFloatingDelta(viewportRef.current, origin, `+${res.gainDust} 粉尘`, "cyan");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound, triggerRowFlash],
+  );
+
+  const handleBreakthroughVip = useCallback(
+    async (vipId: string, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.breakthroughVip(vipId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          triggerRowFlash(`vip:${vipId}`);
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "位阶突破！", "gold");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 8, "gold");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound, triggerRowFlash],
+  );
+
+  const handleStartStationFoundry = useCallback(
+    async (recipeId: StationFoundryRecipeId, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.startStationFoundry(recipeId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playUpgrade();
+          stationCanvasRef.current?.celebrateModule("wafer_foundry", "工坊产线启动", "#6ee7b7");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "工坊开工", "ok");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleClaimStationFoundry = useCallback(
+    async (jobId: string, anchor: HTMLElement) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.claimStationFoundry(jobId);
+        setAppData(res.data);
+        if (res.ok) {
+          sound.playEvolution();
+          stationCanvasRef.current?.celebrateModule("wafer_foundry", "成品入库！", "#fde68a");
+          if (viewportRef.current) {
+            spawnFloatingDelta(viewportRef.current, origin, "工坊成品入库", "gold");
+            spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 7, "gold");
+          }
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleAssignStationCrew = useCallback(
+    async (crewId: string) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.assignStationCrew(crewId);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  // ==================== Haolema 2.0 Stage 2 Action Handlers ====================
+
+  const handleAscendStarshipHull = useCallback(async () => {
+    if (stateRef.current.busyAction) return;
+    setBusyAction(true);
+    try {
+      const res = await gateway.ascendStarshipHull();
+      setAppData(res.data);
+      if (res.ok) {
+        sound.playEvolution();
+        if (viewportRef.current) {
+          showEvolutionRibbon(
+            viewportRef.current,
+            "舰体升阶",
+            res.data.starship?.hullName ?? "星舰进化",
+            `舰队战力 ${res.data.starship?.fleetPower ?? 0} · 工程臂已扩编`,
+            "gold",
+          );
+        }
+      }
+      showToast(res.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }, [gateway, showToast, sound]);
+
+  const handleSurveyGalaxyPlanet = useCallback(
+    async (planetId: GalaxyPlanetId) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.surveyGalaxyPlanet(planetId);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleStartGalaxyConquest = useCallback(
+    async (planetId: GalaxyPlanetId, leadVipId: string, vanguardCrewIds: string[]) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.startGalaxyConquest(planetId, leadVipId, vanguardCrewIds);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleClaimGalaxyConquest = useCallback(async () => {
+    if (stateRef.current.busyAction) return;
+    setBusyAction(true);
+    try {
+      const res = await gateway.claimGalaxyConquest();
+      setAppData(res.data);
+      if (res.ok) {
+        sound.playEvolution();
+        if (viewportRef.current) {
+          showEvolutionRibbon(
+            viewportRef.current,
+            "星域占领",
+            "插旗宣誓成功",
+            "首通宝箱已发放 · 2.5D 星球城建沙盘解锁",
+            "gold",
+          );
+        }
+      }
+      showToast(res.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }, [gateway, showToast, sound]);
+
+  const handleClearPlanetObstacle = useCallback(
+    async (planetId: GalaxyPlanetId, x: number, y: number) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.clearPlanetObstacle(planetId, x, y);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handlePlacePlanetBuilding = useCallback(
+    async (planetId: GalaxyPlanetId, buildingId: PlanetBuildingId, x: number, y: number, flipped = false) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.placePlanetBuilding(planetId, buildingId, x, y, flipped);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleUpgradePlanetBuilding = useCallback(
+    async (planetId: GalaxyPlanetId, instanceId: string) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.upgradePlanetBuilding(planetId, instanceId);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleMovePlanetBuilding = useCallback(
+    async (planetId: GalaxyPlanetId, instanceId: string, x: number, y: number, flipped = false) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.movePlanetBuilding(planetId, instanceId, x, y, flipped);
+        setAppData(res.data);
+        if (res.ok) sound.playClick();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleDemolishPlanetBuilding = useCallback(
+    async (planetId: GalaxyPlanetId, instanceId: string) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.demolishPlanetBuilding(planetId, instanceId);
+        setAppData(res.data);
+        if (res.ok) sound.playClick();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleAssignPlanetGovernor = useCallback(
+    async (planetId: GalaxyPlanetId, actorKind: "" | "vip" | "crew", actorId: string) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.assignPlanetGovernor(planetId, actorKind, actorId);
+        setAppData(res.data);
+        if (res.ok) sound.playUpgrade();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
+  const handleCollectGalaxyPlanet = useCallback(
+    async (planetId: GalaxyPlanetId | "") => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      try {
+        const res = await gateway.collectGalaxyPlanet(planetId);
+        setAppData(res.data);
+        if (res.ok) sound.playCoin();
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [gateway, showToast, sound],
+  );
+
   // ==================== Planetary Colony Action Handlers ====================
 
   const maybeCelebrateEcoStage = useCallback(
@@ -2374,6 +2780,22 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           colonyEcoStage: cur?.colony?.ecoStage ?? 0,
           colonyTerraformingPct: cur?.colony?.terraformingPct ?? 0,
           colonyYield: cur?.colony?.hourlyYield ?? 0,
+          starshipHullTier: cur?.starship?.hullTier ?? 1,
+          starshipPowerUsed: cur?.starship?.powerUsed ?? 0,
+          starshipPowerCap: cur?.starship?.powerCap ?? 16,
+          stationPowerUsed: cur?.station?.powerUsed ?? 0,
+          stationPowerCap: cur?.station?.powerCap ?? 16,
+          galaxyConquered: cur?.galaxy?.conqueredCount ?? 0,
+          galaxyFleetPower: cur?.galaxy?.baseFleetPower ?? 0,
+          galaxyActiveConquest: cur?.galaxy?.activeConquest?.planetId ?? null,
+          galaxyPlanets: cur?.galaxy?.planets.map((p) => ({
+            id: p.id,
+            conquered: p.conquered,
+            surveyed: p.surveyed,
+            placements: p.placements.length,
+            synergies: p.synergyLinks.length,
+            governor: p.governorId || "",
+          })) ?? [],
           canvas: canvasRef.current?.getDebugSnapshot() ?? null,
           starshipCanvas: starshipCanvasRef.current?.getDebugSnapshot() ?? null,
           stationCanvas: stationCanvasRef.current?.getDebugSnapshot() ?? null,
@@ -2396,6 +2818,18 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         const next = gateway.seedDemoColony(opts);
         setAppData(next);
       },
+      seedV2Demo: () => {
+        if (gateway.getCapabilities().live) return;
+        const next = gateway.seedDemoV2();
+        setAppData(next);
+      },
+      seedGalaxyDemo: () => {
+        if (gateway.getCapabilities().live) return;
+        const next = gateway.seedDemoGalaxy();
+        setAppData(next);
+      },
+      setColonyViewMode: (mode: GalaxyViewMode) => setColonyViewMode(mode),
+      selectGalaxyPlanet: (pid: GalaxyPlanetId) => setSelectedGalaxyPlanet(pid),
       setStarshipExpanded: (next: boolean) => setStarshipExpanded(Boolean(next)),
       setStationExpanded: (next: boolean) => setStationExpanded(Boolean(next)),
       setColonyExpanded: (next: boolean) => setColonyExpanded(Boolean(next)),
@@ -2483,7 +2917,10 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     selectedFloor !== null;
   const hideRealmSwitcher =
     Boolean(visitingNeighbor) || Boolean(drillSnapshot?.active) || tutorialStep >= 0;
-  const modalUnitLabel = i18n.isEn && (appData?.pointsLabel ?? "积分") === "积分" ? "pts" : (appData?.pointsLabel ?? "积分");
+  const modalUnitLabel =
+    i18n.isEn && ((appData?.pointsLabel ?? "词元币") === "积分" || (appData?.pointsLabel ?? "词元币") === "词元币")
+      ? "TC"
+      : (appData?.pointsLabel ?? "词元币");
 
   return (
     <BunkerI18nProvider locale={locale}>
@@ -2498,7 +2935,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       <div ref={stageHostRef} className={`bunker-stage-host${activeRealm !== "bunker" ? " is-realm-hidden" : ""}`} data-stage-host />
       <div ref={starshipHostRef} className={`bunker-stage-host starship-stage-host${activeRealm !== "starship" ? " is-realm-hidden" : ""}`} data-starship-stage-host />
       <div ref={stationHostRef} className={`bunker-stage-host station-stage-host${activeRealm !== "station" ? " is-realm-hidden" : ""}`} data-station-stage-host />
-      <div ref={colonyHostRef} className={`bunker-stage-host colony-stage-host${activeRealm !== "colony" ? " is-realm-hidden" : ""}`} data-colony-stage-host />
+      <div ref={colonyHostRef} className={`bunker-stage-host colony-stage-host${activeRealm !== "colony" || colonyViewMode !== "legacy" ? " is-realm-hidden" : ""}`} data-colony-stage-host />
 
       <BunkerHud
         brand={brand}
@@ -2530,6 +2967,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         onClaimAirdrop={(anchor) => void handleClaimAirdrop(anchor)}
         onStartStressTest={(anchor) => void handleStartStressTest(anchor)}
         onCollectIdle={(anchor) => void handleCollectIdle(anchor)}
+        onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
+        onClaimConquest={() => void handleClaimGalaxyConquest()}
         onOpenTutorial={() => {
           sound.playClick();
           closePanel();
@@ -2608,6 +3047,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           onCollectYield={(anchor) => void handleCollectStarshipYield(anchor)}
           onStartVoyage={(rid, anchor) => void handleStartStarshipVoyage(rid, anchor)}
           onClaimVoyage={(anchor) => void handleClaimStarshipVoyage(anchor)}
+          onAscendHull={() => void handleAscendStarshipHull()}
+          onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         />
       )}
 
@@ -2631,30 +3072,67 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           onCollectYield={(anchor) => void handleCollectStationYield(anchor)}
           onRunOrder={(oid, anchor) => void handleRunStationOrder(oid, anchor)}
           onUpgradeResearch={(rid, anchor) => void handleUpgradeStationResearch(rid, anchor)}
+          onStartFoundry={(rid, anchor) => void handleStartStationFoundry(rid, anchor)}
+          onClaimFoundry={(jid, anchor) => void handleClaimStationFoundry(jid, anchor)}
+          onAssignStationCrew={(cid) => void handleAssignStationCrew(cid)}
+          onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         />
       )}
 
       {activeRealm === "colony" && appData && (
-        <ColonyOverlay
-          data={appData}
-          selectedOutpost={selectedColonyOutpost}
-          busyAction={busyAction}
-          expanded={colonyExpanded}
-          onExpandedChange={setColonyExpanded}
-          resolveAssetUrl={resolveAssetUrl}
-          onSelectOutpost={(oid) => {
-            sound.playClick();
-            setSelectedColonyOutpost(oid);
-          }}
-          onBackToBunker={() => handleSelectRealm("bunker")}
-          onSwitchToStation={() => handleSelectRealm("station")}
-          onLaunch={(anchor) => void handleLaunchColony(anchor)}
-          onUnlockOutpost={(oid, anchor) => void handleUnlockColonyOutpost(oid, anchor)}
-          onUpgradeOutpost={(oid, anchor) => void handleUpgradeColonyOutpost(oid, anchor)}
-          onCollectYield={(anchor) => void handleCollectColonyYield(anchor)}
-          onRunShipment={(sid, anchor) => void handleRunColonyShipment(sid, anchor)}
-          onUpgradeDirective={(did, anchor) => void handleUpgradeColonyDirective(did, anchor)}
-        />
+        <>
+          <GalaxyColonyOverlay
+            data={appData}
+            viewMode={colonyViewMode}
+            selectedPlanetId={selectedGalaxyPlanet}
+            busyAction={busyAction}
+            resolveAssetUrl={resolveAssetUrl}
+            onChangeViewMode={(m) => {
+              sound.playClick();
+              setColonyViewMode(m);
+            }}
+            onSelectPlanet={(pid) => {
+              sound.playClick();
+              setSelectedGalaxyPlanet(pid);
+            }}
+            onBackToBunker={() => handleSelectRealm("bunker")}
+            onSwitchToStarship={() => handleSelectRealm("starship")}
+            onSurveyPlanet={(pid) => void handleSurveyGalaxyPlanet(pid)}
+            onStartConquest={(pid, vip, crewIds) => void handleStartGalaxyConquest(pid, vip, crewIds)}
+            onClaimConquest={() => void handleClaimGalaxyConquest()}
+            onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
+            onClearObstacle={(pid, x, y) => void handleClearPlanetObstacle(pid, x, y)}
+            onPlaceBuilding={(pid, bid, x, y, flipped) => void handlePlacePlanetBuilding(pid, bid, x, y, flipped)}
+            onUpgradeBuilding={(pid, instId) => void handleUpgradePlanetBuilding(pid, instId)}
+            onMoveBuilding={(pid, instId, x, y, flipped) => void handleMovePlanetBuilding(pid, instId, x, y, flipped)}
+            onDemolishBuilding={(pid, instId) => void handleDemolishPlanetBuilding(pid, instId)}
+            onAssignGovernor={(pid, kind, aid) => void handleAssignPlanetGovernor(pid, kind, aid)}
+            onCollectPlanet={(pid) => void handleCollectGalaxyPlanet(pid)}
+          />
+          {colonyViewMode === "legacy" && (
+            <ColonyOverlay
+              data={appData}
+              selectedOutpost={selectedColonyOutpost}
+              busyAction={busyAction}
+              expanded={colonyExpanded}
+              onExpandedChange={setColonyExpanded}
+              resolveAssetUrl={resolveAssetUrl}
+              onSelectOutpost={(oid) => {
+                sound.playClick();
+                setSelectedColonyOutpost(oid);
+              }}
+              onBackToBunker={() => handleSelectRealm("bunker")}
+              onSwitchToStation={() => handleSelectRealm("station")}
+              onLaunch={(anchor) => void handleLaunchColony(anchor)}
+              onUnlockOutpost={(oid, anchor) => void handleUnlockColonyOutpost(oid, anchor)}
+              onUpgradeOutpost={(oid, anchor) => void handleUpgradeColonyOutpost(oid, anchor)}
+              onCollectYield={(anchor) => void handleCollectColonyYield(anchor)}
+              onRunShipment={(sid, anchor) => void handleRunColonyShipment(sid, anchor)}
+              onUpgradeDirective={(did, anchor) => void handleUpgradeColonyDirective(did, anchor)}
+              onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
+            />
+          )}
+        </>
       )}
 
       {activeRealm === "bunker" && (
@@ -2685,6 +3163,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         }}
         onUnlock={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
         onUpgrade={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
+        onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         onEquipChip={(fid, slotIdx, chipId) => {
           const prevChipId =
             stateRef.current.appData?.bunker.floors.find((x) => x.id === fid)?.equippedChipIds[slotIdx] ?? "";
@@ -2830,6 +3309,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                 }}
                 onUnlockFloor={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
                 onUpgradeFloor={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
+                onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
                 onUpgradeTech={(tid, anchor) => {
                   const origin = captureAnchorPoint(anchor);
                   void gateway.upgradeTech(tid).then((res) => {
@@ -3012,6 +3492,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                   });
                 }}
                 onUpgradeChip={handleUpgradeChip}
+                onDismantleChip={(cid, batchAll, anchor) => void handleDismantleChip(cid, batchAll, anchor)}
                 onForgeChip={handleForgeChip}
                 onForgeChipsBatch={handleForgeChipsBatch}
                 onAutoEquipAllChips={(anchor) => void handleAutoEquipChips("", anchor)}
@@ -3074,6 +3555,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                     showToast(res.message);
                   });
                 }}
+                onBreakthroughVip={(vid, anchor) => void handleBreakthroughVip(vid, anchor)}
                 onStartExpedition={(mid, cid, anchor) => {
                   const origin = captureAnchorPoint(anchor);
                   void gateway.startExpedition(mid, cid).then((res) => {
@@ -3132,6 +3614,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                   setCrewTab("chips");
                   openPanel("crew");
                 }}
+                onExchangeTicket={() => void handleExchangeGachaTicket()}
                 onRoll={(count) => {
                   if (gachaSpinning) return;
                   setGachaSpinning(true);

@@ -4,6 +4,7 @@ import { deduplicateActiveModelsByVip } from "../bunkerResidents";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, FloorId, UndergroundFloorId } from "../types";
 import { crewRankForStars, floorRankForLevel, fmtTokens, previewFloorUpgrade, type ActivePanel } from "../utils";
+import { fmtCompactDuration } from "../v2Helpers";
 import { BunkerIcon } from "./BunkerIcon";
 
 export function FloorInspector({
@@ -20,6 +21,7 @@ export function FloorInspector({
   onNavigate,
   onUnlock,
   onUpgrade,
+  onSpeedupJob,
   onEquipChip,
   onAutoEquipChips,
 }: {
@@ -36,6 +38,7 @@ export function FloorInspector({
   onNavigate: (path: string) => void;
   onUnlock: (floorId: FloorId, anchor: HTMLElement) => void;
   onUpgrade: (floorId: FloorId, anchor: HTMLElement) => void;
+  onSpeedupJob?: (jobId: string, mode: "free" | "speedup") => void;
   onEquipChip: (floorId: UndergroundFloorId, slotIdx: number, chipId: string) => void;
   onAutoEquipChips: (floorId: UndergroundFloorId, anchor: HTMLElement) => void;
 }) {
@@ -250,8 +253,57 @@ export function FloorInspector({
         );
       })()}
 
-      {/* Zone 4: Single Primary CTA + Secondary Shortcuts */}
-      {!floor.unlocked ? (
+      {/* Zone 4: Single Primary CTA + Active Build Queue Controls */}
+      {floor.activeJob ? (
+        <div className="inspector-job-box" data-insp-active-job={floor.activeJob.id}>
+          <div className="inspector-leap-meta">
+            <strong style={{ color: floor.activeJob.freeFinish ? "var(--ui-state-ok)" : "var(--ui-accent-gold-strong)" }}>
+              {isEn
+                ? `Building Lv.${floor.activeJob.targetLevel}`
+                : `正在施工 Lv.${floor.activeJob.targetLevel}`}
+            </strong>
+            <span>{fmtCompactDuration(floor.activeJob.remainingSec, isEn)} · {floor.activeJob.progressPct}%</span>
+          </div>
+          <div className="hairline-bar">
+            <div className="hairline-fill" style={{ width: `${floor.activeJob.progressPct}%` }} />
+          </div>
+          {onSpeedupJob && (
+            <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+              {floor.activeJob.freeFinish ? (
+                <button
+                  type="button"
+                  className="action-btn is-gold is-sm"
+                  style={{ flex: 1 }}
+                  data-insp-free-finish={floor.activeJob.id}
+                  disabled={busyAction}
+                  onClick={() => onSpeedupJob(floor.activeJob!.id, "free")}
+                >
+                  <BunkerIcon name="bolt" size={13} />
+                  <span>{t("免费秒完 (≤5分)", "Free Finish")}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`action-btn is-sm ${(appData.bunker.engineeringQueue?.speedupSeconds ?? 0) > 0 ? "is-cyan" : "is-ghost"}`}
+                  style={{ flex: 1 }}
+                  data-insp-speedup={floor.activeJob.id}
+                  disabled={busyAction || (appData.bunker.engineeringQueue?.speedupSeconds ?? 0) <= 0}
+                  onClick={() => onSpeedupJob(floor.activeJob!.id, "speedup")}
+                >
+                  <BunkerIcon name="bolt" size={13} />
+                  <span>
+                    {(appData.bunker.engineeringQueue?.speedupSeconds ?? 0) > 0
+                      ? isEn
+                        ? `Compute Speedup (${fmtCompactDuration(appData.bunker.engineeringQueue!.speedupSeconds, true)})`
+                        : `算力加速（存 ${fmtCompactDuration(appData.bunker.engineeringQueue!.speedupSeconds)}）`
+                      : t("调 API 攒算力加速", "Use API for Speedup")}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : !floor.unlocked ? (
         eraLocked ? (
           <button type="button" className="action-btn is-cyan" data-do-era-gate={floor.id} onClick={onOpenPrestige}>
             <BunkerIcon name="spark" size={14} />
@@ -269,11 +321,11 @@ export function FloorInspector({
             <span>
               {pts >= floor.discountedUnlockCost
                 ? isEn
-                  ? `Dig ${fl.code} · ${floor.discountedUnlockCost}`
-                  : `开挖 ${fl.code} · ${floor.discountedUnlockCost}`
+                  ? `Dig ${fl.code} · ${floor.discountedUnlockCost} TC${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec, true)})` : ""}`
+                  : `排程开挖 ${fl.code} · ${floor.discountedUnlockCost} 词元币${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec)})` : ""}`
                 : isEn
-                  ? `Need ${floor.discountedUnlockCost} pts`
-                  : `需 ${floor.discountedUnlockCost} 积分`}
+                  ? `Need ${floor.discountedUnlockCost} TC`
+                  : `需 ${floor.discountedUnlockCost} 词元币`}
             </span>
           </button>
         )
@@ -289,11 +341,11 @@ export function FloorInspector({
           <span>
             {pts >= floor.nextUpgradeCost
               ? isEn
-                ? `Upgrade Lv.${floor.level + 1} · ${floor.nextUpgradeCost}`
-                : `升至 Lv.${floor.level + 1} · ${floor.nextUpgradeCost}`
+                ? `Upgrade Lv.${floor.level + 1} · ${floor.nextUpgradeCost} TC${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec, true)})` : ""}`
+                : `排程升级 Lv.${floor.level + 1} · ${floor.nextUpgradeCost} 词元币${floor.nextBuildSec ? ` (${fmtCompactDuration(floor.nextBuildSec)})` : ""}`
               : isEn
-                ? `Need ${floor.nextUpgradeCost} pts`
-                : `需 ${floor.nextUpgradeCost} 积分`}
+                ? `Need ${floor.nextUpgradeCost} TC`
+                : `需 ${floor.nextUpgradeCost} 词元币`}
           </span>
         </button>
       ) : (

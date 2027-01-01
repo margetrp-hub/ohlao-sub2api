@@ -232,7 +232,13 @@ select:focus-visible {
 .bunker-viewport[data-bunker-theme="light"] .starship-drydock-card,
 .bunker-viewport[data-bunker-theme="light"] .toast-banner,
 .bunker-viewport[data-bunker-theme="light"] .visit-banner,
-.bunker-viewport[data-bunker-theme="light"] .tour-card {
+.bunker-viewport[data-bunker-theme="light"] .tour-card,
+.bunker-viewport[data-bunker-theme="light"] .galaxy-subbar,
+.bunker-viewport[data-bunker-theme="light"] .galaxy-planet-dock,
+.bunker-viewport[data-bunker-theme="light"] .planet-city-bar,
+.bunker-viewport[data-bunker-theme="light"] .planet-mode-banner,
+.bunker-viewport[data-bunker-theme="light"] .planet-inspector,
+.bunker-viewport[data-bunker-theme="light"] .planet-build-palette {
   --ui-surface-panel: rgba(20, 18, 16, 0.86);
   --ui-surface-raised: rgba(31, 28, 25, 0.92);
   --ui-surface-well: rgba(255, 255, 255, 0.048);
@@ -4518,24 +4524,25 @@ select:focus-visible {
 
 .toast-banner {
   position: absolute;
-  top: 112px;
+  top: 66px;
+  right: 16px;
+  left: auto;
   bottom: auto;
-  left: 50%;
-  transform: translateX(-50%);
+  transform: none;
   transition: top 180ms ease;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: 999px;
   border-color: rgba(243, 215, 155, 0.44);
   font-size: 12.5px;
   font-weight: 500;
   color: var(--ui-text-primary);
-  z-index: 46;
+  z-index: var(--ui-z-toast, 2400);
   pointer-events: auto;
   white-space: nowrap;
-  max-width: min(560px, calc(100% - 24px));
+  max-width: min(420px, calc(100% - 28px));
   animation: toastDropIn 240ms var(--ui-k-ease);
 }
 
@@ -4743,13 +4750,13 @@ select:focus-visible {
 
 .fx-evo-ribbon {
   position: absolute;
-  top: 108px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 66px;
+  left: 16px;
+  transform: none;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 18px;
+  padding: 8px 16px;
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(26, 24, 27, 0.94) 0%, rgba(13, 13, 16, 0.96) 100%);
   backdrop-filter: blur(16px);
@@ -5041,11 +5048,14 @@ select:focus-visible {
   .rank-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 9px 11px; }
   .vip-card { flex-wrap: wrap; gap: 9px; }
   .toast-banner {
-    top: calc(130px + env(safe-area-inset-top, 0px));
-    bottom: auto;
+    top: auto;
+    bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
     max-width: calc(100% - 20px);
     white-space: normal;
-    text-align: left;
+    text-align: center;
     border-radius: 14px;
   }
   .alchemy-matrix-colheads { display: none; }
@@ -5250,10 +5260,9 @@ select:focus-visible {
 
 .bunker-viewport.has-modal .toast-banner {
   top: clamp(14px, 2vh, 22px);
-}
-
-.bunker-viewport:not(.has-modal):has(.fx-evo-ribbon) .toast-banner {
-  top: 158px;
+  right: 16px;
+  left: auto;
+  transform: none;
 }
 
 .dock-badge.is-gold {
@@ -6502,12 +6511,13 @@ select:focus-visible {
 
 @media (max-width: 760px) {
   .fx-evo-ribbon {
-    top: calc(122px + env(safe-area-inset-top, 0px));
+    top: auto;
+    bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
     padding: 7px 12px;
     font-size: 11.5px;
-  }
-  .bunker-viewport:not(.has-modal):has(.fx-evo-ribbon) .toast-banner {
-    top: calc(174px + env(safe-area-inset-top, 0px));
+    max-width: calc(100% - 20px);
   }
   .realm-switcher {
     padding: 3px;
@@ -6590,3 +6600,1020 @@ select:focus-visible {
   .starship-vip-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .civ-starship-link { flex-direction: column; align-items: stretch; }
 }
+
+/* ==================== Haolema 2.0 Stage 1 Styles ==================== */
+
+.eng-radar-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  z-index: 16;
+}
+
+.eng-radar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 160ms ease, box-shadow 180ms ease;
+}
+
+.eng-radar-pill:hover {
+  border-color: var(--ui-border-brass);
+  transform: translateY(-1px);
+}
+
+.eng-radar-pill.is-free-ready {
+  border-color: rgba(87, 214, 141, 0.72);
+  box-shadow: 0 0 0 1px rgba(87, 214, 141, 0.25), 0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+.eng-radar-sep {
+  opacity: 0.45;
+}
+
+.eng-radar-pill strong.is-cyan {
+  color: var(--ui-accent-cyan);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.eng-radar-drawer {
+  width: min(440px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eng-radar-drawer-head {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  line-height: 1.4;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  padding-bottom: 6px;
+}
+
+.eng-radar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.eng-radar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+}
+
+.eng-radar-job-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.eng-radar-job-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.eng-radar-job-top strong {
+  color: var(--ui-text-primary);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eng-radar-job-act {
+  flex-shrink: 0;
+}
+
+.materials-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+}
+
+.mat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-card);
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mat-chip strong {
+  color: var(--ui-text-primary);
+  font-weight: 600;
+}
+
+.mat-chip.is-gold {
+  border-color: rgba(232, 181, 92, 0.45);
+}
+
+.mat-chip.is-gold strong {
+  color: var(--ui-accent-gold-strong);
+}
+
+.gacha-exchange-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+  flex-wrap: wrap;
+}
+
+.gacha-exchange-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.gacha-btn-grid.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.inspector-job-box {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 181, 92, 0.38);
+  background: var(--ui-surface-well);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.station-foundry-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.station-foundry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+}
+
+.station-foundry-crew {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 200px;
+  flex-wrap: wrap;
+}
+
+.station-foundry-queue {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.station-foundry-job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-card);
+}
+
+.station-foundry-job.is-ready {
+  border-color: rgba(110, 231, 183, 0.56);
+}
+
+@media (max-width: 720px) {
+  .eng-radar-pill {
+    font-size: 11px;
+    padding: 0 9px;
+    max-width: calc(100vw - 20px);
+  }
+  .gacha-btn-grid.is-three {
+    grid-template-columns: 1fr;
+  }
+  .station-foundry-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ==================== Haolema 2.0 Stage 2: Hull Ascension, Galaxy Map & 2.5D City-Builder ==================== */
+
+.starship-systems-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.starship-hull-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(230, 193, 122, 0.32);
+  background: linear-gradient(135deg, rgba(28, 24, 16, 0.85) 0%, rgba(16, 22, 34, 0.88) 100%);
+}
+
+.starship-hull-card.is-ready {
+  border-color: rgba(243, 215, 155, 0.72);
+  box-shadow: 0 0 18px -6px rgba(232, 181, 92, 0.42);
+}
+
+.starship-hull-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.starship-hull-reqs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.starship-metric-pill.is-warn {
+  border-color: rgba(251, 146, 60, 0.65);
+  color: #fdba74;
+}
+
+.eng-radar-row.is-highlight {
+  border-color: rgba(243, 215, 155, 0.46);
+  background: rgba(243, 215, 155, 0.06);
+}
+
+/* Galaxy Shell */
+.galaxy-shell {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.galaxy-canvas-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+.galaxy-canvas-el {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.galaxy-top-stack {
+  position: absolute;
+  top: 112px;
+  left: 14px;
+  right: 14px;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.bunker-viewport:has(.eng-radar-wrap) .galaxy-top-stack {
+  top: 148px;
+}
+
+.galaxy-subbar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(1080px, 100%);
+  padding: 6px 10px;
+  border-radius: 14px;
+  flex-wrap: wrap;
+}
+
+.galaxy-mode-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.galaxy-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.galaxy-mode-btn:hover:not(:disabled) {
+  color: var(--ui-text-primary);
+  background: var(--ui-surface-hover);
+}
+
+.galaxy-mode-btn.is-active {
+  color: #ffc482;
+  background: rgba(255, 181, 107, 0.16);
+  border-color: rgba(255, 181, 107, 0.48);
+}
+
+.galaxy-mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.galaxy-subbar-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Mode 1: Galaxy Map Bottom Planet Strategic Dock */
+.galaxy-planet-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(1060px, calc(100% - 28px));
+  padding: 12px 16px;
+  border-radius: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.galaxy-dock-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.galaxy-dock-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(251, 191, 36, 0.65);
+  flex-shrink: 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+}
+
+.galaxy-dock-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.galaxy-dock-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.galaxy-dock-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-chip strong {
+  color: var(--ui-text-primary);
+}
+
+.meta-chip.is-gold {
+  border-color: rgba(243, 215, 155, 0.44);
+  color: var(--ui-accent-gold-strong);
+}
+
+.meta-chip.is-ok {
+  border-color: rgba(93, 216, 153, 0.44);
+  color: var(--ui-state-ok);
+  background: rgba(93, 216, 153, 0.08);
+}
+
+.galaxy-dock-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.galaxy-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.galaxy-conquest-live,
+.galaxy-conquered-panel,
+.galaxy-squad-builder,
+.galaxy-survey-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.galaxy-conquest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.galaxy-battle-log {
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+  line-height: 1.45;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.galaxy-conquered-metrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.galaxy-conquered-metrics strong {
+  color: var(--ui-text-primary);
+}
+
+.galaxy-squad-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.galaxy-squad-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+}
+
+.galaxy-power-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.galaxy-power-badge strong.is-ok {
+  color: var(--ui-state-ok);
+}
+
+.galaxy-power-badge strong.is-warn {
+  color: #fb923c;
+}
+
+.galaxy-vanguard-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.galaxy-crew-chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.galaxy-crew-chip.is-picked {
+  border-color: rgba(103, 226, 247, 0.65);
+  background: rgba(103, 226, 247, 0.16);
+  color: #cffafe;
+}
+
+.galaxy-lock-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 146, 60, 0.42);
+  background: rgba(251, 146, 60, 0.08);
+  font-size: 12px;
+  color: #fdba74;
+}
+
+/* Mode 2: 7x5 2.5D Planetary City-Builder HUD */
+.planet-city-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(1080px, 100%);
+  padding: 6px 10px;
+  border-radius: 14px;
+  flex-wrap: wrap;
+}
+
+.planet-city-bar-left,
+.planet-city-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.planet-switcher-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.planet-switch-chip {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.planet-switch-chip.is-active {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+}
+
+.galaxy-shell .chip-select {
+  color-scheme: dark;
+  background-color: rgba(14, 21, 33, 0.94);
+  color: #f4efe4;
+  border: 1px solid rgba(230, 193, 122, 0.36);
+  border-radius: 9px;
+  padding: 0 24px 0 9px;
+  height: 28px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.galaxy-shell .chip-select option,
+.galaxy-shell .chip-select optgroup {
+  background-color: #101724;
+  color: #f4efe4;
+}
+
+.planet-gov-select {
+  height: 28px;
+  font-size: 11.5px;
+  max-width: 148px;
+}
+
+.planet-mode-banner {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border-color: rgba(251, 191, 36, 0.56);
+  font-size: 11.5px;
+  color: #fde68a;
+}
+
+.planet-inspector {
+  position: absolute;
+  right: 16px;
+  top: 266px;
+  bottom: auto;
+  max-height: calc(100% - 406px);
+  width: min(306px, calc(100% - 32px));
+  z-index: 16;
+  border-radius: 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.planet-insp-hero {
+  position: relative;
+  height: 112px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ui-border-brass);
+}
+
+.planet-insp-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  display: block;
+}
+
+.planet-insp-mini-sprite {
+  width: 28px !important;
+  height: 28px !important;
+  object-fit: contain !important;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.72));
+}
+
+.planet-insp-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 12, 20, 0.12) 0%, rgba(8, 12, 20, 0.88) 100%);
+}
+
+.planet-insp-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 14, 22, 0.78);
+  color: #f8fafc;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.planet-insp-hero-badge {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.planet-insp-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planet-insp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.planet-insp-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ui-border-subtle);
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.planet-insp-stat strong {
+  color: var(--ui-text-primary);
+}
+
+.planet-insp-stat strong.is-ok {
+  color: var(--ui-state-ok);
+}
+
+.planet-insp-stat strong.is-cyan {
+  color: var(--ui-accent-cyan);
+}
+
+.planet-insp-stat strong.is-colony {
+  color: #ffc482;
+}
+
+.planet-insp-synergies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.planet-insp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.planet-insp-subacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.planet-build-palette {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(1060px, calc(100% - 24px));
+  padding: 8px 10px;
+  border-radius: 16px;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+
+.planet-palette-card {
+  flex: 0 0 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.planet-palette-card:hover:not(:disabled) {
+  border-color: rgba(243, 215, 155, 0.52);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.planet-palette-card.is-picked {
+  border-color: #fde047;
+  background: rgba(251, 191, 36, 0.16);
+  box-shadow: 0 0 14px -4px rgba(251, 191, 36, 0.55);
+}
+
+.planet-palette-card.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.planet-palette-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+}
+
+.planet-palette-thumb img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  display: block;
+}
+
+.planet-palette-span {
+  position: absolute;
+  top: -2px;
+  left: -4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(251, 191, 36, 0.92);
+  color: #181207;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.planet-palette-cnt {
+  position: absolute;
+  bottom: -2px;
+  right: -6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 9.5px;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.planet-palette-name {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.planet-palette-cost {
+  font-size: 10px;
+  color: #ffc482;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.planet-palette-cost.is-short {
+  color: #f87171;
+}
+
+@media (max-width: 760px) {
+  .galaxy-top-stack {
+    top: calc(130px + env(safe-area-inset-top, 0px));
+    left: 8px;
+    right: 8px;
+    gap: 4px;
+  }
+  .bunker-viewport:has(.eng-radar-wrap) .galaxy-top-stack {
+    top: calc(164px + env(safe-area-inset-top, 0px));
+  }
+  .galaxy-subbar {
+    padding: 5px 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .galaxy-mode-pills {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .galaxy-mode-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 6px;
+    font-size: 11px;
+    height: 25px;
+  }
+  .galaxy-subbar-stats {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .planet-city-bar {
+    padding: 5px 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .planet-city-bar-left {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+  .planet-city-bar-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .planet-gov-select {
+    max-width: 118px;
+    height: 26px;
+    font-size: 11px;
+  }
+  .galaxy-planet-dock {
+    grid-template-columns: 1fr;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 16px);
+    padding: 10px 12px;
+    gap: 10px;
+    max-height: 44dvh;
+    overflow-y: auto;
+  }
+  .galaxy-dock-thumb {
+    width: 48px;
+    height: 48px;
+  }
+  .planet-inspector {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 42dvh;
+  }
+  .planet-build-palette {
+    width: calc(100% - 16px);
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 6px;
+    gap: 6px;
+    mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+  }
+  .planet-palette-card {
+    flex: 0 0 92px;
+    padding: 5px 4px;
+  }
+  .planet-palette-thumb,
+  .planet-palette-thumb img {
+    width: 42px;
+    height: 42px;
+  }
+}
+

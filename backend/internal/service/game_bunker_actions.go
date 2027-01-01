@@ -183,6 +183,7 @@ func (s *UsageService) GetBunkerView(ctx context.Context, actor BunkerActor, sta
 		return nil, err
 	}
 	now := time.Now()
+	tCtx := actor.tokenContext(stationTokens)
 	var (
 		out          *BunkerView
 		needsPersist bool
@@ -192,23 +193,35 @@ func (s *UsageService) GetBunkerView(ctx context.Context, actor BunkerActor, sta
 		if err != nil {
 			return err
 		}
-		needsPersist = rec.Squished
-		v, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(stationTokens))
+		settled := settleCompletedBuildJobsTx(ctx, nil, actor, rec, now)
+		synced := syncSub2APIRealtimeProgress(rec, tCtx, now)
+		needsPersist = rec.Squished || settled > 0 || synced
+		v, err := buildBunkerViewTx(ctx, db, rec, now, tCtx)
 		out = v
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	// One-time auto-persist when a legacy v1 save is first opened under EconomyVersion >= 2,
-	// so PostgreSQL rows (game_points, prosperity, state_json) and leaderboards converge immediately.
+	// Persist one-time migrations, settled build jobs (including any site milestones), or newly accrued Sub2API speedup/XP.
 	if needsPersist {
 		_ = s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
 			rec, found, lErr := loadBunkerProfileTx(ctx, db, actor.Key, now.UnixMilli())
-			if lErr != nil || !found || !rec.Squished {
+			if lErr != nil || !found {
 				return lErr
 			}
-			return saveBunkerProfileTx(ctx, db, rec, now)
+			settled := settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
+			synced := syncSub2APIRealtimeProgress(rec, tCtx, now)
+			if !rec.Squished && settled == 0 && !synced {
+				return nil
+			}
+			if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+				return err
+			}
+			if v, vErr := buildBunkerViewTx(ctx, db, rec, now, tCtx); vErr == nil {
+				out = v
+			}
+			return nil
 		})
 	}
 	return out, nil
@@ -380,14 +393,14 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 		return nil, bunkerBadRequest("unknown_floor", "未知楼层")
 	}
 	now := time.Now()
-	day := bunkerShanghaiDayKey(now)
+	nowMs := now.UnixMilli()
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
 		if err != nil {
 			return err
 		}
-		daily := ensureBunkerDaily(rec.Blob, day)
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		cur := rec.Blob.Bunker.Floors[def.ID]
 		if cur != nil && cur.Unlocked {
 			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
@@ -396,6 +409,13 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			}
 			out = map[string]any{"unlocked": false, "alreadyUnlocked": true, "balance": rec.GamePoints, "engagement": view}
 			return nil
+		}
+		if findActiveBuildJob(rec.Blob, "bunker", "", def.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", def.Code, def.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "bunker")
+		if countRealmActiveJobs(rec.Blob, "bunker") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("地堡施工队列已满（%d/%d），请等待竣工或使用算力加速", maxCap, maxCap))
 		}
 		if minEra := bunkerFloorMinEra(def); minEra > rec.Blob.Bunker.Era {
 			return bunkerBadRequest("era_locked", fmt.Sprintf("需先飞升至纪元 %d 才可掘进「%s %s」", minEra, def.Code, def.Name))
@@ -412,27 +432,22 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			cost = bunkerMax64(int64(10), int64(math.Round(float64(def.UnlockCost)*bonuses.EraCostMult*(1.0-bonuses.DrillingDiscount))))
 		}
 		if rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，开挖 %s 需要 %d 积分", def.Code, cost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，开挖 %s 需要 %d 词元币", def.Code, cost))
 		}
 		rec.GamePoints -= cost
-		rec.Blob.Bunker.Floors[def.ID] = &BunkerFloorSave{Unlocked: true, Level: 1, Chips: []string{}}
-		rec.Blob.Bunker.Stats.TotalUpgrades++
-		questBonus := int64(0)
-		if daily.UpgradesToday == 0 {
-			questBonus = 10
-			bunkerAddPoints(rec, questBonus)
-			bunkerAddSeasonXP(rec, 45)
+		durSec := bunkerFloorBuildDurationSec(idx, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_b_%s_%d", def.ID, nowMs),
+			Realm:       "bunker",
+			Kind:        "unlock",
+			TargetID:    def.ID,
+			TargetName:  fmt.Sprintf("%s %s", def.Code, def.Name),
+			TargetLevel: 1,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
 		}
-		daily.UpgradesToday++
-		bunkerAddSeasonXP(rec, 25)
-		siteAwarded := int64(0)
-		siteBalance := int64(0)
-		switch def.ID {
-		case "b5":
-			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b5", BunkerSiteMilestoneB5Points, "地堡首次掘穿 B5 液氮实验室里程碑奖励")
-		case "b10":
-			siteAwarded, siteBalance = bunkerAwardOneTimeSiteMilestoneTx(ctx, db, actor, rec, "unlock_b10", BunkerSiteMilestoneB10Points, "地堡首次掘穿 B10 星际中继母舰港里程碑奖励")
-		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -441,13 +456,12 @@ func (s *UsageService) BunkerUnlockFloor(ctx context.Context, actor BunkerActor,
 			return err
 		}
 		out = map[string]any{
-			"unlocked":          true,
-			"cost":              cost,
-			"questBonus":        questBonus,
-			"balance":           rec.GamePoints,
-			"sitePointsAwarded": siteAwarded,
-			"sitePointsBalance": siteBalance,
-			"engagement":        view,
+			"unlocked":   false,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"cost":       cost,
+			"balance":    rec.GamePoints,
+			"engagement": view,
 		}
 		return nil
 	})
@@ -458,19 +472,19 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 	if err := bunkerValidateActor(actor); err != nil {
 		return nil, err
 	}
-	def, _, ok := bunkerFindFloor(floorID)
+	def, idx, ok := bunkerFindFloor(floorID)
 	if !ok {
 		return nil, bunkerBadRequest("unknown_floor", "未知楼层")
 	}
 	now := time.Now()
-	day := bunkerShanghaiDayKey(now)
+	nowMs := now.UnixMilli()
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
 		if err != nil {
 			return err
 		}
-		daily := ensureBunkerDaily(rec.Blob, day)
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		cur := rec.Blob.Bunker.Floors[def.ID]
 		maxLv := bunkerFloorMaxLevelForEra(def.MaxLevel, rec.Blob.Bunker.Era)
 		if cur == nil || !cur.Unlocked {
@@ -479,24 +493,34 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 		if cur.Level >= maxLv {
 			return bunkerBadRequest("floor_max_level", fmt.Sprintf("%s 已升至本纪元上限 Lv.%d", def.Code, maxLv))
 		}
+		if findActiveBuildJob(rec.Blob, "bunker", "", def.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在升级施工中", def.Code, def.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "bunker")
+		if countRealmActiveJobs(rec.Blob, "bunker") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("地堡施工队列已满（%d/%d），请等待竣工或使用算力加速", maxCap, maxCap))
+		}
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		rawCost := bunkerFloorUpgradeCostForLevel(def, cur.Level)
 		cost := bunkerMax64(int64(10), int64(math.Round(float64(rawCost)*bonuses.EraCostMult*(1.0-bonuses.DrillingDiscount))))
 		if rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，升至 Lv.%d 需要 %d 积分", cur.Level+1, cost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，升至 Lv.%d 需要 %d 词元币", cur.Level+1, cost))
 		}
 		rec.GamePoints -= cost
-		cur.Level++
-		rec.Blob.Bunker.Stats.TotalUpgrades++
-		questBonus := int64(0)
-		if daily.UpgradesToday == 0 {
-			questBonus = 10
-			bunkerAddPoints(rec, questBonus)
-			bunkerAddSeasonXP(rec, 45)
+		targetLv := cur.Level + 1
+		durSec := bunkerFloorBuildDurationSec(idx, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_b_%s_%d", def.ID, nowMs),
+			Realm:       "bunker",
+			Kind:        "upgrade",
+			TargetID:    def.ID,
+			TargetName:  fmt.Sprintf("%s %s → Lv.%d", def.Code, def.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
 		}
-		daily.UpgradesToday++
-		bunkerAddSeasonXP(rec, 15)
-		hitMilestone := cur.Level%5 == 0
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -504,18 +528,15 @@ func (s *UsageService) BunkerUpgradeFloor(ctx context.Context, actor BunkerActor
 		if err != nil {
 			return err
 		}
-		tierName := def.TierNames[min(len(def.TierNames)-1, cur.Level-1)]
 		out = map[string]any{
-			"upgraded":      true,
-			"floorId":       def.ID,
-			"newLevel":      cur.Level,
-			"hitMilestone":  hitMilestone,
-			"milestoneMult": bunkerFloorMilestoneMultiplier(cur.Level),
-			"tierName":      tierName,
-			"cost":          cost,
-			"questBonus":    questBonus,
-			"balance":       rec.GamePoints,
-			"engagement":    view,
+			"upgraded":   false,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"floorId":    def.ID,
+			"targetLv":   targetLv,
+			"cost":       cost,
+			"balance":    rec.GamePoints,
+			"engagement": view,
 		}
 		return nil
 	})
@@ -531,24 +552,45 @@ func (s *UsageService) BunkerUpgradeTech(ctx context.Context, actor BunkerActor,
 		return nil, bunkerBadRequest("unknown_tech", "未知地堡科技")
 	}
 	now := time.Now()
+	nowMs := now.UnixMilli()
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		cur := rec.Blob.Bunker.Tech[def.ID]
 		costPtr := bunkerTechNextCost(def, cur)
 		if costPtr == nil {
 			return bunkerBadRequest("tech_max_level", fmt.Sprintf("%s 已研发至满级", def.Name))
 		}
+		if findActiveBuildJob(rec.Blob, "bunker", "tech", def.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("科技「%s」正在研发中", def.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "bunker")
+		if countRealmActiveJobs(rec.Blob, "bunker") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("地堡施工队列已满（%d/%d），请等待竣工或使用算力加速", maxCap, maxCap))
+		}
 		cost := *costPtr
 		if rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，研发需 %d 积分", cost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，研发需 %d 词元币", cost))
 		}
 		rec.GamePoints -= cost
-		rec.Blob.Bunker.Tech[def.ID] = cur + 1
-		bunkerAddSeasonXP(rec, 15)
+		targetLv := cur + 1
+		durSec := bunkerTechBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_t_%s_%d", def.ID, nowMs),
+			Realm:       "bunker",
+			Kind:        "tech",
+			TargetID:    def.ID,
+			TargetName:  fmt.Sprintf("%s → Lv.%d", def.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -557,9 +599,11 @@ func (s *UsageService) BunkerUpgradeTech(ctx context.Context, actor BunkerActor,
 			return err
 		}
 		out = map[string]any{
-			"upgraded":   true,
+			"upgraded":   false,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
 			"techId":     def.ID,
-			"newLevel":   cur + 1,
+			"targetLv":   targetLv,
 			"cost":       cost,
 			"balance":    rec.GamePoints,
 			"engagement": view,
@@ -943,7 +987,21 @@ func (s *UsageService) BunkerClaimExpedition(ctx context.Context, actor BunkerAc
 		rec.Blob.Bunker.TotalStarCoresEarned += mission.StarCores
 		rec.Blob.Bunker.Stats.ExpeditionsDone++
 
-		extras := []string{}
+		dustGain := int64(15)
+		switch mission.ID {
+		case "exp_2h":
+			dustGain = 35
+		case "exp_8h":
+			dustGain = 75
+		case "exp_24h":
+			dustGain = 140
+		}
+		if greatSuccess {
+			dustGain = int64(math.Round(float64(dustGain) * 1.4))
+		}
+		rec.Blob.Bunker.Materials.ChipDust += dustGain
+
+		extras := []string{fmt.Sprintf("%d 芯片粉尘", dustGain)}
 		if tickets > 0 {
 			extras = append(extras, fmt.Sprintf("%d 扭蛋币", tickets))
 		}
@@ -958,9 +1016,14 @@ func (s *UsageService) BunkerClaimExpedition(ctx context.Context, actor BunkerAc
 			crewName = crewDef.Name
 		}
 		if crewRec != nil && randv2.Float64() < mission.ShardChance {
-			addShards := 1
+			addShards := 2
+			if mission.ID == "exp_8h" {
+				addShards = 3
+			} else if mission.ID == "exp_24h" {
+				addShards = 5
+			}
 			if greatSuccess {
-				addShards = 2
+				addShards += 2
 			}
 			crewRec.Shards += addShards
 			extras = append(extras, fmt.Sprintf("%s碎片 +%d", crewName, addShards))
@@ -986,7 +1049,8 @@ func (s *UsageService) BunkerClaimExpedition(ctx context.Context, actor BunkerAc
 			"claimed":       true,
 			"greatSuccess":  greatSuccess,
 			"awardedPoints": pts,
-			"report":        fmt.Sprintf("%s%s，带回 %d 积分%s", crewName, mission.Flavor, pts, extraStr),
+			"gainedDust":    dustGain,
+			"report":        fmt.Sprintf("%s%s，带回 %d 词元币%s", crewName, mission.Flavor, pts, extraStr),
 			"engagement":    view,
 		}
 		return nil
@@ -1153,6 +1217,14 @@ func (s *UsageService) BunkerAscend(ctx context.Context, actor BunkerActor) (map
 		starterPoints := int64(100 + rec.Blob.Bunker.Relics["relic_drill"]*80)
 		rec.GamePoints = starterPoints
 		rec.Blob.Bunker.LastCollectAt = now.UnixMilli()
+		// Clear any pending bunker floor/tech build jobs upon ascending to a new Era
+		keptJobs := make([]BuildJobSave, 0, len(rec.Blob.BuildQueue))
+		for _, j := range rec.Blob.BuildQueue {
+			if j.Realm != "bunker" {
+				keptJobs = append(keptJobs, j)
+			}
+		}
+		rec.Blob.BuildQueue = keptJobs
 		bunkerAddSeasonXP(rec, 150)
 		siteAwarded := int64(0)
 		siteBalance := int64(0)
@@ -1238,12 +1310,28 @@ func (s *UsageService) BunkerRecruitCrew(ctx context.Context, actor BunkerActor,
 		if rec.Blob.Bunker.Crew[def.ID] != nil {
 			return bunkerBadRequest("already_owned", fmt.Sprintf("%s 已在编队中", def.Name))
 		}
-		if rec.GamePoints < def.RecruitCost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，招募需 %d 积分", def.RecruitCost))
+		if rec.Blob.Bunker.CrewShards == nil {
+			rec.Blob.Bunker.CrewShards = map[string]int{}
 		}
-		rec.GamePoints -= def.RecruitCost
-		rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Shards: 0, AssignedFloor: ""}
-		bunkerAddSeasonXP(rec, 25)
+		synthReq := bunkerCrewSynthShards(def.Rarity)
+		curShards := rec.Blob.Bunker.CrewShards[def.ID]
+		synthesized := false
+		if curShards >= synthReq {
+			rem := curShards - synthReq
+			delete(rec.Blob.Bunker.CrewShards, def.ID)
+			rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Shards: rem, AssignedFloor: ""}
+			synthesized = true
+		} else if def.Rarity == "R" && def.RecruitCost > 0 {
+			if rec.GamePoints < def.RecruitCost {
+				return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，招募需 %d 词元币（或集齐 %d 碎片合成）", def.RecruitCost, synthReq))
+			}
+			rec.GamePoints -= def.RecruitCost
+			delete(rec.Blob.Bunker.CrewShards, def.ID)
+			rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Shards: curShards, AssignedFloor: ""}
+		} else {
+			return bunkerBadRequest("shards_required", fmt.Sprintf("%s 级小马「%s」仅支持碎片合成（当前 %d/%d 片，可通过扭蛋/远征/工坊获取）", def.Rarity, def.Name, curShards, synthReq))
+		}
+		bunkerAddSeasonXP(rec, 35)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1251,7 +1339,7 @@ func (s *UsageService) BunkerRecruitCrew(ctx context.Context, actor BunkerActor,
 		if err != nil {
 			return err
 		}
-		out = map[string]any{"recruited": true, "crewId": def.ID, "balance": rec.GamePoints, "engagement": view}
+		out = map[string]any{"recruited": true, "synthesized": synthesized, "crewId": def.ID, "balance": rec.GamePoints, "engagement": view}
 		return nil
 	})
 	return out, err
@@ -1494,20 +1582,36 @@ func (s *UsageService) BunkerStarUpCrew(ctx context.Context, actor BunkerActor, 
 		if err != nil {
 			return err
 		}
-		crewRec := rec.Blob.Bunker.Crew[def.ID]
+		b := rec.Blob.Bunker
+		crewRec := b.Crew[def.ID]
 		if crewRec == nil {
 			return bunkerBadRequest("crew_not_owned", "尚未拥有该小马")
 		}
-		if crewRec.Stars >= 5 {
-			return bunkerBadRequest("crew_max_star", fmt.Sprintf("%s 已达满星（5 星）", def.Name))
+		if crewRec.Stars >= BunkerCrewMaxStars {
+			return bunkerBadRequest("crew_max_star", fmt.Sprintf("%s 已达满星觉醒（6★ EX）", def.Name))
 		}
-		need := bunkerStarShards[crewRec.Stars]
-		if crewRec.Shards < need {
-			return bunkerBadRequest("insufficient_shards", fmt.Sprintf("碎片不足，升星需 %d 片", need))
+		req := bunkerCrewNextStarReq(crewRec.Stars)
+		if req == nil {
+			return bunkerBadRequest("crew_max_star", fmt.Sprintf("%s 已达满星觉醒", def.Name))
 		}
-		crewRec.Shards -= need
+		if crewRec.Shards < req.Shards {
+			return bunkerBadRequest("insufficient_shards", fmt.Sprintf("碎片不足，升至 %d★ 需 %d 片（当前 %d）", crewRec.Stars+1, req.Shards, crewRec.Shards))
+		}
+		if b.Materials.PromoBadges < req.PromoBadges {
+			return bunkerBadRequest("insufficient_promo_badges", fmt.Sprintf("晋升徽章不足，升至 %d★ 需 %d 枚（太空站工坊锻造）", crewRec.Stars+1, req.PromoBadges))
+		}
+		if b.Materials.XenoGenes < req.XenoGenes {
+			return bunkerBadRequest("insufficient_xeno_genes", fmt.Sprintf("星际基因不足，升至 %d★ 需 %d 份（太空站培养 / 星球特产）", crewRec.Stars+1, req.XenoGenes))
+		}
+		if b.StarCores < req.StarCores {
+			return bunkerBadRequest("insufficient_star_cores", fmt.Sprintf("奇点星核不足，6★ 觉醒需 %d 枚星核", req.StarCores))
+		}
+		crewRec.Shards -= req.Shards
+		b.Materials.PromoBadges -= req.PromoBadges
+		b.Materials.XenoGenes -= req.XenoGenes
+		b.StarCores -= req.StarCores
 		crewRec.Stars++
-		bunkerAddSeasonXP(rec, 30)
+		bunkerAddSeasonXP(rec, 45)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1515,7 +1619,13 @@ func (s *UsageService) BunkerStarUpCrew(ctx context.Context, actor BunkerActor, 
 		if err != nil {
 			return err
 		}
-		out = map[string]any{"starred": true, "newStars": crewRec.Stars, "engagement": view}
+		out = map[string]any{
+			"starred":         true,
+			"newStars":        crewRec.Stars,
+			"grade":           bunkerCrewGradeForStars(crewRec.Stars),
+			"effectiveRarity": bunkerCrewEffectiveRarity(def.Rarity, crewRec.Stars),
+			"engagement":      view,
+		}
 		return nil
 	})
 	return out, err
@@ -2052,20 +2162,40 @@ func (s *UsageService) BunkerUpgradeChip(ctx context.Context, actor BunkerActor,
 		if err != nil {
 			return err
 		}
-		cRec := rec.Blob.Bunker.Chips[chipID]
+		b := rec.Blob.Bunker
+		cRec := b.Chips[chipID]
 		if cRec == nil || cRec.Count <= 0 {
 			return bunkerBadRequest("chip_not_owned", "尚未拥有该芯片")
 		}
-		if cRec.Level >= 5 {
-			return bunkerBadRequest("chip_max_level", fmt.Sprintf("%s 已达满级 Lv.5", cdef.Name))
+		if cRec.Level >= BunkerChipMaxLevel {
+			return bunkerBadRequest("chip_max_level", fmt.Sprintf("%s 已晋升至 UR 满级（Lv.%d）", cdef.Name, BunkerChipMaxLevel))
 		}
-		cost := bunkerChipUpgradeCosts[cRec.Level]
-		if rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，强化需 %d 积分", cost))
+		req := bunkerChipNextUpgradeReq(cRec.Level)
+		if req == nil {
+			return bunkerBadRequest("chip_max_level", fmt.Sprintf("%s 已达满级", cdef.Name))
 		}
-		rec.GamePoints -= cost
+		if b.Materials.ChipDust < req.Dust {
+			return bunkerBadRequest("insufficient_chip_dust", fmt.Sprintf("芯片粉尘不足，强化需 %d 粉尘（分解冗余芯片或远征获取）", req.Dust))
+		}
+		if req.Duplicates > 0 && cRec.Count-1 < req.Duplicates {
+			return bunkerBadRequest("insufficient_duplicates", fmt.Sprintf("突破需额外消耗 %d 枚富余同名芯片（至少保留 1 枚本体，当前富余 %d 枚）", req.Duplicates, max(0, cRec.Count-1)))
+		}
+		if b.Materials.LatticeCores < req.LatticeCores {
+			return bunkerBadRequest("insufficient_lattice_cores", fmt.Sprintf("晶格核心不足，突破需 %d 枚（太空站工坊烧结）", req.LatticeCores))
+		}
+		if b.Materials.CryoCrystals < req.CryoCrystals {
+			return bunkerBadRequest("insufficient_cryo_crystals", fmt.Sprintf("超导冰晶不足，UR 重铸需 %d 份（太空站提纯 / P2 极寒冰卫）", req.CryoCrystals))
+		}
+		if b.StarCores < req.StarCores {
+			return bunkerBadRequest("insufficient_star_cores", fmt.Sprintf("奇点星核不足，UR 重铸需 %d 枚", req.StarCores))
+		}
+		b.Materials.ChipDust -= req.Dust
+		cRec.Count -= req.Duplicates
+		b.Materials.LatticeCores -= req.LatticeCores
+		b.Materials.CryoCrystals -= req.CryoCrystals
+		b.StarCores -= req.StarCores
 		cRec.Level++
-		bunkerAddSeasonXP(rec, 20)
+		bunkerAddSeasonXP(rec, 25)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -2073,7 +2203,16 @@ func (s *UsageService) BunkerUpgradeChip(ctx context.Context, actor BunkerActor,
 		if err != nil {
 			return err
 		}
-		out = map[string]any{"upgraded": true, "chipId": chipID, "newLevel": cRec.Level, "balance": rec.GamePoints, "engagement": view}
+		out = map[string]any{
+			"upgraded":       true,
+			"chipId":         chipID,
+			"newLevel":       cRec.Level,
+			"grade":          bunkerChipGrade(cdef.Rarity, cRec.Level),
+			"isBreakthrough": req.IsBreakthrough,
+			"isUr":           cRec.Level >= BunkerChipMaxLevel,
+			"chipDust":       b.Materials.ChipDust,
+			"engagement":     view,
+		}
 		return nil
 	})
 	return out, err
@@ -2320,9 +2459,7 @@ func (s *UsageService) BunkerForgeChipsBatch(ctx context.Context, actor BunkerAc
 
 func bunkerGachaBatchSpec(rawCount int) (count int, unitCost int64, label string) {
 	switch rawCount {
-	case 100:
-		return 100, BunkerGachaHundredCost / 100, "百连"
-	case 50:
+	case 50, 100:
 		return 50, BunkerGachaFiftyCost / 50, "50连"
 	case 10:
 		return 10, BunkerGachaTenCost / 10, "十连"
@@ -2396,7 +2533,7 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 	if err := bunkerValidateActor(actor); err != nil {
 		return nil, err
 	}
-	count, unitCost, label := bunkerGachaBatchSpec(rawCount)
+	count, _, label := bunkerGachaBatchSpec(rawCount)
 	now := time.Now()
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
@@ -2406,15 +2543,15 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 		}
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 		g := &rec.Blob.Bunker.Gacha
-		spentTickets := min(count, max(0, g.Tickets))
-		remainPulls := count - spentTickets
-		needPoints := int64(remainPulls) * unitCost
-		if needPoints > 0 && rec.GamePoints < needPoints {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，%s还需 %d 积分（已抵扣 %d 枚扭蛋币）", label, needPoints, spentTickets))
+		if g.Tickets < count {
+			return bunkerBadRequest("insufficient_tickets", fmt.Sprintf("扭蛋币不足：%s需 %d 枚扭蛋币（当前持有 %d 枚，可通过签到/远征/航线或每日限量兑换获取）", label, count, g.Tickets))
 		}
-		g.Tickets -= spentTickets
-		rec.GamePoints -= needPoints
-		spentPoints := needPoints
+		g.Tickets -= count
+		spentTickets := count
+		spentPoints := int64(0)
+		if rec.Blob.Bunker.CrewShards == nil {
+			rec.Blob.Bunker.CrewShards = map[string]int{}
+		}
 
 		rawRewards := make([]BunkerGachaRewardItem, 0, count)
 		for i := 0; i < count; i++ {
@@ -2435,21 +2572,43 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 			switch {
 			case catRoll < 0.48:
 				pick := bunkerPickRandomCrew(rarity)
-				if rec.Blob.Bunker.Crew[pick.ID] == nil {
-					rec.Blob.Bunker.Crew[pick.ID] = &BunkerCrewSave{Stars: 1, Shards: 0, AssignedFloor: ""}
-					rawRewards = append(rawRewards, BunkerGachaRewardItem{
-						Kind: "crew", ID: pick.ID, Name: pick.Name, Rarity: pick.Rarity,
-						Detail: "新入队 " + pick.Role, IsNew: true,
-					})
-				} else {
-					addShards := 1
-					if rarity == "SSR" {
-						addShards = 2
+				if rec.Blob.Bunker.Crew[pick.ID] != nil {
+					addShards := 5
+					if rarity == "SR" {
+						addShards = 10
+					} else if rarity == "SSR" {
+						addShards = 20
 					}
 					rec.Blob.Bunker.Crew[pick.ID].Shards += addShards
 					rawRewards = append(rawRewards, BunkerGachaRewardItem{
 						Kind: "shard", ID: pick.ID, Name: pick.Name + " 碎片", Rarity: pick.Rarity,
 						Detail: fmt.Sprintf("+%d 升星碎片", addShards),
+					})
+				} else if rarity == "R" {
+					// R crew unlocks directly on first pull for snappy early-game progression
+					bonusShards := rec.Blob.Bunker.CrewShards[pick.ID]
+					delete(rec.Blob.Bunker.CrewShards, pick.ID)
+					rec.Blob.Bunker.Crew[pick.ID] = &BunkerCrewSave{Stars: 1, Shards: bonusShards, AssignedFloor: ""}
+					rawRewards = append(rawRewards, BunkerGachaRewardItem{
+						Kind: "crew", ID: pick.ID, Name: pick.Name, Rarity: pick.Rarity,
+						Detail: "新入队 " + pick.Role, IsNew: true,
+					})
+				} else {
+					// SR (30 shards) & SSR (60 shards) assemble via shard synthesis!
+					addShards := 10
+					if rarity == "SSR" {
+						addShards = 20
+					}
+					rec.Blob.Bunker.CrewShards[pick.ID] += addShards
+					totalShards := rec.Blob.Bunker.CrewShards[pick.ID]
+					reqShards := bunkerCrewSynthShards(rarity)
+					detail := fmt.Sprintf("合成碎片 +%d（%d/%d）", addShards, totalShards, reqShards)
+					if totalShards >= reqShards {
+						detail = fmt.Sprintf("碎片 +%d · 已满 %d/%d 可合成！", addShards, totalShards, reqShards)
+					}
+					rawRewards = append(rawRewards, BunkerGachaRewardItem{
+						Kind: "shard", ID: pick.ID, Name: pick.Name + " 碎片", Rarity: pick.Rarity,
+						Detail: detail, IsNew: totalShards == addShards,
 					})
 				}
 			case catRoll < 0.96:
@@ -2471,11 +2630,11 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 				bunkerAddPoints(rec, pts)
 				rawRewards = append(rawRewards, BunkerGachaRewardItem{
 					Kind: "invite", ID: "vip_invite", Name: "AI 天团邀请函", Rarity: rarity,
-					Detail: fmt.Sprintf("+1 邀请函与 +%d 积分", pts),
+					Detail: fmt.Sprintf("+1 邀请函与 +%d 词元币", pts),
 				})
 			}
 		}
-		bunkerAddSeasonXP(rec, min(120, count*2))
+		bunkerAddSeasonXP(rec, min(120, count*3))
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -2559,6 +2718,10 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 		bunkerAddSeasonXP(rec, min(150, seasonXP*actual))
 		rec.Blob.Bunker.VIPsMet[def.ID] += actual
 		rec.Blob.Bunker.VIPAffinity[def.ID] += affAdd * actual
+		if rec.Blob.Bunker.VIPCombatXP == nil {
+			rec.Blob.Bunker.VIPCombatXP = map[string]int{}
+		}
+		rec.Blob.Bunker.VIPCombatXP[def.ID] += 15 * actual
 		rec.Blob.Bunker.Stats.VIPsTotal += actual
 
 		extra := ""
@@ -2656,11 +2819,15 @@ func (s *UsageService) BunkerGiftAIVIP(ctx context.Context, actor BunkerActor, v
 			return bunkerBadRequest("vip_gift_daily_cap", fmt.Sprintf("今日特调饮品投喂已达上限（%d/%d），明日再来", BunkerMaxDailyVIPGifts, BunkerMaxDailyVIPGifts))
 		}
 		if rec.GamePoints < BunkerVIPGiftCost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，调制「%s」需 %d 积分", def.FavDrink, BunkerVIPGiftCost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，调制「%s」需 %d 词元币", def.FavDrink, BunkerVIPGiftCost))
 		}
 		rec.GamePoints -= BunkerVIPGiftCost
 		daily.VIPGiftCount++
 		rec.Blob.Bunker.VIPAffinity[def.ID] += 25
+		if rec.Blob.Bunker.VIPCombatXP == nil {
+			rec.Blob.Bunker.VIPCombatXP = map[string]int{}
+		}
+		rec.Blob.Bunker.VIPCombatXP[def.ID] += 35
 		totalXP := rec.Blob.Bunker.VIPAffinity[def.ID] + rec.Blob.Bunker.VIPsMet[def.ID]*10
 		lv, _ := bunkerAffinityProgressForXP(totalXP)
 		bunkerAddSeasonXP(rec, 20)

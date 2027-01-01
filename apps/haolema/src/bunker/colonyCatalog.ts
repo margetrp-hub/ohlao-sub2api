@@ -1,4 +1,5 @@
 import type {
+  BuildJobState,
   ColonyDirectiveDef,
   ColonyDirectiveId,
   ColonyOutpostDef,
@@ -10,6 +11,12 @@ import type {
 } from "./types";
 import { normalizeLocalStarshipSave, type LocalStarshipSave } from "./starshipCatalog";
 import { STATION_MODULE_CATALOG, defaultLocalStationSave, type LocalStationSave } from "./stationCatalog";
+import {
+  type LocalBuildJobSave,
+  colonyBuildDurationSec,
+  colonyDirectiveBuildDurationSec,
+  toBuildJobView,
+} from "./v2Helpers";
 
 export const COLONY_LAUNCH_STARDUST_COST = 1600;
 export const COLONY_LAUNCH_ORBIT_ALLOY_COST = 1000;
@@ -163,8 +170,8 @@ export const COLONY_DIRECTIVE_CATALOG: readonly ColonyDirectiveDef[] = [
     id: "deep_biosphere",
     name: "深层生物圈循环",
     nameEn: "Deep Biosphere Loop",
-    desc: "反哺地下地堡积分 +3%/级、星舰星尘 +4%/级，并推进生态改造度 +2%/级",
-    descEn: "+3%/Lv Bunker Points, +4%/Lv Starship StarDust & +2%/Lv Terraforming",
+    desc: "反哺地下地堡词元币 +3%/级、星舰星尘 +4%/级，并推进生态改造度 +2%/级",
+    descEn: "+3%/Lv Bunker TC, +4%/Lv Starship StarDust & +2%/Lv Terraforming",
     maxLevel: COLONY_MAX_DIRECTIVE_LEVEL,
     baseCost: 280,
     costMult: 1.48,
@@ -202,8 +209,8 @@ export const COLONY_SHIPMENT_CATALOG: readonly ColonyShipmentDef[] = [
     id: "helium_dividend",
     name: "氦-3 能量分红",
     nameEn: "Helium-3 Energy Dividend",
-    subtitle: "通过轨道天梯回输地堡积分、星尘与扭蛋币（需 C5，每日限 2 次）",
-    subtitleEn: "Beam Helium-3 energy back as Points + StarDust + 1 Ticket (C5, 2/day)",
+    subtitle: "通过轨道天梯回输地堡词元币、星尘与扭蛋币（需 C5，每日限 2 次）",
+    subtitleEn: "Beam Helium-3 energy back as TC + StarDust + 1 Ticket (C5, 2/day)",
     costHelium3: 420,
     rewardPoints: 650,
     rewardStarDust: 380,
@@ -216,8 +223,8 @@ export const COLONY_SHIPMENT_CATALOG: readonly ColonyShipmentDef[] = [
     id: "gaia_singularity",
     name: "盖亚奇点结晶",
     nameEn: "Gaia Singularity Core",
-    subtitle: "氦-3 与轨道晶圆聚变提纯 2 枚奇点星核 + 3 碎片（需 C5，每周限 2 次）",
-    subtitleEn: "Fuse Helium-3 + Orbit Alloy into 2 Star Cores + 3 Shards (C5, 2/week)",
+    subtitle: "氦-3 与晶圆提纯 2 星核 + 3 碎片 + 20 超导冰晶 + 20 星际基因（需 C5，每周限 2 次）",
+    subtitleEn: "Fuse Helium-3 + Orbit Alloy into 2 Star Cores + 3 Shards + 20 Cryo + 20 Xeno (C5, 2/wk)",
     costHelium3: 1100,
     costOrbitAlloy: 500,
     rewardStarCores: 2,
@@ -338,9 +345,20 @@ export function computeLocalColonyView(params: {
   overclockMult: number;
   dayKey: string;
   weekKey: string;
+  awakenedAuraPct?: number;
+  buildSpeedPct?: number;
+  buildQueue?: LocalBuildJobSave[];
   nowMs?: number;
 }): ColonyState {
   const nowMs = params.nowMs ?? Date.now();
+  const awakenedAuraPct = params.awakenedAuraPct ?? 0;
+  const buildSpeedPct = params.buildSpeedPct ?? 0;
+  const colonyJobs: Record<string, BuildJobState> = {};
+  for (const j of params.buildQueue ?? []) {
+    if (j.realm === "colony") {
+      colonyJobs[`${j.kind}:${j.targetId}`] = toBuildJobView(j, nowMs);
+    }
+  }
   const base = defaultLocalColonySave();
   const col: LocalColonySave = params.raw
     ? {
@@ -403,7 +421,8 @@ export function computeLocalColonyView(params: {
   const gaiaLv = col.directives.gaia_archive ?? 0;
 
   const stationSupplyBonusPct = col.launched ? Math.min(COLONY_MAX_STATION_SUPPLY_BONUS, stationTotalLv * 2) : 0;
-  const bonusPct = stationSupplyBonusPct + bioLv * 3 + ecoStage.globalYieldPct + magLv * 2 + cryoLv * 6 + gaiaLv * 8;
+  const bonusPct =
+    stationSupplyBonusPct + bioLv * 3 + ecoStage.globalYieldPct + magLv * 2 + cryoLv * 6 + gaiaLv * 8 + awakenedAuraPct;
   const ocMult =
     geoLv > 0 && params.overclockMult > 1
       ? 1 + (params.overclockMult - 1) * Math.min(1, 0.4 + geoLv * 0.06)
@@ -412,7 +431,7 @@ export function computeLocalColonyView(params: {
   let baseHourlyYield = 0;
   let unlockedOutpostCount = 0;
   let totalOutpostLevel = 0;
-  const outposts = COLONY_OUTPOST_CATALOG.map((odef) => {
+  const outposts = COLONY_OUTPOST_CATALOG.map((odef, idx) => {
     const rec = col.outposts[odef.id];
     const unlocked = Boolean(rec?.unlocked);
     const level = unlocked ? Math.max(1, rec.level) : 0;
@@ -422,12 +441,20 @@ export function computeLocalColonyView(params: {
     }
     const outBase = level * odef.yieldPerLevel;
     baseHourlyYield += outBase;
+    const activeJob = colonyJobs[`upgrade:${odef.id}`] ?? colonyJobs[`unlock:${odef.id}`] ?? null;
+    const nextBuildSec = !unlocked
+      ? colonyBuildDurationSec(idx, 1, true, buildSpeedPct)
+      : level < odef.maxLevel
+        ? colonyBuildDurationSec(idx, level + 1, false, buildSpeedPct)
+        : 0;
     return {
       ...odef,
       unlocked,
       level,
       nextUpgradeCost: unlocked ? colonyOutpostUpgradeCost(odef, level) : null,
       effectiveYield: Math.round(outBase * (1 + bonusPct / 100) * ocMult),
+      activeJob,
+      nextBuildSec,
     };
   });
 
@@ -473,10 +500,14 @@ export function computeLocalColonyView(params: {
 
   const directives = COLONY_DIRECTIVE_CATALOG.map((ddef) => {
     const lv = col.directives[ddef.id] ?? 0;
+    const activeJob = colonyJobs[`directive:${ddef.id}`] ?? null;
+    const nextBuildSec = lv < ddef.maxLevel ? colonyDirectiveBuildDurationSec(lv + 1, buildSpeedPct) : 0;
     return {
       ...ddef,
       level: lv,
       nextCost: colonyDirectiveNextCost(ddef, lv),
+      activeJob,
+      nextBuildSec,
     };
   });
 

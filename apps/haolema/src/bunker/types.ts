@@ -31,6 +31,87 @@ export type BunkerEventKind =
 export type Rarity = "R" | "SR" | "SSR";
 export type ChipSetId = "cryo" | "slacker" | "singularity";
 
+export interface BuildJobState {
+  id: string;
+  realm: ActiveRealm;
+  kind:
+    | "unlock"
+    | "upgrade"
+    | "tech"
+    | "system"
+    | "research"
+    | "directive"
+    | "planet_clear"
+    | "planet_place"
+    | "planet_upgrade";
+  targetId: string;
+  targetName: string;
+  targetLevel: number;
+  startedAt: number;
+  endsAt: number;
+  totalSec: number;
+  remainingSec: number;
+  progressPct: number;
+  freeFinish: boolean;
+  ready: boolean;
+}
+
+export interface RealmQueueCap {
+  used: number;
+  max: number;
+}
+
+export interface EngineeringQueueState {
+  jobs: BuildJobState[];
+  caps: Record<ActiveRealm, RealmQueueCap>;
+  speedupSeconds: number;
+  speedupPoolCapSec: number;
+  speedupDailyEarnedSec: number;
+  speedupDailyCapSec: number;
+  freeFinishThresholdSec: number;
+  buildSpeedBonusPct: number;
+}
+
+export interface BunkerMaterialsState {
+  chipDust: number;
+  promoBadges: number;
+  latticeCores: number;
+  computeBeacons: number;
+  hullPlates: number;
+  starCharts: number;
+  colonyPods: number;
+  cryoCrystals: number;
+  xenoGenes: number;
+  antimatterAlloy: number;
+  nebulaCapacitors: number;
+  gaiaCores: number;
+}
+
+export interface CrewStarReq {
+  shards: number;
+  promoBadges: number;
+  xenoGenes: number;
+  starCores: number;
+}
+
+export interface ChipUpgradeReq {
+  dust: number;
+  duplicates: number;
+  latticeCores: number;
+  cryoCrystals: number;
+  starCores: number;
+  isBreakthrough: boolean;
+  targetTierTag?: string;
+}
+
+export interface VipBreakthroughReq {
+  computeBeacons: number;
+  xenoGenes: number;
+  starCores: number;
+  nextRankTitle: string;
+  nextRankTitleEn: string;
+}
+
 export interface FloorMilestoneInfo {
   targetLevel: number;
   levelsLeft: number;
@@ -83,6 +164,8 @@ export interface BunkerFloorState {
   assignedCrewIds: string[];
   equippedChipIds: string[];
   effectiveYield: number;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface CrewDef {
@@ -101,7 +184,17 @@ export interface CrewMemberState extends CrewDef {
   owned: boolean;
   stars: number;
   shards: number;
+  synthShards?: number;
+  canSynthesize?: boolean;
   nextStarShards: number | null;
+  nextStarReq?: CrewStarReq | null;
+  grade?: string;
+  effectiveRarity?: string;
+  passive2Unlocked?: boolean;
+  passive2Label?: string;
+  passive2LabelEn?: string;
+  crossBaseUnlocked?: boolean;
+  awakened?: boolean;
   assignedFloor: UndergroundFloorId | "";
   resonating: boolean;
   powerPct: number;
@@ -129,7 +222,17 @@ export interface ChipOwnedState extends ChipDef {
   count: number;
   level: number;
   maxLevel: number;
+  grade?: string;
+  isUr?: boolean;
   upgradeCost: number | null;
+  nextUpgradeReq?: ChipUpgradeReq | null;
+  subStat1?: string;
+  subStat1En?: string;
+  subStat1Unlocked?: boolean;
+  subStat2?: string;
+  subStat2En?: string;
+  subStat2Unlocked?: boolean;
+  dismantleDust?: number;
   equippedOn: Array<{ floorId: UndergroundFloorId; slotIndex: number }>;
 }
 
@@ -147,6 +250,8 @@ export interface TechNodeState extends TechDef {
   level: number;
   nextCost: number | null;
   currentEffect: string;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface RelicDef {
@@ -340,6 +445,17 @@ export interface AiVipState extends AiVipDef {
   nextAffinityXp: number;
   canSignAdvisor: boolean;
   isAdvisor: boolean;
+  combatXp?: number;
+  combatLevel?: number;
+  combatLevelCap?: number;
+  combatLevelXp?: number;
+  combatNextXp?: number;
+  rank?: number;
+  rankTitle?: string;
+  rankTitleEn?: string;
+  atRankCap?: boolean;
+  breakthroughReq?: VipBreakthroughReq | null;
+  canBreakthrough?: boolean;
 }
 
 export interface ChipSetResonanceState {
@@ -472,6 +588,10 @@ export interface GachaRollSummary {
 
 export interface GachaState {
   tickets: number;
+  ticketOnly?: boolean;
+  exchangeToday?: number;
+  exchangeCap?: number;
+  nextExchangeCost?: number | null;
   singleCost: number;
   tenCost: number;
   fiftyCost?: number;
@@ -592,6 +712,9 @@ export interface BunkerOverview {
   wonder: WeeklyWonderState;
   social: SocialVisitState;
   nightOwlActive: boolean;
+  materials?: BunkerMaterialsState;
+  engineeringQueue?: EngineeringQueueState;
+  awakenedAuraPct?: number;
 }
 
 export interface QuestItem {
@@ -684,6 +807,8 @@ export interface StarshipDeckState extends StarshipDeckDef {
   level: number;
   nextUpgradeCost: number | null;
   effectiveYield: number;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface StarshipSystemDef {
@@ -702,6 +827,8 @@ export interface StarshipSystemDef {
 export interface StarshipSystemState extends StarshipSystemDef {
   level: number;
   nextCost: number | null;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface StarshipSeatDef {
@@ -722,6 +849,8 @@ export interface StarshipSeatState extends StarshipSeatDef {
   met: boolean;
   affinity: number;
   affinityTier: number;
+  rank?: number;
+  rankTitle?: string;
   effectText: string;
 }
 
@@ -760,6 +889,26 @@ export interface StarshipActiveVoyage {
   ready: boolean;
 }
 
+export interface StarshipHullClassDef {
+  tier: number;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  reqTotalDeckLevel: number;
+  costStarDust: number;
+  costHullPlates: number;
+  costCryoCrystals: number;
+  costXenoGenes: number;
+  costAntimatterAlloy: number;
+  costNebulaCapacitors: number;
+  costStarCores: number;
+  yieldBonusPct: number;
+  fleetPowerBonus: number;
+  queueSlots: number;
+  powerCapBonus: number;
+}
+
 export interface StarshipState {
   launched: boolean;
   canLaunch: boolean;
@@ -789,6 +938,15 @@ export interface StarshipState {
   activeVoyage: StarshipActiveVoyage | null;
   voyagesCompleted: number;
   totalStarshipPoints: number;
+  hullTier?: number;
+  hullName?: string;
+  hullNameEn?: string;
+  hullYieldBonusPct?: number;
+  nextHullClass?: StarshipHullClassDef | null;
+  canAscendHull?: boolean;
+  powerUsed?: number;
+  powerCap?: number;
+  fleetPower?: number;
 }
 
 export type StationModuleId =
@@ -825,6 +983,8 @@ export interface StationModuleState extends StationModuleDef {
   level: number;
   nextUpgradeCost: number | null;
   effectiveYield: number;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface StationOrderDef {
@@ -870,6 +1030,57 @@ export interface StationResearchDef {
 export interface StationResearchState extends StationResearchDef {
   level: number;
   nextCost: number | null;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
+}
+
+export type StationFoundryRecipeId =
+  | "craft_promo_badge"
+  | "craft_lattice_core"
+  | "craft_hull_plate"
+  | "craft_colony_pod"
+  | "craft_cryo_extract"
+  | "craft_xeno_serum";
+
+export interface StationFoundryRecipeDef {
+  id: StationFoundryRecipeId;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  durationSec: number;
+  costPoints?: number;
+  costStarDust?: number;
+  costOrbitAlloy?: number;
+  costHelium3?: number;
+  outputMaterial: keyof BunkerMaterialsState;
+  outputQty: number;
+  outputLabel: string;
+  outputLabelEn: string;
+  requiredModuleId: StationModuleId;
+  requiredModuleLevel: number;
+}
+
+export interface StationFoundryRecipeState extends StationFoundryRecipeDef {
+  effectiveDurationSec: number;
+  unlocked: boolean;
+  canCraft: boolean;
+  lockReason?: string;
+}
+
+export interface FoundryJobState {
+  id: string;
+  recipeId: StationFoundryRecipeId;
+  recipeName: string;
+  outputLabel: string;
+  startedAt: number;
+  endsAt: number;
+  totalSec: number;
+  remainingSec: number;
+  progressPct: number;
+  freeFinish: boolean;
+  ready: boolean;
+  crewBonus: boolean;
 }
 
 export interface StationState {
@@ -891,6 +1102,11 @@ export interface StationState {
   orders: StationOrderState[];
   ordersCompleted: number;
   research: StationResearchState[];
+  foundryQueue?: FoundryJobState[];
+  foundryMaxSlots?: number;
+  foundryRecipes?: StationFoundryRecipeState[];
+  assignedCrewId?: string;
+  assignedCrewName?: string;
   fleetDockingBonusPct: number;
   bunkerSynergyBonusPct: number;
   starshipSynergyPct: number;
@@ -901,6 +1117,8 @@ export interface StationState {
   bonusPct: number;
   offlineCapHours: number;
   pendingCollect: number;
+  powerUsed?: number;
+  powerCap?: number;
 }
 
 export type ColonyOutpostId =
@@ -947,6 +1165,8 @@ export interface ColonyOutpostState extends ColonyOutpostDef {
   level: number;
   nextUpgradeCost: number | null;
   effectiveYield: number;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface ColonyDirectiveDef {
@@ -965,6 +1185,8 @@ export interface ColonyDirectiveDef {
 export interface ColonyDirectiveState extends ColonyDirectiveDef {
   level: number;
   nextCost: number | null;
+  activeJob?: BuildJobState | null;
+  nextBuildSec?: number;
 }
 
 export interface ColonyShipmentDef {
@@ -1040,6 +1262,184 @@ export interface ColonyState {
   pendingCollect: number;
 }
 
+export type GalaxyPlanetId = "p1_crimson" | "p2_cryo" | "p3_spore" | "p4_forge" | "p5_nebula" | "p6_gaia";
+export type PlanetBiome = "crimson" | "cryo" | "spore" | "forge" | "nebula" | "gaia";
+export type PlanetBuildingId =
+  | "command_hub"
+  | "geo_reactor"
+  | "helium_drill"
+  | "specialty_refinery"
+  | "bio_dome"
+  | "atmo_tower"
+  | "xeno_lab"
+  | "launch_pad"
+  | "planet_wonder";
+
+export interface GalaxyPlanetDef {
+  id: GalaxyPlanetId;
+  code: string;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  biome: PlanetBiome;
+  accentColor: string;
+  artFile: string;
+  mapX: number;
+  mapY: number;
+  prevPlanetId?: GalaxyPlanetId;
+  reqHullTier: number;
+  reqStationSurveyLv: number;
+  surveyChartsCost: number;
+  conquestPodsCost: number;
+  reqFleetPower: number;
+  reqPowerGrade: string;
+  conquestDurationSec: number;
+  specialtyMaterial: "helium3" | "cryoCrystals" | "xenoGenes" | "antimatterAlloy" | "nebulaCapacitors" | "gaiaCores";
+  specialtyName: string;
+  specialtyNameEn: string;
+  wonderName: string;
+  wonderNameEn: string;
+  firstClearTickets: number;
+  firstClearShards: number;
+  firstClearStarCores: number;
+  firstClearSpecialty: number;
+  firstClearHelium3: number;
+}
+
+export interface PlanetBuildingDef {
+  id: PlanetBuildingId;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  footprintW: number;
+  footprintH: number;
+  maxCount: number;
+  maxLevel: number;
+  reqCmdLevel: number;
+  powerDelta: number;
+  powerPerLevel: number;
+  buildCostHe3: number;
+  buildCostAlloy: number;
+  baseUpgradeHe3: number;
+  baseBuildSec: number;
+  he3PerLevel: number;
+  specPerLevel: number;
+  ecoPerLevel: number;
+  buildSpeedPerLv: number;
+  globalYieldLv: number;
+  preferredTile?: "geo_rift" | "he3_vein" | "spec_vein";
+  interiorArtFile: string;
+  spriteFile: string;
+  accentColor: string;
+  canDemolish: boolean;
+}
+
+export interface PlanetSynergyLink {
+  kind: "power" | "oasis" | "logistics" | "wonder";
+  fromInstId: string;
+  toInstId: string;
+  bonusPct: number;
+}
+
+export interface PlanetPlacementState {
+  instanceId: string;
+  buildingId: PlanetBuildingId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  level: number;
+  flipped: boolean;
+  underBuild: boolean;
+  richVeinActive: boolean;
+  adjacencyPct: number;
+  synergyTags?: string[];
+  he3Hourly: number;
+  specHourly: number;
+  ecoScore: number;
+  powerDelta: number;
+  nextUpgradeHe3: number | null;
+  nextBuildSec?: number;
+  activeJob?: BuildJobState | null;
+}
+
+export interface PlanetTileState {
+  x: number;
+  y: number;
+  terrain: "plain" | "he3_vein" | "geo_rift" | "spec_vein";
+  obstacle: "" | "rock" | "crystal" | "ruins";
+  clearJob?: BuildJobState | null;
+  clearCost?: number;
+  clearSec?: number;
+  occupiedBy?: string;
+}
+
+export interface PlanetState extends GalaxyPlanetDef {
+  surveyed: boolean;
+  conquered: boolean;
+  canSurvey: boolean;
+  canConquer: boolean;
+  lockReason?: string;
+  governorKind?: "" | "vip" | "crew";
+  governorId?: string;
+  governorName?: string;
+  governorBonusPct: number;
+  commandLevel: number;
+  buildingCap: number;
+  queueUsed: number;
+  queueMax: number;
+  powerUsed: number;
+  powerCap: number;
+  ecoScore: number;
+  ecoStage: number;
+  ecoStageName: string;
+  he3Hourly: number;
+  specHourly: number;
+  pendingHe3: number;
+  pendingSpec: number;
+  offlineCapHours: number;
+  buildSpeedBonusPct: number;
+  globalYieldExport: number;
+  tiles: PlanetTileState[];
+  placements: PlanetPlacementState[];
+  synergyLinks: PlanetSynergyLink[];
+}
+
+export interface GalaxyConquestState {
+  id: string;
+  planetId: GalaxyPlanetId;
+  planetName: string;
+  leadVipId: string;
+  leadVipName: string;
+  vanguardCrewIds: string[];
+  fleetPower: number;
+  startedAt: number;
+  endsAt: number;
+  totalSec: number;
+  remainingSec: number;
+  progressPct: number;
+  freeFinish: boolean;
+  ready: boolean;
+  battleLogs: string[];
+}
+
+export interface GalaxyState {
+  planets: PlanetState[];
+  conqueredCount: number;
+  totalPlanets: number;
+  baseFleetPower: number;
+  baseFleetPowerGrade: string;
+  activeConquest: GalaxyConquestState | null;
+  totalPendingHe3: number;
+  totalPendingSpec: number;
+  empireYieldExport: number;
+  empireBuildSpeedPct: number;
+  empireOfflineHours: number;
+  buildingCatalog: PlanetBuildingDef[];
+}
+
 export interface BunkerAppData {
   day: string;
   weekKey: string;
@@ -1061,4 +1461,5 @@ export interface BunkerAppData {
   starship?: StarshipState;
   station?: StationState;
   colony?: ColonyState;
+  galaxy?: GalaxyState;
 }

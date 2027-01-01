@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AI_SQUAD_CATALOG } from "../catalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, StarshipDeckId, StarshipRouteId, StarshipSystemId } from "../types";
+import { fmtCompactDuration } from "../v2Helpers";
 import { BunkerIcon } from "./BunkerIcon";
 import { RollingNumber, SpringSegmentedControl } from "./KineticWidgets";
 
@@ -35,6 +36,8 @@ export function StarshipOverlay({
   onCollectYield,
   onStartVoyage,
   onClaimVoyage,
+  onAscendHull,
+  onSpeedupJob,
 }: {
   data: BunkerAppData;
   selectedDeck: StarshipDeckId | null;
@@ -53,6 +56,8 @@ export function StarshipOverlay({
   onCollectYield: (anchor: HTMLElement) => void;
   onStartVoyage: (routeId: StarshipRouteId, anchor: HTMLElement) => void;
   onClaimVoyage: (anchor: HTMLElement) => void;
+  onAscendHull?: () => void;
+  onSpeedupJob?: (jobId: string, mode: "free" | "speedup") => void;
 }) {
   const { t, isEn, fmtDur } = useBunkerI18n();
   const [tab, setTab] = useState<StarshipTab>("decks");
@@ -85,7 +90,8 @@ export function StarshipOverlay({
   }, [st]);
   if (!st) return null;
 
-  const unitLabel = isEn && data.pointsLabel === "积分" ? "pts" : data.pointsLabel;
+  const unitLabel = isEn && (data.pointsLabel === "积分" || data.pointsLabel === "词元币") ? "TC" : data.pointsLabel;
+  const speedupSec = data.bunker.engineeringQueue?.speedupSeconds ?? 0;
 
   // Pre-launch Orbital Drydock onboarding panel
   if (!st.launched) {
@@ -99,8 +105,8 @@ export function StarshipOverlay({
             <h2>{t("OH-STARSHIP 01 号独立星舰", "OH-STARSHIP 01 · Independent Starship")}</h2>
             <p className="row-meta">
               {t(
-                `启航后与地下地堡并行运作，独立产出并消耗「曲率星尘」（不再消耗地堡积分）。附赠 ${st.starterStarDust} 起步星尘，含 6 大舱室、3 项舰体改装、AI 天团驻舰 6 席与深空航线。`,
-                `Runs in parallel with your Bunker using native StarDust (independent of Bunker Points). Grants ${st.starterStarDust} starter StarDust, 6 decks, 3 hull systems, 6 AI Bridge Officers & deep-space routes.`,
+                `启航后与地下地堡并行运作，独立产出并消耗「曲率星尘」（不再消耗词元币）。附赠 ${st.starterStarDust} 起步星尘，含 6 大舱室、3 项舰体改装、AI 天团驻舰 6 席与深空航线。`,
+                `Runs in parallel with your Bunker using native StarDust (independent of Token Coins). Grants ${st.starterStarDust} starter StarDust, 6 decks, 3 hull systems, 6 AI Bridge Officers & deep-space routes.`,
               )}
             </p>
           </div>
@@ -208,6 +214,20 @@ export function StarshipOverlay({
             <span className="starship-metric-pill is-ok starship-hide-sm">
               <span className="starship-metric-lbl">{t("反哺地堡", "Bunker")}</span>
               <strong className="starship-metric-val">+{st.bunkerSynergyBonusPct}%</strong>
+            </span>
+          )}
+          <span className="starship-metric-pill is-gold starship-hide-sm" data-starship-hull-pill>
+            <strong className="starship-metric-val">{isEn ? (st.hullNameEn ?? "Tier I") : (st.hullName ?? "一阶 · 护卫舰")}</strong>
+          </span>
+          {typeof st.powerCap === "number" && (
+            <span
+              className={`starship-metric-pill${(st.powerUsed ?? 0) > st.powerCap - 3 ? " is-warn" : ""}`}
+              data-starship-power
+              title={t("星舰电力负载：升级 S1 曲率引擎舱或舰体升阶可扩容供电上限", "Starship Power Load: Upgrade S1 Warp Core or Hull Class to expand")}
+            >
+              <BunkerIcon name="bolt" size={12} />
+              <span className="starship-metric-lbl">{t("电力", "PWR")}</span>
+              <strong className="starship-metric-val">{st.powerUsed ?? 0}/{st.powerCap}</strong>
             </span>
           )}
         </div>
@@ -384,7 +404,35 @@ export function StarshipOverlay({
                       </div>
                     </div>
                     <div className="starship-deck-act">
-                      {!d.unlocked ? (
+                      {d.activeJob && onSpeedupJob ? (
+                        d.activeJob.freeFinish ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            data-deck-free={d.activeJob.id}
+                            disabled={busyAction}
+                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                              e.stopPropagation();
+                              onSpeedupJob(d.activeJob!.id, "free");
+                            }}
+                          >
+                            {t("免费秒完", "Free")} ({fmtCompactDuration(d.activeJob.remainingSec, isEn)})
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
+                            data-deck-speedup={d.activeJob.id}
+                            disabled={busyAction || speedupSec <= 0}
+                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                              e.stopPropagation();
+                              onSpeedupJob(d.activeJob!.id, "speedup");
+                            }}
+                          >
+                            {t("加速", "Boost")} · {fmtCompactDuration(d.activeJob.remainingSec, isEn)}
+                          </button>
+                        )
+                      ) : !d.unlocked ? (
                         <button
                           type="button"
                           className="action-btn is-cyan is-sm"
@@ -395,7 +443,7 @@ export function StarshipOverlay({
                             onUnlockDeck(d.id, e.currentTarget);
                           }}
                         >
-                          {t("启用", "Open")} · {d.unlockCost} {dustUnit}
+                          {t("排程", "Build")} · {d.unlockCost} {dustUnit}
                         </button>
                       ) : d.nextUpgradeCost !== null ? (
                         <button
@@ -428,8 +476,8 @@ export function StarshipOverlay({
                 <span>
                   {st.fullCrewSynergyActive
                     ? t(
-                        "天团 6/6 全舱满编共鸣已激活：星舰产速 +20% · 星际航线积分 +15% · 6 位角色分驻 S1–S6 全舱值守！",
-                        "Full 6/6 All-Bay Synergy Active: +20% Ship Yield · +15% Voyage Points across S1–S6!",
+                        "天团 6/6 全舱满编共鸣已激活：星舰产速 +20% · 星际航线收益 +15% · 6 位角色分驻 S1–S6 全舱值守！",
+                        "Full 6/6 All-Bay Synergy Active: +20% Ship Yield · +15% Voyage Rewards across S1–S6!",
                       )
                     : st.seatedCount >= 4
                       ? t(
@@ -479,7 +527,12 @@ export function StarshipOverlay({
                             loading="lazy"
                           />
                           <div>
-                            <strong>{seat.vipName}</strong>
+                            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                              <strong>{seat.vipName}</strong>
+                              {seat.rankTitle && (
+                                <span className="tier-pill is-t3">{seat.rankTitle}</span>
+                              )}
+                            </div>
                             <span className="starship-seat-effect">{seat.effectText}</span>
                           </div>
                         </div>
@@ -604,9 +657,67 @@ export function StarshipOverlay({
             return portalTarget ? createPortal(pickerNode, portalTarget) : pickerNode;
           })()}
 
-          {/* TAB 3: Starship Hull Systems (Differentiated StarDust Cultivation) */}
+          {/* TAB 3: Starship Hull Ascension + Hull Systems (Differentiated StarDust Cultivation) */}
           {tab === "systems" && (
-            <div className="starship-system-grid" data-starship-systems-pane>
+            <div className="starship-systems-stack" data-starship-systems-pane>
+              <div className={`starship-hull-card${st.canAscendHull ? " is-ready" : ""}`} data-starship-hull-card>
+                <div className="starship-hull-head">
+                  <div>
+                    <span className="starship-kicker">{t("舰体升阶 · 4 阶星舰进化", "HULL CLASS ASCENSION · TIER I–IV")}</span>
+                    <div className="row-title" style={{ marginTop: 2 }}>
+                      <strong data-starship-hull-name>{isEn ? (st.hullNameEn ?? "Tier I · Frigate") : (st.hullName ?? "一阶 · 护卫舰")}</strong>
+                      <span className="floor-code">T{st.hullTier ?? 1}/4</span>
+                      <span className="row-lv-tag is-cyan">{t("全舰星尘", "Yield")} +{st.hullYieldBonusPct ?? 0}%</span>
+                      <span className="row-lv-tag">{t("舰队战力", "Fleet")} {st.fleetPower ?? 0}</span>
+                    </div>
+                  </div>
+                  {st.nextHullClass && onAscendHull ? (
+                    <button
+                      type="button"
+                      className={`action-btn is-sm ${st.canAscendHull ? "is-gold" : "is-ghost"}`}
+                      data-starship-ascend-hull
+                      disabled={!st.canAscendHull || busyAction}
+                      onClick={() => onAscendHull()}
+                    >
+                      <BunkerIcon name="upgrade" size={13} />
+                      <span>
+                        {t(`升阶至 ${st.nextHullClass.name}`, `Ascend -> ${st.nextHullClass.nameEn}`)}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="row-max-label">{t("终极星际方舟", "APEX ARKSHIP")}</span>
+                  )}
+                </div>
+                {st.nextHullClass && (
+                  <div className="starship-hull-reqs">
+                    <span className="meta-chip">{t("舱室总级", "Decks")} {st.totalDeckLevel}/{st.nextHullClass.reqTotalDeckLevel}</span>
+                    <span className="meta-chip">{t("星尘", "Dust")} {st.starDust.toLocaleString()}/{st.nextHullClass.costStarDust.toLocaleString()}</span>
+                    {st.nextHullClass.costHullPlates > 0 && (
+                      <span className="meta-chip">{t("装甲板", "Plates")} {data.bunker.materials?.hullPlates ?? 0}/{st.nextHullClass.costHullPlates}</span>
+                    )}
+                    {st.nextHullClass.costCryoCrystals > 0 && (
+                      <span className="meta-chip">{t("超导冰晶", "Cryo")} {data.bunker.materials?.cryoCrystals ?? 0}/{st.nextHullClass.costCryoCrystals}</span>
+                    )}
+                    {st.nextHullClass.costXenoGenes > 0 && (
+                      <span className="meta-chip">{t("星际基因", "Genes")} {data.bunker.materials?.xenoGenes ?? 0}/{st.nextHullClass.costXenoGenes}</span>
+                    )}
+                    {st.nextHullClass.costAntimatterAlloy > 0 && (
+                      <span className="meta-chip">{t("反物质合金", "Antimatter")} {data.bunker.materials?.antimatterAlloy ?? 0}/{st.nextHullClass.costAntimatterAlloy}</span>
+                    )}
+                    {st.nextHullClass.costNebulaCapacitors > 0 && (
+                      <span className="meta-chip">{t("星云电容", "Nebula")} {data.bunker.materials?.nebulaCapacitors ?? 0}/{st.nextHullClass.costNebulaCapacitors}</span>
+                    )}
+                    {st.nextHullClass.costStarCores > 0 && (
+                      <span className="meta-chip">{t("奇点星核", "Cores")} {data.bunker.prestige.starCores}/{st.nextHullClass.costStarCores}</span>
+                    )}
+                    <span className="meta-chip is-ok">
+                      {isEn ? st.nextHullClass.subtitleEn : st.nextHullClass.subtitle}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="starship-system-grid">
               {(st.systems ?? []).map((sys) => {
                 const canAfford = sys.nextCost !== null && st.starDust >= sys.nextCost;
                 return (
@@ -618,7 +729,29 @@ export function StarshipOverlay({
                     <div className="starship-route-sub">{isEn ? sys.descEn : sys.desc}</div>
                     <div className="starship-route-foot">
                       <span className="starship-route-loot is-cyan">{isEn ? sys.effectEn : sys.effectTag}</span>
-                      {sys.nextCost !== null ? (
+                      {sys.activeJob && onSpeedupJob ? (
+                        sys.activeJob.freeFinish ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            data-ship-sys-free={sys.activeJob.id}
+                            disabled={busyAction}
+                            onClick={() => onSpeedupJob(sys.activeJob!.id, "free")}
+                          >
+                            {t("免费秒完", "Free")}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
+                            data-ship-sys-speedup={sys.activeJob.id}
+                            disabled={busyAction || speedupSec <= 0}
+                            onClick={() => onSpeedupJob(sys.activeJob!.id, "speedup")}
+                          >
+                            {t("加速", "Boost")} · {fmtCompactDuration(sys.activeJob.remainingSec, isEn)}
+                          </button>
+                        )
+                      ) : sys.nextCost !== null ? (
                         <button
                           type="button"
                           className={`action-btn is-sm ${canAfford ? "is-cyan" : "is-ghost"}`}
@@ -635,6 +768,7 @@ export function StarshipOverlay({
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
 
@@ -681,7 +815,7 @@ export function StarshipOverlay({
                       <div className="starship-route-sub">{isEn ? r.subtitleEn : r.subtitle}</div>
                       <div className="starship-route-foot">
                         <span className="starship-route-loot">
-                          +{r.effectiveStarDust} {dustUnit} · +{r.effectivePoints} {unitLabel}
+                          +{r.effectiveStarDust} {dustUnit} · +{r.effectivePoints} {unitLabel} · {t("+信标/星图", "+Beacons/Charts")}
                           {r.ticketChance > 0 ? ` · ${Math.round(r.ticketChance * 100)}% ${t("币", "Tkt")}` : ""}
                           {r.starCoreChance > 0 ? ` · ${Math.round(r.starCoreChance * 100)}% ${t("星核", "Core")}` : ""}
                         </span>

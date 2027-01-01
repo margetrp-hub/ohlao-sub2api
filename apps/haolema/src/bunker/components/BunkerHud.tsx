@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { StressDrillSnapshot } from "../BunkerCanvas";
 import { STRESS_GRADE_TABLE, stressGradeForScore } from "../catalog";
 import { localizeModeLabel, useBunkerI18n } from "../i18n";
+import { fmtCompactDuration } from "../v2Helpers";
 import type {
   ActiveRealm,
   BrandRuntimeConfig,
@@ -45,6 +46,8 @@ export function BunkerHud({
   onClaimAirdrop,
   onStartStressTest,
   onCollectIdle,
+  onSpeedupJob,
+  onClaimConquest,
   onOpenTutorial,
   onToggleSound,
   onToggleTheme,
@@ -73,6 +76,8 @@ export function BunkerHud({
   onClaimAirdrop: (anchor: HTMLElement) => void;
   onStartStressTest: (anchor: HTMLElement) => void;
   onCollectIdle: (anchor: HTMLElement) => void;
+  onSpeedupJob?: (jobId: string, mode: "free" | "speedup") => void;
+  onClaimConquest?: () => void;
   onOpenTutorial: () => void;
   onToggleSound: () => void;
   onToggleTheme?: () => void;
@@ -80,10 +85,33 @@ export function BunkerHud({
   onZoom: (dir: "+" | "-" | "reset") => void;
 }) {
   const { t, isEn, locale, fmtDur, tutorialSteps } = useBunkerI18n();
+  const [radarOpen, setRadarOpen] = useState(false);
   const b = appData?.bunker;
+  const eng = b?.engineeringQueue;
+  const activeJobs = eng?.jobs ?? [];
+  const foundryJobs = appData?.station?.foundryQueue ?? [];
+  const activeVoyage = appData?.starship?.activeVoyage ?? null;
+  const activeConquest = appData?.galaxy?.activeConquest ?? null;
+  const activeExps = b?.expeditions?.active ?? [];
+  const readyExpsCount = activeExps.filter((e) => e.ready).length;
+  const totalRadarItems =
+    activeJobs.length +
+    foundryJobs.length +
+    (activeVoyage ? 1 : 0) +
+    (activeConquest ? 1 : 0) +
+    readyExpsCount;
+  const freeFinishCount =
+    activeJobs.filter((j) => j.freeFinish).length +
+    foundryJobs.filter((f) => f.freeFinish || f.ready).length +
+    (activeConquest && (activeConquest.freeFinish || activeConquest.ready) ? 1 : 0) +
+    (activeVoyage?.ready ? 1 : 0) +
+    readyExpsCount;
   const boostedYield = b?.overclock ? b.hourlyYield : Math.round((b?.hourlyYield ?? 0) * overclock.totalMultiplier);
-  const rawUnit = brand.pointsLabel !== "积分" ? brand.pointsLabel : (appData?.pointsLabel ?? "积分");
-  const unitLabel = isEn && rawUnit === "积分" ? "pts" : rawUnit;
+  const rawUnit =
+    brand.pointsLabel !== "积分" && brand.pointsLabel !== "词元币"
+      ? brand.pointsLabel
+      : (appData?.pointsLabel ?? "词元币");
+  const unitLabel = isEn && (rawUnit === "积分" || rawUnit === "词元币") ? "TC" : rawUnit;
   const displayTitle = isEn && brand.title === "薅乐马算力地堡" ? "Compute Bunker" : brand.title;
   const modeLabel = localizeModeLabel(capabilities.mode, loadError, locale);
 
@@ -227,7 +255,7 @@ export function BunkerHud({
               type="button"
               className="gauge-cell"
               data-open="build"
-              title={t("地堡积分与建设 (快捷键 1)", "Points & Build (Hotkey 1)")}
+              title={t("地堡词元币与建设 (快捷键 1)", "Token Coins & Build (Hotkey 1)")}
               onClick={() => onOpenPanel("build")}
             >
               <BunkerIcon name="coin" size={15} />
@@ -474,12 +502,241 @@ export function BunkerHud({
           >
             <BunkerIcon name="star" size={12} />
             <span>{t("殖民", "Colony")}</span>
-            {colony?.launched && (
+            {(appData?.galaxy?.conqueredCount ?? 0) > 0 ? (
+              <span className="realm-sub is-colony">{appData!.galaxy!.conqueredCount}/{appData!.galaxy!.totalPlanets}</span>
+            ) : colony?.launched ? (
               <span className="realm-sub is-colony">{colony.unlockedOutpostCount}/6</span>
+            ) : null}
+            {(colonyDotReady || Boolean(activeConquest?.ready) || (appData?.galaxy?.totalPendingHe3 ?? 0) > 0) && (
+              <i className="realm-dot is-colony" aria-hidden="true" />
             )}
-            {colonyDotReady && <i className="realm-dot is-colony" aria-hidden="true" />}
           </button>
         </nav>
+      )}
+
+      {/* Haolema 2.0 Imperial Engineering Radar (Build Queue + Foundry + Voyage + Conquest + Compute Speedup) */}
+      {eng && (totalRadarItems > 0 || eng.speedupSeconds > 0) && (
+        <div className={`eng-radar-wrap${radarOpen ? " is-open" : ""}`} data-eng-radar>
+          <button
+            type="button"
+            className={`brass-panel craft-surface eng-radar-pill${freeFinishCount > 0 ? " is-free-ready" : ""}`}
+            data-eng-radar-toggle
+            aria-expanded={radarOpen}
+            onClick={() => setRadarOpen((v) => !v)}
+          >
+            <BunkerIcon name="bolt" size={12} />
+            <span>
+              {totalRadarItems > 0
+                ? isEn
+                  ? `Imperial Radar ${totalRadarItems}${freeFinishCount > 0 ? ` (${freeFinishCount} Ready)` : ""}`
+                  : `帝国雷达 ${totalRadarItems} 项${freeFinishCount > 0 ? ` · ${freeFinishCount}可操作` : ""}`
+                : t("工程加速池", "Speedup Pool")}
+            </span>
+            <span className="eng-radar-sep">·</span>
+            <strong className="is-cyan" data-eng-speedup-pool>
+              {isEn
+                ? `Speedup ${fmtCompactDuration(eng.speedupSeconds, true)}`
+                : `算力加速 ${fmtCompactDuration(eng.speedupSeconds)}`}
+            </strong>
+            <BunkerIcon name={radarOpen ? "chevronUp" : "chevronDown"} size={12} />
+          </button>
+
+          {radarOpen && (
+            <div className="brass-panel craft-surface eng-radar-drawer modal-pane-enter" data-eng-radar-drawer>
+              <div className="eng-radar-drawer-head">
+                <span>
+                  {isEn
+                    ? `Real Sub2API Tokens charge Speedup (100K = +5m · Today ${fmtCompactDuration(eng.speedupDailyEarnedSec, true)}/${fmtCompactDuration(eng.speedupDailyCapSec, true)})`
+                    : `Sub2API 调用自动攒加速（100K Token = +5分 · 今日 ${fmtCompactDuration(eng.speedupDailyEarnedSec)}/${fmtCompactDuration(eng.speedupDailyCapSec)}）`}
+                </span>
+              </div>
+              {totalRadarItems > 0 ? (
+                <div className="eng-radar-list">
+                  {activeConquest && (
+                    <div className="eng-radar-row is-highlight" data-eng-conquest={activeConquest.id}>
+                      <div className="eng-radar-job-info">
+                        <div className="eng-radar-job-top">
+                          <span className="floor-code">{t("远征占领", "Conquest")}</span>
+                          <strong>{activeConquest.planetName}</strong>
+                          <span className="row-lv-tag">
+                            {activeConquest.ready ? t("可插旗", "Ready") : fmtCompactDuration(activeConquest.remainingSec, isEn)}
+                          </span>
+                        </div>
+                        <div className="hairline-bar" style={{ marginTop: 4 }}>
+                          <div className="hairline-fill" style={{ width: `${activeConquest.progressPct}%` }} />
+                        </div>
+                      </div>
+                      <div className="eng-radar-job-act">
+                        {activeConquest.ready && onClaimConquest ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            data-radar-claim-conquest
+                            disabled={busyAction}
+                            onClick={() => onClaimConquest()}
+                          >
+                            {t("插旗领奖", "Flag!")}
+                          </button>
+                        ) : activeConquest.freeFinish && onSpeedupJob ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            data-radar-free-finish={activeConquest.id}
+                            disabled={busyAction}
+                            onClick={() => onSpeedupJob(activeConquest.id, "free")}
+                          >
+                            {t("免费秒完", "Free")}
+                          </button>
+                        ) : onSpeedupJob ? (
+                          <button
+                            type="button"
+                            className={`action-btn is-sm ${eng.speedupSeconds > 0 ? "is-cyan" : "is-ghost"}`}
+                            data-radar-speedup={activeConquest.id}
+                            disabled={busyAction || eng.speedupSeconds <= 0}
+                            onClick={() => onSpeedupJob(activeConquest.id, "speedup")}
+                          >
+                            {t("算力加速", "Boost")}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  )}
+                  {foundryJobs.map((fj) => (
+                    <div key={fj.id} className="eng-radar-row" data-eng-foundry={fj.id}>
+                      <div className="eng-radar-job-info">
+                        <div className="eng-radar-job-top">
+                          <span className="floor-code">{t("工坊", "Foundry")}</span>
+                          <strong>{fj.recipeName}</strong>
+                          <span className="row-lv-tag">
+                            {fj.ready ? t("已完工", "Done") : fmtCompactDuration(fj.remainingSec, isEn)}
+                          </span>
+                        </div>
+                        <div className="hairline-bar" style={{ marginTop: 4 }}>
+                          <div className="hairline-fill" style={{ width: `${fj.progressPct}%` }} />
+                        </div>
+                      </div>
+                      <div className="eng-radar-job-act">
+                        {fj.ready && onSelectRealm ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            onClick={() => {
+                              setRadarOpen(false);
+                              onSelectRealm("station");
+                            }}
+                          >
+                            {t("去领取", "Claim")}
+                          </button>
+                        ) : fj.freeFinish && onSpeedupJob ? (
+                          <button
+                            type="button"
+                            className="action-btn is-gold is-sm"
+                            disabled={busyAction}
+                            onClick={() => onSpeedupJob(fj.id, "free")}
+                          >
+                            {t("免费秒完", "Free")}
+                          </button>
+                        ) : onSpeedupJob ? (
+                          <button
+                            type="button"
+                            className={`action-btn is-sm ${eng.speedupSeconds > 0 ? "is-cyan" : "is-ghost"}`}
+                            disabled={busyAction || eng.speedupSeconds <= 0}
+                            onClick={() => onSpeedupJob(fj.id, "speedup")}
+                          >
+                            {t("加速", "Boost")}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                  {activeVoyage && (
+                    <div className="eng-radar-row" data-eng-voyage={activeVoyage.id}>
+                      <div className="eng-radar-job-info">
+                        <div className="eng-radar-job-top">
+                          <span className="floor-code">{t("星舰航线", "Voyage")}</span>
+                          <strong>{activeVoyage.routeName}</strong>
+                          <span className="row-lv-tag">
+                            {activeVoyage.ready ? t("已返航", "Arrived") : fmtCompactDuration(activeVoyage.remainingSec, isEn)}
+                          </span>
+                        </div>
+                        <div className="hairline-bar" style={{ marginTop: 4 }}>
+                          <div className="hairline-fill" style={{ width: `${activeVoyage.progressPct}%` }} />
+                        </div>
+                      </div>
+                      {onSelectRealm && (
+                        <div className="eng-radar-job-act">
+                          <button
+                            type="button"
+                            className={`action-btn is-sm ${activeVoyage.ready ? "is-gold" : "is-tonal"}`}
+                            onClick={() => {
+                              setRadarOpen(false);
+                              onSelectRealm("starship");
+                            }}
+                          >
+                            {activeVoyage.ready ? t("去领奖", "Claim") : t("查看", "View")}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {activeJobs.map((job) => {
+                    const realmLbl =
+                      job.realm === "starship"
+                        ? t("星舰", "Ship")
+                        : job.realm === "station"
+                          ? t("太空站", "Station")
+                          : job.realm === "colony"
+                            ? t("殖民", "Colony")
+                            : t("地堡", "Bunker");
+                    return (
+                      <div key={job.id} className="eng-radar-row" data-eng-job={job.id}>
+                        <div className="eng-radar-job-info">
+                          <div className="eng-radar-job-top">
+                            <span className="floor-code">{realmLbl}</span>
+                            <strong>{job.targetName} Lv.{job.targetLevel}</strong>
+                            <span className="row-lv-tag">{fmtCompactDuration(job.remainingSec, isEn)}</span>
+                          </div>
+                          <div className="hairline-bar" style={{ marginTop: 4 }}>
+                            <div className="hairline-fill" style={{ width: `${job.progressPct}%` }} />
+                          </div>
+                        </div>
+                        {onSpeedupJob && (
+                          <div className="eng-radar-job-act">
+                            {job.freeFinish ? (
+                              <button
+                                type="button"
+                                className="action-btn is-gold is-sm"
+                                data-radar-free-finish={job.id}
+                                disabled={busyAction}
+                                onClick={() => onSpeedupJob(job.id, "free")}
+                              >
+                                {t("免费秒完", "Free")}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className={`action-btn is-sm ${eng.speedupSeconds > 0 ? "is-cyan" : "is-ghost"}`}
+                                data-radar-speedup={job.id}
+                                disabled={busyAction || eng.speedupSeconds <= 0}
+                                onClick={() => onSpeedupJob(job.id, "speedup")}
+                              >
+                                {t("算力加速", "Boost")}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="row-meta" style={{ padding: "4px 2px" }}>
+                  {t("当前四大基地无在建工程，排程开挖或升级后可在此一键加速", "No active construction across all 4 realms.")}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
       </div>
 
@@ -500,8 +757,8 @@ export function BunkerHud({
               {goal.missing === 0
                 ? t(" · 已可达成", " · Ready now")
                 : isEn
-                  ? ` · ${goal.missing} pts to go${goal.etaMinutes ? ` (~${goal.etaMinutes}m)` : ""}`
-                  : ` · 差 ${goal.missing} 积分${goal.etaMinutes ? `（约 ${goal.etaMinutes} 分）` : ""}`}
+                  ? ` · ${goal.missing} TC to go${goal.etaMinutes ? ` (~${goal.etaMinutes}m)` : ""}`
+                  : ` · 差 ${goal.missing} 词元币${goal.etaMinutes ? `（约 ${goal.etaMinutes} 分）` : ""}`}
             </span>
           </button>
         );
@@ -927,8 +1184,8 @@ export function WelcomeReportModal({
                   ? `Collect Yield & ${readyExps.length} Expeditions`
                   : `一键全收产出与 ${readyExps.length} 队远征`
                 : isEn
-                  ? `Collect +${b.pendingCollect} pts`
-                  : `一键收取 +${b.pendingCollect} 积分`}
+                  ? `Collect +${b.pendingCollect} TC`
+                  : `一键收取 +${b.pendingCollect} 词元币`}
             </span>
           </button>
         </div>

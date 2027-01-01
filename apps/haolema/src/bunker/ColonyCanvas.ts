@@ -1,4 +1,5 @@
 import type { BunkerLocale } from "./i18n";
+import { drawConstructionScaffolding } from "./constructionOverlay";
 import type { ColonyOutpostId, ColonyOutpostState, ColonyState } from "./types";
 
 // World coordinate system anchored to verified 3A colony-base.webp (1280x649)
@@ -756,6 +757,10 @@ export class ColonyCanvas {
           ctx.textBaseline = "middle";
           ctx.fillText(lockText, bx + bw * 0.5, by + bh * 0.58);
         }
+      }
+
+      if (op?.activeJob) {
+        drawConstructionScaffolding(ctx, { x: bx, y: by, w: bw, h: bh }, op.activeJob, Date.now(), this.locale === "en");
       }
 
       if (op) {

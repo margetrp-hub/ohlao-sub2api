@@ -54,8 +54,8 @@ import { dailyTitle } from "../dailyTitles";
 // prices or rewards.
 
 describe("economy constants", () => {
-  it("is economy v3 with backend pity caps", () => {
-    expect(ECONOMY_VERSION).toBe(3);
+  it("is economy v4 (Haolema 2.0) with backend pity caps", () => {
+    expect(ECONOMY_VERSION).toBe(4);
     expect(GACHA_SR_PITY_CAP).toBe(10);
     expect(GACHA_SSR_PITY_CAP).toBe(30);
     expect(GACHA_HAJIMI_SSR_PITY_CAP).toBe(24);
@@ -162,14 +162,18 @@ describe("floor catalog invariants", () => {
 });
 
 describe("crew / chip / squad catalogs", () => {
-  it("crew recruit costs are the anti-inflation backend prices", () => {
+  it("crew recruit costs: R crew uses TokenCoins, SR/SSR crew requires shard synthesis (recruitCost = 0)", () => {
     const cost = new Map(CREW_CATALOG.map((c) => [c.id, c.recruitCost]));
     expect(CREW_CATALOG).toHaveLength(16);
     expect(cost.get("wrench_qiang")).toBe(0);
     expect(cost.get("drill_zhuang")).toBe(180);
     expect(cost.get("model_broker")).toBe(380);
-    expect(cost.get("star_admiral")).toBe(12500);
-    expect(cost.get("singularity_king")).toBe(55000);
+    // Haolema 2.0: SR/SSR crew cannot be bought directly with TokenCoins (shard synthesis only)
+    expect(cost.get("star_admiral")).toBe(0);
+    expect(cost.get("singularity_king")).toBe(0);
+    for (const c of CREW_CATALOG) {
+      if (c.rarity === "SR" || c.rarity === "SSR") expect(c.recruitCost).toBe(0);
+    }
     const paid = CREW_CATALOG.filter((c) => c.recruitCost > 0).map((c) => c.recruitCost);
     expect([...paid].sort((a, b) => a - b)).toEqual(paid);
     // Every underground floor M1 + B1..B15 has a dedicated 1-to-1 specialty pony
@@ -327,9 +331,9 @@ describe("paid daily actions pricing (optimization batch)", () => {
   });
   it("alchemy summaries match backend settlement rewards", () => {
     const byId = Object.fromEntries(ALCHEMY_RECIPES.map((r) => [r.id, r.summary]));
-    expect(byId.pill_sota).toContain("+32 积分");
-    expect(byId.pill_flash).toContain("+18 积分 + 1 小马碎片");
-    expect(byId.pill_oom).toContain("+15 积分");
+    expect(byId.pill_sota).toContain("+32 词元币");
+    expect(byId.pill_flash).toContain("+18 词元币 + 1 小马碎片");
+    expect(byId.pill_oom).toContain("+15 词元币");
   });
 });
 

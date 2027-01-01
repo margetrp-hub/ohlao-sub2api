@@ -109,8 +109,8 @@ var StationModuleCatalog = []StationModuleDef{
 	},
 	{
 		ID: "command_ring", Code: "O6", Name: "主控星环厅", NameEn: "Grand Command Ring",
-		Subtitle: "星环总控中枢，每级永久反哺地堡积分 +2% 与星舰星尘 +3%",
-		SubtitleEn: "Orbital command nexus: +2%/Lv Bunker Points & +3%/Lv Starship StarDust",
+		Subtitle: "星环总控中枢，每级永久反哺地堡词元币 +2% 与星舰星尘 +3%",
+		SubtitleEn: "Orbital command nexus: +2%/Lv Bunker TC & +3%/Lv Starship StarDust",
 		Section: "lower", BayIndex: 2, ArtFile: "station-o6.webp", UnlockCost: 1950, BaseUpgrade: 680, YieldPerLevel: 36, MaxLevel: StationMaxModuleLevel,
 		EffectTag: "双域反哺", EffectTagEn: "Tri-Synergy",
 	},
@@ -119,8 +119,8 @@ var StationModuleCatalog = []StationModuleDef{
 var StationOrderCatalog = []StationOrderDef{
 	{
 		ID: "refine_compute", Name: "算力微晶订单", NameEn: "Compute Wafer Order",
-		Subtitle: "将富余地堡积分精炼为轨道晶圆（每日限 3 次）",
-		SubtitleEn: "Refine surplus Bunker Points into Orbit Alloy (3/day)",
+		Subtitle: "将富余地堡词元币精炼为轨道晶圆（每日限 3 次）",
+		SubtitleEn: "Refine surplus Bunker TC into Orbit Alloy (3/day)",
 		CostPoints: 600, RewardOrbitAlloy: 120, LimitPeriod: "daily", MaxRuns: 3, RequiredModuleID: "docking_port",
 	},
 	{
@@ -194,14 +194,18 @@ type StationCoreState struct {
 	OrderWeekKey           string                        `json:"orderWeekKey,omitempty"`
 	OrderWeeklyCounts      map[string]int                `json:"orderWeeklyCounts,omitempty"`
 	OrdersCompleted        int                           `json:"ordersCompleted,omitempty"`
+	FoundryQueue           []FoundryJobSave              `json:"foundryQueue,omitempty"`
+	AssignedCrewID         string                        `json:"assignedCrewId,omitempty"`
 }
 
 type StationModuleView struct {
 	StationModuleDef
-	Unlocked        bool   `json:"unlocked"`
-	Level           int    `json:"level"`
-	NextUpgradeCost *int64 `json:"nextUpgradeCost"`
-	EffectiveYield  int64  `json:"effectiveYield"`
+	Unlocked        bool          `json:"unlocked"`
+	Level           int           `json:"level"`
+	NextUpgradeCost *int64        `json:"nextUpgradeCost"`
+	EffectiveYield  int64         `json:"effectiveYield"`
+	ActiveJob       *BuildJobView `json:"activeJob,omitempty"`
+	NextBuildSec    int           `json:"nextBuildSec,omitempty"`
 }
 
 type StationOrderView struct {
@@ -216,39 +220,48 @@ type StationOrderView struct {
 
 type StationResearchView struct {
 	StationResearchDef
-	Level    int    `json:"level"`
-	NextCost *int64 `json:"nextCost"`
+	Level        int           `json:"level"`
+	NextCost     *int64        `json:"nextCost"`
+	ActiveJob    *BuildJobView `json:"activeJob,omitempty"`
+	NextBuildSec int           `json:"nextBuildSec,omitempty"`
 }
 
 type StationView struct {
-	Launched              bool                  `json:"launched"`
-	CanLaunch             bool                  `json:"canLaunch"`
-	LaunchPointsCost      int64                 `json:"launchPointsCost"`
-	LaunchStarDustCost    int64                 `json:"launchStarDustCost"`
-	ReqStarshipTotalLevel int                   `json:"reqStarshipTotalLevel"`
-	ReqStarshipUnlocked   int                   `json:"reqStarshipUnlocked"`
-	CurStarshipTotalLevel int                   `json:"curStarshipTotalLevel"`
-	CurStarshipUnlocked   int                   `json:"curStarshipUnlocked"`
-	UnlockHint            string                `json:"unlockHint"`
-	OrbitAlloy            int64                 `json:"orbitAlloy"`
-	TotalOrbitAlloyEarned int64                 `json:"totalOrbitAlloyEarned"`
-	Modules               []StationModuleView   `json:"modules"`
-	UnlockedModuleCount   int                   `json:"unlockedModuleCount"`
-	TotalModules          int                   `json:"totalModules"`
-	TotalModuleLevel      int                   `json:"totalModuleLevel"`
-	Orders                []StationOrderView    `json:"orders"`
-	OrdersCompleted       int                   `json:"ordersCompleted"`
-	Research              []StationResearchView `json:"research"`
-	FleetDockingBonusPct  int                   `json:"fleetDockingBonusPct"`
-	BunkerSynergyBonusPct int                   `json:"bunkerSynergyBonusPct"`
-	StarshipSynergyPct    int                   `json:"starshipSynergyPct"`
-	OfflineBonusHours     float64               `json:"offlineBonusHours"`
-	ColonyReadinessPct    int                   `json:"colonyReadinessPct"`
-	BaseHourlyYield       int64                 `json:"baseHourlyYield"`
-	HourlyYield           int64                 `json:"hourlyYield"`
-	BonusPct              int                   `json:"bonusPct"`
-	OfflineCapHours       float64               `json:"offlineCapHours"`
-	PendingCollect        int64                 `json:"pendingCollect"`
+	Launched              bool                       `json:"launched"`
+	CanLaunch             bool                       `json:"canLaunch"`
+	LaunchPointsCost      int64                      `json:"launchPointsCost"`
+	LaunchStarDustCost    int64                      `json:"launchStarDustCost"`
+	ReqStarshipTotalLevel int                        `json:"reqStarshipTotalLevel"`
+	ReqStarshipUnlocked   int                        `json:"reqStarshipUnlocked"`
+	CurStarshipTotalLevel int                        `json:"curStarshipTotalLevel"`
+	CurStarshipUnlocked   int                        `json:"curStarshipUnlocked"`
+	UnlockHint            string                     `json:"unlockHint"`
+	OrbitAlloy            int64                      `json:"orbitAlloy"`
+	TotalOrbitAlloyEarned int64                      `json:"totalOrbitAlloyEarned"`
+	Modules               []StationModuleView        `json:"modules"`
+	UnlockedModuleCount   int                        `json:"unlockedModuleCount"`
+	TotalModules          int                        `json:"totalModules"`
+	TotalModuleLevel      int                        `json:"totalModuleLevel"`
+	Orders                []StationOrderView         `json:"orders"`
+	OrdersCompleted       int                        `json:"ordersCompleted"`
+	Research              []StationResearchView      `json:"research"`
+	FoundryQueue          []FoundryJobView           `json:"foundryQueue"`
+	FoundryMaxSlots       int                        `json:"foundryMaxSlots"`
+	FoundryRecipes        []StationFoundryRecipeView `json:"foundryRecipes"`
+	AssignedCrewID        string                     `json:"assignedCrewId"`
+	AssignedCrewName      string                     `json:"assignedCrewName"`
+	FleetDockingBonusPct  int                        `json:"fleetDockingBonusPct"`
+	BunkerSynergyBonusPct int                        `json:"bunkerSynergyBonusPct"`
+	StarshipSynergyPct    int                        `json:"starshipSynergyPct"`
+	OfflineBonusHours     float64                    `json:"offlineBonusHours"`
+	ColonyReadinessPct    int                        `json:"colonyReadinessPct"`
+	BaseHourlyYield       int64                      `json:"baseHourlyYield"`
+	HourlyYield           int64                      `json:"hourlyYield"`
+	BonusPct              int                        `json:"bonusPct"`
+	OfflineCapHours       float64                    `json:"offlineCapHours"`
+	PendingCollect        int64                      `json:"pendingCollect"`
+	PowerUsed             int                        `json:"powerUsed"`
+	PowerCap              int                        `json:"powerCap"`
 }
 
 func defaultStationCoreState() *StationCoreState {
@@ -296,6 +309,8 @@ func normalizeStationCoreState(raw *StationCoreState, now time.Time) *StationCor
 		OrderWeekKey:          weekKey,
 		OrderWeeklyCounts:     map[string]int{},
 		OrdersCompleted:       maxInt(0, raw.OrdersCompleted),
+		FoundryQueue:          append([]FoundryJobSave{}, raw.FoundryQueue...),
+		AssignedCrewID:        strings.TrimSpace(raw.AssignedCrewID),
 	}
 	for _, m := range StationModuleCatalog {
 		prev := raw.Modules[m.ID]
@@ -421,7 +436,7 @@ func computeStationCrossBonuses(raw *StationCoreState, now time.Time) stationCro
 	}
 }
 
-func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metrics BunkerMetricsView, gamePoints int64, now time.Time, colonyBonus ...colonyCrossBonuses) StationView {
+func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, colRaw *ColonyCoreState, bunkerRaw *BunkerCoreState, metrics BunkerMetricsView, gamePoints int64, now time.Time, buildQueue []BuildJobSave, colonyBonus ...colonyCrossBonuses) StationView {
 	var colCross colonyCrossBonuses
 	if len(colonyBonus) > 0 {
 		colCross = colonyBonus[0]
@@ -429,6 +444,15 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 	nowMs := now.UnixMilli()
 	st := normalizeStationCoreState(raw, now)
 	ship := normalizeStarshipCoreState(shipRaw, nowMs)
+	col := normalizeColonyCoreState(colRaw, now)
+	buildSpeedPct := bunkerBuildSpeedBonusPct(bunkerRaw)
+	stationJobs := map[string]*BuildJobView{}
+	for _, bj := range buildQueue {
+		if bj.Realm == "station" {
+			v := toBuildJobView(bj, nowMs)
+			stationJobs[bj.Kind+":"+bj.TargetID] = &v
+		}
+	}
 
 	shipUnlocked := 0
 	shipTotalLv := 0
@@ -444,11 +468,11 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 	canLaunch := !st.Launched && reqMet && gamePoints >= StationLaunchPointsCost && ship.StarDust >= StationLaunchStarDustCost
 
 	unlockHint := fmt.Sprintf(
-		"星舰启航且舱室总级 ≥ %d（或解锁 %d 舱），投入 %d 积分 + %d 星尘即可建站",
+		"星舰启航且舱室总级 ≥ %d（或解锁 %d 舱），投入 %d 词元币 + %d 星尘即可建站",
 		StationReqStarshipTotalLevel, StationReqStarshipUnlocked, StationLaunchPointsCost, StationLaunchStarDustCost,
 	)
 	if reqMet && !st.Launched {
-		unlockHint = fmt.Sprintf("星舰舰队已就绪 · 投入 %d 积分 + %d 星尘启动轨道太空站", StationLaunchPointsCost, StationLaunchStarDustCost)
+		unlockHint = fmt.Sprintf("星舰舰队已就绪 · 投入 %d 词元币 + %d 星尘启动轨道太空站", StationLaunchPointsCost, StationLaunchStarDustCost)
 	}
 
 	modLv := func(id string) int {
@@ -468,7 +492,7 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 	if !st.Launched {
 		fleetDockBonus = 0
 	}
-	bonusPct := fleetDockBonus + solarLv*3 + surveyLv*8 + colCross.StationYieldPct
+	bonusPct := fleetDockBonus + solarLv*3 + surveyLv*8 + colCross.StationYieldPct + bunkerAwakenedCrewAuraPct(bunkerRaw)
 	ocMult := 1.0
 	if relayLv > 0 && metrics.Overclock.TotalMultiplier > 1.0 {
 		ocMult = 1.0 + (metrics.Overclock.TotalMultiplier-1.0)*math.Min(1.0, 0.4+float64(relayLv)*0.06)
@@ -478,7 +502,7 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 	var baseYield int64
 	unlockedCount := 0
 	totalModLv := 0
-	for _, mdef := range StationModuleCatalog {
+	for modIdx, mdef := range StationModuleCatalog {
 		ms := st.Modules[mdef.ID]
 		unlocked := ms != nil && ms.Unlocked
 		lv := 0
@@ -494,12 +518,24 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 		if unlocked {
 			nextCost = stationModuleUpgradeCost(mdef, lv)
 		}
+		activeJob := stationJobs["upgrade:"+mdef.ID]
+		if activeJob == nil {
+			activeJob = stationJobs["unlock:"+mdef.ID]
+		}
+		nextBuildSec := 0
+		if !unlocked {
+			nextBuildSec = stationBuildDurationSec(modIdx, 1, true, buildSpeedPct)
+		} else if lv < mdef.MaxLevel {
+			nextBuildSec = stationBuildDurationSec(modIdx, lv+1, false, buildSpeedPct)
+		}
 		modules = append(modules, StationModuleView{
 			StationModuleDef: mdef,
 			Unlocked:         unlocked,
 			Level:            lv,
 			NextUpgradeCost:  nextCost,
 			EffectiveYield:   eff,
+			ActiveJob:        activeJob,
+			NextBuildSec:     nextBuildSec,
 		})
 	}
 
@@ -563,10 +599,88 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 	research := make([]StationResearchView, 0, len(StationResearchCatalog))
 	for _, rdef := range StationResearchCatalog {
 		lv := st.Research[rdef.ID]
+		nextSec := 0
+		if lv < rdef.MaxLevel {
+			nextSec = stationResearchBuildDurationSec(lv+1, buildSpeedPct)
+		}
 		research = append(research, StationResearchView{
 			StationResearchDef: rdef,
 			Level:              lv,
 			NextCost:           stationResearchNextCost(rdef, lv),
+			ActiveJob:          stationJobs["research:"+rdef.ID],
+			NextBuildSec:       nextSec,
+		})
+	}
+
+	// Timed Foundry Manufacturing Queue & Recipes
+	foundryMaxSlots := stationFoundryMaxSlots(st)
+	hasCrewBonus := stationHasValid4StarCrew(st, bunkerRaw)
+	assignedCrewID := ""
+	assignedCrewName := ""
+	if hasCrewBonus {
+		assignedCrewID = st.AssignedCrewID
+		if cd, ok := bunkerFindCrew(assignedCrewID); ok {
+			assignedCrewName = cd.Name
+		}
+	}
+	foundryQueue := make([]FoundryJobView, 0, len(st.FoundryQueue))
+	for _, fj := range st.FoundryQueue {
+		remMs := maxInt64(0, fj.EndsAt-nowMs)
+		remSec := int((remMs + 999) / 1000)
+		totSec := max(1, fj.TotalSec)
+		pct := min(100, int(math.Round(float64(max(0, totSec-remSec))/float64(totSec)*100.0)))
+		if remSec == 0 {
+			pct = 100
+		}
+		outLabel := fj.RecipeName
+		if rd, ok := stationFoundryRecipeByID(fj.RecipeID); ok {
+			outLabel = rd.OutputLabel
+		}
+		foundryQueue = append(foundryQueue, FoundryJobView{
+			ID:           fj.ID,
+			RecipeID:     fj.RecipeID,
+			RecipeName:   fj.RecipeName,
+			OutputLabel:  outLabel,
+			StartedAt:    fj.StartedAt,
+			EndsAt:       fj.EndsAt,
+			TotalSec:     totSec,
+			RemainingSec: remSec,
+			ProgressPct:  pct,
+			FreeFinish:   remSec > 0 && remSec <= BunkerFreeFinishThresholdSec,
+			Ready:        remSec == 0,
+			CrewBonus:    fj.CrewBonus,
+		})
+	}
+	o4Red := min(20, foundryLv*2)
+	foundryRecipes := make([]StationFoundryRecipeView, 0, len(StationFoundryCatalog))
+	for _, fdef := range StationFoundryCatalog {
+		reqLv := modLv(fdef.RequiredModuleID)
+		unlocked := st.Launched && reqLv >= fdef.RequiredModuleLevel
+		lockReason := ""
+		if !st.Launched {
+			lockReason = "需先建成太空站"
+		} else if !unlocked {
+			if md, ok := stationModuleDefByID(fdef.RequiredModuleID); ok {
+				lockReason = fmt.Sprintf("需 %s %s Lv.%d", md.Code, md.Name, fdef.RequiredModuleLevel)
+			}
+		} else if len(st.FoundryQueue) >= foundryMaxSlots {
+			lockReason = "工坊产线已满"
+		}
+		effDur := fdef.DurationSec
+		if hasCrewBonus {
+			effDur = int(math.Round(float64(effDur) * 0.85))
+		}
+		if o4Red > 0 {
+			effDur = int(math.Round(float64(effDur) * (1.0 - float64(o4Red)/100.0)))
+		}
+		effDur = max(300, effDur)
+		affordable := gamePoints >= fdef.CostPoints && ship.StarDust >= fdef.CostStarDust && st.OrbitAlloy >= fdef.CostOrbitAlloy && col.Helium3 >= fdef.CostHelium3
+		foundryRecipes = append(foundryRecipes, StationFoundryRecipeView{
+			StationFoundryRecipeDef: fdef,
+			EffectiveDurationSec:    effDur,
+			Unlocked:                unlocked,
+			CanCraft:                unlocked && len(st.FoundryQueue) < foundryMaxSlots && affordable,
+			LockReason:              lockReason,
 		})
 	}
 
@@ -574,6 +688,8 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 	if !st.Launched {
 		colonyReadiness = 0
 	}
+
+	powerUsed, powerCap := computeStationPowerLoad(st)
 
 	return StationView{
 		Launched:              st.Launched,
@@ -594,6 +710,11 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 		Orders:                orders,
 		OrdersCompleted:       st.OrdersCompleted,
 		Research:              research,
+		FoundryQueue:          foundryQueue,
+		FoundryMaxSlots:       foundryMaxSlots,
+		FoundryRecipes:        foundryRecipes,
+		AssignedCrewID:        assignedCrewID,
+		AssignedCrewName:      assignedCrewName,
 		FleetDockingBonusPct:  fleetDockBonus,
 		BunkerSynergyBonusPct: cross.BunkerYieldPct,
 		StarshipSynergyPct:    cross.StarshipYieldPct,
@@ -604,6 +725,8 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, metri
 		BonusPct:              bonusPct,
 		OfflineCapHours:       offlineCap,
 		PendingCollect:        pending,
+		PowerUsed:             powerUsed,
+		PowerCap:              powerCap,
 	}
 }
 
@@ -640,7 +763,7 @@ func (s *UsageService) StationLaunch(ctx context.Context, actor BunkerActor) (ma
 			return bunkerBadRequest("station_locked", fmt.Sprintf("需先启航星舰并达成舱室总级 ≥ %d（或解锁 %d 舱）", StationReqStarshipTotalLevel, StationReqStarshipUnlocked))
 		}
 		if rec.GamePoints < StationLaunchPointsCost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("地堡积分不足，建站需 %d 积分", StationLaunchPointsCost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("地堡词元币不足，建站需 %d 词元币", StationLaunchPointsCost))
 		}
 		if ship.StarDust < StationLaunchStarDustCost {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星舰星尘不足，建站需 %d 星尘", StationLaunchStarDustCost))
@@ -693,6 +816,7 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		st := normalizeStationCoreState(rec.Blob.Station, now)
 		if !st.Launched {
 			return bunkerBadRequest("station_not_launched", "请先建成轨道太空站")
@@ -701,13 +825,42 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 		if cur != nil && cur.Unlocked {
 			return bunkerBadRequest("module_already_unlocked", "该太空站模块已启用")
 		}
+		if findActiveBuildJob(rec.Blob, "station", "", mdef.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", mdef.Code, mdef.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "station")
+		if countRealmActiveJobs(rec.Blob, "station") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("太空站建造队列已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if st.OrbitAlloy < mdef.UnlockCost {
 			return bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，开启 %s 需 %d 晶圆", mdef.Name, mdef.UnlockCost))
 		}
+		if mdef.ID != "solar_ring" {
+			used, cap := computeStationPowerLoad(st)
+			if used+3 > cap {
+				return bunkerBadRequest("power_overload", fmt.Sprintf("太空站能源负载不足（%d/%d，开启需 +3⚡），请先升级 O2 太阳能环阵扩容", used, cap))
+			}
+		}
 		st.OrbitAlloy -= mdef.UnlockCost
-		st.Modules[mdef.ID] = &StationModuleSave{Unlocked: true, Level: 1}
 		rec.Blob.Station = st
-		bunkerAddSeasonXP(rec, 35)
+		bayRank := mdef.BayIndex
+		if mdef.Section == "lower" {
+			bayRank += 3
+		}
+		nowMs := now.UnixMilli()
+		durSec := stationBuildDurationSec(bayRank, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_o_%s_%d", mdef.ID, nowMs),
+			Realm:       "station",
+			Kind:        "unlock",
+			TargetID:    mdef.ID,
+			TargetName:  fmt.Sprintf("%s %s", mdef.Code, mdef.Name),
+			TargetLevel: 1,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -717,6 +870,8 @@ func (s *UsageService) StationUnlockModule(ctx context.Context, actor BunkerActo
 		}
 		out = map[string]any{
 			"moduleId":   mdef.ID,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
 			"cost":       mdef.UnlockCost,
 			"orbitAlloy": st.OrbitAlloy,
 			"engagement": view,
@@ -741,6 +896,7 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		st := normalizeStationCoreState(rec.Blob.Station, now)
 		if !st.Launched {
 			return bunkerBadRequest("station_not_launched", "请先建成轨道太空站")
@@ -753,13 +909,43 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 		if nextCost == nil {
 			return bunkerBadRequest("module_max_level", "该模块已升至满级")
 		}
+		if findActiveBuildJob(rec.Blob, "station", "", mdef.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", mdef.Code, mdef.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "station")
+		if countRealmActiveJobs(rec.Blob, "station") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("太空站建造队列已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if st.OrbitAlloy < *nextCost {
 			return bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，升级 %s 需 %d 晶圆", mdef.Name, *nextCost))
 		}
+		if mdef.ID != "solar_ring" {
+			used, cap := computeStationPowerLoad(st)
+			if used+1 > cap {
+				return bunkerBadRequest("power_overload", fmt.Sprintf("太空站能源负载不足（%d/%d，升级需 +1⚡），请先升级 O2 太阳能环阵扩容", used, cap))
+			}
+		}
 		st.OrbitAlloy -= *nextCost
-		cur.Level++
 		rec.Blob.Station = st
-		bunkerAddSeasonXP(rec, 25)
+		bayRank := mdef.BayIndex
+		if mdef.Section == "lower" {
+			bayRank += 3
+		}
+		nowMs := now.UnixMilli()
+		targetLv := cur.Level + 1
+		durSec := stationBuildDurationSec(bayRank, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_o_%s_%d", mdef.ID, nowMs),
+			Realm:       "station",
+			Kind:        "upgrade",
+			TargetID:    mdef.ID,
+			TargetName:  fmt.Sprintf("%s %s → Lv.%d", mdef.Code, mdef.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -769,7 +955,9 @@ func (s *UsageService) StationUpgradeModule(ctx context.Context, actor BunkerAct
 		}
 		out = map[string]any{
 			"moduleId":   mdef.ID,
-			"level":      cur.Level,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"targetLv":   targetLv,
 			"cost":       *nextCost,
 			"orbitAlloy": st.OrbitAlloy,
 			"engagement": view,
@@ -800,7 +988,7 @@ func (s *UsageService) StationCollectYield(ctx context.Context, actor BunkerActo
 			PersonalWeeklyTokens:   tCtx.PersonalWeeklyTokens,
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
-		sv := computeStationView(st, rec.Blob.Starship, metrics, rec.GamePoints, now)
+		sv := computeStationView(st, rec.Blob.Starship, rec.Blob.Colony, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue)
 		collected := sv.PendingCollect
 		if collected > 0 {
 			st.OrbitAlloy += collected
@@ -852,7 +1040,7 @@ func (s *UsageService) StationRunOrder(ctx context.Context, actor BunkerActor, o
 			PersonalWeeklyTokens:   tCtx.PersonalWeeklyTokens,
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
-		sv := computeStationView(st, ship, metrics, rec.GamePoints, now)
+		sv := computeStationView(st, ship, rec.Blob.Colony, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue)
 		var matched *StationOrderView
 		for i := range sv.Orders {
 			if sv.Orders[i].ID == odef.ID {
@@ -871,7 +1059,7 @@ func (s *UsageService) StationRunOrder(ctx context.Context, actor BunkerActor, o
 			return bunkerBadRequest("order_limit_reached", matched.LockReason)
 		}
 		if rec.GamePoints < odef.CostPoints {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("地堡积分不足，需 %d 积分", odef.CostPoints))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，需 %d 词元币", odef.CostPoints))
 		}
 		if ship.StarDust < odef.CostStarDust {
 			return bunkerBadRequest("insufficient_stardust", fmt.Sprintf("星舰星尘不足，需 %d 星尘", odef.CostStarDust))
@@ -950,6 +1138,7 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		st := normalizeStationCoreState(rec.Blob.Station, now)
 		if !st.Launched {
 			return bunkerBadRequest("station_not_launched", "请先建成轨道太空站")
@@ -959,13 +1148,33 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 		if nextCost == nil {
 			return bunkerBadRequest("research_max_level", "该轨道科研已达满级")
 		}
+		if findActiveBuildJob(rec.Blob, "station", "research", rdef.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s 正在研发中", rdef.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "station")
+		if countRealmActiveJobs(rec.Blob, "station") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("太空站建造队列已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if st.OrbitAlloy < *nextCost {
 			return bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，研发 %s 需 %d 晶圆", rdef.Name, *nextCost))
 		}
 		st.OrbitAlloy -= *nextCost
-		st.Research[rdef.ID] = curLv + 1
 		rec.Blob.Station = st
-		bunkerAddSeasonXP(rec, 30)
+		nowMs := now.UnixMilli()
+		targetLv := curLv + 1
+		durSec := stationResearchBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_or_%s_%d", rdef.ID, nowMs),
+			Realm:       "station",
+			Kind:        "research",
+			TargetID:    rdef.ID,
+			TargetName:  fmt.Sprintf("%s → Lv.%d", rdef.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -975,7 +1184,9 @@ func (s *UsageService) StationUpgradeResearch(ctx context.Context, actor BunkerA
 		}
 		out = map[string]any{
 			"researchId": rdef.ID,
-			"level":      curLv + 1,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"targetLv":   targetLv,
 			"cost":       *nextCost,
 			"orbitAlloy": st.OrbitAlloy,
 			"engagement": view,

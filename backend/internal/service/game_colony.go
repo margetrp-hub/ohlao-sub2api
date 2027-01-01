@@ -152,8 +152,8 @@ var ColonyDirectiveCatalog = []ColonyDirectiveDef{
 	},
 	{
 		ID: "deep_biosphere", Name: "深层生物圈循环", NameEn: "Deep Biosphere Loop",
-		Desc: "反哺地下地堡积分 +3%/级、星舰星尘 +4%/级，并推进生态改造度 +2%/级",
-		DescEn: "+3%/Lv Bunker Points, +4%/Lv Starship StarDust & +2%/Lv Terraforming",
+		Desc: "反哺地下地堡词元币 +3%/级、星舰星尘 +4%/级，并推进生态改造度 +2%/级",
+		DescEn: "+3%/Lv Bunker TC, +4%/Lv Starship StarDust & +2%/Lv Terraforming",
 		MaxLevel: ColonyMaxDirectiveLevel, BaseCost: 280, CostMult: 1.48,
 		EffectTag: "地堡+3% 星舰+4%/级", EffectEn: "Bunker+3% Ship+4%/Lv",
 	},
@@ -175,14 +175,14 @@ var ColonyShipmentCatalog = []ColonyShipmentDef{
 	},
 	{
 		ID: "helium_dividend", Name: "氦-3 能量分红", NameEn: "Helium-3 Energy Dividend",
-		Subtitle: "通过轨道天梯回输地堡积分、星尘与扭蛋币（需 C5，每日限 2 次）",
-		SubtitleEn: "Beam Helium-3 energy back as Points + StarDust + 1 Ticket (C5, 2/day)",
+		Subtitle: "通过轨道天梯回输地堡词元币、星尘与扭蛋币（需 C5，每日限 2 次）",
+		SubtitleEn: "Beam Helium-3 energy back as TC + StarDust + 1 Ticket (C5, 2/day)",
 		CostHelium3: 420, RewardPoints: 650, RewardStarDust: 380, RewardTickets: 1, LimitPeriod: "daily", MaxRuns: 2, RequiredOutpostID: "xenolab",
 	},
 	{
 		ID: "gaia_singularity", Name: "盖亚奇点结晶", NameEn: "Gaia Singularity Core",
-		Subtitle: "氦-3 与轨道晶圆聚变提纯 2 枚奇点星核 + 3 碎片（需 C5，每周限 2 次）",
-		SubtitleEn: "Fuse Helium-3 + Orbit Alloy into 2 Star Cores + 3 Shards (C5, 2/week)",
+		Subtitle: "氦-3 与晶圆提纯 2 星核 + 3 碎片 + 20 超导冰晶 + 20 星际基因（需 C5，每周限 2 次）",
+		SubtitleEn: "Fuse Helium-3 + Orbit Alloy into 2 Star Cores + 3 Shards + 20 Cryo + 20 Xeno (C5, 2/wk)",
 		CostHelium3: 1100, CostOrbitAlloy: 500, RewardStarCores: 2, RewardShards: 3, LimitPeriod: "weekly", MaxRuns: 2, RequiredOutpostID: "xenolab",
 	},
 }
@@ -211,16 +211,20 @@ type ColonyCoreState struct {
 
 type ColonyOutpostView struct {
 	ColonyOutpostDef
-	Unlocked        bool   `json:"unlocked"`
-	Level           int    `json:"level"`
-	NextUpgradeCost *int64 `json:"nextUpgradeCost"`
-	EffectiveYield  int64  `json:"effectiveYield"`
+	Unlocked        bool          `json:"unlocked"`
+	Level           int           `json:"level"`
+	NextUpgradeCost *int64        `json:"nextUpgradeCost"`
+	EffectiveYield  int64         `json:"effectiveYield"`
+	ActiveJob       *BuildJobView `json:"activeJob,omitempty"`
+	NextBuildSec    int           `json:"nextBuildSec,omitempty"`
 }
 
 type ColonyDirectiveView struct {
 	ColonyDirectiveDef
-	Level    int    `json:"level"`
-	NextCost *int64 `json:"nextCost"`
+	Level        int           `json:"level"`
+	NextCost     *int64        `json:"nextCost"`
+	ActiveJob    *BuildJobView `json:"activeJob,omitempty"`
+	NextBuildSec int           `json:"nextBuildSec,omitempty"`
 }
 
 type ColonyShipmentView struct {
@@ -485,11 +489,19 @@ func computeColonyCrossBonuses(raw *ColonyCoreState, now time.Time) colonyCrossB
 	}
 }
 
-func computeColonyView(raw *ColonyCoreState, stationRaw *StationCoreState, shipRaw *StarshipCoreState, metrics BunkerMetricsView, now time.Time) ColonyView {
+func computeColonyView(raw *ColonyCoreState, stationRaw *StationCoreState, shipRaw *StarshipCoreState, bunkerRaw *BunkerCoreState, metrics BunkerMetricsView, now time.Time, buildQueue []BuildJobSave) ColonyView {
 	nowMs := now.UnixMilli()
 	st := normalizeColonyCoreState(raw, now)
 	station := normalizeStationCoreState(stationRaw, now)
 	ship := normalizeStarshipCoreState(shipRaw, nowMs)
+	buildSpeedPct := bunkerBuildSpeedBonusPct(bunkerRaw)
+	colonyJobs := map[string]*BuildJobView{}
+	for _, bj := range buildQueue {
+		if bj.Realm == "colony" {
+			v := toBuildJobView(bj, nowMs)
+			colonyJobs[bj.Kind+":"+bj.TargetID] = &v
+		}
+	}
 
 	stationUnlocked := 0
 	stationTotalLv := 0
@@ -533,7 +545,7 @@ func computeColonyView(raw *ColonyCoreState, stationRaw *StationCoreState, shipR
 	if !st.Launched {
 		stationSupplyBonus = 0
 	}
-	bonusPct := stationSupplyBonus + bioLv*3 + ecoStage.GlobalYieldPct + magLv*2 + cryoLv*6 + gaiaLv*8
+	bonusPct := stationSupplyBonus + bioLv*3 + ecoStage.GlobalYieldPct + magLv*2 + cryoLv*6 + gaiaLv*8 + bunkerAwakenedCrewAuraPct(bunkerRaw)
 	ocMult := 1.0
 	if geoLv > 0 && metrics.Overclock.TotalMultiplier > 1.0 {
 		ocMult = 1.0 + (metrics.Overclock.TotalMultiplier-1.0)*math.Min(1.0, 0.4+float64(geoLv)*0.06)
@@ -543,7 +555,7 @@ func computeColonyView(raw *ColonyCoreState, stationRaw *StationCoreState, shipR
 	var baseHourly int64
 	unlockedCount := 0
 	totalOutpostLv := 0
-	for _, odef := range ColonyOutpostCatalog {
+	for outIdx, odef := range ColonyOutpostCatalog {
 		rec := st.Outposts[odef.ID]
 		unlocked := rec != nil && rec.Unlocked
 		lv := 0
@@ -559,12 +571,24 @@ func computeColonyView(raw *ColonyCoreState, stationRaw *StationCoreState, shipR
 		if unlocked {
 			nextCost = colonyOutpostUpgradeCost(odef, lv)
 		}
+		activeJob := colonyJobs["upgrade:"+odef.ID]
+		if activeJob == nil {
+			activeJob = colonyJobs["unlock:"+odef.ID]
+		}
+		nextBuildSec := 0
+		if !unlocked {
+			nextBuildSec = colonyBuildDurationSec(outIdx, 1, true, buildSpeedPct)
+		} else if lv < odef.MaxLevel {
+			nextBuildSec = colonyBuildDurationSec(outIdx, lv+1, false, buildSpeedPct)
+		}
 		outposts = append(outposts, ColonyOutpostView{
 			ColonyOutpostDef: odef,
 			Unlocked:         unlocked,
 			Level:            lv,
 			NextUpgradeCost:  nextCost,
 			EffectiveYield:   eff,
+			ActiveJob:        activeJob,
+			NextBuildSec:     nextBuildSec,
 		})
 	}
 
@@ -630,10 +654,16 @@ func computeColonyView(raw *ColonyCoreState, stationRaw *StationCoreState, shipR
 	directives := make([]ColonyDirectiveView, 0, len(ColonyDirectiveCatalog))
 	for _, ddef := range ColonyDirectiveCatalog {
 		lv := st.Directives[ddef.ID]
+		nextSec := 0
+		if lv < ddef.MaxLevel {
+			nextSec = colonyDirectiveBuildDurationSec(lv+1, buildSpeedPct)
+		}
 		directives = append(directives, ColonyDirectiveView{
 			ColonyDirectiveDef: ddef,
 			Level:              lv,
 			NextCost:           colonyDirectiveNextCost(ddef, lv),
+			ActiveJob:          colonyJobs["directive:"+ddef.ID],
+			NextBuildSec:       nextSec,
 		})
 	}
 
@@ -778,6 +808,7 @@ func (s *UsageService) ColonyUnlockOutpost(ctx context.Context, actor BunkerActo
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		col := normalizeColonyCoreState(rec.Blob.Colony, now)
 		if !col.Launched {
 			return bunkerBadRequest("colony_not_launched", "请先建立行星殖民地")
@@ -785,13 +816,36 @@ func (s *UsageService) ColonyUnlockOutpost(ctx context.Context, actor BunkerActo
 		if slot := col.Outposts[def.ID]; slot != nil && slot.Unlocked {
 			return bunkerBadRequest("outpost_already_unlocked", "该前哨已启用")
 		}
+		if findActiveBuildJob(rec.Blob, "colony", "", def.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", def.Code, def.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "colony")
+		if countRealmActiveJobs(rec.Blob, "colony") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("行星工程队已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		if col.Helium3 < def.UnlockCost {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，启用 %s 需 %d 氦-3", def.Name, def.UnlockCost))
 		}
 		col.Helium3 -= def.UnlockCost
-		col.Outposts[def.ID] = &ColonyOutpostSave{Unlocked: true, Level: 1}
 		rec.Blob.Colony = col
-		bunkerAddSeasonXP(rec, 45)
+		bayRank := def.BayIndex
+		if def.Section == "lower" {
+			bayRank += 3
+		}
+		nowMs := now.UnixMilli()
+		durSec := colonyBuildDurationSec(bayRank, 1, true, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_c_%s_%d", def.ID, nowMs),
+			Realm:       "colony",
+			Kind:        "unlock",
+			TargetID:    def.ID,
+			TargetName:  fmt.Sprintf("%s %s", def.Code, def.Name),
+			TargetLevel: 1,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -801,6 +855,8 @@ func (s *UsageService) ColonyUnlockOutpost(ctx context.Context, actor BunkerActo
 		}
 		out = map[string]any{
 			"outpostId":  def.ID,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
 			"cost":       def.UnlockCost,
 			"helium3":    col.Helium3,
 			"engagement": view,
@@ -825,6 +881,7 @@ func (s *UsageService) ColonyUpgradeOutpost(ctx context.Context, actor BunkerAct
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		col := normalizeColonyCoreState(rec.Blob.Colony, now)
 		if !col.Launched {
 			return bunkerBadRequest("colony_not_launched", "请先建立行星殖民地")
@@ -837,14 +894,38 @@ func (s *UsageService) ColonyUpgradeOutpost(ctx context.Context, actor BunkerAct
 		if costPtr == nil {
 			return bunkerBadRequest("outpost_max_level", "该前哨已升至满级")
 		}
+		if findActiveBuildJob(rec.Blob, "colony", "", def.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s %s 正在施工中", def.Code, def.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "colony")
+		if countRealmActiveJobs(rec.Blob, "colony") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("行星工程队已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		cost := *costPtr
 		if col.Helium3 < cost {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，升级 %s 需 %d 氦-3", def.Name, cost))
 		}
 		col.Helium3 -= cost
-		slot.Level++
 		rec.Blob.Colony = col
-		bunkerAddSeasonXP(rec, 35)
+		bayRank := def.BayIndex
+		if def.Section == "lower" {
+			bayRank += 3
+		}
+		nowMs := now.UnixMilli()
+		targetLv := slot.Level + 1
+		durSec := colonyBuildDurationSec(bayRank, targetLv, false, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_c_%s_%d", def.ID, nowMs),
+			Realm:       "colony",
+			Kind:        "upgrade",
+			TargetID:    def.ID,
+			TargetName:  fmt.Sprintf("%s %s → Lv.%d", def.Code, def.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -854,7 +935,9 @@ func (s *UsageService) ColonyUpgradeOutpost(ctx context.Context, actor BunkerAct
 		}
 		out = map[string]any{
 			"outpostId":  def.ID,
-			"level":      slot.Level,
+			"queued":     true,
+			"job":        toBuildJobView(job, nowMs),
+			"targetLv":   targetLv,
 			"cost":       cost,
 			"helium3":    col.Helium3,
 			"engagement": view,
@@ -996,6 +1079,10 @@ func (s *UsageService) ColonyRunShipment(ctx context.Context, actor BunkerActor,
 			rec.Blob.Bunker.StarCores += def.RewardStarCores
 			rec.Blob.Bunker.TotalStarCoresEarned += def.RewardStarCores
 		}
+		if def.ID == "gaia_singularity" {
+			rec.Blob.Bunker.Materials.CryoCrystals += 20
+			rec.Blob.Bunker.Materials.XenoGenes += 20
+		}
 		if def.LimitPeriod == "weekly" {
 			col.ShipmentWeeklyCounts[def.ID]++
 		} else {
@@ -1043,6 +1130,7 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 		if err != nil {
 			return err
 		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		col := normalizeColonyCoreState(rec.Blob.Colony, now)
 		if !col.Launched {
 			return bunkerBadRequest("colony_not_launched", "请先建立行星殖民地")
@@ -1052,14 +1140,34 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 		if costPtr == nil {
 			return bunkerBadRequest("directive_max_level", "该生态法令已达满级")
 		}
+		if findActiveBuildJob(rec.Blob, "colony", "directive", def.ID) != nil {
+			return bunkerBadRequest("already_building", fmt.Sprintf("%s 正在推进施工中", def.Name))
+		}
+		maxCap := realmQueueMaxSlots(rec.Blob, "colony")
+		if countRealmActiveJobs(rec.Blob, "colony") >= maxCap {
+			return bunkerBadRequest("queue_full", fmt.Sprintf("行星工程队已满（%d/%d），请待竣工或使用算力加速", maxCap, maxCap))
+		}
 		cost := *costPtr
 		if col.Helium3 < cost {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，推进 %s 需 %d 氦-3", def.Name, cost))
 		}
 		col.Helium3 -= cost
-		col.Directives[def.ID] = curLv + 1
 		rec.Blob.Colony = col
-		bunkerAddSeasonXP(rec, 40)
+		nowMs := now.UnixMilli()
+		targetLv := curLv + 1
+		durSec := colonyDirectiveBuildDurationSec(targetLv, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		job := BuildJobSave{
+			ID:          fmt.Sprintf("bld_cd_%s_%d", def.ID, nowMs),
+			Realm:       "colony",
+			Kind:        "directive",
+			TargetID:    def.ID,
+			TargetName:  fmt.Sprintf("%s → Lv.%d", def.Name, targetLv),
+			TargetLevel: targetLv,
+			StartedAt:   nowMs,
+			EndsAt:      nowMs + int64(durSec)*1000,
+			TotalSec:    durSec,
+		}
+		rec.Blob.BuildQueue = append(rec.Blob.BuildQueue, job)
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
 			return err
 		}
@@ -1069,7 +1177,9 @@ func (s *UsageService) ColonyUpgradeDirective(ctx context.Context, actor BunkerA
 		}
 		out = map[string]any{
 			"directiveId": def.ID,
-			"level":       curLv + 1,
+			"queued":      true,
+			"job":         toBuildJobView(job, nowMs),
+			"targetLv":    targetLv,
 			"cost":        cost,
 			"helium3":     col.Helium3,
 			"engagement":  view,

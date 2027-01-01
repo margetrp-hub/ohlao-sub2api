@@ -96,7 +96,8 @@ export function floorRankForLevel(level: number, unlocked: boolean): {
 
 export function crewRankForStars(stars: number, owned: boolean): PowerRankTier {
   if (!owned || stars <= 0) return "C";
-  if (stars >= 5) return "SSS";
+  if (stars >= 6) return "EX";
+  if (stars === 5) return "SSS";
   if (stars === 4) return "SS";
   if (stars === 3) return "S";
   if (stars === 2) return "A";
@@ -105,15 +106,20 @@ export function crewRankForStars(stars: number, owned: boolean): PowerRankTier {
 
 export function chipRankForItem(rarity: "R" | "SR" | "SSR", level: number, owned: boolean): PowerRankTier {
   if (!owned) return "C";
+  if (level >= 15) return "EX";
+  if (level >= 12) return "SSS";
+  if (level >= 10) return "SS";
+  if (level >= 5) return "S";
   if (rarity === "SSR") return level >= 4 ? "SSS" : "SS";
   if (rarity === "SR") return level >= 3 ? "S" : "A";
   return level >= 3 ? "B" : "C";
 }
 
-export function vipRankForAffinity(affinityLevel: number): PowerRankTier {
-  if (affinityLevel >= 10) return "SSS";
-  if (affinityLevel >= 7) return "SS";
-  if (affinityLevel >= 5) return "S";
+export function vipRankForAffinity(affinityLevel: number, combatRank = 0): PowerRankTier {
+  if (combatRank >= 4) return "EX";
+  if (combatRank >= 3 || affinityLevel >= 10) return "SSS";
+  if (combatRank >= 2 || affinityLevel >= 7) return "SS";
+  if (combatRank >= 1 || affinityLevel >= 5) return "S";
   if (affinityLevel >= 3) return "A";
   if (affinityLevel >= 1) return "B";
   return "C";
@@ -222,35 +228,35 @@ export const MODE_LABELS: Record<string, string> = {
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: "欢迎入驻 3A 算力地堡",
-    body: "你是本座地下算力地堡的总控堡主！地堡 24 小时自动挂机产出游戏积分，用于向下开挖 B1 到 B15、招募 3A 小马船员、抽扭蛋与收集官方 AI 天团。游戏积分与真实网关钱包严格隔离，放心畅玩。",
+    body: "你是本座地下算力地堡的总控堡主！地堡 24 小时自动挂机产出词元币，用于向下开挖 B1 到 B15、研发科技、打造星舰与太空站。游戏词元币与真实网关钱包严格隔离，放心畅玩。",
     tip: "支持滚轮/拖拽逛楼层，手机端支持单指滑动与双指缩放。",
     position: "bottom",
   },
   {
     title: "先收第一桶离线产出",
-    body: "地堡哪怕离线也会持续蓄能（升级科技与星核圣物最高可扩至 48 小时）。点击右上角高亮的「收取」按钮，立刻把已蓄积的积分收入囊中！",
-    tip: "点击场景里冒出的冰红茶、液冷泄压、撸橘猫或矿脉气泡，也能随时领额外积分。",
+    body: "地堡哪怕离线也会持续蓄能（升级科技与星核圣物最高可扩至 48 小时）。点击右上角高亮的「收取」按钮，立刻把已蓄积的词元币收入囊中！",
+    tip: "点击场景里冒出的冰红茶、液冷泄压、撸橘猫或矿脉气泡，也能随时领额外词元币。",
     target: "[data-collect-idle]",
     position: "top",
   },
   {
-    title: "向下开挖与 5 级阶段跃迁",
-    body: "点击下方高亮的「建设」即可开挖新楼层（B1~B15，随纪元逐步深掘）和研发 6 大地堡科技。每层升到 Lv.5、Lv.10、Lv.15 都会触发阶段产速跃迁；发育成熟后还能在「纪元飞升」解锁全新地面地标与独立星舰！",
-    tip: "直接点击画面里的任意楼层，也能呼出右侧快捷卡片插装楼层芯片。",
+    title: "排程施工、算力加速与 5 级跃迁",
+    body: "点击下方高亮的「建设」即可排程开挖新楼层与研发科技。≤5 分钟工程可免费秒完，日常 Sub2API 调用 Token 还会自动攒出「算力加速」时长帮所有基地加速施工！",
+    tip: "直接点击画面里的任意楼层，也能呼出右侧快捷卡片插装楼层芯片或加速施工。",
     target: '[data-dock="build"]',
     position: "bottom",
   },
   {
-    title: "小马养成、芯片重铸与 AI 天团",
-    body: "点击下方「养成」可查看 C→EX 战力评级，将 16 位 3A 小马派驻专精楼层（M1 + B1~B15）、一键插装与重铸芯片套装，还能派出地心远征或邀请官方 AI 天团坐电梯来串门送礼。",
-    tip: "B3 扭蛋机支持 10 抽 SR 保底与 30 抽 SSR 保底，每日签到和远征都会赠送免费扭蛋币。",
+    title: "小马 6★ 觉醒、芯片 UR 与天团位阶",
+    body: "点击下方「养成」可查看 C→EX 战力评级：通过碎片合成 SR/SSR 小马并晋升 6★ EX 觉醒、分解多余芯片换粉尘突破至 Lv.15 UR，还能靠真实调用模型累积 AI 天团实战经验并突破位阶。",
+    tip: "B3 扭蛋机限定使用扭蛋币（每日签到、远征与词元币限额兑换获取），10 抽保底 SR、30 抽保底 SSR。",
     target: '[data-dock="crew"]',
     position: "bottom",
   },
   {
-    title: "每天 1 分钟正反馈闭环",
-    body: "点击下方「任务」完成每日连签（满 30 天颁授永久全勤勋章），所有操作都会推进 30 级免费「月度赛季通行证」和 26 项永久产速「终身成就」。平时使用 API 消耗的 Token 还会自动激活顶部青色超频倍率！",
-    tip: "按快捷键 1~6 可秒开各面板，按 [ / ] 可在地堡与星舰之间快速切换。",
+    title: "多基地闭环与太空站工坊",
+    body: "点击下方「任务」完成每日连签、赛季通行证与终身成就。后期启航星舰（星尘）、建造太空站（轨道晶圆与定时工坊制造养成核心材料）与开拓殖民地（氦-3），四大基地并行互哺！",
+    tip: "按快捷键 1~6 可秒开各面板，按 [ / ] 可在已解锁的四大基地之间快速切换。",
     target: '[data-dock="quests"]',
     position: "bottom",
   },
@@ -327,7 +333,7 @@ export function computeNextGoal(data: BunkerAppData): NextGoal | null {
   const available = data.points + Math.max(0, b.pendingCollect ?? 0);
   const candidates: Array<Omit<NextGoal, "missing" | "etaMinutes">> = [];
   const era = b.prestige?.era ?? 1;
-  const nextLocked = b.floors.find((f) => !f.unlocked && !f.eraLocked && (f.minEra ?? 1) <= era);
+  const nextLocked = b.floors.find((f) => !f.unlocked && !f.eraLocked && !f.activeJob && (f.minEra ?? 1) <= era);
   if (nextLocked) {
     candidates.push({
       kind: "dig",
@@ -338,7 +344,7 @@ export function computeNextGoal(data: BunkerAppData): NextGoal | null {
     });
   }
   for (const f of b.floors) {
-    if (f.unlocked && f.nextUpgradeCost !== null && f.level < f.maxLevel) {
+    if (f.unlocked && !f.activeJob && f.nextUpgradeCost !== null && f.level < f.maxLevel) {
       candidates.push({
         kind: "upgrade",
         labelZh: `升级 ${f.code} 至 Lv.${f.level + 1}`,
@@ -360,7 +366,7 @@ export function computeNextGoal(data: BunkerAppData): NextGoal | null {
     }
   }
   for (const tc of b.tech) {
-    if (tc.nextCost !== null) {
+    if (!tc.activeJob && tc.nextCost !== null) {
       candidates.push({
         kind: "tech",
         labelZh: `研发 ${tc.name} Lv.${tc.level + 1}`,

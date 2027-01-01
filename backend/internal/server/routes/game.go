@@ -63,11 +63,16 @@ func RegisterGameRoutes(
 		opt.POST("/bunker/chip/upgrade", h.Game.BunkerChipUpgrade)
 		opt.POST("/bunker/chip/forge", h.Game.BunkerChipForge)
 		opt.POST("/bunker/chip/forge-batch", h.Game.BunkerChipForgeBatch)
+		opt.POST("/bunker/chip/dismantle", h.Game.BunkerChipDismantle)
 		opt.POST("/bunker/rewards/claim-all", h.Game.BunkerRewardsClaimAll)
 		opt.POST("/bunker/gacha/roll", h.Game.BunkerGachaRoll)
+		opt.POST("/bunker/gacha/exchange", h.Game.BunkerGachaExchange)
 		opt.POST("/bunker/vip/greet", h.Game.BunkerVIPGreet)
 		opt.POST("/bunker/vip/gift", h.Game.BunkerVIPGift)
 		opt.POST("/bunker/vip/advisor", h.Game.BunkerVIPAdvisor)
+		opt.POST("/bunker/vip/breakthrough", h.Game.BunkerVIPBreakthrough)
+		opt.POST("/bunker/queue/speedup", h.Game.BunkerQueueSpeedup)
+		opt.POST("/bunker/queue/sync", h.Game.BunkerQueueSync)
 		opt.POST("/bunker/milestone/claim", h.Game.BunkerMilestoneClaim)
 		opt.POST("/bunker/expedition/start", h.Game.BunkerExpeditionStart)
 		opt.POST("/bunker/expedition/claim", h.Game.BunkerExpeditionClaim)
@@ -91,6 +96,7 @@ func RegisterGameRoutes(
 		opt.POST("/starship/collect", h.Game.StarshipCollect)
 		opt.POST("/starship/voyage/start", h.Game.StarshipVoyageStart)
 		opt.POST("/starship/voyage/claim", h.Game.StarshipVoyageClaim)
+		opt.POST("/starship/hull/ascend", h.Game.StarshipHullAscend)
 
 		// Independent Orbital Space Station Realm (parallel multi-base endpoints)
 		opt.POST("/station/launch", h.Game.StationLaunch)
@@ -99,6 +105,9 @@ func RegisterGameRoutes(
 		opt.POST("/station/collect", h.Game.StationCollect)
 		opt.POST("/station/order/run", h.Game.StationOrderRun)
 		opt.POST("/station/research/upgrade", h.Game.StationResearchUpgrade)
+		opt.POST("/station/foundry/start", h.Game.StationFoundryStart)
+		opt.POST("/station/foundry/claim", h.Game.StationFoundryClaim)
+		opt.POST("/station/crew/assign", h.Game.StationCrewAssign)
 
 		// Independent Planetary Colony Realm (Helium-3 + Terraforming Evolution endpoints)
 		opt.POST("/colony/launch", h.Game.ColonyLaunch)
@@ -107,6 +116,18 @@ func RegisterGameRoutes(
 		opt.POST("/colony/collect", h.Game.ColonyCollect)
 		opt.POST("/colony/shipment/run", h.Game.ColonyShipmentRun)
 		opt.POST("/colony/directive/upgrade", h.Game.ColonyDirectiveUpgrade)
+
+		// Galaxy Star Map & 7x5 Planetary City-Builder Realm (Haolema 2.0 Stage 2)
+		opt.POST("/galaxy/planet/survey", h.Game.GalaxyPlanetSurvey)
+		opt.POST("/galaxy/conquest/start", h.Game.GalaxyConquestStart)
+		opt.POST("/galaxy/conquest/claim", h.Game.GalaxyConquestClaim)
+		opt.POST("/galaxy/planet/obstacle/clear", h.Game.GalaxyPlanetObstacleClear)
+		opt.POST("/galaxy/planet/building/place", h.Game.GalaxyPlanetBuildingPlace)
+		opt.POST("/galaxy/planet/building/upgrade", h.Game.GalaxyPlanetBuildingUpgrade)
+		opt.POST("/galaxy/planet/building/move", h.Game.GalaxyPlanetBuildingMove)
+		opt.POST("/galaxy/planet/building/demolish", h.Game.GalaxyPlanetBuildingDemolish)
+		opt.POST("/galaxy/planet/governor/assign", h.Game.GalaxyPlanetGovernorAssign)
+		opt.POST("/galaxy/planet/collect", h.Game.GalaxyPlanetCollect)
 	}
 
 	// Strictly JWT-authenticated routes: site points ledger, balance/pass redemption, lottery, legacy engagement view.

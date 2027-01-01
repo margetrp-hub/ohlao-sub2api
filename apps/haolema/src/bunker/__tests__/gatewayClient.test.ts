@@ -61,7 +61,8 @@ describe("gateway demo fallback", () => {
       expect.arrayContaining(["surface", "m1", "b1", "b2"]),
     );
     const admiral = data.bunker.crew.find((c) => c.id === "star_admiral");
-    expect(admiral?.recruitCost).toBe(12500);
+    expect(admiral?.recruitCost).toBe(0); // 2.0: SSR acquired via shard synthesis
+    expect(admiral?.synthShards).toBe(60);
     const lv10 = data.bunker.season.rewards.find((r) => r.level === 10);
     expect(lv10?.points).toBe(105);
     expect(data.points).toBeGreaterThan(0);
