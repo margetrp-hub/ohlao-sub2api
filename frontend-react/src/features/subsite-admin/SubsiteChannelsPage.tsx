@@ -526,7 +526,7 @@ function SubsiteChannelsContent({
     }
   }
 
-  const toggleAutoFollow = async (enabled: boolean) => {
+  const toggleAutoFollow = async (enabled: boolean, skipUndo = false) => {
     if (isReadOnly || autoFollowSaving || !overview) return
     const prev = Boolean(overview.subsite.auto_follow_main_price_increase)
     setOverviewDirect((o) =>
@@ -535,7 +535,22 @@ function SubsiteChannelsContent({
     setAutoFollowSaving(true)
     try {
       await subsiteAdminDomain.updateBrand({ auto_follow_main_price_increase: enabled })
-      toast.notify({ tone: 'success', title: t('subsite.workspace.groups.autoFollowSaved') })
+      toast.notify({
+        tone: 'success',
+        title: skipUndo
+          ? isZh
+            ? '已撤销主站涨价跟随变更'
+            : 'Reverted auto-follow setting'
+          : t('subsite.workspace.groups.autoFollowSaved'),
+        ...(skipUndo || prev === enabled
+          ? {}
+          : {
+              undoLabel: isZh ? '撤销' : 'Undo',
+              onUndo: () => {
+                void toggleAutoFollow(prev, true)
+              },
+            }),
+      })
     } catch (err) {
       setOverviewDirect((o) =>
         o ? { ...o, subsite: { ...o.subsite, auto_follow_main_price_increase: prev } } : o,
@@ -549,7 +564,7 @@ function SubsiteChannelsContent({
     }
   }
 
-  const toggleRateHints = async (enabled: boolean) => {
+  const toggleRateHints = async (enabled: boolean, skipUndo = false) => {
     if (isReadOnly || rateHintsSaving || !overview) return
     const prev = overview.subsite.show_rate_change_hints ?? true
     setOverviewDirect((o) =>
@@ -558,7 +573,22 @@ function SubsiteChannelsContent({
     setRateHintsSaving(true)
     try {
       await subsiteAdminDomain.updateBrand({ show_rate_change_hints: enabled })
-      toast.notify({ tone: 'success', title: t('subsite.workspace.groups.rateHintsSaved') })
+      toast.notify({
+        tone: 'success',
+        title: skipUndo
+          ? isZh
+            ? '已撤销费率变动提示变更'
+            : 'Reverted rate-change hint setting'
+          : t('subsite.workspace.groups.rateHintsSaved'),
+        ...(skipUndo || prev === enabled
+          ? {}
+          : {
+              undoLabel: isZh ? '撤销' : 'Undo',
+              onUndo: () => {
+                void toggleRateHints(prev, true)
+              },
+            }),
+      })
     } catch (err) {
       setOverviewDirect((o) =>
         o ? { ...o, subsite: { ...o.subsite, show_rate_change_hints: prev } } : o,
@@ -1018,7 +1048,7 @@ function SubsiteChannelsContent({
                 </label>
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-secondary btn-sm"
                   disabled={isReadOnly || autoSyncSaving}
                   onClick={() => void saveAutoSyncRule()}
                 >
@@ -1044,7 +1074,8 @@ function SubsiteChannelsContent({
             <div className="subsite-inline-actions">
               <button
                 type="button"
-                className={`btn btn-sm ${platformFilter === 'all' ? 'btn-primary' : 'btn-secondary'}`}
+                className={`b3-pill${platformFilter === 'all' ? ' is-active' : ''}`}
+                aria-pressed={platformFilter === 'all'}
                 onClick={() => setPlatformFilter('all')}
               >
                 {t('subsite.workspace.groups.allPlatforms')} ({ownerGroups.length})
@@ -1053,7 +1084,8 @@ function SubsiteChannelsContent({
                 <button
                   key={st.platform}
                   type="button"
-                  className={`btn btn-sm ${platformFilter === st.platform ? 'btn-primary' : 'btn-secondary'}`}
+                  className={`b3-pill${platformFilter === st.platform ? ' is-active' : ''}`}
+                  aria-pressed={platformFilter === st.platform}
                   onClick={() => setPlatformFilter(st.platform)}
                 >
                   {st.label} ({st.enabled}/{st.total})
@@ -1322,7 +1354,7 @@ function SubsiteChannelsContent({
                             </button>
                             <button
                               type="button"
-                              className="btn btn-primary btn-sm"
+                              className="btn btn-secondary btn-sm"
                               disabled={isReadOnly || saving || invalid}
                               onClick={() => void saveSingleGroup(grp)}
                             >
@@ -1607,11 +1639,31 @@ function SubsiteChannelsContent({
       {/* ==================== Dialog: Create / Edit Self-Operated Group ==================== */}
       <UiDialog
         open={groupDialogOpen}
+        className="pearl-dialog-top"
         onOpenChange={setGroupDialogOpen}
         title={
           editingGroupId
             ? t('subsite.workspace.selfOperated.editGroupTitle')
             : t('subsite.workspace.selfOperated.createGroupBtn')
+        }
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setGroupDialogOpen(false)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={saving || !groupForm.name.trim() || Boolean(searchPriceError)}
+              onClick={handleSaveSelfGroupClick}
+            >
+              {t('subsite.common.save')}
+            </button>
+          </div>
         }
       >
         <div className="subsite-form-grid">
@@ -1712,30 +1764,33 @@ function SubsiteChannelsContent({
             />
           </label>
         </div>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setGroupDialogOpen(false)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={saving || !groupForm.name.trim() || Boolean(searchPriceError)}
-            onClick={handleSaveSelfGroupClick}
-          >
-            {t('subsite.common.save')}
-          </button>
-        </div>
       </UiDialog>
 
       {/* ==================== Dialog: Bind Accounts ==================== */}
       <UiDialog
         open={bindDialogOpen}
+        className="pearl-dialog-top"
         onOpenChange={setBindDialogOpen}
         title={`${t('subsite.workspace.selfOperated.bindAccountsBtn')} · ${bindingGroup?.name || ''}`}
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setBindDialogOpen(false)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={saving}
+              onClick={() => void submitBindAccounts()}
+            >
+              {t('subsite.common.save')}
+            </button>
+          </div>
+        }
       >
         <p className="subsite-muted-note">{t('subsite.workspace.selfOperated.bindAccountsHint')}</p>
         <div className="subsite-toggle-list" style={{ marginTop: 10 }}>
@@ -1768,33 +1823,36 @@ function SubsiteChannelsContent({
             })
           )}
         </div>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setBindDialogOpen(false)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={saving}
-            onClick={() => void submitBindAccounts()}
-          >
-            {t('subsite.common.save')}
-          </button>
-        </div>
       </UiDialog>
 
       {/* ==================== Dialog: Create / Edit Self-Operated Account ==================== */}
       <UiDialog
         open={accountDialogOpen}
+        className="pearl-dialog-top"
         onOpenChange={setAccountDialogOpen}
         title={
           editingAccountId
             ? t('subsite.workspace.selfOperated.editAccountTitle')
             : t('subsite.workspace.selfOperated.createAccountBtn')
+        }
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setAccountDialogOpen(false)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={saving || !accountForm.name.trim()}
+              onClick={() => void submitSelfAccount()}
+            >
+              {t('subsite.common.save')}
+            </button>
+          </div>
         }
       >
         <div className="subsite-stack-sm">
@@ -2031,23 +2089,6 @@ function SubsiteChannelsContent({
             ) : null}
           </div>
         </div>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setAccountDialogOpen(false)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={saving || !accountForm.name.trim()}
-            onClick={() => void submitSelfAccount()}
-          >
-            {t('subsite.common.save')}
-          </button>
-        </div>
       </UiDialog>
 
       {/* ==================== Confirm Dialogs ==================== */}
@@ -2057,24 +2098,26 @@ function SubsiteChannelsContent({
           if (!open) setPendingDeleteGroup(null)
         }}
         title={t('subsite.common.delete')}
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingDeleteGroup(null)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => void confirmDeleteGroup()}>
+              {t('subsite.common.confirm')}
+            </button>
+          </div>
+        }
       >
         <p className="subsite-muted-note">
           {t('subsite.workspace.selfOperated.deleteGroupConfirm', {
             name: pendingDeleteGroup?.name || '',
           })}
         </p>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setPendingDeleteGroup(null)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button type="button" className="btn btn-danger" onClick={() => void confirmDeleteGroup()}>
-            {t('subsite.common.confirm')}
-          </button>
-        </div>
       </UiDialog>
 
       <UiDialog
@@ -2083,34 +2126,57 @@ function SubsiteChannelsContent({
           if (!open) setPendingDeleteAccount(null)
         }}
         title={t('subsite.common.delete')}
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingDeleteAccount(null)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => void confirmDeleteAccount()}
+            >
+              {t('subsite.common.confirm')}
+            </button>
+          </div>
+        }
       >
         <p className="subsite-muted-note">
           {t('subsite.workspace.selfOperated.deleteAccountConfirm', {
             name: pendingDeleteAccount?.name || '',
           })}
         </p>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setPendingDeleteAccount(null)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => void confirmDeleteAccount()}
-          >
-            {t('subsite.common.confirm')}
-          </button>
-        </div>
       </UiDialog>
 
       <UiDialog
         open={fundingFlipOpen}
         onOpenChange={setFundingFlipOpen}
         title={t('subsite.workspace.selfOperated.fundingModeFlipTitle')}
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setFundingFlipOpen(false)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                setFundingFlipOpen(false)
+                void submitSelfGroup()
+              }}
+            >
+              {t('subsite.common.confirm')}
+            </button>
+          </div>
+        }
       >
         <p className="subsite-muted-note">
           {t('subsite.workspace.selfOperated.fundingModeFlipMessage', {
@@ -2119,25 +2185,6 @@ function SubsiteChannelsContent({
             to: fundingModeLabel(groupForm.self_operated_funding_mode),
           })}
         </p>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setFundingFlipOpen(false)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              setFundingFlipOpen(false)
-              void submitSelfGroup()
-            }}
-          >
-            {t('subsite.common.confirm')}
-          </button>
-        </div>
       </UiDialog>
 
       <UiDialog
@@ -2146,30 +2193,32 @@ function SubsiteChannelsContent({
           if (!open) setPendingTabSwitch(null)
         }}
         title={t('subsite.workspace.channels.unsavedSwitchTitle')}
+        footer={
+          <div className="subsite-dialog-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingTabSwitch(null)}
+            >
+              {t('subsite.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                const target = pendingTabSwitch
+                setPendingTabSwitch(null)
+                if (target) switchTabImmediate(target)
+              }}
+            >
+              {t('subsite.common.confirm')}
+            </button>
+          </div>
+        }
       >
         <p className="subsite-muted-note">
           {t('subsite.workspace.channels.unsavedSwitchMessage', { count: dirtyGroups.length })}
         </p>
-        <div className="subsite-dialog-footer">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setPendingTabSwitch(null)}
-          >
-            {t('subsite.common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              const target = pendingTabSwitch
-              setPendingTabSwitch(null)
-              if (target) switchTabImmediate(target)
-            }}
-          >
-            {t('subsite.common.confirm')}
-          </button>
-        </div>
       </UiDialog>
     </div>
   )

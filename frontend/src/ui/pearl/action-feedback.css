@@ -98,10 +98,10 @@ html[data-ui-theme='pearl'] .btn-warning {
     .ohl-action, .po-button, .pearl-auth-button:not([data-variant='quiet']),
     [data-pearl-action='primary'], .po-primary
   ):not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
-    --pearl-press-offset: -1.5px;
-    --pearl-press-scale: 1.012;
-    --pearl-press-depth: 3px;
-    transform: translateY(var(--pearl-press-offset)) scale(var(--pearl-press-scale));
+    --pearl-press-offset: 0px;
+    --pearl-press-scale: 1;
+    --pearl-press-depth: 2px;
+    transform: none;
     box-shadow: var(--pearl-press-shadow);
   }
 

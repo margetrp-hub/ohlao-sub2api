@@ -154,12 +154,32 @@ function SubsiteUsersContent({
     })
   }, [loadOverview, loadUsers, page, registerRefresh])
 
-  const toggleUserStatus = async (u: SubsiteDownstreamUserItem, nextStatus: 'active' | 'disabled') => {
+  const toggleUserStatus = async (
+    u: SubsiteDownstreamUserItem,
+    nextStatus: 'active' | 'disabled',
+    skipUndo = false,
+  ) => {
     const prev = u.status
     setUsers((list) => list.map((item) => (item.id === u.id ? { ...item, status: nextStatus } : item)))
     try {
       await subsiteAdminDomain.updateUserStatus(u.id, nextStatus)
-      toast.notify({ tone: 'success', title: t('subsite.workspace.users.statusUpdated') })
+      const revertStatus: 'active' | 'disabled' = prev === 'active' ? 'active' : 'disabled'
+      toast.notify({
+        tone: 'success',
+        title: skipUndo
+          ? isZh
+            ? '已撤销用户状态变更'
+            : 'Reverted user status'
+          : t('subsite.workspace.users.statusUpdated'),
+        ...(skipUndo || revertStatus === nextStatus
+          ? {}
+          : {
+              undoLabel: isZh ? '撤销' : 'Undo',
+              onUndo: () => {
+                void toggleUserStatus({ ...u, status: nextStatus }, revertStatus, true)
+              },
+            }),
+      })
     } catch (err) {
       setUsers((list) => list.map((item) => (item.id === u.id ? { ...item, status: prev } : item)))
       toast.notify({

@@ -6,12 +6,13 @@ import { createI18n } from 'vue-i18n'
 import zhTickets from '@/i18n/locales/zh/tickets'
 import TicketsView from '../TicketsView.vue'
 
-const { listMock, getMock, updateMock, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
+const { listMock, getMock, updateMock, showSuccessMock, showErrorMock, showUndoToastMock } = vi.hoisted(() => ({
   listMock: vi.fn(),
   getMock: vi.fn(),
   updateMock: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),
+  showUndoToastMock: vi.fn(),
 }))
 
 vi.mock('@/api/admin/tickets', () => ({
@@ -28,6 +29,7 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess: showSuccessMock,
     showError: showErrorMock,
+    showUndoToast: showUndoToastMock,
   }),
 }))
 
@@ -148,6 +150,31 @@ describe('Admin TicketsView history tab separation', () => {
     expect(listMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ scope: 'active', unread: true }),
     )
+  })
+
+  it('offers an undo toast on one-click ticket close and restores prior status on undo', async () => {
+    updateMock.mockResolvedValue({})
+    const wrapper = mountView()
+    await flushPromises()
+
+    const closeBtn = wrapper
+      .findAll('button')
+      .find((btn) => btn.text().includes(zhTickets.tickets.admin.closeTicketNow))
+    expect(closeBtn).toBeDefined()
+
+    await closeBtn!.trigger('click')
+    await flushPromises()
+
+    expect(updateMock).toHaveBeenCalledWith(1, { status: 'closed' })
+    expect(showUndoToastMock).toHaveBeenCalledTimes(1)
+    const undoOpts = showUndoToastMock.mock.calls[0][0]
+    expect(typeof undoOpts.onUndo).toBe('function')
+
+    await undoOpts.onUndo()
+    await flushPromises()
+
+    expect(updateMock).toHaveBeenLastCalledWith(1, { status: 'open' })
+    expect(showSuccessMock).toHaveBeenCalled()
   })
 
   it('defines pearl-split-desk and pearl-account-surface in globally imported workspace-pages.css', () => {

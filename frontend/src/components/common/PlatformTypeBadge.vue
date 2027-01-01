@@ -1,12 +1,15 @@
 <template>
   <div class="inline-flex flex-col gap-0.5 text-xs font-medium">
     <!-- Row 1: Platform + Type -->
-    <div class="inline-flex items-center overflow-hidden rounded-md">
+    <div
+      class="inline-flex items-center overflow-hidden rounded-md border border-ui-border bg-ui-soft"
+      :data-platform="platform"
+    >
       <span :class="['inline-flex items-center gap-1 px-2 py-1', platformClass]">
-        <PlatformIcon :platform="platform" size="xs" />
+        <PlatformIcon :platform="platform" size="xs" :class="platformIconClass" />
         <span>{{ platformLabel }}</span>
       </span>
-      <span :class="['inline-flex items-center gap-1 px-1.5 py-1', typeClass]">
+      <span :class="['inline-flex items-center gap-1 border-l border-ui-border/70 px-1.5 py-1', typeClass]">
         <!-- OAuth icon -->
         <svg
           v-if="type === 'oauth'"
@@ -31,8 +34,12 @@
       </span>
     </div>
     <!-- Row 2: Plan type + Privacy mode (only if either exists) -->
-    <div v-if="planLabel || privacyBadge" class="inline-flex items-center overflow-hidden rounded-md">
-      <span v-if="planLabel" :class="['inline-flex items-center gap-1 px-1.5 py-1', planBadgeClass]">
+    <div v-if="planLabel || privacyBadge" class="inline-flex items-center gap-1">
+      <span
+        v-if="planLabel"
+        :data-plan-tier="planTier"
+        :class="['inline-flex items-center gap-1 rounded-md px-1.5 py-0.5', planBadgeClass]"
+      >
         <GrokFreeIcon
           v-if="isGrokFreePlan"
           data-testid="grok-free-plan-icon"
@@ -48,7 +55,7 @@
       </span>
       <span
         v-if="privacyBadge"
-        :class="['inline-flex items-center gap-1 px-1.5 py-1', privacyBadge.class]"
+        :class="['inline-flex items-center gap-1 rounded-md px-1.5 py-0.5', privacyBadge.class]"
         :title="privacyBadge.title"
       >
         <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -175,93 +182,65 @@ const planIconName = computed<'bolt' | null>(() => {
   return null
 })
 
-const platformClass = computed(() => {
-  if (props.platform === 'anthropic') {
-    return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
+const platformIconClass = computed(() => {
+  switch (props.platform) {
+    case 'anthropic':
+      return 'text-orange-600 dark:text-orange-400'
+    case 'openai':
+      return 'text-emerald-600 dark:text-emerald-400'
+    case 'antigravity':
+      return 'text-purple-600 dark:text-purple-400'
+    case 'grok':
+      return 'text-ui-text'
+    case 'kimi':
+      return 'text-pink-600 dark:text-pink-400'
+    case 'zhipu':
+      return 'text-indigo-600 dark:text-indigo-400'
+    case 'deepseek':
+      return 'text-teal-600 dark:text-teal-400'
+    case 'minimax':
+      return 'text-rose-600 dark:text-rose-400'
+    default:
+      return 'text-blue-600 dark:text-blue-400'
   }
-  if (props.platform === 'openai') {
-    return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-  }
-  if (props.platform === 'antigravity') {
-    return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-  }
-  if (props.platform === 'grok') {
-    return 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
-  }
-  if (props.platform === 'kimi') {
-    return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400'
-  }
-  if (props.platform === 'zhipu') {
-    return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
-  }
-  if (props.platform === 'deepseek') {
-    return 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
-  }
-  if (props.platform === 'minimax') {
-    return 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'
-  }
-  return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
 })
 
-const typeClass = computed(() => {
-  if (props.platform === 'anthropic') {
-    return 'bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400'
-  }
-  if (props.platform === 'openai') {
-    return 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400'
-  }
-  if (props.platform === 'antigravity') {
-    return 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400'
-  }
-  if (props.platform === 'grok') {
-    return 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-  }
-  if (props.platform === 'kimi') {
-    return 'bg-pink-100 text-pink-600 dark:bg-pink-900/30 dark:text-pink-400'
-  }
-  if (props.platform === 'zhipu') {
-    return 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400'
-  }
-  if (props.platform === 'deepseek') {
-    return 'bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400'
-  }
-  if (props.platform === 'minimax') {
-    return 'bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'
-  }
-  return 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
-})
+const platformClass = computed(() => 'bg-ui-soft text-ui-text')
 
-const planBadgeClass = computed(() => {
-  if (normalizedPlanType.value === 'abnormal') {
-    return 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'
-  }
-  // Free stays muted gray; paid Grok tiers get distinct colors.
+const typeClass = computed(() => 'bg-ui-surface text-ui-muted')
+
+const planTier = computed(() => {
+  if (normalizedPlanType.value === 'abnormal') return 'abnormal'
   if (
     normalizedPlanType.value === 'free' ||
     normalizedPlanType.value === 'basic' ||
     normalizedPlanType.value === 'xbasic'
   ) {
-    return 'bg-ui-soft text-ui-muted'
+    return 'free'
   }
   if (props.platform === 'grok' && normalizedPlanType.value) {
-    // Heavy / SuperGrok Heavy → purple
-    if (normalizedPlanType.value.includes('heavy')) {
-      return 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-300'
-    }
-    // SuperGrok → cyan
-    if (normalizedPlanType.value.includes('supergrok')) {
-      return 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300'
-    }
-    // Any other non-free Grok plan (future tiers) → amber so it still stands out
-    return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+    if (normalizedPlanType.value.includes('heavy')) return 'heavy'
+    if (normalizedPlanType.value.includes('supergrok')) return 'supergrok'
+    return 'grok-paid'
   }
-  // OpenAI / other paid plan labels: keep readable distinction from free gray
-  if (normalizedPlanType.value === 'plus') {
-    return 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300'
-  }
-  if (normalizedPlanType.value === 'team' || normalizedPlanType.value === 'selfservebusinessprolite' ||
-    (props.platform === 'openai' && ['selfservebusinessusagebased', 'business', 'enterprise', 'ent26', 'enterprisecbpautomation', 'enterprisecbpusagebased', 'edu', 'eduplus', 'edupro'].includes(normalizedPlanType.value))) {
-    return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
+  if (normalizedPlanType.value === 'plus') return 'plus'
+  if (
+    normalizedPlanType.value === 'team' ||
+    normalizedPlanType.value === 'selfservebusinessprolite' ||
+    (props.platform === 'openai' &&
+      [
+        'selfservebusinessusagebased',
+        'business',
+        'enterprise',
+        'ent26',
+        'enterprisecbpautomation',
+        'enterprisecbpusagebased',
+        'edu',
+        'eduplus',
+        'edupro',
+      ].includes(normalizedPlanType.value))
+  ) {
+    return 'team'
   }
   if (
     normalizedPlanType.value === 'pro' ||
@@ -269,9 +248,31 @@ const planBadgeClass = computed(() => {
     normalizedPlanType.value === 'prolite' ||
     (props.platform === 'openai' && normalizedPlanType.value === 'promax')
   ) {
-    return 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'
+    return 'pro'
   }
-  return typeClass.value
+  return 'default'
+})
+
+const planBadgeClass = computed(() => {
+  switch (planTier.value) {
+    case 'abnormal':
+      return 'border border-red-200/80 bg-red-50/70 text-red-700 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-300'
+    case 'free':
+      return 'border border-ui-border bg-ui-soft text-ui-muted'
+    case 'heavy':
+    case 'pro':
+      return 'border border-violet-200/70 bg-violet-50/65 text-violet-700 dark:border-violet-800/50 dark:bg-violet-950/30 dark:text-violet-300'
+    case 'supergrok':
+      return 'border border-cyan-200/70 bg-cyan-50/65 text-cyan-700 dark:border-cyan-800/50 dark:bg-cyan-950/30 dark:text-cyan-300'
+    case 'grok-paid':
+      return 'border border-amber-200/70 bg-amber-50/65 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300'
+    case 'plus':
+      return 'border border-sky-200/70 bg-sky-50/65 text-sky-700 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-300'
+    case 'team':
+      return 'border border-indigo-200/70 bg-indigo-50/65 text-indigo-700 dark:border-indigo-800/50 dark:bg-indigo-950/30 dark:text-indigo-300'
+    default:
+      return 'border border-ui-border bg-ui-soft text-ui-muted'
+  }
 })
 
 // Subscription expiration label (non-free only)
@@ -305,16 +306,16 @@ const privacyBadge = computed(() => {
   switch (props.privacyMode) {
     // OpenAI states
     case 'training_off':
-      return { label: 'Private', icon: shieldCheck, title: t('admin.accounts.privacyTrainingOff'), class: 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' }
+      return { label: 'Private', icon: shieldCheck, title: t('admin.accounts.privacyTrainingOff'), class: 'border border-emerald-200/70 bg-emerald-50/65 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300' }
     case 'training_set_cf_blocked':
-      return { label: 'CF', icon: shieldX, title: t('admin.accounts.privacyCfBlocked'), class: 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900/30 dark:text-yellow-400' }
+      return { label: 'CF', icon: shieldX, title: t('admin.accounts.privacyCfBlocked'), class: 'border border-amber-200/70 bg-amber-50/65 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300' }
     case 'training_set_failed':
-      return { label: 'Fail', icon: shieldX, title: t('admin.accounts.privacyFailed'), class: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400' }
+      return { label: 'Fail', icon: shieldX, title: t('admin.accounts.privacyFailed'), class: 'border border-red-200/80 bg-red-50/70 text-red-700 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-300' }
     // Antigravity states
     case 'privacy_set':
-      return { label: 'Private', icon: shieldCheck, title: t('admin.accounts.privacyAntigravitySet'), class: 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' }
+      return { label: 'Private', icon: shieldCheck, title: t('admin.accounts.privacyAntigravitySet'), class: 'border border-emerald-200/70 bg-emerald-50/65 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300' }
     case 'privacy_set_failed':
-      return { label: 'Fail', icon: shieldX, title: t('admin.accounts.privacyAntigravityFailed'), class: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400' }
+      return { label: 'Fail', icon: shieldX, title: t('admin.accounts.privacyAntigravityFailed'), class: 'border border-red-200/80 bg-red-50/70 text-red-700 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-300' }
     default:
       return null
   }

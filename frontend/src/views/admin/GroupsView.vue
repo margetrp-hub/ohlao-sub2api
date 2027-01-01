@@ -1820,7 +1820,7 @@
                           @click="selectAccount(rule, account)"
                           class="w-full px-3 py-2 text-left text-sm hover:bg-ui-soft"
                           :class="{
-                            'opacity-50': rule.accounts.some(
+                            'bg-ui-soft text-ui-muted cursor-not-allowed': rule.accounts.some(
                               (a) => a.id === account.id,
                             ),
                           }"
@@ -3455,7 +3455,7 @@
                           @click="selectAccount(rule, account, true)"
                           class="w-full px-3 py-2 text-left text-sm hover:bg-ui-soft"
                           :class="{
-                            'opacity-50': rule.accounts.some(
+                            'bg-ui-soft text-ui-muted cursor-not-allowed': rule.accounts.some(
                               (a) => a.id === account.id,
                             ),
                           }"
@@ -3752,7 +3752,7 @@
                   <tr
                     v-for="route in compositeRoutes"
                     :key="route.id"
-                    :class="!route.enabled && 'opacity-60'"
+                    :class="!route.enabled && 'bg-ui-soft text-ui-muted'"
                   >
                     <td class="max-w-[15rem] px-3 py-2">
                       <div class="break-all font-medium text-ui-text">

@@ -1,50 +1,58 @@
 <template>
-  <div v-if="controller.visible.value" class="fixed inset-0 z-[60] overflow-y-auto">
-    <div class="flex min-h-full items-center justify-center p-4">
-      <div class="fixed inset-0 bg-black/50 transition-opacity" @click="handleCancel"></div>
+  <Teleport to="body">
+    <div
+      v-if="controller.visible.value"
+      class="fixed inset-0 z-[100000020] overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      @keydown.esc.stop="handleCancel"
+    >
+      <div class="flex min-h-full items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black/50 transition-opacity" @click="handleCancel"></div>
 
-      <div class="relative w-full max-w-md transform rounded-xl bg-ui-surface p-6 shadow-xl transition-[color,background-color,border-color,transform,opacity]">
-        <div class="mb-6 text-center">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-            <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-            </svg>
+        <div class="relative w-full max-w-md transform rounded-xl border border-ui-border bg-ui-surface p-6 shadow-xl transition-[color,background-color,border-color,transform,opacity]">
+          <div class="mb-6 text-center">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+              <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+              </svg>
+            </div>
+            <h3 class="mt-4 text-xl font-semibold text-ui-text">
+              {{ t('stepUp.title') }}
+            </h3>
+            <p class="mt-2 text-sm text-ui-muted">
+              {{ t('stepUp.hint') }}
+            </p>
           </div>
-          <h3 class="mt-4 text-xl font-semibold text-ui-text">
-            {{ t('stepUp.title') }}
-          </h3>
-          <p class="mt-2 text-sm text-ui-muted">
-            {{ t('stepUp.hint') }}
-          </p>
-        </div>
 
-        <div ref="pinWrapRef" class="mb-6 flex flex-col items-center">
-          <UiPinInput
-            v-model="code"
-            :label="t('stepUp.title')"
-            :length="6"
+          <div ref="pinWrapRef" class="mb-6 flex flex-col items-center">
+            <UiPinInput
+              v-model="code"
+              :label="t('stepUp.title')"
+              :length="6"
+              :disabled="verifying"
+              :error="errorMessage || undefined"
+              class="pearl-stepup-pin"
+              @complete="handlePinComplete"
+            />
+            <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-ui-muted">
+              <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-500"></div>
+              {{ t('common.verifying') }}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-secondary w-full"
             :disabled="verifying"
-            :error="errorMessage || undefined"
-            class="pearl-stepup-pin"
-            @complete="handlePinComplete"
-          />
-          <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-ui-muted">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-500"></div>
-            {{ t('common.verifying') }}
-          </div>
+            @click="handleCancel"
+          >
+            {{ t('common.cancel') }}
+          </button>
         </div>
-
-        <button
-          type="button"
-          class="btn btn-secondary w-full"
-          :disabled="verifying"
-          @click="handleCancel"
-        >
-          {{ t('common.cancel') }}
-        </button>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">

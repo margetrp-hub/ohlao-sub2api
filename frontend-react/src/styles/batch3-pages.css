@@ -197,7 +197,7 @@ html:is(.dark,[data-theme='dark']) .ui-viz-grid{stroke-opacity:.26}
 .studio-float-close{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0 2px;display:inline-flex;align-items:center}
 .studio-floating-actions{position:absolute;top:11px;right:12px;z-index:6;display:inline-flex;align-items:center;gap:6px}
 .studio-float-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--text);cursor:pointer;text-decoration:none;transition:border-color .15s ease,transform .15s ease}
-.studio-float-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.studio-float-btn:hover{border-color:var(--accent);background:var(--surface)}
 .studio-frame-wrap iframe{display:block;width:100%;height:calc(100dvh - 88px);min-height:500px;border:0}
 
 /* Full-bleed native CraftStudio & Haolema Bunker inside PearlWorkspaceShell */

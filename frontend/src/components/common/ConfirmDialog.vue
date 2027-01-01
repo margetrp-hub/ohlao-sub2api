@@ -23,7 +23,7 @@
           @click="handleCancel"
           type="button"
           data-testid="confirm-dialog-cancel"
-          class="rounded-[var(--radius-control,0.5rem)] border border-ui-border bg-white px-4 py-2 text-sm font-medium text-ui-text-default hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:bg-dark-700 dark:hover:bg-dark-600 dark:focus:ring-offset-dark-800"
+          class="btn btn-secondary"
         >
           {{ cancelText }}
         </button>
@@ -31,12 +31,7 @@
           @click="handleConfirm"
           type="button"
           data-testid="confirm-dialog-confirm"
-          :class="[
-            'rounded-[var(--radius-control,0.5rem)] px-4 py-2 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-dark-800',
-            danger
-              ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
-              : 'bg-primary-600 hover:bg-primary-700 focus:ring-primary-500'
-          ]"
+          :class="['btn', danger ? 'btn-danger' : 'btn-primary']"
         >
           {{ confirmText }}
         </button>

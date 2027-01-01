@@ -716,11 +716,40 @@ async function selectTicket(id: number): Promise<void> {
 
 async function changeTicketStatus(status: TicketStatus): Promise<void> {
   if (!activeTicket.value) return
+  const ticketId = activeTicket.value.id
+  const ticketNo = activeTicket.value.ticket_no
+  const prevStatus = activeTicket.value.status
   submitting.value = true
   try {
-    await adminTicketsAPI.updateStatusOrPriority(activeTicket.value.id, { status })
-    appStore.showSuccess(t('tickets.admin.updateSuccess'))
-    await Promise.all([selectTicket(activeTicket.value.id), loadTickets(currentPage.value)])
+    await adminTicketsAPI.updateStatusOrPriority(ticketId, { status })
+    if (status === 'closed' && prevStatus !== 'closed' && typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: isZh.value
+          ? `已关闭工单 ${ticketNo || `#${ticketId}`}`
+          : `Closed ticket ${ticketNo || `#${ticketId}`}`,
+        duration: 6000,
+        onUndo: async () => {
+          try {
+            await adminTicketsAPI.updateStatusOrPriority(ticketId, { status: prevStatus })
+            appStore.showSuccess(
+              isZh.value
+                ? `已撤销关闭，工单 ${ticketNo || `#${ticketId}`} 已恢复`
+                : `Reopened ticket ${ticketNo || `#${ticketId}`}`,
+            )
+            await Promise.all([
+              activeTicket.value?.id === ticketId ? selectTicket(ticketId) : Promise.resolve(),
+              loadTickets(currentPage.value),
+            ])
+          } catch (undoErr) {
+            appStore.showError(extractApiErrorMessage(undoErr, 'Failed to undo ticket close'))
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('tickets.admin.updateSuccess'))
+    }
+    await Promise.all([selectTicket(ticketId), loadTickets(currentPage.value)])
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to update ticket status'))
   } finally {

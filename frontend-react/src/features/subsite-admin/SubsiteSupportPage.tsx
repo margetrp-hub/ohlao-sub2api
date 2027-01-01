@@ -353,13 +353,30 @@ function SubsiteSupportContent({
   }
 
   // Ticket actions
-  const changeStatus = async (status: TicketStatus) => {
-    if (!activeTicket) return
+  const changeStatus = async (status: TicketStatus, targetId?: number, skipUndo = false) => {
+    const ticketId = targetId ?? activeTicket?.id
+    if (!ticketId) return
+    const prevStatus = activeTicket && activeTicket.id === ticketId ? activeTicket.status : undefined
     setTicketSubmitting(true)
     try {
-      await subsiteAdminDomain.updateTicketStatus(activeTicket.id, status)
-      toast.notify({ tone: 'success', title: t('tickets.admin.updateSuccess') })
-      await Promise.all([selectTicket(activeTicket.id), loadTickets()])
+      await subsiteAdminDomain.updateTicketStatus(ticketId, status)
+      toast.notify({
+        tone: 'success',
+        title: skipUndo
+          ? isZh
+            ? '已撤销工单状态变更'
+            : 'Reverted ticket status'
+          : t('tickets.admin.updateSuccess'),
+        ...(skipUndo || !prevStatus || prevStatus === status
+          ? {}
+          : {
+              undoLabel: isZh ? '撤销' : 'Undo',
+              onUndo: () => {
+                void changeStatus(prevStatus, ticketId, true)
+              },
+            }),
+      })
+      await Promise.all([selectTicket(ticketId), loadTickets()])
     } catch (err) {
       toast.notify({
         tone: 'danger',

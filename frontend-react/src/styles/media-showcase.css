@@ -10,7 +10,7 @@
 .oh-media-actions {margin-top:30px;gap:14px;font-size:15px}
 .oh-media-actions .oh-media-btn-primary,.oh-media-actions .oh-media-btn-secondary {min-height:47px;padding:0 18px;border-radius:10px;font-weight:550;transition:transform .2s cubic-bezier(.22,1,.36,1),background-color .2s ease,border-color .2s ease !important;text-decoration:none}
 .oh-media-actions .oh-media-btn-primary {background:var(--site-ink);color:var(--site-paper)}
-.oh-media-actions .oh-media-btn-primary:hover,.oh-media-actions .oh-media-btn-secondary:hover {transform:translateY(-1px)}
+.oh-media-actions .oh-media-btn-primary:hover {background:color-mix(in srgb,var(--site-ink) 88%,var(--site-paper))}
 .oh-media-actions .oh-media-btn-secondary {background:var(--site-paper);border:1px solid var(--site-line);color:var(--site-ink)}
 .oh-media-actions .oh-media-btn-secondary:hover {border-color:color-mix(in srgb,var(--site-red) 45%,var(--site-line))}
 .oh-media-actions .oh-media-back-link {font-size:13px;color:var(--site-muted);padding-block:8px;text-decoration:none}

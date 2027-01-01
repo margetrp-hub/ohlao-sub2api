@@ -46,8 +46,8 @@ describe('PlatformTypeBadge Grok plans', () => {
     expect(wrapper.text()).toContain('SuperGrok Heavy')
     expect(wrapper.find('[data-testid="grok-plan-icon"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="grok-free-plan-icon"]').exists()).toBe(false)
-    // Heavy uses purple plan chip
-    expect(wrapper.html()).toContain('bg-purple-100')
+    // Heavy uses subtle violet plan chip
+    expect(wrapper.get('[data-plan-tier="heavy"]').classes()).toContain('bg-violet-50/65')
 
     await wrapper.setProps({ platform: 'openai', planType: 'free' })
     expect(wrapper.text()).toContain('Free')
@@ -55,33 +55,33 @@ describe('PlatformTypeBadge Grok plans', () => {
     expect(wrapper.find('[data-testid="grok-plan-icon"]').exists()).toBe(false)
   })
 
-  it('colors free gray, SuperGrok cyan, and Heavy purple', async () => {
+  it('colors free muted, SuperGrok cyan, and Heavy violet', async () => {
     const free = mount(PlatformTypeBadge, {
       props: { platform: 'grok', type: 'oauth', planType: 'free' },
     })
-    expect(free.html()).toContain('bg-gray-100')
-    expect(free.html()).not.toContain('bg-purple-100')
-    expect(free.html()).not.toContain('bg-cyan-100')
+    expect(free.get('[data-plan-tier="free"]').classes()).toContain('bg-ui-soft')
+    expect(free.html()).not.toContain('bg-violet-50/65')
+    expect(free.html()).not.toContain('bg-cyan-50/65')
 
     const superGrok = mount(PlatformTypeBadge, {
       props: { platform: 'grok', type: 'oauth', planType: 'supergrok' },
     })
     expect(superGrok.text()).toContain('SuperGrok')
-    expect(superGrok.html()).toContain('bg-cyan-100')
+    expect(superGrok.get('[data-plan-tier="supergrok"]').classes()).toContain('bg-cyan-50/65')
     expect(superGrok.find('[data-testid="grok-plan-icon"]').exists()).toBe(true)
 
     const heavy = mount(PlatformTypeBadge, {
       props: { platform: 'grok', type: 'oauth', planType: 'Heavy' },
     })
     expect(heavy.text()).toContain('Heavy')
-    expect(heavy.html()).toContain('bg-purple-100')
+    expect(heavy.get('[data-plan-tier="heavy"]').classes()).toContain('bg-violet-50/65')
     expect(heavy.find('[data-testid="grok-plan-icon"]').exists()).toBe(true)
 
     const lite = mount(PlatformTypeBadge, {
       props: { platform: 'grok', type: 'oauth', planType: 'supergrok_lite' },
     })
     expect(lite.text()).toContain('SuperGrok Lite')
-    expect(lite.html()).toContain('bg-cyan-100')
+    expect(lite.get('[data-plan-tier="supergrok"]').classes()).toContain('bg-cyan-50/65')
   })
 
   it('uses a dedicated 12px currentColor Grok mark with a Free sparkle', () => {
@@ -127,6 +127,6 @@ describe('PlatformTypeBadge MiniMax', () => {
     expect(wrapper.text()).toContain('MiniMax')
     expect(wrapper.text()).toContain('Key')
     expect(wrapper.text()).not.toContain('Gemini')
-    expect(wrapper.html()).toContain('bg-rose-100')
+    expect(wrapper.get('[data-platform="minimax"]').html()).toContain('text-rose-600')
   })
 })

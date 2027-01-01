@@ -13,7 +13,7 @@ describe('PlatformUsageBreakdown touch controls', () => {
     expect(trigger.attributes('aria-expanded')).toBe('false')
     await trigger.trigger('click')
     expect(trigger.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.text()).toContain('OpenAI')
+    expect(document.body.textContent).toContain('OpenAI')
     await trigger.trigger('click')
     expect(trigger.attributes('aria-expanded')).toBe('false')
     await trigger.trigger('click')
@@ -22,6 +22,7 @@ describe('PlatformUsageBreakdown touch controls', () => {
     await trigger.trigger('click')
     await trigger.trigger('blur')
     expect(trigger.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
   })
 
   it('does not show a details control for zero usage', () => {

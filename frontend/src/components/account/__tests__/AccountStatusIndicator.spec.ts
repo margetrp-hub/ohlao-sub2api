@@ -187,7 +187,8 @@ describe('AccountStatusIndicator', () => {
       }
     })
 
-    expect(wrapper.text()).toContain('⚡')
+    expect(wrapper.find('[data-testid="credits-active-icon"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('⚡')
     expect(wrapper.text()).toContain('CSon45')
   })
 
@@ -215,6 +216,7 @@ describe('AccountStatusIndicator', () => {
     })
 
     expect(wrapper.text()).toContain('CSon45')
+    expect(wrapper.find('[data-testid="credits-active-icon"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('⚡')
   })
 
@@ -273,8 +275,9 @@ describe('AccountStatusIndicator', () => {
       }
     })
 
-    // 模型限流 + 积分耗尽 → 不应显示 ⚡
+    // 模型限流 + 积分耗尽 → 不应显示 Zap 图标
     expect(wrapper.text()).toContain('CSon45')
+    expect(wrapper.find('[data-testid="credits-active-icon"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('⚡')
     // AICredits 积分耗尽状态应显示
     expect(wrapper.text()).toContain('admin.accounts.status.creditsExhausted')

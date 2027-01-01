@@ -32,7 +32,7 @@
         class="pointer-events-none fixed z-[100000040] w-64 max-w-[calc(100vw-2rem)] rounded-md bg-gray-900 px-3 py-2 text-xs text-white shadow-xl dark:bg-dark-600"
         :style="popupStyle"
       >
-        <div class="mb-1.5 flex items-center justify-between gap-3 border-b border-white/10 pb-1 text-[11px] opacity-80">
+        <div class="mb-1.5 flex items-center justify-between gap-3 border-b border-white/10 pb-1 text-[11px] text-white/80">
           <span>{{ t('admin.users.platformBreakdown') }}</span>
           <span class="font-mono">{{ t('admin.users.today') }} / {{ t('admin.users.total') }}</span>
         </div>
@@ -47,7 +47,7 @@
           </span>
           <span class="font-mono">
             ${{ item.today_actual_cost.toFixed(4) }}
-            <span class="opacity-50">/</span>
+            <span class="text-white/50">/</span>
             ${{ item.total_actual_cost.toFixed(4) }}
           </span>
         </div>

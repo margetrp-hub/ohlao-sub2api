@@ -7,7 +7,7 @@
         </button>
       </template>
       <template #filters>
-        <div class="pearl-admin-filters pearl-admin-filters-four">
+        <div class="pearl-admin-filters pearl-admin-filters-five">
           <div class="pearl-admin-search"><input v-model="orderSearch" type="text" :placeholder="t('payment.admin.searchOrders')" class="input" @input="debounceLoadOrders" /></div>
           <Select v-model="orderFilters.status" :options="statusFilterOptions" class="pearl-admin-select" @change="onFilterChange" />
           <Select v-model="orderFilters.payment_type" :options="paymentTypeFilterOptions" class="pearl-admin-select" @change="onFilterChange" />
@@ -25,34 +25,34 @@
         <OrderTable class="pearl-admin-orders-table" :orders="orders" :loading="ordersLoading" show-user>
         <template #actions="{ row }">
           <div class="flex items-center gap-1">
-            <button @click="showOrderDetail(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-ui-muted hover:bg-ui-soft">
+            <button @click="showOrderDetail(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-ui-muted hover:bg-ui-soft hover:text-ui-text">
               <Icon name="eye" size="sm" />
               {{ t('common.view') }}
             </button>
-            <button v-if="row.status === 'PENDING'" @click="handleCancelOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
+            <button v-if="row.status === 'PENDING'" @click="handleCancelOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20">
               <Icon name="x" size="sm" />
               {{ t('payment.orders.cancel') }}
             </button>
-            <button v-if="row.status === 'FAILED'" @click="handleRetryOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20">
+            <button v-if="row.status === 'FAILED'" @click="handleRetryOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20">
               <Icon name="refresh" size="sm" />
               {{ t('payment.admin.retry') }}
             </button>
             <template v-if="row.status === 'REFUND_REQUESTED'">
-              <span v-if="row.refund_requested_amount || row.refund_amount" class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{{ creditedAmountSymbol }}{{ (row.refund_requested_amount || row.refund_amount).toFixed(2) }}</span>
-              <button @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
+              <span v-if="row.refund_requested_amount || row.refund_amount" class="rounded-full border border-ui-border bg-ui-soft px-1.5 py-0.5 text-xs font-medium text-ui-text">{{ creditedAmountSymbol }}{{ (row.refund_requested_amount || row.refund_amount).toFixed(2) }}</span>
+              <button @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20">
                 <Icon name="check" size="sm" />
                 {{ t('payment.admin.approveRefund') }}
               </button>
-              <button @click="openRejectRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20">
+              <button @click="openRejectRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20">
                 <Icon name="x" size="sm" />
                 {{ t('payment.admin.rejectRefund') }}
               </button>
             </template>
-            <button v-else-if="row.status === 'REFUND_FAILED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
+            <button v-else-if="row.status === 'REFUND_FAILED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20">
               <Icon name="refresh" size="sm" />
               {{ t('payment.admin.retryRefund') }}
             </button>
-            <button v-else-if="row.status === 'REFUND_PENDING'" :disabled="refundQueryingIds.has(row.id)" @click="handleQueryRefund(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-60 dark:text-orange-400 dark:hover:bg-orange-900/20">
+            <button v-else-if="row.status === 'REFUND_PENDING'" :disabled="refundQueryingIds.has(row.id)" @click="handleQueryRefund(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:text-ui-muted dark:text-primary-400 dark:hover:bg-primary-900/20">
               <Icon name="refresh" size="sm" :class="refundQueryingIds.has(row.id) ? 'animate-spin' : ''" />
               {{ t('payment.admin.queryRefundStatus') }}
             </button>
@@ -139,17 +139,55 @@
         </div>
       </div>
       <template #footer>
-        <div v-if="selectedOrder" class="flex flex-wrap items-center justify-end gap-2">
-          <button v-if="selectedOrder.status === 'PENDING'" type="button" class="btn btn-secondary" @click="showDetailDialog = false; handleCancelOrder(selectedOrder)">{{ t('payment.orders.cancel') }}</button>
-          <button v-if="selectedOrder.status === 'FAILED'" type="button" class="btn btn-primary" @click="showDetailDialog = false; handleRetryOrder(selectedOrder)">{{ t('payment.admin.retry') }}</button>
-          <template v-if="selectedOrder.status === 'REFUND_REQUESTED'">
-            <button type="button" class="btn btn-secondary" @click="showDetailDialog = false; openRejectRefundDialog(selectedOrder)">{{ t('payment.admin.rejectRefund') }}</button>
-            <button type="button" class="btn btn-primary" @click="showDetailDialog = false; openRefundDialog(selectedOrder)">{{ t('payment.admin.approveRefund') }}</button>
-          </template>
-          <button v-else-if="selectedOrder.status === 'REFUND_FAILED'" type="button" class="btn btn-primary" @click="showDetailDialog = false; openRefundDialog(selectedOrder)">{{ t('payment.admin.retryRefund') }}</button>
-          <button v-else-if="selectedOrder.status === 'REFUND_PENDING'" type="button" class="btn btn-secondary" :disabled="refundQueryingIds.has(selectedOrder.id)" @click="handleQueryRefund(selectedOrder)">{{ t('payment.admin.queryRefundStatus') }}</button>
-          <button v-else-if="selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'PARTIALLY_REFUNDED'" type="button" class="btn btn-danger" @click="showDetailDialog = false; openRefundDialog(selectedOrder)">{{ t('payment.admin.refund') }}</button>
-          <button type="button" class="btn btn-secondary" @click="showDetailDialog = false">{{ t('common.close') }}</button>
+        <div v-if="selectedOrder" class="flex w-full flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="selectedOrder.status === 'PENDING'"
+              type="button"
+              class="btn btn-danger"
+              @click="showDetailDialog = false; handleCancelOrder(selectedOrder)"
+            >{{ t('payment.orders.cancel') }}</button>
+            <button
+              v-else-if="selectedOrder.status === 'REFUND_REQUESTED'"
+              type="button"
+              class="btn btn-secondary"
+              @click="showDetailDialog = false; openRejectRefundDialog(selectedOrder)"
+            >{{ t('payment.admin.rejectRefund') }}</button>
+            <button
+              v-else-if="selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'PARTIALLY_REFUNDED'"
+              type="button"
+              class="btn btn-danger"
+              @click="showDetailDialog = false; openRefundDialog(selectedOrder)"
+            >{{ t('payment.admin.refund') }}</button>
+          </div>
+          <div class="ml-auto flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-secondary" @click="showDetailDialog = false">{{ t('common.close') }}</button>
+            <button
+              v-if="selectedOrder.status === 'FAILED'"
+              type="button"
+              class="btn btn-primary"
+              @click="showDetailDialog = false; handleRetryOrder(selectedOrder)"
+            >{{ t('payment.admin.retry') }}</button>
+            <button
+              v-else-if="selectedOrder.status === 'REFUND_REQUESTED'"
+              type="button"
+              class="btn btn-primary"
+              @click="showDetailDialog = false; openRefundDialog(selectedOrder)"
+            >{{ t('payment.admin.approveRefund') }}</button>
+            <button
+              v-else-if="selectedOrder.status === 'REFUND_FAILED'"
+              type="button"
+              class="btn btn-primary"
+              @click="showDetailDialog = false; openRefundDialog(selectedOrder)"
+            >{{ t('payment.admin.retryRefund') }}</button>
+            <button
+              v-else-if="selectedOrder.status === 'REFUND_PENDING'"
+              type="button"
+              class="btn btn-primary"
+              :disabled="refundQueryingIds.has(selectedOrder.id)"
+              @click="handleQueryRefund(selectedOrder)"
+            >{{ t('payment.admin.queryRefundStatus') }}</button>
+          </div>
         </div>
       </template>
     </UiDrawer>

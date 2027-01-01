@@ -305,7 +305,7 @@
                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-ui-border px-2 py-1 text-xs transition-colors hover:bg-ui-soft"
                     :class="[
                       section.group_ids.includes(group.id) ? 'bg-primary-50 border-primary-300 dark:bg-primary-900/20 dark:border-primary-700' : '',
-                      isGroupInOtherChannel(group.id, section.platform) ? 'opacity-40' : ''
+                      isGroupInOtherChannel(group.id, section.platform) ? 'bg-ui-soft text-ui-muted border-dashed cursor-not-allowed' : ''
                     ]"
                   >
                     <input

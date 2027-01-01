@@ -105,9 +105,14 @@
           v-else-if="item.kind === 'credits_active'"
           variant="compound"
           tone="warning"
-          :prefix="`⚡ ${formatScopeName(item.model)}`"
           mono
         >
+          <template #prefix>
+            <span class="inline-flex items-center gap-1">
+              <Zap :size="11" class="shrink-0" aria-hidden="true" data-testid="credits-active-icon" />
+              <span>{{ formatScopeName(item.model) }}</span>
+            </span>
+          </template>
           {{ formatCountdown(item.reset_at) }}
         </UiBadge>
         <!-- 普通模型限流 -->
@@ -137,6 +142,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Zap } from '@lucide/vue'
 import { UiBadge } from '@ai-design-system/ui/primitives'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'

@@ -439,6 +439,9 @@
   gap: 8px;
   margin-top: 16px;
 }
+.ui-dialog-footer .subsite-dialog-footer {
+  margin-top: 0;
+}
 .subsite-muted-note {
   font-size: 12.5px;
   color: var(--muted);
