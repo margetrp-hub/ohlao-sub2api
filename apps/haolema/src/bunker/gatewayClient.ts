@@ -2156,7 +2156,7 @@ export class BunkerGatewayClient {
     saveLocal(this.local);
     const updated = this.buildLocalAppData();
     const uf = updated.bunker.floors.find((x) => x.id === floorId);
-    const hitMilestone = Boolean(uf && uf.milestoneMult > f.milestoneMult);
+    const hitMilestone = Boolean(uf && (uf.milestoneMult ?? 1) > (f.milestoneMult ?? 1));
     return {
       ok: true,
       hitMilestone,

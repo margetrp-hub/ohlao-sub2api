@@ -264,7 +264,9 @@ export function vipBreakthroughReq(rank: number): VipBreakthroughReq | null {
 }
 
 export function applyBuildSpeedDiscount(rawSec: number, speedPct: number): number {
-  return applySpeedDiscount(rawSec, speedPct);
+  if (rawSec <= 30) return Math.max(30, rawSec);
+  const eff = Math.round(rawSec * (1 - Math.min(30, Math.max(0, speedPct)) / 100));
+  return Math.max(30, Math.min(MAX_BUILD_DURATION_SEC, eff));
 }
 
 export function bunkerFloorBuildDurationSec(_floorIdx: number, _targetLevel: number, _isUnlock: boolean, _speedPct: number): number {
