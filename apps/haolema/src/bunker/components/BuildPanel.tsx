@@ -2,7 +2,6 @@ import { useState, type MouseEvent } from "react";
 import {
   ALCHEMY_RECIPES,
   ERA_TITLES,
-  STRESS_GRADE_TABLE,
   surfaceArtForEra,
 } from "../catalog";
 import { useBunkerI18n } from "../i18n";
@@ -17,6 +16,8 @@ import {
 import { BunkerIcon, ItemArt } from "./BunkerIcon";
 import { SpringSegmentedControl } from "./KineticWidgets";
 
+const ERA_ROMAN = ["I", "II", "III", "IV", "V", "VI"] as const;
+
 export interface AlchemyParams {
   temp: string;
   context: string;
@@ -26,14 +27,12 @@ export interface AlchemyParams {
 export function BuildPanel({
   data,
   tab,
-  rules,
   lastFlashKey,
   alchemyParams,
   alchemyBrewing,
   lastAlchemyResult,
   resolveAssetUrl,
   onTabChange,
-  onStartStressTest,
   onFocusFloor,
   onUnlockFloor,
   onUpgradeFloor,
@@ -47,14 +46,14 @@ export function BuildPanel({
 }: {
   data: BunkerAppData;
   tab: BuildTab;
-  rules: BunkerRulesResolved;
+  rules?: BunkerRulesResolved;
   lastFlashKey: string;
   alchemyParams: AlchemyParams;
   alchemyBrewing: boolean;
   lastAlchemyResult: { message: string; isOom: boolean } | null;
   resolveAssetUrl: (rel: string) => string;
   onTabChange: (tab: BuildTab) => void;
-  onStartStressTest: (anchor: HTMLElement) => void;
+  onStartStressTest?: (anchor: HTMLElement) => void;
   onFocusFloor: (floorId: FloorId) => void;
   onUnlockFloor: (floorId: FloorId, anchor: HTMLElement) => void;
   onUpgradeFloor: (floorId: FloorId, anchor: HTMLElement) => void;
@@ -66,14 +65,18 @@ export function BuildPanel({
   onUpgradeRelic: (relicId: string, anchor: HTMLElement) => void;
   onSwitchToStarship?: () => void;
 }) {
-  const { t, isEn, fmtDur, floorText, techText, relicText, recipeText, eraTitle } = useBunkerI18n();
+  const { t, isEn, floorText, techText, relicText, recipeText, eraTitle } = useBunkerI18n();
   const [ascendConfirm, setAscendConfirm] = useState(false);
 
   const pr = data.bunker.prestige;
-  const fv = data.bunker.fever;
   const al = data.bunker.alchemy;
   const od = data.bunker.coreOverdrive;
   const cult = computeBunkerCultivationSummary(data);
+  const b6Unlocked = Boolean(data.bunker.floors.find((f) => f.id === "b6")?.unlocked);
+  const firstAffordableDigId =
+    data.bunker.floors.find(
+      (f) => !f.unlocked && !f.eraLocked && (f.minEra ?? 1) <= pr.era && data.points >= f.discountedUnlockCost,
+    )?.id ?? null;
 
   const tried = al.triedCombos ?? {};
   const triedCount = Object.keys(tried).length;
@@ -132,8 +135,6 @@ export function BuildPanel({
     },
   ];
 
-  const unitLabel = isEn && data.pointsLabel === "积分" ? "pts" : data.pointsLabel;
-
   return (
     <>
       <div className="panel-toolbar">
@@ -148,58 +149,14 @@ export function BuildPanel({
             { value: "prestige", label: <><BunkerIcon name="spark" size={13} /><span>{t("飞升", "Ascend")} ({pr.starCores})</span></>, dataAttr: { "data-btab": "prestige" } },
           ]}
         />
-        <div className="panel-balance-pill">
+        <span className="panel-rank-pill" title={isEn ? cult.pillars.infra.detailEn : cult.pillars.infra.detailZh}>
           <span className={`rank-badge is-${cult.pillars.infra.tier.toLowerCase()}`}>{cult.pillars.infra.tier}</span>
-          <strong>
-            {data.points.toLocaleString()} {unitLabel}
-          </strong>
-        </div>
+          <span>{t("基建评级", "Infra")}</span>
+        </span>
       </div>
 
       {tab === "floors" && (
         <div key="build:floors" className="modal-pane-enter" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="qol-action-strip">
-            <div style={{ minWidth: 0 }}>
-              <div className="row-title">
-                <span className="floor-code">
-                  {fv.active ? `Fever ${fv.multiplier.toFixed(1)}x` : t("30s 压测抢修", "30s 429 Drill")}
-                </span>
-                <span>
-                  {fv.active
-                    ? isEn
-                      ? `${fmtDur(fv.remainingSec)} left`
-                      : `剩余 ${fmtDur(fv.remainingSec)}`
-                    : isEn
-                      ? `Peak ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever · ${rules.practicePassScore}+ site pts`
-                      : `最高 ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever · ${rules.practicePassScore} 分得站内积分`}
-                </span>
-              </div>
-              <div className="row-meta">
-                {isEn
-                  ? `Today ${fv.stressTestsToday}/${fv.maxDailyStressTests}${data.bunker.nightOwlActive ? " · Night Owl +10%" : ""}`
-                  : `今日 ${fv.stressTestsToday}/${fv.maxDailyStressTests}${data.bunker.nightOwlActive ? " · 深夜 +10%" : ""}`}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="action-btn is-gold"
-              data-modal-stress
-              disabled={fv.nextCost === null || (!fv.freeAvailable && data.points < fv.nextCost)}
-              onClick={(e: MouseEvent<HTMLButtonElement>) => onStartStressTest(e.currentTarget)}
-            >
-              <BunkerIcon name="flame" size={14} />
-              <span>
-                {fv.nextCost === null
-                  ? t("今日已满", "Maxed")
-                  : fv.freeAvailable
-                    ? t("免费开战", "Free Drill")
-                    : isEn
-                      ? `Start (${fv.nextCost})`
-                      : `开战 (${fv.nextCost})`}
-              </span>
-            </button>
-          </div>
-
           <div className="grouped-list">
             {data.bunker.floors.map((f) => {
               const fl = floorText(f);
@@ -207,6 +164,7 @@ export function BuildPanel({
               const pv = f.unlocked && f.nextUpgradeCost !== null ? previewFloorUpgrade(f) : null;
               const major = Boolean(pv && (pv.hitsMilestone || pv.nextVisualLabel));
               const eraLocked = Boolean(f.eraLocked || (f.minEra ?? 1) > pr.era);
+              const isHeroDig = !f.unlocked && f.id === firstAffordableDigId;
               return (
                 <div
                   key={f.id}
@@ -236,7 +194,7 @@ export function BuildPanel({
                       <span>+{f.unlocked ? f.effectiveYield : f.yieldPerLevel}/{t("时", "h")}</span>
                       {pv && (
                         <span className={`preview-inline${major ? " is-major" : ""}`}>
-                          +{pv.deltaYield}/{t("时", "h")}
+                          {isEn ? `Next +${pv.deltaYield}/h` : `下级 +${pv.deltaYield}/时`}
                           {pv.hitsMilestone ? ` ×${pv.nextMult}` : ""}
                         </span>
                       )}
@@ -265,7 +223,7 @@ export function BuildPanel({
                       ) : (
                         <button
                           type="button"
-                          className="action-btn is-tonal is-sm row-cta-uniform"
+                          className={`action-btn ${isHeroDig ? "is-gold" : "is-tonal"} is-sm row-cta-uniform`}
                           data-m-unlock={f.id}
                           disabled={data.points < f.discountedUnlockCost}
                           onClick={(e: MouseEvent<HTMLButtonElement>) => onUnlockFloor(f.id, e.currentTarget)}
@@ -357,18 +315,21 @@ export function BuildPanel({
                   <span className="row-lv-tag">{isEn ? `${al.brewsToday}/${al.maxDailyBrews} today` : `今日 ${al.brewsToday}/${al.maxDailyBrews}`}</span>
                 </div>
                 <div className="row-meta">
-                  {al.activeBuffPct > 0
-                    ? isEn
-                      ? `Active Buff +${al.activeBuffPct}% · +2% per new pill`
-                      : `丹药增益 +${al.activeBuffPct}% · 每新丹永久 +2%`
-                    : t("调参组合解锁 8 种丹方 · 每新丹永久 +2%", "Combine 3 knobs to discover 8 pills (+2% each)")}
+                  {!b6Unlocked
+                    ? t("开挖 B6 深度炼丹工坊后解锁开炉调参", "Dig B6 Alchemy Foundry to unlock brewing")
+                    : al.activeBuffPct > 0
+                      ? isEn
+                        ? `Active Buff +${al.activeBuffPct}% · +1.5% per new pill`
+                        : `丹药增益 +${al.activeBuffPct}% · 每新丹永久 +1.5%`
+                      : t("调参组合解锁 8 种丹方 · 每新丹永久 +1.5%", "Combine 3 knobs to discover 8 pills (+1.5% each)")}
                 </div>
               </div>
               <button
                 type="button"
-                className="action-btn is-gold"
+                className={`action-btn ${b6Unlocked ? "is-gold" : "is-ghost"}`}
                 data-do-brew
                 disabled={
+                  !b6Unlocked ||
                   alchemyBrewing ||
                   al.brewsToday >= al.maxDailyBrews ||
                   (!al.freeAvailable && data.points < al.nextCost)
@@ -377,15 +338,17 @@ export function BuildPanel({
               >
                 <BunkerIcon name="flame" size={14} />
                 <span>
-                  {alchemyBrewing
-                    ? t("炼制中", "Brewing")
-                    : al.brewsToday >= al.maxDailyBrews
-                      ? t("今日已满", "Maxed")
-                      : al.freeAvailable
-                        ? t("免费开炉", "Free Brew")
-                        : isEn
-                          ? `Brew (${al.nextCost})`
-                          : `开炉 (${al.nextCost})`}
+                  {!b6Unlocked
+                    ? t("需先开挖 B6", "Dig B6 First")
+                    : alchemyBrewing
+                      ? t("炼制中", "Brewing")
+                      : al.brewsToday >= al.maxDailyBrews
+                        ? t("今日已满", "Maxed")
+                        : al.freeAvailable
+                          ? t("免费开炉", "Free Brew")
+                          : isEn
+                            ? `Brew (${al.nextCost})`
+                            : `开炉 (${al.nextCost})`}
                 </span>
               </button>
             </div>
@@ -452,37 +415,48 @@ export function BuildPanel({
 
             <div className="alchemy-notebook">
               <div className="alchemy-notebook-head">
-                <span>{isEn ? `Recipes ${triedCount}/18` : `已探索 ${triedCount}/18`}</span>
+                <span>{isEn ? `Matrix ${triedCount}/18 (Temp × Ctx × Batch)` : `参数矩阵 ${triedCount}/18（行：温度 · 列：窗口×批次）`}</span>
                 <span style={{ color: al.masterBonusActive ? "var(--ui-state-ok)" : "var(--ui-accent-gold)" }}>
                   {al.masterBonusActive
-                    ? t("大宗师 +10% & 免费 +1 炉", "Master +10% & +1 Free")
-                    : t("集齐 8 丹 +10% 产速 & 免费 +1 炉", "All 8: +10% & +1 Free Brew")}
+                    ? t("大宗师 +6% & 免费 +1 炉", "Master +6% & +1 Free")
+                    : t("集齐 8 丹 +6% 产速 & 免费 +1 炉", "All 8: +6% & +1 Free Brew")}
                 </span>
               </div>
-              <div className="alchemy-combo-grid">
-                {temps.flatMap(([tv, tl, ts]) =>
-                  ctxs.flatMap(([cv, cl]) =>
-                    batches.map(([bv, bl, bs]) => {
-                      const key = `${tv}:${cv}:${bv}`;
-                      const recId = tried[key];
-                      const recDef = recId ? ALCHEMY_RECIPES.find((r) => r.id === recId) : null;
-                      const recLoc = recDef ? recipeText(recDef.id, recDef) : null;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`alchemy-combo-cell${key === curComboKey ? " is-selected" : ""}${recDef ? ` is-${recDef.rarity.toLowerCase()}` : ""}`}
-                          data-alch-combo={key}
-                          title={`${tl} · ${cl} · ${bl}${recLoc ? ` → ${recLoc.name}` : ""}`}
-                          onClick={() => onAlchemyParamsChange({ temp: tv, context: cv, batch: bv })}
-                        >
-                          <span className="combo-coord">{ts}{cl}{bs}</span>
-                          <span className="combo-pill">{recLoc ? recLoc.short : "?"}</span>
-                        </button>
-                      );
-                    }),
-                  ),
+              <div className="alchemy-matrix-colheads" aria-hidden="true">
+                <span className="alchemy-matrix-corner">{t("温\\参", "T\\P")}</span>
+                {ctxs.flatMap(([cv, cl]) =>
+                  batches.map(([bv, , bs]) => (
+                    <span key={`${cv}:${bv}`} className="alchemy-matrix-colhead">{cl}{bs}</span>
+                  )),
                 )}
+              </div>
+              <div className="alchemy-combo-rows">
+                {temps.map(([tv, tl, ts]) => (
+                  <div key={tv} className="alchemy-combo-row">
+                    <span className="alchemy-matrix-rowhead" title={tl}>{ts}</span>
+                    {ctxs.flatMap(([cv, cl]) =>
+                      batches.map(([bv, bl, bs]) => {
+                        const key = `${tv}:${cv}:${bv}`;
+                        const recId = tried[key];
+                        const recDef = recId ? ALCHEMY_RECIPES.find((r) => r.id === recId) : null;
+                        const recLoc = recDef ? recipeText(recDef.id, recDef) : null;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`alchemy-combo-cell${key === curComboKey ? " is-selected" : ""}${recDef ? ` is-${recDef.rarity.toLowerCase()}` : ""}`}
+                            data-alch-combo={key}
+                            title={`${tl} · ${cl} · ${bl}${recLoc ? ` → ${recLoc.name}` : ""}`}
+                            onClick={() => onAlchemyParamsChange({ temp: tv, context: cv, batch: bv })}
+                          >
+                            <span className="combo-coord">{ts}{cl}{bs}</span>
+                            <span className="combo-pill">{recLoc ? recLoc.short : "?"}</span>
+                          </button>
+                        );
+                      }),
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -564,38 +538,38 @@ export function BuildPanel({
               <div className="civ-landmark-box is-next">
                 <img src={nextSurfaceUrl} alt={eraTitle(nextEraNum, resolvedNextEraTitle)} loading="lazy" />
                 <div className="civ-landmark-cap">
-                  <span>{pr.era >= 6 ? t("终极形态", "Apex Form") : t(`纪元 ${nextEraNum} 地表`, `Era ${nextEraNum}`)}</span>
+                  <span>{pr.era >= 6 ? t("终极形态", "Apex Form") : t(`纪元 ${ERA_ROMAN[nextEraNum - 1] ?? nextEraNum} 地表`, `Era ${ERA_ROMAN[nextEraNum - 1] ?? nextEraNum}`)}</span>
                   <strong>{eraTitle(nextEraNum, resolvedNextEraTitle)}</strong>
                 </div>
               </div>
             </div>
-
-            {st && onSwitchToStarship && (
-              <div className="civ-starship-link" data-civ-starship-link>
-                <div style={{ minWidth: 0 }}>
-                  <div className="row-title">
-                    <span className="floor-code">{t("独立并行基地", "Parallel Base")}</span>
-                    <strong>{t("OH-STARSHIP 星舰基地", "OH-STARSHIP Base")}</strong>
-                  </div>
-                  <div className="row-meta">
-                    {st.launched
-                      ? isEn
-                        ? `Online · ${st.seatedCount}/6 Bridge Officers · +${st.hourlyYield}/hr${st.bunkerSynergyBonusPct > 0 ? ` · Bunker +${st.bunkerSynergyBonusPct}%` : ""}`
-                        : `轨道运行中 · 天团驻舰 ${st.seatedCount}/6 · 时产 +${st.hourlyYield}/时${st.bunkerSynergyBonusPct > 0 ? ` · 反哺地堡 +${st.bunkerSynergyBonusPct}%` : ""}`
-                      : st.unlockHint}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="action-btn is-cyan is-sm"
-                  data-go-starship
-                  onClick={onSwitchToStarship}
-                >
-                  {st.launched ? t("进入星舰 →", "Open Starship →") : t("前往船坞 →", "Drydock →")}
-                </button>
-              </div>
-            )}
           </div>
+
+          {st && onSwitchToStarship && (
+            <div className="civ-starship-link" data-civ-starship-link>
+              <div style={{ minWidth: 0 }}>
+                <div className="row-title">
+                  <span className="floor-code">{t("独立并行基地", "Parallel Base")}</span>
+                  <strong>{t("OH-STARSHIP 星舰基地", "OH-STARSHIP Base")}</strong>
+                </div>
+                <div className="row-meta">
+                  {st.launched
+                    ? isEn
+                      ? `Online · ${st.seatedCount}/6 Bridge Officers · +${st.hourlyYield}/hr${st.bunkerSynergyBonusPct > 0 ? ` · Bunker +${st.bunkerSynergyBonusPct}%` : ""}`
+                      : `轨道运行中 · 天团驻舰 ${st.seatedCount}/6 · 时产 +${st.hourlyYield}/时${st.bunkerSynergyBonusPct > 0 ? ` · 反哺地堡 +${st.bunkerSynergyBonusPct}%` : ""}`
+                    : st.unlockHint}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="action-btn is-tonal is-sm"
+                data-go-starship
+                onClick={onSwitchToStarship}
+              >
+                {st.launched ? t("进入星舰 →", "Open Starship →") : t("前往船坞 →", "Drydock →")}
+              </button>
+            </div>
+          )}
 
           <div className="grouped-list">
             <div className={`grouped-row${od?.unlocked ? " is-highlight" : ""}${lastFlashKey === "overdrive:core" ? " is-just-upgraded" : ""}`}>
@@ -614,7 +588,7 @@ export function BuildPanel({
               </div>
               <button
                 type="button"
-                className="action-btn is-cyan is-sm"
+                className="action-btn is-tonal is-sm"
                 data-do-overdrive
                 disabled={!(od?.unlocked && od.nextCost !== null && data.points >= od.nextCost)}
                 onClick={(e: MouseEvent<HTMLButtonElement>) => onUpgradeCoreOverdrive(e.currentTarget)}

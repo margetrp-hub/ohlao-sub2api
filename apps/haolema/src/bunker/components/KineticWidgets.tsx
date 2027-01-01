@@ -18,6 +18,8 @@ export interface KineticRingSlice {
   countText: string;
   bonusText: string;
   color: string;
+  title?: string;
+  onClick?: () => void;
 }
 
 export interface WaffleCellItem {
@@ -203,6 +205,20 @@ export function SpringSegmentedControl<T extends string>({
       className={`spring-seg${tone === "cyan" ? " is-cyan" : ""}`}
       data-spring-seg={id}
       role="tablist"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+        const idx = options.findIndex((o) => o.value === value);
+        if (idx < 0 || options.length <= 1) return;
+        e.preventDefault();
+        let nextIdx = idx;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % options.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + options.length) % options.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = options.length - 1;
+        onChange(options[nextIdx].value);
+        const btns = railRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+        btns?.[nextIdx]?.focus();
+      }}
     >
       <div ref={thumbRef} className="spring-seg-thumb" aria-hidden="true" />
       {options.map((opt) => {
@@ -212,6 +228,7 @@ export function SpringSegmentedControl<T extends string>({
             key={opt.value}
             type="button"
             role="tab"
+            tabIndex={active ? 0 : -1}
             aria-selected={active}
             className="spring-seg-btn"
             style={opt.compact ? { height: 26, padding: "0 9px" } : undefined}
@@ -319,17 +336,22 @@ export function KineticRing({
             return (
               <li
                 key={a.sl.id}
-                className="ui-kring-row"
+                className={`ui-kring-row${a.sl.onClick ? " is-clickable" : ""}`}
                 data-hot={hot ? "true" : "false"}
                 data-dim={dim ? "true" : "false"}
+                title={a.sl.title}
                 tabIndex={0}
                 onPointerEnter={() => setHoveredId(a.sl.id)}
                 onPointerLeave={() => setHoveredId("")}
-                onClick={() => togglePin(a.sl.id)}
+                onClick={() => {
+                  if (a.sl.onClick) a.sl.onClick();
+                  else togglePin(a.sl.id);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    togglePin(a.sl.id);
+                    if (a.sl.onClick) a.sl.onClick();
+                    else togglePin(a.sl.id);
                   }
                 }}
               >
@@ -340,6 +362,7 @@ export function KineticRing({
                 <span className="ui-kring-row-right">
                   <span className="ui-kring-row-cnt">{a.sl.countText}</span>
                   <span className="ui-kring-row-bonus">{a.sl.bonusText}</span>
+                  {a.sl.onClick && <span className="ui-kring-row-go" aria-hidden="true">→</span>}
                 </span>
               </li>
             );

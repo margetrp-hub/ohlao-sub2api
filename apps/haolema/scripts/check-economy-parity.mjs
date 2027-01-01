@@ -32,6 +32,11 @@ const beEngagement = readFileSync(
   path.join(repoRoot, "backend", "internal", "service", "haolema_engagement_service.go"),
   "utf8",
 );
+const feStarship = readFileSync(path.join(here, "..", "src", "bunker", "starshipCatalog.ts"), "utf8");
+const beStarship = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "game_starship.go"),
+  "utf8",
+);
 
 const problems = [];
 let compared = 0;
@@ -88,6 +93,8 @@ const SCALARS = [
   ["BOSS_POKE_HITS_THRESHOLD", "BossPokeHitsThreshold", beEngagement],
   ["PRACTICE_PASS_SCORE_THRESHOLD", "PracticePassScoreThreshold", beEngagement],
   ["VIP_MAX_BATCH_INVITE", "BunkerVIPMaxBatchInvite", beCatalog],
+  ["MAX_DAILY_VIP_INVITES", "BunkerMaxDailyVIPInvites", beCatalog],
+  ["MAX_WEEKLY_SSR_FORGE_CORES", "BunkerMaxWeeklySSRForgeCores", beCatalog],
   ["MAX_DAILY_EVENTS", "BunkerMaxDailyEvents", beCatalog],
   ["MAX_DAILY_NEIGHBOR_HELPS", "BunkerMaxDailyNeighborHelps", beCatalog],
   ["SITE_MILESTONE_B5_POINTS", "BunkerSiteMilestoneB5Points", beCatalog],
@@ -391,6 +398,31 @@ formulaCheck(
   check("doubao socialMult frontend checkin vs backend", mustFind("doubao frontend checkin", feCheckin), beCheckin);
   check("doubao socialMult frontend neighbor-help vs backend", mustFind("doubao frontend neighbor-help", feHelp), beHelp);
   check("doubao socialMult copy vs settlement", feCopy, beCheckin);
+}
+
+// ---- starship parity (launch gate, deck costs & yields) ----
+{
+  for (const [feName, beName] of [
+    ["STARSHIP_LAUNCH_COST", "StarshipLaunchCost"],
+    ["STARSHIP_UNLOCK_MIN_UNDERGROUND", "StarshipUnlockMinUnderground"],
+    ["STARSHIP_SEAT_COUNT", "StarshipSeatCount"],
+  ]) {
+    const fe = feStarship.match(new RegExp(`export const ${feName} = ([^;]+);`));
+    const be = beStarship.match(new RegExp(`\\b${beName}\\s*=\\s*([^\\n/]+)`));
+    check(`starship ${feName}`, mustFind(`${feName} (fe)`, fe && num(fe[1])), mustFind(`${beName} (be)`, be && num(be[1])));
+  }
+  const feBlock = sliceTable(feStarship, /export const STARSHIP_DECK_CATALOG\b/, [/\nexport const STARSHIP_SEAT_CATALOG/]);
+  const beBlock = sliceTable(beStarship, /var StarshipDeckCatalog\b/, [/\nvar StarshipSeatCatalog/]);
+  const feRows = parseRows(feBlock, "id", false);
+  const beRows = parseRows(beBlock, "id", true);
+  check("STARSHIP_DECK_CATALOG ids", [...feRows.keys()].sort(), [...beRows.keys()].sort());
+  for (const [id, feSeg] of feRows) {
+    const beSeg = beRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [["unlockCost", "UnlockCost"], ["baseUpgrade", "BaseUpgrade"], ["yieldPerLevel", "YieldPerLevel"]]) {
+      check(`STARSHIP_DECK_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
 }
 
 if (problems.length) {

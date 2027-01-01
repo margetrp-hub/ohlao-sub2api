@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { StressDrillSnapshot } from "../BunkerCanvas";
 import { STRESS_GRADE_TABLE, stressGradeForScore } from "../catalog";
 import { localizeModeLabel, useBunkerI18n } from "../i18n";
@@ -34,8 +34,10 @@ export function BunkerHud({
   muted,
   isEmbedded,
   nativeEmbedded,
+  theme = "dark",
   tutorialStep,
   hideNextGoal = false,
+  hideRealmSwitcher = false,
   activeRealm = "bunker",
   onSelectRealm,
   onOpenPanel,
@@ -45,6 +47,7 @@ export function BunkerHud({
   onCollectIdle,
   onOpenTutorial,
   onToggleSound,
+  onToggleTheme,
   onToggleFullscreen,
   onZoom,
 }: {
@@ -59,8 +62,10 @@ export function BunkerHud({
   muted: boolean;
   isEmbedded: boolean;
   nativeEmbedded: boolean;
+  theme?: "dark" | "light";
   tutorialStep: number;
   hideNextGoal?: boolean;
+  hideRealmSwitcher?: boolean;
   activeRealm?: ActiveRealm;
   onSelectRealm?: (realm: ActiveRealm) => void;
   onOpenPanel: (panel: ActivePanel) => void;
@@ -70,6 +75,7 @@ export function BunkerHud({
   onCollectIdle: (anchor: HTMLElement) => void;
   onOpenTutorial: () => void;
   onToggleSound: () => void;
+  onToggleTheme?: () => void;
   onToggleFullscreen: () => void;
   onZoom: (dir: "+" | "-" | "reset") => void;
 }) {
@@ -123,11 +129,13 @@ export function BunkerHud({
 
   const nextLocked = b?.floors.find((f) => !f.unlocked && !(f.eraLocked || (f.minEra ?? 1) > (b?.prestige.era ?? 1)));
   const canDigNext = Boolean(nextLocked && (appData?.points ?? 0) >= nextLocked.discountedUnlockCost);
-  const buildBadgeCount = b ? (b.prestige.canAscend ? 1 : 0) + (canDigNext ? 1 : 0) : 0;
+  // Curated actionable dock badges (eliminates 5-tab simultaneous red-badge fatigue)
+  const buildAscendReady = Boolean(b?.prestige.canAscend);
+  const buildDotOnly = !buildAscendReady && canDigNext;
   const questBadgeCount = appData ? getQuestClaimCounts(appData).total : 0;
   const gachaBadgeCount = b?.gacha.tickets ?? 0;
-  const rankBadgeCount = b ? Math.max(0, b.social.maxDailyHelps - b.social.helpsToday) + b.wonder.tiers.filter((x) => x.claimable).length : 0;
-  const vipBadgeCount = b ? b.vipInvites + b.expeditions.readyCount : 0;
+  const rankBadgeCount = b ? b.wonder.tiers.filter((x) => x.claimable).length : 0;
+  const crewBadgeCount = b ? b.expeditions.readyCount : 0;
 
   const tourTarget = tutorialStep >= 0 ? tutorialSteps[tutorialStep]?.target : undefined;
   const tourCls = (sel: string) => (tourTarget === sel ? " is-tour-highlight" : "");
@@ -139,11 +147,48 @@ export function BunkerHud({
     !isStarship &&
     Boolean(st && (st.canLaunch || st.pendingCollect > 0 || st.activeVoyage?.ready));
 
+  // Attention Budget = 1: at most ONE top CTA pulses at any time
+  const collectPulse = !isStarship && pending > 0;
+  const airdropPulse = !isStarship && !collectPulse && airdropReady;
+
+  const realmNavRef = useRef<HTMLElement | null>(null);
+  const realmThumbRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const nav = realmNavRef.current;
+    const thumb = realmThumbRef.current;
+    if (!nav || !thumb) return;
+    const sync = () => {
+      const btn = nav.querySelector<HTMLElement>(".realm-btn.is-active");
+      if (!btn) return;
+      thumb.style.width = `${btn.offsetWidth}px`;
+      thumb.style.height = `${btn.offsetHeight}px`;
+      thumb.style.transform = `translate3d(${btn.offsetLeft}px, ${btn.offsetTop}px, 0)`;
+    };
+    sync();
+    const raf = requestAnimationFrame(sync);
+    window.addEventListener("resize", sync);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(sync);
+      ro.observe(nav);
+      nav.querySelectorAll<HTMLElement>(".realm-btn").forEach((el) => ro?.observe(el));
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", sync);
+      ro?.disconnect();
+    };
+  }, [activeRealm, hideRealmSwitcher, st?.launched, st?.seatedCount, locale]);
+
   return (
     <>
+      <div className="hud-top-stack">
       <header className="hud-top">
         <div className="hud-group">
-          <div className="brass-panel craft-surface brand-plaque">
+          <div
+            className="brass-panel craft-surface brand-plaque"
+            title={!capabilities.live ? t("演示模式 · 进度仅存本机，登录后同步真实进度", "Demo mode · local progress only; sign in to sync") : undefined}
+          >
             <span className="brand-emblem">{brand.emblem}</span>
             <div className="brand-title">
               <span className="brand-name">{displayTitle}</span>
@@ -221,46 +266,58 @@ export function BunkerHud({
           </div>
         </div>
 
-        <div className="hud-group">
+        <div className="hud-group hud-actions-group">
+          {!isStarship && (
+            <button
+              type="button"
+              className={`brass-panel craft-surface airdrop-hud-btn${airdropReady ? " is-ready" : ""}${airdropPulse ? " is-primary-pulse" : ""}`}
+              data-airdrop-btn
+              title={t("真实 API Token 消耗换取算力补给箱", "Real API Token usage earns supply drops")}
+              onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimAirdrop(e.currentTarget)}
+            >
+              <BunkerIcon name="gift" size={14} />
+              <span data-airdrop-label>{airdropText}</span>
+            </button>
+          )}
+          {!isStarship && (
+            <button
+              type="button"
+              className={`brass-panel craft-surface fever-hud-btn${fv?.active ? " is-fever" : ""}`}
+              data-stress-btn
+              disabled={stressCapped && !fv?.active}
+              title={
+                isEn
+                  ? `Launch 30s 429 Stress Drill (up to ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever)`
+                  : `拉闸开启 30 秒 429 洪峰抢修战（最高飙至 ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever）`
+              }
+              onClick={(e: MouseEvent<HTMLButtonElement>) => onStartStressTest(e.currentTarget)}
+            >
+              <BunkerIcon name="flame" size={14} />
+              <span data-stress-label>{stressText}</span>
+            </button>
+          )}
           <button
             type="button"
-            className={`brass-panel craft-surface airdrop-hud-btn${airdropReady ? " is-ready" : ""}`}
-            data-airdrop-btn
-            title={t("真实 API Token 消耗换取算力补给箱", "Real API Token usage earns supply drops")}
-            onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimAirdrop(e.currentTarget)}
-          >
-            <BunkerIcon name="gift" size={14} />
-            <span data-airdrop-label>{airdropText}</span>
-          </button>
-          <button
-            type="button"
-            className={`brass-panel craft-surface fever-hud-btn${fv?.active ? " is-fever" : ""}`}
-            data-stress-btn
-            disabled={stressCapped && !fv?.active}
-            title={
-              isEn
-                ? `Launch 30s 429 Stress Drill (up to ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever)`
-                : `拉闸开启 30 秒 429 洪峰抢修战（最高飙至 ${STRESS_GRADE_TABLE[0].feverMult.toFixed(1)}x Fever）`
-            }
-            onClick={(e: MouseEvent<HTMLButtonElement>) => onStartStressTest(e.currentTarget)}
-          >
-            <BunkerIcon name="flame" size={14} />
-            <span data-stress-label>{stressText}</span>
-          </button>
-          <button
-            type="button"
-            className={`collect-btn${pending > 0 ? " is-ready" : ""}${tourCls("[data-collect-idle]")}`}
+            className={`collect-btn${isStarship ? " is-secondary-realm" : pending > 0 ? " is-ready" : ""}${collectPulse ? " is-primary-pulse" : ""}${tourCls("[data-collect-idle]")}`}
             data-collect-idle
-            title={t("收取离线放置产出 (快捷键 Space)", "Collect offline yield (Space)")}
+            title={
+              isStarship
+                ? t("收取地下地堡放置产出", "Collect Underground Bunker yield")
+                : t("收取离线放置产出 (快捷键 Space)", "Collect offline yield (Space)")
+            }
             disabled={pending <= 0 || busyAction}
             onClick={(e: MouseEvent<HTMLButtonElement>) => onCollectIdle(e.currentTarget)}
           >
             <BunkerIcon name="crate" size={15} />
             <span data-collect-label>
               {pending > 0
-                ? isEn
-                  ? `Collect +${pendingCompact}`
-                  : `收取 +${pendingCompact}`
+                ? isStarship
+                  ? isEn
+                    ? `Bunker +${pendingCompact}`
+                    : `地堡 +${pendingCompact}`
+                  : isEn
+                    ? `Collect +${pendingCompact}`
+                    : `收取 +${pendingCompact}`
                 : t("暂无产出", "Idle")}
             </span>
           </button>
@@ -284,16 +341,18 @@ export function BunkerHud({
           >
             <BunkerIcon name={muted ? "soundOff" : "soundOn"} size={16} />
           </button>
-          <button
-            type="button"
-            className="brass-panel craft-surface square-btn"
-            data-open="codex"
-            title={t(`图鉴完成度 ${(b ? Math.round(((b.codex.crewCollected + b.codex.chipsCollected + b.codex.vipsMet) / Math.max(1, b.codex.crewTotal + b.codex.chipsTotal + b.codex.vipsTotal)) * 100) : 0)}% (快捷键 6)`, `Codex ${(b ? Math.round(((b.codex.crewCollected + b.codex.chipsCollected + b.codex.vipsMet) / Math.max(1, b.codex.crewTotal + b.codex.chipsTotal + b.codex.vipsTotal)) * 100) : 0)}% (Hotkey 6)`)}
-            aria-label={t("图鉴与超频工牌", "Codex & Chips")}
-            onClick={() => onOpenPanel("codex")}
-          >
-            <BunkerIcon name="codex" size={16} />
-          </button>
+          {!nativeEmbedded && onToggleTheme && (
+            <button
+              type="button"
+              className="brass-panel craft-surface square-btn"
+              data-toggle-theme
+              title={theme === "light" ? t("切换暗曜主题", "Switch to Dark Theme") : t("切换珍珠浅色弹窗", "Switch to Light Theme")}
+              aria-label={theme === "light" ? t("切换暗曜主题", "Switch to Dark Theme") : t("切换珍珠浅色弹窗", "Switch to Light Theme")}
+              onClick={onToggleTheme}
+            >
+              <BunkerIcon name={theme === "light" ? "moon" : "sun"} size={16} />
+            </button>
+          )}
           {!nativeEmbedded && (
             <button
               type="button"
@@ -309,12 +368,14 @@ export function BunkerHud({
         </div>
       </header>
 
-      {onSelectRealm && (
+      {onSelectRealm && !hideRealmSwitcher && (
         <nav
+          ref={realmNavRef}
           className="brass-panel craft-surface realm-switcher"
           data-realm-switcher
-          aria-label={t("多基地并行切换", "Parallel Base Switcher")}
+          aria-label={t("多基地并行切换 (快捷键 [ / ])", "Parallel Base Switcher (Hotkeys [ / ])")}
         >
+          <div ref={realmThumbRef} className="realm-spring-thumb" aria-hidden="true" />
           <button
             type="button"
             className={`realm-btn${activeRealm === "bunker" ? " is-active" : ""}`}
@@ -342,7 +403,7 @@ export function BunkerHud({
             type="button"
             className="realm-btn is-soon"
             data-realm-btn="station"
-            title={t("独立太空站基地筹备中", "Orbital Station base coming soon")}
+            title={t("独立太空站与星际殖民基地筹备中", "Orbital Station & Planetary Colony coming soon")}
             onClick={() => onSelectRealm("station")}
           >
             <span>{t("太空站", "Station")}</span>
@@ -350,7 +411,7 @@ export function BunkerHud({
           </button>
           <button
             type="button"
-            className="realm-btn is-soon"
+            className="realm-btn is-soon realm-hide-xs"
             data-realm-btn="colony"
             title={t("独立星际殖民基地筹备中", "Planetary Colony base coming soon")}
             onClick={() => onSelectRealm("colony")}
@@ -360,20 +421,7 @@ export function BunkerHud({
           </button>
         </nav>
       )}
-
-      {!isStarship && (
-      <div className="brass-panel mobile-zoom-fab" role="group" aria-label={t("手机端视角缩放", "Mobile Zoom")}>
-        <button type="button" className="zoom-btn" data-zoom="-" aria-label={t("缩小", "Zoom Out")} onClick={() => onZoom("-")}>
-          <BunkerIcon name="zoomOut" size={14} />
-        </button>
-        <button type="button" className="zoom-btn" data-zoom="reset" aria-label={t("复位", "Reset View")} onClick={() => onZoom("reset")}>
-          <BunkerIcon name="reset" size={14} />
-        </button>
-        <button type="button" className="zoom-btn" data-zoom="+" aria-label={t("放大", "Zoom In")} onClick={() => onZoom("+")}>
-          <BunkerIcon name="zoomIn" size={14} />
-        </button>
       </div>
-      )}
 
       {!isStarship && appData && !hideNextGoal && (() => {
         const goal = computeNextGoal(appData);
@@ -392,23 +440,20 @@ export function BunkerHud({
               {goal.missing === 0
                 ? t(" · 已可达成", " · Ready now")
                 : isEn
-                  ? ` · ${goal.missing} pts to go${goal.etaMinutes ? ` (~${goal.etaMinutes}m of yield)` : ""}`
-                  : ` · 还差 ${goal.missing} 积分${goal.etaMinutes ? `（约 ${goal.etaMinutes} 分钟产出）` : ""}`}
+                  ? ` · ${goal.missing} pts to go${goal.etaMinutes ? ` (~${goal.etaMinutes}m)` : ""}`
+                  : ` · 差 ${goal.missing} 积分${goal.etaMinutes ? `（约 ${goal.etaMinutes} 分）` : ""}`}
             </span>
           </button>
         );
       })()}
-      {!isStarship && !capabilities.live && (
-        <div className="demo-mode-banner" role="status">
-          {t("演示模式 · 进度仅存本机，榜单为示例数据，登录后同步真实进度", "Demo mode · progress is local only, rankings are sample data")}
-        </div>
-      )}
       {!isStarship && (
       <footer className="hud-bottom">
         <div className="hud-bottom-left">
-          <div
+          <button
+            type="button"
             className="brass-panel craft-surface telemetry-card"
             data-open="quests"
+            title={t("查看产出明细、常驻倍率与月度赛季", "Open yield telemetry, aura & season pass")}
             onClick={() => onOpenPanel("quests")}
           >
             <div className="telemetry-row">
@@ -431,7 +476,7 @@ export function BunkerHud({
                 {b ? `Lv.${b.season.level}/${b.season.maxLevel}` : "Lv.0/30"}
               </span>
             </div>
-          </div>
+          </button>
         </div>
 
         <nav className="brass-panel craft-surface brass-dock" aria-label={t("地堡功能导航", "Bunker Navigation")}>
@@ -444,8 +489,12 @@ export function BunkerHud({
           >
             <BunkerIcon name="pickaxe" size={18} />
             <span>{t("建设", "Build")}</span>
-            <i className="dock-badge" data-build-badge hidden={buildBadgeCount === 0}>
-              {b?.prestige.canAscend ? t("升", "UP") : buildBadgeCount}
+            <i
+              className={`dock-badge${buildAscendReady ? " is-gold" : buildDotOnly ? " is-dot" : ""}`}
+              data-build-badge
+              hidden={!buildAscendReady && !buildDotOnly}
+            >
+              {buildAscendReady ? t("升", "UP") : ""}
             </i>
           </button>
           <button
@@ -457,8 +506,8 @@ export function BunkerHud({
           >
             <BunkerIcon name="crew" size={18} />
             <span>{t("养成", "Grow")}</span>
-            <i className="dock-badge" data-vip-badge hidden={vipBadgeCount === 0}>
-              {vipBadgeCount}
+            <i className="dock-badge" data-vip-badge hidden={crewBadgeCount === 0}>
+              {crewBadgeCount}
             </i>
           </button>
           <button
@@ -656,39 +705,42 @@ export function TutorialOverlay({
   const step = tutorialSteps[stepIndex];
   const isLast = stepIndex === tutorialSteps.length - 1;
   return (
-    <aside
-      className={`brass-panel craft-surface tour-card${step.position === "top" ? " is-top" : " is-bottom"}`}
-      data-tour-card
-      role="dialog"
-      aria-label={t("新手引导", "Guide")}
-    >
-      <div className="tour-head">
-        <div className="mascot-avatar" style={{ width: 40, height: 40, flexShrink: 0 }}>
-          <CowBossMascot size={36} src={resolveAssetUrl("bunker-aaa/troupe/cow-boss.webp")} />
+    <>
+      <div className="tour-scrim" aria-hidden="true" />
+      <aside
+        className={`brass-panel craft-surface tour-card${step.position === "top" ? " is-top" : " is-bottom"}`}
+        data-tour-card
+        role="dialog"
+        aria-label={t("新手引导", "Guide")}
+      >
+        <div className="tour-head">
+          <div className="mascot-avatar" style={{ width: 40, height: 40, flexShrink: 0 }}>
+            <CowBossMascot size={36} src={resolveAssetUrl("bunker-aaa/troupe/cow-boss.webp")} />
+          </div>
+          <div className="tour-title">{step.title}</div>
+          <span className="tour-step-pill">
+            {stepIndex + 1} / {tutorialSteps.length}
+          </span>
         </div>
-        <div className="tour-title">{step.title}</div>
-        <span className="tour-step-pill">
-          {stepIndex + 1} / {tutorialSteps.length}
-        </span>
-      </div>
-      <div className="tour-body">{step.body}</div>
-      <div className="tour-tip">{step.tip}</div>
-      <div className="tour-actions">
-        <button type="button" className="action-btn is-ghost" data-tour-skip onClick={onSkip}>
-          {t("跳过引导", "Skip")}
-        </button>
-        <div style={{ display: "flex", gap: 6 }}>
-          {stepIndex > 0 && (
-            <button type="button" className="action-btn is-ghost" data-tour-prev onClick={onPrev}>
-              {t("上一步", "Back")}
-            </button>
-          )}
-          <button type="button" className="action-btn is-gold" data-tour-next onClick={onNext}>
-            {isLast ? t("开始经营地堡", "Start Bunker") : t("下一步", "Next")}
+        <div className="tour-body">{step.body}</div>
+        <div className="tour-tip">{step.tip}</div>
+        <div className="tour-actions">
+          <button type="button" className="tour-skip-link" data-tour-skip onClick={onSkip}>
+            {t("跳过引导", "Skip")}
           </button>
+          <div style={{ display: "flex", gap: 6 }}>
+            {stepIndex > 0 && (
+              <button type="button" className="action-btn is-ghost" data-tour-prev onClick={onPrev}>
+                {t("上一步", "Back")}
+              </button>
+            )}
+            <button type="button" className="action-btn is-gold" data-tour-next onClick={onNext}>
+              {isLast ? t("开始经营地堡", "Start Bunker") : t("下一步", "Next")}
+            </button>
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }
 
@@ -729,7 +781,7 @@ export function WelcomeReportModal({
 
   return (
     <div
-      className={`modal-backdrop${closing ? " is-closing" : ""}`}
+      className={`modal-backdrop is-centered-dialog${closing ? " is-closing" : ""}`}
       data-welcome-backdrop
       onClick={(e) => {
         if (e.target === e.currentTarget) onDismiss();
@@ -738,12 +790,19 @@ export function WelcomeReportModal({
       <div className="brass-panel craft-surface welcome-card" data-welcome-card role="dialog" aria-modal="true" aria-label={t("值守归来战报", "Welcome Back")}>
         <div className="welcome-head">
           <div className="welcome-title">
-            <BunkerIcon name="crate" size={17} />
+            <span className="modal-title-badge">
+              <BunkerIcon name="crate" size={15} />
+            </span>
             <span>{t("值守归来战报", "Welcome Back Report")}</span>
           </div>
-          <span className="floor-code">
-            {b.deepestCode} {eraTitle(b.prestige.era, b.prestige.eraTitle)}
-          </span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <span className="floor-code">
+              {b.deepestCode} {eraTitle(b.prestige.era, b.prestige.eraTitle)}
+            </span>
+            <button type="button" className="close-btn" aria-label={t("关闭", "Close")} onClick={onDismiss}>
+              <BunkerIcon name="close" size={14} />
+            </button>
+          </div>
         </div>
         <div className="hairline-ledger">
           <div className="hairline-ledger-cell">
@@ -820,8 +879,14 @@ export function WelcomeReportModal({
 
 export function ToastBanner({
   toast,
+  onPause,
+  onResume,
+  onDismiss,
 }: {
-  toast: { id: number; text: string; leaving: boolean } | null;
+  toast: { id: number; text: string; leaving: boolean; undoLabel?: string; onUndo?: () => void } | null;
+  onPause?: () => void;
+  onResume?: () => void;
+  onDismiss?: () => void;
 }) {
   if (!toast) {
     return <div className="brass-panel toast-banner" data-toast role="status" hidden />;
@@ -829,11 +894,26 @@ export function ToastBanner({
   return (
     <div
       key={toast.id}
-      className={`brass-panel toast-banner${toast.leaving ? " is-leaving" : ""}`}
+      className={`brass-panel toast-banner${toast.leaving ? " is-leaving" : ""}${toast.onUndo ? " has-undo" : ""}`}
       data-toast
       role="status"
+      onMouseEnter={onPause}
+      onMouseLeave={onResume}
     >
-      {toast.text}
+      <span className="toast-text">{toast.text}</span>
+      {toast.onUndo && (
+        <button
+          type="button"
+          className="toast-undo-btn"
+          data-toast-undo
+          onClick={() => {
+            toast.onUndo?.();
+            onDismiss?.();
+          }}
+        >
+          {toast.undoLabel || "撤销"}
+        </button>
+      )}
     </div>
   );
 }

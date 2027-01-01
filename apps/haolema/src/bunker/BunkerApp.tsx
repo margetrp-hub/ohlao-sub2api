@@ -90,6 +90,8 @@ const RankingPanel = lazy(() => import("./components/RankingPanel").then((m) => 
 export { BunkerErrorBoundary };
 export type { BunkerNativeHostProps };
 
+const THEME_KEY = "oh_haolema_bunker_theme";
+
 const PANEL_META: Record<Exclude<ActivePanel, "none">, { icon: BunkerIconName; titleZh: string; titleEn: string }> = {
   build: { icon: "pickaxe", titleZh: "地堡建设", titleEn: "Build" },
   crew: { icon: "crew", titleZh: "战力养成", titleEn: "Cultivation" },
@@ -113,7 +115,9 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const canvasRef = useRef<BunkerCanvas | null>(null);
   const starshipHostRef = useRef<HTMLDivElement | null>(null);
   const starshipCanvasRef = useRef<StarshipCanvas | null>(null);
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   const isEmbedded = Boolean(
     nativeHost.nativeEmbedded ||
@@ -123,6 +127,14 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
   const [capabilities, setCapabilities] = useState<GatewayCapabilities>(() => gateway.getCapabilities());
   const [locale, setLocale] = useState<BunkerLocale>(() => resolveInitialBunkerLocale(nativeHost.locale));
+  const [localTheme, setLocalTheme] = useState<"dark" | "light">(() => {
+    try {
+      return window.localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  const activeTheme: "dark" | "light" = nativeHost.theme ?? localTheme;
   const i18n = useMemo(() => createBunkerI18n(locale), [locale]);
   const [appData, setAppData] = useState<BunkerAppData | null>(null);
   const [ranking, setRanking] = useState<BunkerRankingSnapshot | null>(null);
@@ -164,7 +176,18 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const [welcomeVisible, setWelcomeVisible] = useState(false);
   const [welcomeClosing, setWelcomeClosing] = useState(false);
   const [posterDataUrl, setPosterDataUrl] = useState("");
-  const [toast, setToast] = useState<{ id: number; text: string; leaving: boolean } | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    leaving: boolean;
+    undoLabel?: string;
+    onUndo?: () => void;
+  } | null>(null);
+  const toastMetaRef = useRef<{ id: number; remainMs: number; startedAt: number }>({
+    id: 0,
+    remainMs: 0,
+    startedAt: 0,
+  });
   const prevOverallRankRef = useRef<number>(-1);
 
   // Refs synced on render so imperative callbacks (Canvas, intervals, keyboard, debug hook) always see fresh state
@@ -249,9 +272,10 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (!ev.data || typeof ev.data !== "object") return;
-      const msg = ev.data as { type?: string; locale?: string };
-      if (msg.type === "ohlao:theme-sync" && msg.locale) {
-        setLocale(normalizeBunkerLocale(msg.locale));
+      const msg = ev.data as { type?: string; locale?: string; theme?: string };
+      if (msg.type === "ohlao:theme-sync") {
+        if (msg.locale) setLocale(normalizeBunkerLocale(msg.locale));
+        if (msg.theme === "light" || msg.theme === "dark") setLocalTheme(msg.theme);
       }
     };
     window.addEventListener("message", onMessage);
@@ -268,19 +292,59 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     return computeOverclock(ranking?.personalTokens ?? 0, appData?.bunker.overclockChipBonus ?? 0);
   }, [appData?.bunker.overclock, appData?.bunker.overclockChipBonus, ranking?.personalTokens]);
 
-  const showToast = useCallback((text: string) => {
-    const localized = stateRef.current.i18n.serverMsg(text);
+  const scheduleToastDismiss = useCallback((id: number, durationMs: number) => {
     const t = timersRef.current;
     if (t.toastLeave) window.clearTimeout(t.toastLeave);
     if (t.toastHide) window.clearTimeout(t.toastHide);
-    const id = Date.now() + Math.random();
-    setToast({ id, text: localized, leaving: false });
+    toastMetaRef.current = { id, remainMs: durationMs, startedAt: Date.now() };
     t.toastLeave = window.setTimeout(() => {
       setToast((cur) => (cur && cur.id === id ? { ...cur, leaving: true } : cur));
-    }, 2750);
+    }, Math.max(400, durationMs - 230));
     t.toastHide = window.setTimeout(() => {
       setToast((cur) => (cur && cur.id === id ? null : cur));
-    }, 2980);
+    }, durationMs);
+  }, []);
+
+  const showToast = useCallback(
+    (text: string, undoOpts?: { label?: string; onUndo: () => void }) => {
+      const localized = stateRef.current.i18n.serverMsg(text);
+      const id = Date.now() + Math.random();
+      setToast({
+        id,
+        text: localized,
+        leaving: false,
+        undoLabel: undoOpts ? undoOpts.label || stateRef.current.i18n.t("撤销", "Undo") : undefined,
+        onUndo: undoOpts?.onUndo,
+      });
+      scheduleToastDismiss(id, undoOpts ? 4800 : 2980);
+    },
+    [scheduleToastDismiss],
+  );
+
+  const pauseToast = useCallback(() => {
+    const t = timersRef.current;
+    if (t.toastLeave) window.clearTimeout(t.toastLeave);
+    if (t.toastHide) window.clearTimeout(t.toastHide);
+    t.toastLeave = 0;
+    t.toastHide = 0;
+    const elapsed = Date.now() - toastMetaRef.current.startedAt;
+    toastMetaRef.current.remainMs = Math.max(1400, toastMetaRef.current.remainMs - elapsed);
+  }, []);
+
+  const resumeToast = useCallback(() => {
+    const meta = toastMetaRef.current;
+    if (!meta.id) return;
+    scheduleToastDismiss(meta.id, Math.max(1400, meta.remainMs));
+  }, [scheduleToastDismiss]);
+
+  const dismissToast = useCallback(() => {
+    const t = timersRef.current;
+    if (t.toastLeave) window.clearTimeout(t.toastLeave);
+    if (t.toastHide) window.clearTimeout(t.toastHide);
+    t.toastLeave = 0;
+    t.toastHide = 0;
+    toastMetaRef.current.id = 0;
+    setToast(null);
   }, []);
 
   const captureAnchorPoint = useCallback((el?: HTMLElement | null): { x: number; y: number } | null => {
@@ -370,6 +434,9 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         showToast(stateRef.current.i18n.t("压测抢修中，先完成本局再打开面板", "Drill in progress — finish it before opening panels"));
         return;
       }
+      if (stateRef.current.activePanel === "none" && document.activeElement instanceof HTMLElement) {
+        prevFocusRef.current = document.activeElement;
+      }
       const t = timersRef.current;
       if (t.modalClose) {
         window.clearTimeout(t.modalClose);
@@ -394,6 +461,26 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     [showToast],
   );
 
+  const handleJumpPanel = useCallback(
+    (panel: ActivePanel, subTab?: string) => {
+      sound.playClick();
+      if (panel === "build" && subTab) setBuildTab(subTab as BuildTab);
+      else if (panel === "crew" && subTab) setCrewTab(subTab as CrewTab);
+      else if (panel === "ranking" && subTab) setRankTab(subTab as RankTab);
+      else if (panel === "quests" && subTab) setQuestTab(subTab as QuestTab);
+      else if (panel === "codex" && subTab) {
+        if (subTab === "chips") {
+          setCrewTab("chips");
+          openPanel("crew");
+          return;
+        }
+        setCodexTab(subTab as CodexTab);
+      }
+      openPanel(panel);
+    },
+    [openPanel, sound],
+  );
+
   const closePanel = useCallback(() => {
     if (stateRef.current.activePanel === "none") return;
     setModalClosing(true);
@@ -403,6 +490,11 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       setActivePanel("none");
       setModalClosing(false);
       t.modalClose = 0;
+      const restoreEl = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (restoreEl && restoreEl.isConnected) {
+        restoreEl.focus({ preventScroll: true });
+      }
     }, 160);
   }, []);
 
@@ -794,10 +886,68 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     starshipCanvasRef.current?.setPaused(activeRealm !== "starship" || covered);
   }, [activePanel, activeRealm, welcomeVisible]);
 
-  // Reset modal scroll position when switching tabs/panels
+  // Reset modal scroll position and update dynamic top/bottom scroll-fade masks
   useEffect(() => {
-    if (modalBodyRef.current) modalBodyRef.current.scrollTop = 0;
-  }, [activePanel, buildTab, crewTab, rankTab, questTab, codexTab]);
+    const el = modalBodyRef.current;
+    if (!el || activePanel === "none") return undefined;
+    el.scrollTop = 0;
+    const syncFade = () => {
+      const canTop = el.scrollTop > 8;
+      const canBottom = el.scrollTop + el.clientHeight < el.scrollHeight - 8;
+      el.classList.toggle("has-scroll-top", canTop);
+      el.classList.toggle("has-scroll-bottom", canBottom);
+    };
+    const raf = requestAnimationFrame(syncFade);
+    el.addEventListener("scroll", syncFade, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(syncFade);
+      ro.observe(el);
+      if (el.firstElementChild) ro.observe(el.firstElementChild);
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("scroll", syncFade);
+      ro?.disconnect();
+    };
+  }, [activePanel, buildTab, crewTab, rankTab, questTab, codexTab, appData]);
+
+  // Modal focus trap + initial focus inside dialog
+  useEffect(() => {
+    if (activePanel === "none") return undefined;
+    const card = modalCardRef.current;
+    if (!card) return undefined;
+    const raf = requestAnimationFrame(() => {
+      if (!card.contains(document.activeElement)) {
+        card.focus({ preventScroll: true });
+      }
+    });
+    const onTrapKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const focusables = Array.from(
+        card.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !card.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !card.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    card.addEventListener("keydown", onTrapKey);
+    return () => {
+      cancelAnimationFrame(raf);
+      card.removeEventListener("keydown", onTrapKey);
+    };
+  }, [activePanel]);
 
   // Bootstrap discovery, initial fetch, onboarding checks, and background timers
   useEffect(() => {
@@ -1291,6 +1441,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       if (stateRef.current.busyAction) return;
       setBusyAction(true);
       const origin = captureAnchorPoint(anchor);
+      const prevVipId = stateRef.current.appData?.starship?.seats[seatIndex]?.vipId ?? "";
       try {
         const res = await gateway.assignStarshipSeat(seatIndex, vipId);
         setAppData(res.data);
@@ -1304,7 +1455,19 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             spawnFloatingDelta(viewportRef.current, origin, vipId ? "舰桥就位" : "席位已空", "gold");
           }
         }
-        showToast(res.message);
+        if (res.ok && !vipId && prevVipId) {
+          showToast(res.message, {
+            onUndo: () => {
+              void gateway.assignStarshipSeat(seatIndex, prevVipId).then((undoRes) => {
+                setAppData(undoRes.data);
+                if (undoRes.ok) sound.playUpgrade();
+                showToast(undoRes.message);
+              });
+            },
+          });
+        } else {
+          showToast(res.message);
+        }
       } finally {
         setBusyAction(false);
       }
@@ -1659,21 +1822,36 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         else openPanel(mapped);
         return;
       }
+      if ((e.key === "[" || e.key === "]") && stateRef.current.activePanel === "none" && !stateRef.current.welcomeVisible) {
+        e.preventDefault();
+        handleSelectRealm(stateRef.current.activeRealm === "bunker" ? "starship" : "bunker");
+        return;
+      }
+
       if (
         e.key === " " &&
         stateRef.current.activePanel === "none" &&
         !stateRef.current.welcomeVisible &&
-        (stateRef.current.appData?.bunker.pendingCollect ?? 0) > 0 &&
         !stateRef.current.busyAction
       ) {
-        e.preventDefault();
-        const collectEl = viewportRef.current?.querySelector<HTMLElement>("[data-collect-idle]") ?? null;
-        void handleCollectIdle(collectEl);
+        if (stateRef.current.activeRealm === "starship") {
+          if ((stateRef.current.appData?.starship?.pendingCollect ?? 0) > 0) {
+            e.preventDefault();
+            const el = viewportRef.current?.querySelector<HTMLElement>("[data-starship-collect]");
+            if (el) void handleCollectStarshipYield(el);
+          }
+          return;
+        }
+        if ((stateRef.current.appData?.bunker.pendingCollect ?? 0) > 0) {
+          e.preventDefault();
+          const collectEl = viewportRef.current?.querySelector<HTMLElement>("[data-collect-idle]") ?? null;
+          void handleCollectIdle(collectEl);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeInspector, closePanel, closeWelcomeReport, finishTutorial, handleCollectIdle, openPanel, sound]);
+  }, [closeInspector, closePanel, closeWelcomeReport, finishTutorial, handleCollectIdle, handleCollectStarshipYield, handleSelectRealm, openPanel, sound]);
 
   // QA / E2E debug hook when ?test=1
   useEffect(() => {
@@ -1728,6 +1906,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       exitVisit: () => handleExitVisitMode(),
       openWelcomeReport: () => openWelcomeReport(),
       setLocale: (next: string) => setLocale(normalizeBunkerLocale(next)),
+      setTheme: (next: "dark" | "light") => setLocalTheme(next === "light" ? "light" : "dark"),
       previewEra: (era: number, unlockHighFloors = false) => {
         if (gateway.getCapabilities().live) return;
         const safeEra = Math.max(1, Math.min(6, Math.trunc(era)));
@@ -1791,6 +1970,9 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     tutorialStep >= 0 ||
     welcomeVisible ||
     selectedFloor !== null;
+  const hideRealmSwitcher =
+    Boolean(visitingNeighbor) || Boolean(drillSnapshot?.active) || tutorialStep >= 0;
+  const modalUnitLabel = i18n.isEn && (appData?.pointsLabel ?? "积分") === "积分" ? "pts" : (appData?.pointsLabel ?? "积分");
 
   return (
     <BunkerI18nProvider locale={locale}>
@@ -1798,7 +1980,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       <div
         ref={viewportRef}
         className={`bunker-viewport${isEmbedded ? " is-embedded" : ""}${activePanel !== "none" || welcomeVisible ? " has-modal" : ""}${activeRealm === "starship" ? " is-realm-starship" : ""}`}
-        data-bunker-theme={nativeHost.theme ?? "dark"}
+        data-bunker-theme={activeTheme}
         data-bunker-locale={locale}
         data-active-realm={activeRealm}
       >
@@ -1817,8 +1999,10 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         muted={muted}
         isEmbedded={isEmbedded}
         nativeEmbedded={Boolean(nativeHost.nativeEmbedded)}
+        theme={activeTheme}
         tutorialStep={tutorialStep}
         hideNextGoal={hideNextGoal}
+        hideRealmSwitcher={hideRealmSwitcher}
         activeRealm={activeRealm}
         onSelectRealm={handleSelectRealm}
         onOpenPanel={(panel) => {
@@ -1843,6 +2027,21 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           setMuted(nextMuted);
           showToast(nextMuted ? i18n.t("音效已关闭", "Sound muted") : i18n.t("音效已开启", "Sound enabled"));
         }}
+        onToggleTheme={
+          !nativeHost.nativeEmbedded
+            ? () => {
+                const next = activeTheme === "dark" ? "light" : "dark";
+                setLocalTheme(next);
+                try {
+                  window.localStorage.setItem(THEME_KEY, next);
+                } catch {
+                  // ignore storage errors
+                }
+                sound.playClick();
+                showToast(next === "light" ? i18n.t("已切换浅色珍珠主题", "Switched to Light theme") : i18n.t("已切换深色黑曜主题", "Switched to Dark theme"));
+              }
+            : undefined
+        }
         onToggleFullscreen={() => {
           sound.playClick();
           if (isEmbedded && !nativeHost.nativeEmbedded) {
@@ -1872,6 +2071,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           data={appData}
           selectedDeck={selectedStarshipDeck}
           busyAction={busyAction}
+          portalTarget={viewportRef.current}
           resolveAssetUrl={resolveAssetUrl}
           onSelectDeck={(did) => {
             sound.playClick();
@@ -1917,9 +2117,23 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         onUnlock={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
         onUpgrade={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
         onEquipChip={(fid, slotIdx, chipId) => {
+          const prevChipId =
+            stateRef.current.appData?.bunker.floors.find((x) => x.id === fid)?.equippedChipIds[slotIdx] ?? "";
           void gateway.equipChip(fid, slotIdx, chipId).then((res) => {
             setAppData(res.data);
-            showToast(res.message);
+            if (res.ok && !chipId && prevChipId) {
+              showToast(res.message, {
+                onUndo: () => {
+                  void gateway.equipChip(fid, slotIdx, prevChipId).then((undoRes) => {
+                    setAppData(undoRes.data);
+                    if (undoRes.ok) sound.playUpgrade();
+                    showToast(undoRes.message);
+                  });
+                },
+              });
+            } else {
+              showToast(res.message);
+            }
           });
         }}
         onAutoEquipChips={(fid, anchor) => void handleAutoEquipChips(fid, anchor)}
@@ -1972,7 +2186,14 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           if (e.target === e.currentTarget) closePanel();
         }}
       >
-        <div className="brass-panel craft-surface brass-modal" role="dialog" aria-modal="true" aria-label={panelHeaderTitle}>
+        <div
+          ref={modalCardRef}
+          tabIndex={-1}
+          className="brass-panel craft-surface brass-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={panelHeaderTitle}
+        >
           <div className="modal-header">
             <h2 data-modal-title>
               {panelHeader ? (
@@ -1986,11 +2207,35 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                 panelHeaderTitle
               )}
             </h2>
-            <button type="button" className="close-btn" data-close-modal aria-label={i18n.t("关闭", "Close")} onClick={closePanel}>
-              <BunkerIcon name="close" size={14} />
-            </button>
+            <div className="modal-header-right">
+              {appData && (
+                <div className="modal-balance-pill" data-modal-balance>
+                  <strong>
+                    {appData.points.toLocaleString()} {modalUnitLabel}
+                  </strong>
+                  {activePanel === "build" && buildTab === "prestige" && (
+                    <span className="modal-balance-sub is-cyan">
+                      {appData.bunker.prestige.starCores} {i18n.t("核", "Cores")}
+                    </span>
+                  )}
+                  {activePanel === "gacha" && (
+                    <span className="modal-balance-sub">
+                      {appData.bunker.gacha.tickets} {i18n.t("币", "Tix")}
+                    </span>
+                  )}
+                  {activePanel === "crew" && crewTab === "vips" && (
+                    <span className="modal-balance-sub">
+                      {appData.bunker.vipInvites} {i18n.t("函", "Inv")}
+                    </span>
+                  )}
+                </div>
+              )}
+              <button type="button" className="close-btn" data-close-modal aria-label={i18n.t("关闭", "Close")} onClick={closePanel}>
+                <BunkerIcon name="close" size={14} />
+              </button>
+            </div>
           </div>
-          <div ref={modalBodyRef} className={`modal-body${busyAction ? " is-busy" : ""}`} data-modal-body>
+          <div ref={modalBodyRef} className="modal-body" data-modal-body data-busy={busyAction ? "true" : undefined}>
             <Suspense fallback={<div className="row-meta" style={{ padding: 24, textAlign: "center" }}>{i18n.t("载入中…", "Loading…")}</div>}>
             {appData && activePanel === "build" && (
               <BuildPanel
@@ -2152,13 +2397,32 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                   });
                 }}
                 onAssignCrew={(cid, floorId) => {
+                  const prevFloorId =
+                    (stateRef.current.appData?.bunker.crew.find((c) => c.id === cid)?.assignedFloor as
+                      | UndergroundFloorId
+                      | "") ?? "";
                   void gateway.assignCrew(cid, floorId).then((res) => {
                     setAppData(res.data);
                     if (res.ok) {
                       sound.playClick();
                       triggerRowFlash(`crew:${cid}`);
                     }
-                    showToast(res.message);
+                    if (res.ok && !floorId && prevFloorId) {
+                      showToast(res.message, {
+                        onUndo: () => {
+                          void gateway.assignCrew(cid, prevFloorId).then((undoRes) => {
+                            setAppData(undoRes.data);
+                            if (undoRes.ok) {
+                              sound.playUpgrade();
+                              triggerRowFlash(`crew:${cid}`);
+                            }
+                            showToast(undoRes.message);
+                          });
+                        },
+                      });
+                    } else {
+                      showToast(res.message);
+                    }
                   });
                 }}
                 onAutoAssignCrew={(anchor) => void handleAutoAssignCrew(anchor)}
@@ -2484,6 +2748,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                   });
                 }}
                 onNavigateHost={navigateHost}
+                onJumpPanel={handleJumpPanel}
                 onClaimSeasonReward={(lv, anchor) => {
                   const origin = captureAnchorPoint(anchor);
                   void gateway.claimSeasonReward(lv).then((res) => {
@@ -2536,17 +2801,13 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                 tab={codexTab}
                 siteLabel={siteLabel}
                 posterDataUrl={posterDataUrl}
-                lastFlashKey={lastFlashKey}
                 onTabChange={(t) => {
                   sound.playTabSwitch();
                   setCodexTab(t);
                 }}
                 onClaimAirdrop={(anchor) => void handleClaimAirdrop(anchor)}
                 onNavigateHost={navigateHost}
-                onUpgradeChip={handleUpgradeChip}
-                onForgeChip={handleForgeChip}
-                onForgeChipsBatch={handleForgeChipsBatch}
-                onAutoEquipAllChips={(anchor) => void handleAutoEquipChips("", anchor)}
+                onJumpPanel={handleJumpPanel}
                 onCopyPoster={() => {
                   if (!posterDataUrl) return;
                   void fetch(posterDataUrl)
@@ -2593,7 +2854,12 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         onClaimAll={(anchor) => void handleWelcomeClaimAll(anchor)}
       />
 
-      <ToastBanner toast={toast} />
+      <ToastBanner
+        toast={toast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+        onDismiss={dismissToast}
+      />
       </div>
       </BunkerAssetProvider>
     </BunkerI18nProvider>

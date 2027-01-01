@@ -31,7 +31,9 @@ import {
   MAX_DAILY_NEIGHBOR_HELPS,
   MAX_DAILY_STRESS_TESTS,
   MAX_DAILY_VIP_GIFTS,
+  MAX_DAILY_VIP_INVITES,
   MAX_DAILY_WONDER_CONTRIBS,
+  MAX_WEEKLY_SSR_FORGE_CORES,
   PRACTICE_PASS_SCORE_THRESHOLD,
   RELIC_CATALOG,
   SEASON_MAX_LEVEL,
@@ -203,8 +205,10 @@ interface LocalBunkerSave {
   weekBest: number;
   alchemyToday: number;
   vipGiftsToday: number;
+  vipInvitesUsedToday: number;
   wonderContribsToday: number;
   airdropClaimsToday: number;
+  weeklySsrForgeCores: Record<string, number>;
   alchemyCodex: Record<string, number>;
   alchemyCombos: Record<string, string>;
   alchemyBuffUntil: number;
@@ -323,8 +327,10 @@ function makeDefaultLocal(): LocalBunkerSave {
     weekBest: 0,
     alchemyToday: 0,
     vipGiftsToday: 0,
+    vipInvitesUsedToday: 0,
     wonderContribsToday: 0,
     airdropClaimsToday: 0,
+    weeklySsrForgeCores: {},
     alchemyCodex: {},
     alchemyCombos: {},
     alchemyBuffUntil: 0,
@@ -408,8 +414,10 @@ function loadLocal(): LocalBunkerSave {
       weekBest: p.weekKey === shanghaiWeekKey() ? Number(p.weekBest || 0) : 0,
       alchemyToday: same ? Number(p.alchemyToday || 0) : 0,
       vipGiftsToday: same ? Number(p.vipGiftsToday || 0) : 0,
+      vipInvitesUsedToday: same ? Number(p.vipInvitesUsedToday || 0) : 0,
       wonderContribsToday: same ? Number(p.wonderContribsToday || 0) : 0,
       airdropClaimsToday: same ? Number(p.airdropClaimsToday || 0) : 0,
+      weeklySsrForgeCores: p.weeklySsrForgeCores ?? {},
       alchemyCodex: p.alchemyCodex ?? {},
       alchemyCombos: p.alchemyCombos ?? {},
       alchemyBuffUntil: Number(p.alchemyBuffUntil || 0),
@@ -444,29 +452,29 @@ function loadLocal(): LocalBunkerSave {
 function squishLegacyLocal(s: LocalBunkerSave): LocalBunkerSave {
   if ((s.economyVersion || 0) >= ECONOMY_VERSION) return s;
   s.economyVersion = ECONOMY_VERSION;
-  if (s.points > 5000) {
-    s.points = Math.min(60000, 5000 + Math.round(Math.sqrt(s.points - 5000) * 40));
+  if (s.points > 6000) {
+    s.points = Math.min(40000, 6000 + Math.round(Math.sqrt(s.points - 6000) * 32));
   }
-  if (s.starCores > 25) {
-    s.starCores = Math.min(120, 25 + Math.round((s.starCores - 25) * 0.25));
+  if (s.starCores > 15) {
+    s.starCores = Math.min(40, 15 + Math.round((s.starCores - 15) * 0.15));
   }
-  if (s.totalStarCoresEarned > 40) {
-    s.totalStarCoresEarned = Math.max(s.starCores, Math.min(240, 40 + Math.round((s.totalStarCoresEarned - 40) * 0.25)));
+  if (s.totalStarCoresEarned > 30) {
+    s.totalStarCoresEarned = Math.max(s.starCores, Math.min(120, 30 + Math.round((s.totalStarCoresEarned - 30) * 0.15)));
   }
-  if (s.gacha.tickets > 50) {
-    s.gacha.tickets = Math.min(300, 50 + Math.round((s.gacha.tickets - 50) * 0.3));
+  if (s.gacha.tickets > 30) {
+    s.gacha.tickets = Math.min(60, 30 + Math.round((s.gacha.tickets - 30) * 0.2));
   }
-  if (s.vipInvites > 30) {
-    s.vipInvites = Math.min(150, 30 + Math.round((s.vipInvites - 30) * 0.3));
+  if (s.vipInvites > 15) {
+    s.vipInvites = Math.min(40, 15 + Math.round((s.vipInvites - 15) * 0.2));
   }
-  if (s.stats.lifetimePoints > 5000) {
-    s.stats.lifetimePoints = 5000 + Math.round((s.stats.lifetimePoints - 5000) * 0.15);
+  if (s.stats.lifetimePoints > 8000) {
+    s.stats.lifetimePoints = 8000 + Math.round((s.stats.lifetimePoints - 8000) * 0.12);
   }
   for (const ch of Object.values(s.chips)) {
-    if (ch && ch.count > 99) ch.count = 99;
+    if (ch && ch.count > 50) ch.count = 50;
   }
   for (const cr of Object.values(s.crew)) {
-    if (cr && cr.shards > 60) cr.shards = 60;
+    if (cr && cr.shards > 50) cr.shards = 50;
   }
   saveLocal(s);
   return s;
@@ -709,7 +717,7 @@ export class BunkerGatewayClient {
       let currentEffect = "未激活";
       if (level > 0) {
         if (def.id === "relic_drill") currentEffect = `飞升初始 +${level * 80} 积分，造价 -${level}%`;
-        else if (def.id === "relic_crit") currentEffect = `2x 暴击概率 ${Math.min(60, level * 3)}%`;
+        else if (def.id === "relic_crit") currentEffect = `1.5x 暴击概率 ${Math.min(35, level * 2)}%`;
         else if (def.id === "relic_battery") currentEffect = `离线蓄能 +${(level * 1.5).toFixed(1)}h`;
         else if (def.id === "relic_expedition") currentEffect = `耗时 -${level * 2}%，奖励 +${level * 5}%`;
         else if (def.id === "relic_troupe") currentEffect = `天团收益 +${level * 6}%`;
@@ -728,7 +736,7 @@ export class BunkerGatewayClient {
 
     const techOfflineHours = (this.local.tech.battery || 0) * 1.0 + relicBatteryLv * 1.5 + (advisorId === "dafeiyu" ? 4 : 0);
     const techResonancePct = (this.local.tech.elevator || 0) * 3;
-    let critChancePct = Math.min(60, relicCritLv * 3);
+    let critChancePct = Math.min(35, relicCritLv * 2);
 
     const equippedMap = new Map<string, Array<{ floorId: UndergroundFloorId; slotIndex: number }>>();
     const equippedSets: Record<ChipSetId, Set<string>> = { cryo: new Set(), slacker: new Set(), singularity: new Set() };
@@ -767,8 +775,8 @@ export class BunkerGatewayClient {
       const t2 = count >= 2;
       const t4 = count >= 4;
       if (s.id === "cryo") {
-        if (t2) { critChancePct = Math.min(60, critChancePct + 8); globalChipPct += 6; }
-        if (t4) { critChancePct = Math.min(60, critChancePct + 8); globalChipPct += 8; }
+        if (t2) { critChancePct = Math.min(35, critChancePct + 5); globalChipPct += 6; }
+        if (t4) { critChancePct = Math.min(35, critChancePct + 5); globalChipPct += 8; }
       } else if (s.id === "slacker") {
         if (t2) { offlineHoursBonus += 3; globalChipPct += 6; }
         if (t4) { offlineHoursBonus += 4; }
@@ -786,7 +794,7 @@ export class BunkerGatewayClient {
       };
     });
     globalCrewResonanceBonus = Math.min(100, globalCrewResonanceBonus);
-    overclockChipBonus = Math.min(0.25, overclockChipBonus);
+    overclockChipBonus = Math.min(0.15, overclockChipBonus);
     globalChipPct = Math.min(80, globalChipPct);
 
     const busyCrew = new Set(this.local.expeditions.map((e) => e.crewId));
@@ -2142,7 +2150,7 @@ export class BunkerGatewayClient {
         g.pitySr = 0;
       }
       const cat = Math.random();
-      if (cat < 0.46) {
+      if (cat < 0.48) {
         const pool = CREW_CATALOG.filter((c) => c.rarity === rarity);
         const pick = pool[Math.floor(Math.random() * pool.length)] || CREW_CATALOG[0];
         if (!this.local.crew[pick.id]) {
@@ -2153,7 +2161,7 @@ export class BunkerGatewayClient {
           this.local.crew[pick.id].shards += add;
           rawRewards.push({ kind: "shard", id: pick.id, name: `${pick.name} 碎片`, rarity: pick.rarity, detail: `+${add} 升星碎片` });
         }
-      } else if (cat < 0.9) {
+      } else if (cat < 0.96) {
         const pool = CHIP_CATALOG.filter((c) => c.rarity === rarity);
         const pick = pool[Math.floor(Math.random() * pool.length)] || CHIP_CATALOG[0];
         const isNew = !this.local.chips[pick.id];
@@ -2204,7 +2212,7 @@ export class BunkerGatewayClient {
     isFavoriteModel = false,
     count = 1,
   ): Promise<{ ok: boolean; invitedCount: number; awarded: number; extra: string; name: string; data: BunkerAppData }> {
-    const reqCount = useInvite ? Math.min(50, Math.max(1, Math.floor(count || 1))) : 1;
+    const reqCount = useInvite ? Math.min(MAX_DAILY_VIP_INVITES, Math.max(1, Math.floor(count || 1))) : 1;
     if (this.supportsServerBunker) {
       const { ok, body } = await this.postBunker("/api/v1/game/bunker/vip/greet", { vipId, useInvite, isFavoriteModel, count: reqCount });
       if (!ok) return { ok: false, invitedCount: 0, awarded: 0, extra: String(body.message || "接待失败"), name: "", data: await this.fetchBunker() };
@@ -2216,8 +2224,13 @@ export class BunkerGatewayClient {
     let actual = 1;
     if (useInvite) {
       if (this.local.vipInvites < 1) return { ok: false, invitedCount: 0, awarded: 0, extra: "VIP 邀请函不足", name: def.name, data: this.buildLocalAppData() };
-      actual = Math.min(reqCount, this.local.vipInvites);
+      const remainDaily = Math.max(0, MAX_DAILY_VIP_INVITES - (this.local.vipInvitesUsedToday || 0));
+      if (remainDaily <= 0) {
+        return { ok: false, invitedCount: 0, awarded: 0, extra: `今日邀请函接待已达上限（${MAX_DAILY_VIP_INVITES}/${MAX_DAILY_VIP_INVITES}），明日重置`, name: def.name, data: this.buildLocalAppData() };
+      }
+      actual = Math.min(reqCount, this.local.vipInvites, remainDaily);
       this.local.vipInvites -= actual;
+      this.local.vipInvitesUsedToday = (this.local.vipInvitesUsedToday || 0) + actual;
     }
     const bonusPct = (this.local.tech.vip_magnet || 0) * 10 + (this.local.relics.relic_troupe || 0) * 12;
     let pts = Math.round(def.rewardPoints * (1 + bonusPct / 100) * (isFavoriteModel ? 1.5 : 1)) * actual;
@@ -2307,7 +2320,7 @@ export class BunkerGatewayClient {
       if (this.local.advisorVipId === "dafeiyu") collected += 8;
       if (Math.random() * 100 < cur.bunker.prestige.critChancePct) {
         critical = true;
-        collected *= 2;
+        collected = Math.round(collected * 1.5);
       }
       this.addLocalPoints(collected);
       this.addLocalSeasonXp(20);
@@ -2342,7 +2355,7 @@ export class BunkerGatewayClient {
       awarded = Math.round((spec.points + (this.local.advisorVipId === "luna-lab" ? 2 : 0)) * feverEventMult);
       if (Math.random() * 100 < cur.bunker.prestige.critChancePct) {
         critical = true;
-        awarded *= 2;
+        awarded = Math.round(awarded * 1.5);
       }
       if (spec.ticketChance && Math.random() < spec.ticketChance) {
         this.local.gacha.tickets += 1;
@@ -2723,17 +2736,31 @@ export class BunkerGatewayClient {
     }
     const cdef = CHIP_CATALOG.find((c) => c.id === chipId);
     const rec = this.local.chips[chipId];
-    if (!cdef || !rec || rec.count < 3) {
-      return { ok: false, message: "需至少持有 3 枚同名芯片（保留 1 枚并熔铸 2 枚）", data: this.buildLocalAppData() };
-    }
-    rec.count -= 2;
+    const wk = shanghaiWeekKey();
     let msg = "";
+    if (!cdef || !rec) {
+      return { ok: false, message: "尚未拥有该芯片", data: this.buildLocalAppData() };
+    }
     if (cdef.rarity === "SSR") {
+      if (rec.count < 5) {
+        return { ok: false, message: "SSR 芯片熔铸星核需至少持有 5 枚同名芯片（保留 1 枚并熔铸 4 枚富余）", data: this.buildLocalAppData() };
+      }
+      if (!this.local.weeklySsrForgeCores) this.local.weeklySsrForgeCores = {};
+      const used = this.local.weeklySsrForgeCores[wk] || 0;
+      if (used >= MAX_WEEKLY_SSR_FORGE_CORES) {
+        return { ok: false, message: `本周 SSR 芯片熔铸星核已达上限（${used}/${MAX_WEEKLY_SSR_FORGE_CORES}），下周一重置`, data: this.buildLocalAppData() };
+      }
+      rec.count -= 4;
+      this.local.weeklySsrForgeCores[wk] = used + 1;
       this.local.starCores += 1;
       this.local.totalStarCoresEarned += 1;
-      this.addLocalPoints(25);
-      msg = "熔铸传奇芯片能量，转化为 +1 星核与 +25 积分";
+      this.addLocalPoints(40);
+      msg = `熔铸 4 枚富余 SSR 芯片，转化为 +1 星核与 +40 积分（本周 ${used + 1}/${MAX_WEEKLY_SSR_FORGE_CORES}）`;
     } else {
+      if (rec.count < 3) {
+        return { ok: false, message: "需至少持有 3 枚同名芯片（保留 1 枚并熔铸 2 枚）", data: this.buildLocalAppData() };
+      }
+      rec.count -= 2;
       const nextR: Rarity = cdef.rarity === "R" ? "SR" : "SSR";
       const pool = CHIP_CATALOG.filter((c) => c.rarity === nextR && c.setId === cdef.setId);
       const pick = (pool.length ? pool : CHIP_CATALOG.filter((c) => c.rarity === nextR))[Math.floor(Math.random() * (pool.length || 1))];
@@ -2806,15 +2833,21 @@ export class BunkerGatewayClient {
       }
     }
     if (includeSsr) {
+      const wk = shanghaiWeekKey();
+      if (!this.local.weeklySsrForgeCores) this.local.weeklySsrForgeCores = {};
+      let remainWeekly = Math.max(0, MAX_WEEKLY_SSR_FORGE_CORES - (this.local.weeklySsrForgeCores[wk] || 0));
       for (const def of CHIP_CATALOG) {
+        if (remainWeekly <= 0) break;
         if (def.rarity !== "SSR" || (setId && def.setId !== setId)) continue;
         const rec = this.local.chips[def.id];
-        if (!rec || rec.count < 3) continue;
-        const pairs = Math.floor((rec.count - 1) / 2);
-        rec.count -= pairs * 2;
+        if (!rec || rec.count < 5) continue;
+        const pairs = Math.min(remainWeekly, Math.floor((rec.count - 1) / 4));
+        rec.count -= pairs * 4;
+        remainWeekly -= pairs;
+        this.local.weeklySsrForgeCores[wk] = (this.local.weeklySsrForgeCores[wk] || 0) + pairs;
         ssrForged += pairs;
         gainedCores += pairs;
-        gainedPts += pairs * 25;
+        gainedPts += pairs * 40;
       }
     }
     const total = rForged + srForged + ssrForged;
@@ -2861,6 +2894,9 @@ export class BunkerGatewayClient {
         message: `炼出 [${recipe.rarity}]「${recipe.name}」+${d.awardedPoints} 积分${extra}${d.isNew ? "（新图鉴 +2% 永久产速）" : ""}${sitePts > 0 ? ` · 宗师站内积分 +${sitePts}` : ""}`,
         data: this.mapServerView(d.engagement as Record<string, unknown>),
       };
+    }
+    if (!this.local.floors.b6?.unlocked) {
+      return { ok: false, message: "请先向下掘通 B6 全栈模型炼丹房后再开炉炼丹", data: this.buildLocalAppData() };
     }
     const masterActive = Object.keys(this.local.alchemyCodex).filter((k) => (this.local.alchemyCodex[k] || 0) > 0).length >= ALCHEMY_RECIPES.length;
     const maxDaily = masterActive ? MAX_DAILY_ALCHEMY + 1 : MAX_DAILY_ALCHEMY;
@@ -3394,11 +3430,11 @@ export class BunkerGatewayClient {
   seedDemoStarship(opts?: { launched?: boolean; warping?: boolean; readyToClaim?: boolean }): BunkerAppData {
     if (this.capabilities.live) return this.buildLocalAppData();
     const nowMs = Date.now();
-    // Ensure B1..B4 unlocked and enough points so both drydock & launched states are testable
-    for (const fid of ["b1", "b2", "b3", "b4"] as const) {
+    // Ensure B1..B6 unlocked and enough points so both drydock & launched states are testable
+    for (const fid of ["b1", "b2", "b3", "b4", "b5", "b6"] as const) {
       this.local.floors[fid] = { ...(this.local.floors[fid] ?? { chips: [] }), unlocked: true, level: Math.max(3, this.local.floors[fid]?.level || 3) };
     }
-    this.local.points = Math.max(this.local.points, 2400);
+    this.local.points = Math.max(this.local.points, 8000);
     const launched = opts?.launched ?? true;
     const st = this.ensureLocalStarship();
     if (!launched) {

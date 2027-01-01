@@ -97,7 +97,16 @@ export function RankingPanel({
           value={tab}
           onChange={onTabChange}
           options={[
-            { value: "tokens", label: t("算力 TOP 10", "Compute Top 10"), dataAttr: { "data-rtab": "tokens" } },
+            {
+              value: "tokens",
+              label: (
+                <>
+                  <BunkerIcon name="trophy" size={13} />
+                  <span>{t("算力 TOP 10", "Compute Top 10")}</span>
+                </>
+              ),
+              dataAttr: { "data-rtab": "tokens" },
+            },
             {
               value: "practice",
               label: (
@@ -108,7 +117,16 @@ export function RankingPanel({
               ),
               dataAttr: { "data-rtab": "practice" },
             },
-            { value: "bunker", label: t("繁荣串门榜", "Bunkers"), dataAttr: { "data-rtab": "bunker" } },
+            {
+              value: "bunker",
+              label: (
+                <>
+                  <BunkerIcon name="layers" size={13} />
+                  <span>{t("繁荣串门榜", "Bunkers")}</span>
+                </>
+              ),
+              dataAttr: { "data-rtab": "bunker" },
+            },
             {
               value: "wonder",
               label: (
@@ -190,7 +208,7 @@ export function RankingPanel({
             currentVal={wd.progress}
             maxVal={wd.tiers[wd.tiers.length - 1]?.target ?? 40000}
             summaryLeft={isEn ? `Weekly Wonder Progress ${wd.progress}` : `周度星际奇观总进度 ${wd.progress}`}
-            summaryRight={isEn ? `Server Yield +${wd.globalYieldPct}%` : `全服常驻产速 +${wd.globalYieldPct}%`}
+            summaryRight={isEn ? `Weekly Server Yield +${wd.globalYieldPct}%` : `全服本周产速 +${wd.globalYieldPct}%`}
           />
 
           {claimableWonderCount > 0 && (
@@ -244,15 +262,14 @@ export function RankingPanel({
                       ? `Add (${wd.contributeCost})`
                       : `投料 (${wd.contributeCost})`}
                 </button>
-                {remainingContribs > 1 && (
+                {remainingContribs > 1 && affordableContribs >= 2 && (
                   <button
                     type="button"
                     className="action-btn is-gold is-sm"
                     data-wonder-contrib-all
-                    disabled={affordableContribs <= 0}
                     onClick={(e: MouseEvent<HTMLButtonElement>) => onContributeWonder(stationTotal, true, e.currentTarget)}
                   >
-                    {isEn ? `Max ×${Math.max(1, affordableContribs)}` : `一键投满 ×${Math.max(1, affordableContribs)}`}
+                    {isEn ? `Max ×${affordableContribs}` : `一键投满 ×${affordableContribs}`}
                   </button>
                 )}
               </div>

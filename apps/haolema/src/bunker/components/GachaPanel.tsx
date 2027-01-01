@@ -50,13 +50,23 @@ export function GachaPanel({
     count: GachaRollCount;
     title: string;
     totalCost: number;
-    tone: "is-ghost" | "is-tonal" | "is-cyan" | "is-gold";
   }> = [
-    { count: 1, title: t("单抽", "1× Pull"), totalCost: g.singleCost, tone: "is-ghost" },
-    { count: 10, title: t("十连", "10× Pull"), totalCost: g.tenCost, tone: "is-tonal" },
-    { count: 50, title: t("50连", "50× Pull"), totalCost: fiftyCost, tone: "is-cyan" },
-    { count: 100, title: t("100连", "100× Pull"), totalCost: hundredCost, tone: "is-gold" },
+    { count: 1, title: t("单抽", "1× Pull"), totalCost: g.singleCost },
+    { count: 10, title: t("十连", "10× Pull"), totalCost: g.tenCost },
+    { count: 50, title: t("50连", "50× Pull"), totalCost: fiftyCost },
+    { count: 100, title: t("100连", "100× Pull"), totalCost: hundredCost },
   ];
+
+  const evaluatedRolls = rollOptions.map((opt) => {
+    const cost = computeMixedRollCost(opt.count, g.tickets, opt.totalCost);
+    const affordable = data.points >= cost.needPoints;
+    return { ...opt, ...cost, affordable };
+  });
+  const primaryCount: GachaRollCount | null =
+    evaluatedRolls.find((r) => r.count === 10 && r.affordable)?.count ??
+    evaluatedRolls.find((r) => r.count === 1 && r.affordable)?.count ??
+    evaluatedRolls.find((r) => r.affordable)?.count ??
+    null;
 
   return (
     <div className="modal-pane-enter" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -78,7 +88,7 @@ export function GachaPanel({
       </div>
 
       <div className="row-meta" style={{ textAlign: "center", padding: "0 6px 2px", wordBreak: "keep-all" }}>
-        {t("概率：SSR 4.5% · SR 17.5% · R 78% ｜ 小马 46% · 芯片 44% · 邀请函 10% ｜ 10抽保SR · 30抽保SSR（哈吉米24抽）", "Rates: SSR 4.5% · SR 17.5% · R 78% | Crew 46% · Chip 44% · Invite 10% | Pity: 10 SR · 30 SSR (Hajimi 24)")}
+        {t("概率：SSR 4.5% · SR 17.5% · R 78% ｜ 小马 48% · 芯片 48% · 邀请函 4% ｜ 优先扣扭蛋币 · 10抽保SR · 30抽保SSR（哈吉米24抽）", "Rates: SSR 4.5% · SR 17.5% · R 78% | Crew 48% · Chip 48% · Invite 4% | Tickets first · Pity: 10 SR · 30 SSR (Hajimi 24)")}
       </div>
       <div className="gacha-stage">
         <div className={`gacha-hero-frame${spinning ? " is-shaking" : ""}`}>
@@ -90,42 +100,40 @@ export function GachaPanel({
           <div className="gacha-hero-overlay">
             <span className="floor-code">B3</span>
             <span className="gacha-hero-caption">{t("小马碎片 · 增益芯片 · 天团邀请函", "Crew Shards · Boost Chips · Invites")}</span>
+            <button type="button" className="micro-pill is-link gacha-chip-link" onClick={onOpenChips}>
+              <BunkerIcon name="chip" size={11} />
+              <span>{t("去重铸芯片 →", "Forge Chips →")}</span>
+            </button>
           </div>
         </div>
 
-        <div className="micro-pill-strip">
-          <span className="micro-pill">{t("优先扣扭蛋币", "Tickets First")}</span>
-          <span className="micro-pill">{t("10 抽保 SR", "10× SR Pity")}</span>
-          <span className="micro-pill is-gold">{t("30 抽保 SSR", "30× SSR Pity")}</span>
-          <button type="button" className="micro-pill is-link" onClick={onOpenChips}>
-            <BunkerIcon name="chip" size={11} />
-            <span>{t("去重铸芯片", "Forge Chips")}</span>
-          </button>
-        </div>
-
         <div className="gacha-btn-grid">
-          {rollOptions.map((opt) => {
-            const { usedTickets, needPoints } = computeMixedRollCost(opt.count, g.tickets, opt.totalCost);
-            const affordable = data.points >= needPoints;
+          {evaluatedRolls.map((opt) => {
+            const tone =
+              opt.count === primaryCount
+                ? "is-gold"
+                : opt.affordable
+                  ? "is-tonal"
+                  : "is-ghost";
             const costLabel =
-              needPoints === 0
+              opt.needPoints === 0
                 ? isEn
-                  ? `${usedTickets} Tix`
-                  : `${usedTickets} 币`
-                : usedTickets > 0
+                  ? `${opt.usedTickets} Tix`
+                  : `${opt.usedTickets} 币`
+                : opt.usedTickets > 0
                   ? isEn
-                    ? `${usedTickets}T+${needPoints}p`
-                    : `${usedTickets}币+${needPoints}分`
+                    ? `${opt.usedTickets}T+${opt.needPoints}p`
+                    : `${opt.usedTickets}币+${opt.needPoints}分`
                   : isEn
-                    ? `${needPoints} pts`
-                    : `${needPoints} 分`;
+                    ? `${opt.needPoints} pts`
+                    : `${opt.needPoints} 分`;
             return (
               <button
                 key={opt.count}
                 type="button"
-                className={`action-btn gacha-roll-btn ${opt.tone}`}
+                className={`action-btn gacha-roll-btn ${tone}`}
                 data-gacha-roll={String(opt.count)}
-                disabled={!affordable || spinning}
+                disabled={!opt.affordable || spinning}
                 onClick={() => onRoll(opt.count)}
               >
                 <BunkerIcon name={opt.count >= 50 ? "bolt" : opt.count === 10 ? "gift" : "spark"} size={14} />

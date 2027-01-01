@@ -94,10 +94,10 @@ export function FloorInspector({
             </strong>
           </div>
           <div className="inspector-metric-cell">
-            <span className="hairline-ledger-lbl">{pv ? t("下级增产", "Next Level") : t("当前阶位", "Grade")}</span>
+            <span className="hairline-ledger-lbl">{pv ? (isEn ? `Lv.${floor.level + 1} Yield` : `升至 Lv.${floor.level + 1}`) : t("当前阶位", "Grade")}</span>
             {pv ? (
               <strong className="inspector-metric-val is-ok">
-                +{pv.deltaYield}/{t("时", "h")}
+                → +{floor.effectiveYield + pv.deltaYield}/{t("时", "h")} (+{pv.deltaYield})
                 {pv.hitsMilestone ? ` · ×${pv.nextMult}` : ""}
               </strong>
             ) : (
@@ -176,11 +176,19 @@ export function FloorInspector({
       )}
 
       {/* Zone 3: Crew & Chip Loadout Dock */}
-      {floor.unlocked && floor.id !== "surface" && (
+      {floor.unlocked && floor.id !== "surface" && (() => {
+        const slotsFull = floor.equippedChipIds.filter(Boolean).length >= floor.chipSlots;
+        return (
         <div className="inspector-loadout">
+          <div className="inspector-subhead">
+            <span>{t("岗位小马", "Stationed Crew")}</span>
+            <button type="button" className="inspector-inline-link" data-insp-crew onClick={() => onOpenPanel("crew")}>
+              {t("调配 →", "Manage →")}
+            </button>
+          </div>
           <div className="slot-pills">
             <span className={`slot-chip${assignedCrew.length > 0 ? " is-filled" : ""}`}>
-              {t("工位", "Crew")} {assignedCrew.length}/{floor.crewSlots}
+              {t("工位", "Slots")} {assignedCrew.length}/{floor.crewSlots}
             </span>
             {assignedCrew.map((c) => {
               const ct = crewText(c);
@@ -191,6 +199,10 @@ export function FloorInspector({
                 </span>
               );
             })}
+          </div>
+          <div className="inspector-subhead" style={{ marginTop: 2 }}>
+            <span>{t("芯片插槽", "Chip Slots")}</span>
+            <span className="row-lv-tag">{floor.equippedChipIds.filter(Boolean).length}/{floor.chipSlots}</span>
           </div>
           <div className="inspector-chip-dock">
             <div className="inspector-chip-selects">
@@ -222,7 +234,7 @@ export function FloorInspector({
             </div>
             <button
               type="button"
-              className="action-btn is-cyan inspector-auto-equip-btn"
+              className={`action-btn ${slotsFull ? "is-ghost" : "is-cyan"} inspector-auto-equip-btn`}
               data-insp-auto-equip={floor.id}
               disabled={ownedChips.length === 0 || busyAction}
               title={t("自动装入本层最优芯片组合", "Auto-equip optimal chips for this floor")}
@@ -231,11 +243,12 @@ export function FloorInspector({
               }
             >
               <BunkerIcon name="bolt" size={14} />
-              <span>{t("一键放入", "Auto-Slot")}</span>
+              <span>{slotsFull ? t("优化槽位", "Optimize") : t("一键放入", "Auto-Slot")}</span>
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Zone 4: Single Primary CTA + Secondary Shortcuts */}
       {!floor.unlocked ? (
@@ -290,22 +303,12 @@ export function FloorInspector({
         </button>
       )}
 
-      <div style={{ display: "flex", gap: 6 }}>
-        {floor.id === "b3" && floor.unlocked && (
-          <button type="button" className="action-btn is-ghost is-sm" style={{ flex: 1 }} data-insp-gacha onClick={() => onOpenPanel("gacha")}>
-            <BunkerIcon name="gacha" size={13} />
-            <span>{t("扭蛋", "Gacha")}</span>
-          </button>
-        )}
-        <button type="button" className="action-btn is-ghost is-sm" style={{ flex: 1 }} data-insp-crew onClick={() => onOpenPanel("crew")}>
-          <BunkerIcon name="crew" size={13} />
-          <span>{t("养成", "Grow")}</span>
+      {floor.id === "b3" && floor.unlocked && (
+        <button type="button" className="action-btn is-ghost is-sm" style={{ width: "100%" }} data-insp-gacha onClick={() => onOpenPanel("gacha")}>
+          <BunkerIcon name="gacha" size={13} />
+          <span>{t("打开 B3 幸运扭蛋机", "Open B3 Gacha")}</span>
         </button>
-        <button type="button" className="action-btn is-ghost is-sm" style={{ flex: 1 }} data-insp-all onClick={() => onOpenPanel("build")}>
-          <BunkerIcon name="layers" size={13} />
-          <span>{t("建设", "Build")}</span>
-        </button>
-      </div>
+      )}
     </aside>
   );
 }

@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	StarshipLaunchCost             = 360
-	StarshipUnlockMinUnderground   = 4 // Dug at least 4 underground strata (e.g. B1-B4) or Era >= 2
+	StarshipLaunchCost             = 3600
+	StarshipUnlockMinUnderground   = 6 // Dug at least 6 underground strata (B1-B6) or Era >= 2
 	StarshipMaxDeckLevel           = 10
 	StarshipBaseOfflineHours       = 8.0
 	StarshipSeatCount              = 6
@@ -70,37 +70,37 @@ var StarshipDeckCatalog = []StarshipDeckDef{
 	{
 		ID: "warp_core", Code: "S1", Name: "曲率引擎舱", NameEn: "Warp Core",
 		Subtitle: "舰尾双发等离子主推，缩短星际航线耗时 -3%/级", SubtitleEn: "Twin stern plasma thrusters, -3% voyage time/Lv",
-		Section: "upper", BayIndex: 0, ArtBase: "b12", UnlockCost: 0, BaseUpgrade: 120, YieldPerLevel: 18, MaxLevel: StarshipMaxDeckLevel,
+		Section: "upper", BayIndex: 0, ArtBase: "b12", UnlockCost: 0, BaseUpgrade: 600, YieldPerLevel: 6, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "航速增压", EffectTagEn: "Warp Speed",
 	},
 	{
 		ID: "observatory", Code: "S2", Name: "星图观测舱", NameEn: "Astrometrics",
 		Subtitle: "实时联动 Sub2API 算力超频，航线积分收益 +4%/级", SubtitleEn: "Live Sub2API telemetry link, +4% voyage yield/Lv",
-		Section: "upper", BayIndex: 1, ArtBase: "b13", UnlockCost: 280, BaseUpgrade: 170, YieldPerLevel: 22, MaxLevel: StarshipMaxDeckLevel,
+		Section: "upper", BayIndex: 1, ArtBase: "b13", UnlockCost: 1800, BaseUpgrade: 900, YieldPerLevel: 8, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "航线增益", EffectTagEn: "Route Boost",
 	},
 	{
 		ID: "bridge", Code: "S3", Name: "星舰舰桥", NameEn: "Command Bridge",
 		Subtitle: "全舰神经中枢，统领天团驻舰 6 席并放大全舰产出 +3%/级", SubtitleEn: "Central command deck for 6 AI Bridge Officers, +3% ship yield/Lv",
-		Section: "upper", BayIndex: 2, ArtBase: "b10", UnlockCost: 0, BaseUpgrade: 140, YieldPerLevel: 16, MaxLevel: StarshipMaxDeckLevel,
+		Section: "upper", BayIndex: 2, ArtBase: "b10", UnlockCost: 0, BaseUpgrade: 750, YieldPerLevel: 6, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "驻舰统御", EffectTagEn: "Command",
 	},
 	{
 		ID: "cargo_bay", Code: "S4", Name: "量子货舱", NameEn: "Quantum Cargo",
 		Subtitle: "扩展星舰独立离线蓄能上限 +1.5h/级，承接星际商贸收益", SubtitleEn: "Extends Starship offline cap +1.5h/Lv & freight income",
-		Section: "lower", BayIndex: 0, ArtBase: "b11", UnlockCost: 520, BaseUpgrade: 240, YieldPerLevel: 28, MaxLevel: StarshipMaxDeckLevel,
+		Section: "lower", BayIndex: 0, ArtBase: "b11", UnlockCost: 3600, BaseUpgrade: 1350, YieldPerLevel: 11, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "离线扩容", EffectTagEn: "Offline Cap",
 	},
 	{
 		ID: "hydroponics", Code: "S5", Name: "生态休整舱", NameEn: "Bio-Lounge",
 		Subtitle: "强化天团驻舰 6 席共鸣倍率 +4%/级，维系长航士气", SubtitleEn: "Amplifies 6-seat Bridge Officer synergy +4%/Lv",
-		Section: "lower", BayIndex: 1, ArtBase: "b14", UnlockCost: 880, BaseUpgrade: 340, YieldPerLevel: 36, MaxLevel: StarshipMaxDeckLevel,
+		Section: "lower", BayIndex: 1, ArtBase: "b14", UnlockCost: 6800, BaseUpgrade: 2100, YieldPerLevel: 15, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "天团共鸣", EffectTagEn: "Crew Synergy",
 	},
 	{
 		ID: "hangar", Code: "S6", Name: "星港机库", NameEn: "Shuttle Hangar",
 		Subtitle: "解锁深空高额拓荒航线，派遣穿梭机编队巡航", SubtitleEn: "Unlocks deep-space frontier routes & orbital shuttle wings",
-		Section: "lower", BayIndex: 2, ArtBase: "b15", UnlockCost: 1400, BaseUpgrade: 480, YieldPerLevel: 48, MaxLevel: StarshipMaxDeckLevel,
+		Section: "lower", BayIndex: 2, ArtBase: "b15", UnlockCost: 12000, BaseUpgrade: 3200, YieldPerLevel: 20, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "深空舰载", EffectTagEn: "Frontier Bay",
 	},
 }
@@ -310,7 +310,7 @@ func starshipDeckUpgradeCost(def StarshipDeckDef, curLevel int) *int64 {
 	if curLevel >= def.MaxLevel {
 		return nil
 	}
-	cost := int64(math.Round(float64(def.BaseUpgrade) * math.Pow(1.42, float64(maxInt(0, curLevel-1)))))
+	cost := int64(math.Round(float64(def.BaseUpgrade) * math.Pow(1.48, float64(maxInt(0, curLevel-1)))))
 	return &cost
 }
 

@@ -61,7 +61,7 @@ describe("gateway demo fallback", () => {
       expect.arrayContaining(["surface", "m1", "b1", "b2"]),
     );
     const admiral = data.bunker.crew.find((c) => c.id === "star_admiral");
-    expect(admiral?.recruitCost).toBe(3400);
+    expect(admiral?.recruitCost).toBe(12500);
     const lv10 = data.bunker.season.rewards.find((r) => r.level === 10);
     expect(lv10?.points).toBe(105);
     expect(data.points).toBeGreaterThan(0);
@@ -101,7 +101,7 @@ describe("gateway save normalization", () => {
     expect(data.points).toBe(95);
   });
 
-  it("legacy pre-v2 save balances are squished, not carried over inflated", async () => {
+  it("legacy pre-v3 save balances are squished, not carried over inflated", async () => {
     const legacy = JSON.stringify({
       day: "2020-01-01",
       points: 1_000_000,
@@ -109,14 +109,46 @@ describe("gateway save normalization", () => {
       totalStarCoresEarned: 500,
       vipInvites: 100,
       gacha: { tickets: 500, totalRolls: 0, pitySr: 0, pitySsr: 0 },
-      economyVersion: 1,
+      economyVersion: 2,
     });
     installWindow("http://localhost/game/?demo=1", { oh_haolema_bunker_v4: legacy });
     const client = await freshClient();
     const data = await client.fetchBunker();
-    // squish: 5000 + sqrt(995000)*40 ≈ 44900, hard-capped well below 1,000,000
-    expect(data.points).toBeLessThan(60_000);
-    expect(data.points).toBeGreaterThan(5_000);
+    // v3 squish: 6000 + sqrt(994000)*32 ≈ 37904, capped <= 40,000; starCores <= 40
+    expect(data.points).toBeLessThanOrEqual(40_000);
+    expect(data.points).toBeGreaterThan(6_000);
+    expect(data.bunker.prestige.starCores).toBeLessThanOrEqual(40);
+  });
+
+  it("enforces v3 exploit guards: B6 alchemy gate, daily VIP invite cap (10), and weekly SSR forge cap (3)", async () => {
+    const seed = JSON.stringify({
+      economyVersion: 3,
+      era: 1,
+      points: 20_000,
+      vipInvites: 25,
+      chips: { gold_prism: { count: 25, level: 1 } },
+    });
+    installWindow("http://localhost/game/?demo=1", { oh_haolema_bunker_v4: seed });
+    const client = await freshClient();
+    await client.discover();
+
+    // B6 not unlocked -> Alchemy must reject
+    const lockedAlch = await client.brewAlchemy({ temp: "balanced", context: "128k", batch: "steady" });
+    expect(lockedAlch.ok).toBe(false);
+
+    // VIP invite daily cap = 10
+    const inv1 = await client.greetAiVip("cmei", true, false, 15);
+    expect(inv1.ok).toBe(true);
+    expect(inv1.invitedCount).toBe(10);
+    const inv2 = await client.greetAiVip("cmei", true, false, 1);
+    expect(inv2.ok).toBe(false);
+
+    // SSR -> StarCore forge: 4 surplus per core, capped at 3/week
+    const batchForge = await client.forgeChipsBatch({ includeSsr: true });
+    expect(batchForge.ok).toBe(true);
+    expect(batchForge.forgedCount).toBe(3);
+    const blockedForge = await client.forgeChip("gold_prism");
+    expect(blockedForge.ok).toBe(false);
   });
 
   it("era-locked floors in a tampered save are re-locked", async () => {

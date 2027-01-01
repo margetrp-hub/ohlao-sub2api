@@ -8,8 +8,8 @@ import type {
   StarshipState,
 } from "./types";
 
-export const STARSHIP_LAUNCH_COST = 360;
-export const STARSHIP_UNLOCK_MIN_UNDERGROUND = 4;
+export const STARSHIP_LAUNCH_COST = 3600;
+export const STARSHIP_UNLOCK_MIN_UNDERGROUND = 6;
 export const STARSHIP_MAX_DECK_LEVEL = 10;
 export const STARSHIP_BASE_OFFLINE_HOURS = 8.0;
 export const STARSHIP_SEAT_COUNT = 6;
@@ -30,8 +30,8 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     bayIndex: 0,
     artBase: "b12",
     unlockCost: 0,
-    baseUpgrade: 120,
-    yieldPerLevel: 18,
+    baseUpgrade: 600,
+    yieldPerLevel: 6,
     maxLevel: STARSHIP_MAX_DECK_LEVEL,
     effectTag: "航速增压",
     effectTagEn: "Warp Speed",
@@ -46,9 +46,9 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     section: "upper",
     bayIndex: 1,
     artBase: "b13",
-    unlockCost: 280,
-    baseUpgrade: 170,
-    yieldPerLevel: 22,
+    unlockCost: 1800,
+    baseUpgrade: 900,
+    yieldPerLevel: 8,
     maxLevel: STARSHIP_MAX_DECK_LEVEL,
     effectTag: "航线增益",
     effectTagEn: "Route Boost",
@@ -64,8 +64,8 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     bayIndex: 2,
     artBase: "b10",
     unlockCost: 0,
-    baseUpgrade: 140,
-    yieldPerLevel: 16,
+    baseUpgrade: 750,
+    yieldPerLevel: 6,
     maxLevel: STARSHIP_MAX_DECK_LEVEL,
     effectTag: "驻舰统御",
     effectTagEn: "Command",
@@ -80,9 +80,9 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     section: "lower",
     bayIndex: 0,
     artBase: "b11",
-    unlockCost: 520,
-    baseUpgrade: 240,
-    yieldPerLevel: 28,
+    unlockCost: 3600,
+    baseUpgrade: 1350,
+    yieldPerLevel: 11,
     maxLevel: STARSHIP_MAX_DECK_LEVEL,
     effectTag: "离线扩容",
     effectTagEn: "Offline Cap",
@@ -97,9 +97,9 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     section: "lower",
     bayIndex: 1,
     artBase: "b14",
-    unlockCost: 880,
-    baseUpgrade: 340,
-    yieldPerLevel: 36,
+    unlockCost: 6800,
+    baseUpgrade: 2100,
+    yieldPerLevel: 15,
     maxLevel: STARSHIP_MAX_DECK_LEVEL,
     effectTag: "天团共鸣",
     effectTagEn: "Crew Synergy",
@@ -114,9 +114,9 @@ export const STARSHIP_DECK_CATALOG: readonly StarshipDeckDef[] = [
     section: "lower",
     bayIndex: 2,
     artBase: "b15",
-    unlockCost: 1400,
-    baseUpgrade: 480,
-    yieldPerLevel: 48,
+    unlockCost: 12000,
+    baseUpgrade: 3200,
+    yieldPerLevel: 20,
     maxLevel: STARSHIP_MAX_DECK_LEVEL,
     effectTag: "深空舰载",
     effectTagEn: "Frontier Bay",
@@ -256,7 +256,7 @@ export function defaultLocalStarshipSave(): LocalStarshipSave {
 
 export function starshipDeckUpgradeCost(def: StarshipDeckDef, curLevel: number): number | null {
   if (curLevel >= def.maxLevel) return null;
-  return Math.round(def.baseUpgrade * Math.pow(1.42, Math.max(0, curLevel - 1)));
+  return Math.round(def.baseUpgrade * Math.pow(1.48, Math.max(0, curLevel - 1)));
 }
 
 function affinityTier(aff = 0): number {

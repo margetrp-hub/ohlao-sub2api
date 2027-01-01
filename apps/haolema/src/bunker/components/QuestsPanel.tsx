@@ -1,7 +1,7 @@
 import { useMemo, type MouseEvent } from "react";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData } from "../types";
-import { getQuestClaimCounts, type BunkerRulesResolved, type QuestTab } from "../utils";
+import { getQuestClaimCounts, type ActivePanel, type BunkerRulesResolved, type QuestTab } from "../utils";
 import { BunkerIcon, CowBossMascot, ItemArt } from "./BunkerIcon";
 import { MagneticWaffle, SpringSegmentedControl, type WaffleCellItem } from "./KineticWidgets";
 
@@ -31,6 +31,7 @@ export function QuestsPanel({
   onTabChange,
   onCheckin,
   onNavigateHost,
+  onJumpPanel,
   onClaimSeasonReward,
   onClaimAllSeason,
   onClaimAchievement,
@@ -45,6 +46,7 @@ export function QuestsPanel({
   onTabChange: (tab: QuestTab) => void;
   onCheckin: (anchor: HTMLElement) => void;
   onNavigateHost: (path: string) => void;
+  onJumpPanel?: (panel: ActivePanel, subTab?: string) => void;
   onClaimSeasonReward: (level: number, anchor: HTMLElement) => void;
   onClaimAllSeason: (anchor: HTMLElement) => void;
   onClaimAchievement: (achievementId: string, anchor: HTMLElement) => void;
@@ -276,33 +278,52 @@ export function QuestsPanel({
           />
 
           <div className="grouped-list">
-            {data.quests.map((q) => {
-              const qt = questText(q);
-              return (
-                <div key={q.key} className={`grouped-row${q.done ? " is-highlight" : ""}`}>
-                  <div>
-                    <div className="row-title">
-                      <BunkerIcon name={q.done ? "check" : "spark"} size={14} />
-                      <span>{qt.label}</span>
+            {data.quests
+              .filter((q) => q.key !== "checkin")
+              .map((q) => {
+                const qt = questText(q);
+                const jumpTarget: { panel: ActivePanel; subTab?: string } | null =
+                  q.key === "gacha" || q.key.includes("roll")
+                    ? { panel: "gacha" }
+                    : q.key.includes("kudos") || q.key.includes("visit") || q.key.includes("wonder")
+                      ? { panel: "ranking", subTab: q.key.includes("wonder") ? "wonder" : "tokens" }
+                      : q.key.includes("crew") || q.key.includes("vip") || q.key.includes("exp")
+                        ? { panel: "crew", subTab: q.key.includes("exp") ? "expeditions" : q.key.includes("vip") ? "vips" : "roster" }
+                        : q.key.includes("upgrade") || q.key.includes("build") || q.key.includes("dig") || q.key.includes("alchemy")
+                          ? { panel: "build", subTab: q.key.includes("alchemy") ? "alchemy" : "floors" }
+                          : null;
+                return (
+                  <div key={q.key} className={`grouped-row${q.done ? " is-highlight" : ""}`}>
+                    <div>
+                      <div className="row-title">
+                        <BunkerIcon name={q.done ? "check" : "spark"} size={14} />
+                        <span>{qt.label}</span>
+                      </div>
+                      <div className="row-meta">{qt.description}</div>
                     </div>
-                    <div className="row-meta">{qt.description}</div>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ color: q.done ? "var(--ui-state-ok)" : "var(--ui-accent-gold)", fontWeight: 600, whiteSpace: "nowrap" }}>
+                        {q.done
+                          ? isEn
+                            ? `Claimed +${q.rewardPoints}`
+                            : `已领 +${q.rewardPoints}`
+                          : isEn
+                            ? `Auto +${q.rewardPoints}`
+                            : `达成 +${q.rewardPoints}`}
+                      </span>
+                      {!q.done && jumpTarget && onJumpPanel && (
+                        <button
+                          type="button"
+                          className="action-btn is-ghost is-sm"
+                          onClick={() => onJumpPanel(jumpTarget.panel, jumpTarget.subTab)}
+                        >
+                          {t("前往 →", "Go →")}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <span style={{ color: q.done ? "var(--ui-state-ok)" : "var(--ui-accent-gold)", fontWeight: 600, whiteSpace: "nowrap" }}>
-                    {q.done
-                      ? isEn
-                        ? `Claimed +${q.rewardPoints}`
-                        : `已领 +${q.rewardPoints}`
-                      : q.key === "checkin"
-                        ? isEn
-                          ? `Ready +${q.rewardPoints}`
-                          : `待签到 +${q.rewardPoints}`
-                        : isEn
-                          ? `Auto +${q.rewardPoints}`
-                          : `达成即发 +${q.rewardPoints}`}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
         </div>
       )}
@@ -336,42 +357,24 @@ export function QuestsPanel({
           <MagneticWaffle
             id="season"
             cols={10}
-            title={isEn ? `${sp.monthKey} Season Pass Matrix` : `${sp.monthKey} 赛季通行证矩阵`}
+            title={
+              isEn
+                ? `${sp.monthKey} Season Pass${sp.completedSeasons > 0 ? ` · ${sp.completedSeasons} Trophies` : ""}`
+                : `${sp.monthKey} 赛季通行证${sp.completedSeasons > 0 ? ` · 满级奖杯 ${sp.completedSeasons}` : ""}`
+            }
             heroValue={`Lv.${sp.level}/${sp.maxLevel}`}
             heroSub={
               isEn
-                ? `Level XP ${sp.currentLevelXp}/${sp.xpPerLevel} (click cyan cells to claim)`
-                : `本级经验 ${sp.currentLevelXp}/${sp.xpPerLevel} EXP (点击青色高亮格可直接领取)`
+                ? `XP ${sp.currentLevelXp}/${sp.xpPerLevel} · Click cyan cells or rows below to claim`
+                : `本级经验 ${sp.currentLevelXp}/${sp.xpPerLevel} EXP · 点击青色高亮格或下方档位领取`
             }
             cells={seasonCells}
           />
+          <div className="hairline-bar" aria-label={t("赛季升级进度", "Season XP progress")}>
+            <div className="hairline-fill" style={{ width: `${spPct}%` }} />
+          </div>
 
           <div className="grouped-list">
-            <div className="grouped-row is-highlight">
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="row-title">
-                  <span className="floor-code">{isEn ? `${sp.monthKey} Compute Season` : `${sp.monthKey} 算力赛季`}</span>
-                  <span style={{ color: "var(--ui-accent-cyan)", fontWeight: 600 }}>
-                    Lv.{sp.level}/{sp.maxLevel}
-                  </span>
-                  {sp.completedSeasons > 0 && (
-                    <span className="floor-code">
-                      {isEn ? `Trophies ${sp.completedSeasons}` : `满级奖杯 ${sp.completedSeasons}`}
-                    </span>
-                  )}
-                </div>
-                <div className="row-meta">
-                  {t("签到、收产出、升级与远征均涨赛季经验 · 每月 30 级免费大奖", "Daily actions earn Season XP toward 30 monthly free tiers.")}
-                </div>
-                <div className="hairline-bar" style={{ marginTop: 8 }}>
-                  <div className="hairline-fill" style={{ width: `${spPct}%` }} />
-                </div>
-                <div className="row-meta" style={{ marginTop: 4 }}>
-                  {isEn ? `XP ${sp.currentLevelXp}/${sp.xpPerLevel}` : `当前经验 ${sp.currentLevelXp}/${sp.xpPerLevel} EXP`}
-                </div>
-              </div>
-            </div>
-
             {sp.rewards.map((r) => (
               <div
                 key={r.level}

@@ -93,6 +93,12 @@ select:focus-visible {
   transition: transform 220ms var(--ui-k-ease-out), opacity 180ms ease;
 }
 
+.ui-ico-chrome {
+  filter: none !important;
+  color: currentColor;
+  vertical-align: middle;
+}
+
 .bunker-viewport {
   position: relative;
   width: 100%;
@@ -215,6 +221,174 @@ select:focus-visible {
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
     0 16px 38px -14px rgba(34, 24, 14, 0.18),
     0 2px 6px rgba(34, 24, 14, 0.08);
+}
+
+/* Keep canvas-anchored floating HUD & consoles in satin warm-obsidian glass so they never clash over the dark 3D canvas */
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack,
+.bunker-viewport[data-bunker-theme="light"] .hud-bottom,
+.bunker-viewport[data-bunker-theme="light"] .next-goal-bar,
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector,
+.bunker-viewport[data-bunker-theme="light"] .starship-console,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card,
+.bunker-viewport[data-bunker-theme="light"] .toast-banner,
+.bunker-viewport[data-bunker-theme="light"] .visit-banner,
+.bunker-viewport[data-bunker-theme="light"] .tour-card {
+  --ui-surface-panel: rgba(20, 18, 16, 0.86);
+  --ui-surface-raised: rgba(31, 28, 25, 0.92);
+  --ui-surface-well: rgba(255, 255, 255, 0.048);
+  --ui-surface-card: rgba(255, 255, 255, 0.036);
+  --ui-surface-hover: rgba(246, 224, 174, 0.09);
+  --ui-border-subtle: rgba(246, 224, 174, 0.13);
+  --ui-border-brass: rgba(232, 196, 130, 0.30);
+  --ui-border-focus: rgba(242, 208, 138, 0.78);
+  --ui-rim-top: rgba(255, 248, 232, 0.14);
+  --ui-text-primary: #f5f2eb;
+  --ui-text-secondary: #b7afa2;
+  --ui-accent-gold: #e6c17a;
+  --ui-accent-gold-strong: #f3d79b;
+  --ui-accent-cyan: #67e2f7;
+  --ui-state-ok: #5dd899;
+  --ui-state-warn: #ebb95d;
+  color: var(--ui-text-primary);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack .brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .hud-bottom .brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector.brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .starship-console.brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card.brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .toast-banner.brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .visit-banner.brass-panel,
+.bunker-viewport[data-bunker-theme="light"] .tour-card.brass-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 232, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    0 16px 36px -12px rgba(0, 0, 0, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack .ui-ico:not(.ui-ico-chrome),
+.bunker-viewport[data-bunker-theme="light"] .hud-bottom .ui-ico:not(.ui-ico-chrome),
+.bunker-viewport[data-bunker-theme="light"] .next-goal-bar .ui-ico:not(.ui-ico-chrome),
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .ui-ico:not(.ui-ico-chrome),
+.bunker-viewport[data-bunker-theme="light"] .starship-console .ui-ico:not(.ui-ico-chrome),
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .ui-ico:not(.ui-ico-chrome) {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .slot-select,
+.bunker-viewport[data-bunker-theme="light"] .starship-console .slot-select {
+  background-color: rgba(12, 12, 15, 0.86);
+  border-color: rgba(230, 193, 122, 0.30);
+  color: #f5f2eb;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .action-btn.is-tonal,
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-tonal,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .action-btn.is-tonal {
+  background: linear-gradient(180deg, rgba(230, 193, 122, 0.16) 0%, rgba(230, 193, 122, 0.06) 100%);
+  border-color: rgba(230, 193, 122, 0.34);
+  color: #f3dbb0;
+  box-shadow: inset 0 1px 0 rgba(255, 246, 220, 0.14);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .action-btn.is-ghost,
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-ghost,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .action-btn.is-ghost,
+.bunker-viewport[data-bunker-theme="light"] .tour-card .action-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f5f2eb;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .action-btn.is-cyan,
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-cyan {
+  background: linear-gradient(180deg, rgba(103, 226, 247, 0.18) 0%, rgba(62, 168, 196, 0.10) 100%);
+  border-color: rgba(103, 226, 247, 0.40);
+  color: #ccf8ff;
+  box-shadow: inset 0 1px 0 rgba(224, 252, 255, 0.18);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .action-btn:disabled,
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn:disabled,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .action-btn:disabled {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(246, 224, 174, 0.14);
+  color: #a39b8e;
+  opacity: 0.72;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .slot-chip.is-filled {
+  border-color: rgba(103, 226, 247, 0.38);
+  background: rgba(103, 226, 247, 0.10);
+  color: #ccf6ff;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .m1-coder-box {
+  background: rgba(14, 22, 28, 0.62);
+  border-color: rgba(103, 226, 247, 0.28);
+  color: #f5f2eb;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .m1-status-dot {
+  background: rgba(103, 226, 247, 0.16);
+  color: #a4ecff;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .m1-status-dot.is-live {
+  background: rgba(93, 216, 153, 0.20);
+  color: #79eeb0;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console .spring-seg-thumb {
+  background: linear-gradient(180deg, rgba(230, 193, 122, 0.22) 0%, rgba(230, 193, 122, 0.09) 100%);
+  border-color: rgba(230, 193, 122, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.24), 0 2px 10px -2px rgba(0, 0, 0, 0.36);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console .spring-seg-btn[data-active="true"] {
+  color: var(--ui-accent-gold-strong);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console .spring-seg.is-cyan .spring-seg-thumb {
+  background: linear-gradient(180deg, rgba(103, 226, 247, 0.22) 0%, rgba(62, 168, 196, 0.10) 100%);
+  border-color: rgba(103, 226, 247, 0.48);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console .spring-seg.is-cyan .spring-seg-btn[data-active="true"] {
+  color: #ccf8ff;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack .rank-badge.is-c,
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .rank-badge.is-c {
+  background: linear-gradient(180deg, rgba(146, 152, 164, 0.24) 0%, rgba(92, 98, 110, 0.18) 100%);
+  border-color: rgba(164, 172, 184, 0.38);
+  color: #d8dde6;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack .rank-badge.is-b,
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .rank-badge.is-b {
+  background: linear-gradient(180deg, rgba(84, 198, 146, 0.26) 0%, rgba(44, 134, 96, 0.20) 100%);
+  border-color: rgba(93, 216, 153, 0.46);
+  color: #9bf2c6;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack .rank-badge.is-a,
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .rank-badge.is-a {
+  background: linear-gradient(180deg, rgba(86, 206, 240, 0.28) 0%, rgba(36, 134, 176, 0.22) 100%);
+  border-color: rgba(103, 226, 247, 0.54);
+  color: #c2f6ff;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-top-stack .rank-badge.is-s,
+.bunker-viewport[data-bunker-theme="light"] .floor-inspector .rank-badge.is-s {
+  background: linear-gradient(180deg, rgba(182, 124, 248, 0.32) 0%, rgba(118, 66, 194, 0.26) 100%);
+  border-color: rgba(199, 146, 255, 0.58);
+  color: #eedbff;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .hud-bottom .dock-badge {
+  border-color: #141315;
 }
 
 .bunker-viewport[data-bunker-theme="light"] .modal-backdrop {
@@ -404,32 +578,6 @@ select:focus-visible {
   border-color: rgba(154, 114, 52, 0.22);
 }
 
-.bunker-viewport[data-bunker-theme="light"] .airdrop-hud-btn {
-  color: #095c70;
-  border-color: rgba(11, 123, 150, 0.30);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .fever-hud-btn {
-  color: #845109;
-  border-color: rgba(166, 116, 38, 0.32);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .fever-hud-btn.is-fever {
-  background: linear-gradient(180deg, rgba(230, 174, 72, 0.24) 0%, rgba(196, 132, 34, 0.16) 100%);
-  border-color: rgba(166, 116, 38, 0.54);
-  color: #6b3e04;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .m1-status-dot {
-  background: rgba(11, 123, 150, 0.12);
-  color: #08596d;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .m1-status-dot.is-live {
-  background: rgba(27, 135, 81, 0.14);
-  color: #13683c;
-}
-
 .bunker-viewport[data-bunker-theme="light"] .alchemy-combo-cell.is-ssr { color: #7e4e0a; }
 .bunker-viewport[data-bunker-theme="light"] .alchemy-combo-cell.is-sr { color: #5b2b96; }
 .bunker-viewport[data-bunker-theme="light"] .alchemy-combo-cell.is-r { color: #095d72; }
@@ -446,12 +594,6 @@ select:focus-visible {
   background: linear-gradient(180deg, #ffffff 0%, #f5efe3 100%);
   border-color: rgba(166, 116, 38, 0.34);
   box-shadow: 0 2px 8px rgba(34, 24, 14, 0.09), inset 0 1px 0 #ffffff;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .dock-btn.is-active {
-  background: linear-gradient(180deg, rgba(166, 116, 38, 0.16) 0%, rgba(166, 116, 38, 0.08) 100%);
-  border-color: rgba(166, 116, 38, 0.42);
-  color: #784b0d;
 }
 
 .bunker-viewport[data-bunker-theme="light"] .craft-viz-card,
@@ -474,7 +616,109 @@ select:focus-visible {
   color: #1a1611;
 }
 
-.bunker-viewport[data-bunker-theme="light"] .cultivation-hero {
+.bunker-viewport[data-bunker-theme="light"] /* Compact 1-Row Rank Strip + Expandable 4-Pillar Drawer (reclaims 150px vertical space) */
+.cultivation-strip {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(230, 193, 122, 0.26);
+  background: linear-gradient(150deg, rgba(230, 193, 122, 0.08) 0%, var(--ui-surface-card) 60%, rgba(103, 226, 247, 0.04) 100%);
+  overflow: hidden;
+}
+
+.cult-strip-toggle {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+
+.cult-strip-toggle:hover {
+  background: var(--ui-surface-hover);
+}
+
+.cult-strip-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.cult-strip-sub {
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+}
+
+.cult-strip-bar {
+  margin-left: auto;
+  width: 84px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(246, 224, 174, 0.14);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cult-strip-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ui-accent-cyan) 0%, var(--ui-accent-gold) 100%);
+  transition: width 260ms var(--ui-k-ease-out);
+}
+
+.cult-strip-chevron {
+  display: inline-grid;
+  place-items: center;
+  color: var(--ui-text-secondary);
+  flex-shrink: 0;
+}
+
+.cult-strip-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--ui-border-subtle);
+  padding-top: 10px;
+}
+
+.panel-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .cultivation-strip {
+  background: linear-gradient(150deg, rgba(250, 244, 232, 0.96) 0%, rgba(255, 253, 249, 0.96) 60%, rgba(234, 246, 250, 0.90) 100%);
+  border-color: rgba(166, 116, 38, 0.30);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .cult-strip-bar {
+  background: rgba(62, 46, 24, 0.14);
+}
+
+.cultivation-hero {
   background: linear-gradient(150deg, rgba(250, 244, 232, 0.96) 0%, rgba(255, 253, 249, 0.96) 60%, rgba(234, 246, 250, 0.92) 100%);
   border-color: rgba(166, 116, 38, 0.34);
 }
@@ -580,19 +824,29 @@ select:focus-visible {
 }
 
 /* ============================================================================
-   Top Floating Atelier Command Bar
+   Top Floating Atelier Command Stack (Flow Layout — Zero Overlap Across Widths)
    ============================================================================ */
-.hud-top {
+.hud-top-stack {
   position: absolute;
   top: 14px;
   left: 14px;
   right: 14px;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.hud-top {
+  position: relative;
+  width: 100%;
+  display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   pointer-events: none;
-  z-index: 12;
 }
 
 .hud-group {
@@ -802,6 +1056,9 @@ select:focus-visible {
   background: linear-gradient(180deg, #9af2ff 0%, #4ed2ec 100%);
   border-color: #d9fbff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 0 22px rgba(103, 226, 247, 0.42);
+}
+
+.airdrop-hud-btn.is-ready.is-primary-pulse {
   animation: collectBreathCyan 2.2s ease-in-out infinite;
 }
 
@@ -847,8 +1104,26 @@ select:focus-visible {
   transition: transform 240ms var(--ui-k-ease), box-shadow 200ms ease, filter 180ms ease, border-color 180ms ease;
 }
 
-.collect-btn:not(:disabled) {
+.collect-btn.is-primary-pulse:not(:disabled) {
   animation: collectBreath 2.6s ease-in-out infinite;
+}
+
+.collect-btn.is-secondary-realm:not(:disabled) {
+  background: linear-gradient(180deg, rgba(31, 28, 25, 0.90) 0%, rgba(20, 18, 16, 0.86) 100%);
+  border-color: rgba(232, 196, 130, 0.36);
+  color: var(--ui-accent-gold-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.12);
+  animation: none;
+}
+
+.collect-btn.is-secondary-realm:not(:disabled) .ui-ico {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) !important;
+}
+
+.collect-btn.is-secondary-realm:hover:not(:disabled) {
+  border-color: rgba(243, 215, 155, 0.65);
+  filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.18), 0 4px 16px -6px rgba(230, 193, 122, 0.24);
 }
 
 .collect-btn::after,
@@ -994,6 +1269,8 @@ select:focus-visible {
   flex-direction: column;
   gap: 5px;
   cursor: pointer;
+  text-align: left;
+  color: inherit;
 }
 
 .telemetry-card:hover {
@@ -1105,6 +1382,17 @@ select:focus-visible {
 
 .dock-badge[hidden] {
   display: none !important;
+}
+
+.dock-badge.is-dot {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  top: 5px;
+  right: 8px;
+  background: var(--ui-accent-cyan);
+  box-shadow: 0 0 8px rgba(103, 226, 247, 0.72);
 }
 
 .hud-bottom-right {
@@ -1423,7 +1711,7 @@ select:focus-visible {
 }
 
 /* ============================================================================
-   Modals, Atelier Lists & 4-Tier Button System
+   Modals, Atelier Lists & 4-Tier Button System (Centered-Top Fixed Height Desktop)
    ============================================================================ */
 .modal-backdrop {
   position: absolute;
@@ -1432,10 +1720,16 @@ select:focus-visible {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   display: grid;
-  place-items: center;
-  padding: 18px;
+  justify-items: center;
+  align-items: start;
+  padding: clamp(54px, 7.2vh, 78px) 18px 20px;
   z-index: 30;
   animation: backdropFadeIn 180ms ease-out;
+}
+
+.modal-backdrop.is-centered-dialog {
+  place-items: center;
+  padding: 18px;
 }
 
 .modal-backdrop.is-closing {
@@ -1459,13 +1753,18 @@ select:focus-visible {
 
 .brass-modal {
   position: relative;
-  width: min(676px, 100%);
-  max-height: min(85vh, 700px);
+  width: min(692px, 100%);
+  height: min(82vh, 668px);
+  max-height: min(82vh, 668px);
   border-radius: var(--radius-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   animation: modalSpringIn 250ms var(--ui-k-ease);
+}
+
+.brass-modal:focus {
+  outline: none;
 }
 
 /* Delicate champagne top filament across modal center */
@@ -1508,9 +1807,44 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 20px;
+  gap: 12px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--ui-border-subtle);
   background: rgba(255, 255, 255, 0.015);
+  flex-shrink: 0;
+}
+
+.modal-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.modal-balance-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+  font-size: 12px;
+  color: var(--ui-accent-gold-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.modal-balance-sub {
+  padding-left: 8px;
+  border-left: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-secondary);
+  font-weight: 600;
+}
+
+.modal-balance-sub.is-cyan {
+  color: var(--ui-accent-cyan);
 }
 
 .modal-header h2 {
@@ -1563,6 +1897,8 @@ select:focus-visible {
 }
 
 .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 16px 20px 26px;
   overflow-y: auto;
   display: flex;
@@ -1571,8 +1907,21 @@ select:focus-visible {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(230, 193, 122, 0.24) transparent;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), rgba(0, 0, 0, 0.18) 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), rgba(0, 0, 0, 0.18) 100%);
+}
+
+.modal-body.has-scroll-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), rgba(0, 0, 0, 0.14) 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), rgba(0, 0, 0, 0.14) 100%);
+}
+
+.modal-body.has-scroll-top {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0%, #000 16px, #000 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0%, #000 16px, #000 100%);
+}
+
+.modal-body.has-scroll-top.has-scroll-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0%, #000 16px, #000 calc(100% - 18px), rgba(0, 0, 0, 0.14) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0%, #000 16px, #000 calc(100% - 18px), rgba(0, 0, 0, 0.14) 100%);
 }
 
 .modal-body::-webkit-scrollbar {
@@ -2078,6 +2427,11 @@ select:focus-visible {
   text-overflow: ellipsis;
 }
 
+.gacha-chip-link {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .gacha-hero-frame.is-shaking {
   animation: orbShake 0.13s infinite alternate;
 }
@@ -2235,6 +2589,108 @@ select:focus-visible {
   border-color: #ffffff;
   color: #100c18;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 20px rgba(120, 236, 255, 0.45);
+}
+
+/* Compact 1-Row Rank Strip + Expandable 4-Pillar Drawer (reclaims 150px vertical space) */
+.cultivation-strip {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(230, 193, 122, 0.26);
+  background: linear-gradient(150deg, rgba(230, 193, 122, 0.08) 0%, var(--ui-surface-card) 60%, rgba(103, 226, 247, 0.04) 100%);
+  overflow: hidden;
+}
+
+.cult-strip-toggle {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+
+.cult-strip-toggle:hover {
+  background: var(--ui-surface-hover);
+}
+
+.cult-strip-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.cult-strip-sub {
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+}
+
+.cult-strip-bar {
+  margin-left: auto;
+  width: 84px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(246, 224, 174, 0.14);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cult-strip-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ui-accent-cyan) 0%, var(--ui-accent-gold) 100%);
+  transition: width 260ms var(--ui-k-ease-out);
+}
+
+.cult-strip-chevron {
+  display: inline-grid;
+  place-items: center;
+  color: var(--ui-text-secondary);
+  flex-shrink: 0;
+}
+
+.cult-strip-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--ui-border-subtle);
+  padding-top: 10px;
+}
+
+.panel-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .cultivation-strip {
+  background: linear-gradient(150deg, rgba(250, 244, 232, 0.96) 0%, rgba(255, 253, 249, 0.96) 60%, rgba(234, 246, 250, 0.90) 100%);
+  border-color: rgba(166, 116, 38, 0.30);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .cult-strip-bar {
+  background: rgba(62, 46, 24, 0.14);
 }
 
 .cultivation-hero {
@@ -2579,6 +3035,34 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+.inspector-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.inspector-inline-link {
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--ui-accent-cyan);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.inspector-inline-link:hover {
+  background: rgba(103, 226, 247, 0.12);
+  color: #dffbff;
 }
 
 .gacha-btn-grid {
@@ -2973,6 +3457,18 @@ select:focus-visible {
   font-weight: 600;
   min-width: 38px;
   text-align: right;
+}
+
+.ui-kring-row-go {
+  color: var(--ui-text-secondary);
+  font-size: 11.5px;
+  margin-left: 2px;
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.ui-kring-row.is-clickable:hover .ui-kring-row-go {
+  color: var(--ui-accent-gold-strong);
+  transform: translateX(2px);
 }
 
 /* UiMagneticWaffle */
@@ -3475,6 +3971,53 @@ select:focus-visible {
   color: var(--ui-text-secondary);
 }
 
+.alchemy-matrix-colheads {
+  display: grid;
+  grid-template-columns: 28px repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  align-items: center;
+  font-size: 9.5px;
+  color: var(--ui-text-secondary);
+  text-align: center;
+  opacity: 0.85;
+}
+
+.alchemy-matrix-corner {
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.alchemy-matrix-colhead {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alchemy-combo-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.alchemy-combo-row {
+  display: grid;
+  grid-template-columns: 28px repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  align-items: stretch;
+}
+
+.alchemy-matrix-rowhead {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+  color: var(--ui-accent-gold-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
 .alchemy-combo-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -3849,6 +4392,31 @@ select:focus-visible {
   color: rgba(255, 236, 212, 0.82);
 }
 
+.tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 6, 8, 0.44);
+  z-index: 34;
+  pointer-events: auto;
+}
+
+.tour-skip-link {
+  border: 0;
+  background: transparent;
+  padding: 6px 8px;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 7px;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.tour-skip-link:hover {
+  color: var(--ui-text-primary);
+  background: var(--ui-surface-hover);
+}
+
 .tour-card {
   position: absolute;
   left: 50%;
@@ -3933,20 +4501,50 @@ select:focus-visible {
 
 .toast-banner {
   position: absolute;
-  top: auto;
-  bottom: 84px;
+  top: 112px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   padding: 8px 16px;
   border-radius: 999px;
-  border-color: rgba(243, 215, 155, 0.42);
+  border-color: rgba(243, 215, 155, 0.44);
   font-size: 12.5px;
   font-weight: 500;
   color: var(--ui-text-primary);
-  z-index: 42;
-  pointer-events: none;
+  z-index: 46;
+  pointer-events: auto;
   white-space: nowrap;
+  max-width: min(560px, calc(100% - 24px));
   animation: toastDropIn 240ms var(--ui-k-ease);
+}
+
+.toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-undo-btn {
+  position: relative;
+  overflow: hidden;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 215, 155, 0.56);
+  background: rgba(230, 193, 122, 0.16);
+  color: var(--ui-accent-gold-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.toast-undo-btn:hover {
+  background: rgba(230, 193, 122, 0.28);
+  border-color: #fff2ce;
 }
 
 .toast-banner.is-leaving {
@@ -4204,10 +4802,11 @@ select:focus-visible {
 /* ============================================================================
    Embedded Mode & Multi-Viewport Responsive Adaptation (Tablet -> 390px Mobile)
    ============================================================================ */
-.bunker-viewport.is-embedded .hud-top {
+.bunker-viewport.is-embedded .hud-top-stack {
   top: 10px;
   left: 10px;
   right: 10px;
+  gap: 6px;
 }
 
 .bunker-viewport.is-embedded .brand-plaque,
@@ -4216,11 +4815,11 @@ select:focus-visible {
 .bunker-viewport.is-embedded .airdrop-hud-btn,
 .bunker-viewport.is-embedded .fever-hud-btn,
 .bunker-viewport.is-embedded .square-btn {
-  height: 38px;
+  height: 36px;
 }
 
 .bunker-viewport.is-embedded .square-btn {
-  width: 38px;
+  width: 36px;
 }
 
 .bunker-viewport.is-embedded .hud-bottom {
@@ -4234,44 +4833,45 @@ select:focus-visible {
   min-width: 66px;
 }
 
-.mobile-zoom-fab {
-  display: none;
-  position: absolute;
-  right: 8px;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-  z-index: 11;
-  border-radius: 12px;
-  overflow: hidden;
-  opacity: 0.92;
-}
-
-@media (max-width: 1120px) {
+@media (max-width: 1220px) {
   .hud-top { gap: 6px; }
   .hud-group { gap: 6px; }
   .brand-plaque { padding: 0 10px 0 8px; }
   .gauge-cell { padding: 0 8px; }
-  .collect-btn { min-width: 108px; padding: 0 11px; font-size: 12px; }
+  .collect-btn { min-width: 104px; padding: 0 10px; font-size: 12px; }
   .airdrop-hud-btn,
   .fever-hud-btn { padding: 0 9px; font-size: 11.5px; }
+  .hud-unit-hide-sm { display: none; }
 }
 
 @media (max-width: 760px) {
-  .hud-top {
+  .hud-top-stack {
     top: calc(8px + env(safe-area-inset-top, 0px));
     left: 8px;
     right: 8px;
+    gap: 5px;
+  }
+  .hud-top {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 28px 28px 28px;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    gap: 5px;
+  }
+  .hud-group:first-child { display: contents; }
+  .hud-actions-group {
+    grid-column: 2 / 3;
+    grid-row: 1;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
     gap: 4px;
   }
-  .hud-group { display: contents; }
   .brand-plaque {
     grid-column: 1 / 2;
     grid-row: 1;
-    height: 34px;
-    padding: 0 7px 0 5px;
-    gap: 5px;
+    height: 36px;
+    padding: 0 8px 0 6px;
+    gap: 6px;
     min-width: 0;
     overflow: hidden;
     border-radius: 10px;
@@ -4295,9 +4895,7 @@ select:focus-visible {
   }
   .brand-status { font-size: 9.5px; white-space: nowrap; }
   .collect-btn {
-    grid-column: 2 / 3;
-    grid-row: 1;
-    height: 34px;
+    height: 36px;
     min-width: 0;
     max-width: none;
     padding: 0 9px;
@@ -4313,30 +4911,16 @@ select:focus-visible {
     text-overflow: ellipsis;
   }
   .square-btn {
-    width: 28px;
-    height: 34px;
-    border-radius: 9px;
-    grid-row: 1;
+    width: 34px;
+    height: 36px;
+    border-radius: 10px;
   }
-  .square-btn[data-open-tutorial] { grid-column: 3 / 4; }
-  .square-btn[data-toggle-sound] { grid-column: 4 / 5; }
-  .square-btn[data-open="codex"] { grid-column: 5 / 6; }
   .square-btn[data-toggle-fullscreen] { display: none; }
   .fever-hud-btn { display: none; }
   .airdrop-hud-btn { display: none; }
-  .airdrop-hud-btn.is-ready {
-    display: inline-flex;
-    grid-column: 1 / -1;
-    grid-row: 3;
-    justify-self: end;
-    height: 26px;
-    padding: 0 10px;
-    border-radius: 999px;
-    font-size: 11px;
-  }
   .visit-banner,
   .drill-hud {
-    top: calc(84px + env(safe-area-inset-top, 0px));
+    top: calc(92px + env(safe-area-inset-top, 0px));
     padding: 9px 11px;
   }
   .drill-hud-main { gap: 6px; }
@@ -4345,17 +4929,18 @@ select:focus-visible {
     grid-column: 1 / -1;
     grid-row: 2;
     width: 100%;
-    height: 34px;
+    height: 38px;
     border-radius: 10px;
     justify-content: space-between;
-    padding: 0 4px;
+    padding: 0 3px;
     gap: 2px;
   }
-  .gauge-cell { height: 28px; padding: 0 6px; gap: 4px; min-width: 0; }
+  .gauge-cell { height: 34px; min-width: 34px; padding: 0 6px; gap: 4px; }
   .gauge-num { font-size: 12px; }
   .gauge-label { font-size: 10.5px; }
   .hud-rank-label,
   .hud-unit-hide-sm { display: none; }
+  .cult-strip-bar { width: 52px; }
   .cultivation-hero-top { flex-direction: column; align-items: stretch; gap: 8px; }
   .rank-ladder-rail { justify-content: space-between; width: 100%; }
   .cultivation-pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -4363,7 +4948,8 @@ select:focus-visible {
   .gacha-hero-frame { max-width: 100%; height: 152px; }
   .vip-actions-col { width: 100%; }
   .panel-toolbar { gap: 6px; }
-  .panel-balance-pill { margin-left: auto; }
+  .panel-balance-pill,
+  .panel-rank-pill { margin-left: auto; }
   .row-cta-uniform { min-width: 0; }
   .hud-bottom {
     left: 8px;
@@ -4402,14 +4988,17 @@ select:focus-visible {
   .inspector-title { margin-top: 4px; font-size: 14.5px; }
   .inspector-auto-equip-btn { flex: 0 0 74px; min-height: 58px; }
   .modal-backdrop { align-items: end; padding: 0; }
+  .modal-backdrop.is-centered-dialog { align-items: center; padding: 14px; }
   .brass-modal {
     width: 100%;
-    max-height: 85dvh;
+    height: min(84dvh, 680px);
+    max-height: 86dvh;
     border-radius: 20px 20px 0 0;
     border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  .modal-header { padding: 13px 16px; }
+  .modal-header { padding: 12px 14px; gap: 8px; }
+  .modal-balance-pill { height: 28px; padding: 0 9px; font-size: 11.5px; gap: 6px; }
   .modal-body {
     padding: 13px 14px calc(22px + env(safe-area-inset-bottom, 0px));
     -webkit-overflow-scrolling: touch;
@@ -4434,14 +5023,16 @@ select:focus-visible {
   .rank-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 9px 11px; }
   .vip-card { flex-wrap: wrap; gap: 9px; }
   .toast-banner {
-    top: auto;
-    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    top: calc(130px + env(safe-area-inset-top, 0px));
+    bottom: auto;
     max-width: calc(100% - 20px);
     white-space: normal;
-    text-align: center;
+    text-align: left;
     border-radius: 14px;
   }
-  .mobile-zoom-fab { display: inline-flex; }
+  .alchemy-matrix-colheads { display: none; }
+  .alchemy-combo-row { grid-template-columns: 24px repeat(3, minmax(0, 1fr)); }
+  .alchemy-matrix-rowhead { grid-row: span 2; }
 }
 
 @media (max-width: 620px) {
@@ -4640,25 +5231,7 @@ select:focus-visible {
 }
 
 .bunker-viewport.has-modal .toast-banner {
-  bottom: 14px;
-}
-
-.demo-mode-banner {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 116px;
-  z-index: 15;
-  max-width: min(92vw, 540px);
-  padding: 5px 13px;
-  border-radius: 999px;
-  background: var(--ui-surface-panel);
-  border: 1px solid var(--ui-border-brass);
-  color: var(--ui-accent-gold-strong);
-  font-size: 11.5px;
-  text-align: center;
-  pointer-events: none;
-  backdrop-filter: blur(12px);
+  top: clamp(14px, 2vh, 22px);
 }
 
 .dock-badge.is-gold {
@@ -4677,11 +5250,6 @@ select:focus-visible {
   font-size: 12px;
   line-height: 1.5;
   color: var(--ui-text-primary);
-}
-
-.modal-body.is-busy button {
-  pointer-events: none;
-  opacity: 0.72;
 }
 
 .ascend-confirm {
@@ -4831,35 +5399,22 @@ select:focus-visible {
 }
 
 .next-goal-bar.is-ready {
-  border-color: rgba(93, 216, 153, 0.65);
+  border-color: rgba(93, 216, 153, 0.56);
   color: var(--ui-state-ok);
-  animation: next-goal-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes next-goal-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(93, 216, 153, 0); }
-  50% { box-shadow: 0 0 14px 2px rgba(93, 216, 153, 0.30); }
-}
-
-.collect-btn.is-ready {
-  animation: collectBreath 2.6s ease-in-out infinite;
+  box-shadow: inset 0 1px 0 rgba(93, 216, 153, 0.16), 0 8px 20px -8px rgba(0, 0, 0, 0.45);
 }
 
 @media (max-width: 760px) {
   .next-goal-bar {
     top: auto;
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     left: 8px;
-    right: 122px;
+    right: 8px;
     transform: none;
     max-width: none;
+    justify-content: center;
     font-size: 11px;
-    padding: 4px 10px;
-  }
-  .demo-mode-banner {
-    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
-    font-size: 10.5px;
-    padding: 4px 10px;
+    padding: 5px 12px;
   }
 }
 
@@ -4877,11 +5432,7 @@ select:focus-visible {
 }
 
 .realm-switcher {
-  position: absolute;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4890,17 +5441,32 @@ select:focus-visible {
   pointer-events: auto;
 }
 
-.bunker-viewport.is-realm-starship .toast-banner {
-  top: 108px;
-  bottom: auto;
+.realm-spring-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(243, 215, 155, 0.22) 0%, rgba(200, 148, 65, 0.14) 100%);
+  border: 1px solid rgba(243, 215, 155, 0.58);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.22);
+  pointer-events: none;
+  z-index: 1;
+  transition:
+    transform 280ms var(--ui-k-ease),
+    width 240ms var(--ui-k-ease-out),
+    height 240ms var(--ui-k-ease-out),
+    border-color 200ms ease,
+    background 200ms ease;
 }
 
-.bunker-viewport.is-realm-starship .airdrop-hud-btn {
-  display: none !important;
+.bunker-viewport.is-realm-starship .realm-spring-thumb {
+  background: linear-gradient(180deg, rgba(103, 232, 249, 0.22) 0%, rgba(36, 136, 178, 0.14) 100%);
+  border-color: rgba(103, 232, 249, 0.62);
 }
 
 .realm-btn {
   position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -4923,16 +5489,13 @@ select:focus-visible {
 }
 
 .realm-btn.is-active {
-  background: linear-gradient(180deg, rgba(243, 215, 155, 0.22) 0%, rgba(200, 148, 65, 0.14) 100%);
-  border-color: rgba(243, 215, 155, 0.62);
   color: var(--ui-accent-gold-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.22);
+  background: transparent;
 }
 
 .realm-btn[data-realm-btn="starship"].is-active {
-  background: linear-gradient(180deg, rgba(103, 232, 249, 0.22) 0%, rgba(36, 136, 178, 0.14) 100%);
-  border-color: rgba(103, 232, 249, 0.62);
   color: #8beeff;
+  background: transparent;
 }
 
 .realm-btn.is-soon {
@@ -5086,7 +5649,7 @@ select:focus-visible {
   transform: translateX(-50%);
   z-index: 16;
   width: min(1080px, calc(100% - 28px));
-  max-height: min(39dvh, 286px);
+  max-height: min(45dvh, 344px);
   padding: 10px 14px;
   border-radius: 18px;
   display: flex;
@@ -5168,6 +5731,26 @@ select:focus-visible {
   height: 30px;
   padding: 0 12px;
   font-size: 11.5px;
+}
+
+.starship-collapse-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-well);
+  color: var(--ui-text-secondary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+.starship-collapse-icon-btn:hover {
+  border-color: rgba(242, 208, 138, 0.44);
+  background: var(--ui-surface-hover);
+  color: var(--ui-text-primary);
 }
 
 .starship-tab-row {
@@ -5308,6 +5891,53 @@ select:focus-visible {
   background: rgba(103, 232, 249, 0.06);
 }
 
+.starship-seat-card.is-picking {
+  border-color: rgba(243, 215, 155, 0.68);
+  background: rgba(243, 215, 155, 0.09);
+}
+
+/* Portal-rendered Floating Bridge Officer Picker Sheet (0px Clipping) */
+.starship-picker-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 6, 8, 0.54);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  z-index: 36;
+  animation: backdropFadeIn 160ms ease-out;
+}
+
+.starship-vip-picker-sheet {
+  width: min(460px, 100%);
+  max-height: min(76vh, 520px);
+  padding: 16px 18px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  animation: modalSpringIn 220ms var(--ui-k-ease);
+}
+
+.starship-picker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.starship-picker-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-border-subtle);
+}
+
 .starship-seat-head {
   display: flex;
   align-items: center;
@@ -5359,45 +5989,78 @@ select:focus-visible {
 }
 
 .starship-vip-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--ui-border-subtle);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .starship-vip-chip {
-  display: inline-flex;
+  position: relative;
+  overflow: hidden;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px 2px 3px;
-  border-radius: 999px;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
   border: 1px solid var(--ui-border-subtle);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--ui-surface-card);
   color: var(--ui-text-primary);
-  font-size: 10.5px;
+  font-size: 12px;
+  text-align: left;
   cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.starship-vip-chip:hover:not(:disabled) {
+  border-color: var(--ui-border-brass);
+  background: var(--ui-surface-hover);
 }
 
 .starship-vip-chip img {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(230, 193, 122, 0.35);
+}
+
+.starship-vip-chip-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.starship-vip-chip-meta strong {
+  font-size: 12.5px;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.starship-vip-chip-meta span {
+  font-size: 10.5px;
+  color: var(--ui-text-secondary);
 }
 
 .starship-vip-chip.is-active {
   border-color: var(--ui-accent-gold-strong);
-  background: rgba(243, 215, 155, 0.22);
+  background: rgba(243, 215, 155, 0.16);
+}
+
+.starship-vip-chip.is-active .starship-vip-chip-meta span {
+  color: var(--ui-accent-gold-strong);
+  font-weight: 600;
 }
 
 .starship-vip-chip.is-elsewhere {
-  opacity: 0.72;
+  opacity: 0.86;
 }
 
-.starship-vip-chip.is-clear {
-  padding: 2px 8px;
-  color: var(--ui-text-secondary);
+.starship-vip-chip.is-elsewhere .starship-vip-chip-meta span {
+  color: var(--ui-accent-cyan);
 }
 
 /* Warp Voyages */
@@ -5470,121 +6133,21 @@ select:focus-visible {
   color: var(--ui-state-warn);
 }
 
-/* Light Theme Parity for Multi-Base Switcher & Starship Console (WCAG AA+) */
-.bunker-viewport[data-bunker-theme="light"] .realm-btn {
-  color: #4a3d2f;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .realm-btn.is-soon {
-  opacity: 0.9;
-  color: #5a4c3d;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .realm-btn.is-active {
-  background: rgba(166, 116, 38, 0.18);
-  border-color: rgba(166, 116, 38, 0.62);
-  color: #6b3e04;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .realm-btn[data-realm-btn="starship"].is-active {
-  background: rgba(11, 100, 122, 0.15);
-  border-color: rgba(11, 100, 122, 0.58);
-  color: #085163;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .realm-sub {
-  background: rgba(11, 100, 122, 0.14);
-  color: #085163;
-  font-weight: 700;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .realm-soon-tag {
-  background: rgba(48, 34, 16, 0.11);
-  color: #4a3d2f;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .square-btn {
-  background: rgba(252, 249, 242, 0.94);
-  border-color: rgba(154, 114, 52, 0.34);
-  color: #3d2f1e;
-}
-
+/* Light Theme Parity for Ascension Link & Starship Officer Picker Sheet */
 .bunker-viewport[data-bunker-theme="light"] .civ-starship-link {
   background: rgba(11, 100, 122, 0.08);
   border-color: rgba(11, 100, 122, 0.32);
 }
 
-.bunker-viewport[data-bunker-theme="light"] .starship-console,
-.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card {
-  background: rgba(252, 249, 242, 0.95);
-  border-color: rgba(154, 114, 52, 0.36);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill,
-.bunker-viewport[data-bunker-theme="light"] .starship-deck-card,
-.bunker-viewport[data-bunker-theme="light"] .starship-seat-card,
-.bunker-viewport[data-bunker-theme="light"] .starship-route-card,
-.bunker-viewport[data-bunker-theme="light"] .starship-gate-item,
-.bunker-viewport[data-bunker-theme="light"] .starship-synergy-banner {
-  background: rgba(255, 253, 249, 0.94);
-  border-color: rgba(140, 102, 46, 0.28);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-active-voyage {
-  background: rgba(11, 100, 122, 0.09);
-  border-color: rgba(11, 100, 122, 0.38);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-deck-card.is-selected {
-  background: rgba(166, 116, 38, 0.14);
-  border-color: rgba(166, 116, 38, 0.62);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-seat-card.is-filled {
-  background: rgba(11, 100, 122, 0.08);
-  border-color: rgba(11, 100, 122, 0.38);
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-val,
-.bunker-viewport[data-bunker-theme="light"] .starship-deck-top strong,
-.bunker-viewport[data-bunker-theme="light"] .starship-seat-officer strong,
-.bunker-viewport[data-bunker-theme="light"] .starship-route-top strong {
-  color: #1f170e;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-lbl,
-.bunker-viewport[data-bunker-theme="light"] .starship-cap-hint,
-.bunker-viewport[data-bunker-theme="light"] .starship-deck-sub,
-.bunker-viewport[data-bunker-theme="light"] .starship-route-sub,
-.bunker-viewport[data-bunker-theme="light"] .starship-seat-empty {
-  color: #4a3d2f;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-route-loot,
-.bunker-viewport[data-bunker-theme="light"] .starship-deck-lv {
-  color: #8a5407;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-seat-effect,
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-val.is-cyan,
-.bunker-viewport[data-bunker-theme="light"] .starship-kicker {
-  color: #0b647a;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-ok,
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-ok .starship-metric-val {
-  color: #166534;
-}
-
-.bunker-viewport[data-bunker-theme="light"] .starship-metric-pill.is-cyan-glow {
-  background: rgba(11, 100, 122, 0.10);
-  border-color: rgba(11, 100, 122, 0.42);
-}
-
 .bunker-viewport[data-bunker-theme="light"] .starship-vip-chip {
   background: rgba(255, 252, 246, 0.96);
-  border-color: rgba(154, 114, 52, 0.30);
+  border-color: rgba(154, 114, 52, 0.28);
   color: #2b2116;
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-vip-chip.is-active {
+  background: rgba(166, 116, 38, 0.14);
+  border-color: rgba(166, 116, 38, 0.56);
 }
 
 /* Mobile Responsive Layout for Switcher & Starship Console */
@@ -5596,27 +6159,23 @@ select:focus-visible {
 
 @media (max-width: 760px) {
   .fx-evo-ribbon {
-    top: calc(118px + env(safe-area-inset-top, 0px));
+    top: calc(122px + env(safe-area-inset-top, 0px));
     padding: 7px 12px;
     font-size: 11.5px;
   }
-  .bunker-viewport.is-realm-starship .toast-banner {
-    top: calc(118px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-  }
   .realm-switcher {
-    top: calc(82px + env(safe-area-inset-top, 0px));
     padding: 3px;
     gap: 2px;
-    max-width: calc(100% - 16px);
+    max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
   }
   .realm-switcher::-webkit-scrollbar { display: none; }
+  .realm-hide-xs { display: none; }
   .realm-btn {
-    height: 26px;
-    padding: 0 9px;
-    font-size: 11px;
+    height: 28px;
+    padding: 0 11px;
+    font-size: 11.5px;
     gap: 4px;
     flex-shrink: 0;
   }
@@ -5631,7 +6190,7 @@ select:focus-visible {
   .starship-console {
     bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     width: calc(100% - 16px);
-    max-height: 36dvh;
+    max-height: 42dvh;
     padding: 8px 10px;
     gap: 6px;
     border-radius: 15px;
@@ -5655,18 +6214,20 @@ select:focus-visible {
   }
   .starship-console-right {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-end;
     flex-wrap: nowrap;
-    gap: 5px;
+    gap: 6px;
   }
   .starship-collect-btn {
-    height: 28px;
-    padding: 0 9px;
-    font-size: 10.5px;
+    height: 30px;
+    padding: 0 11px;
+    font-size: 11px;
+    margin-right: auto;
   }
   .starship-hide-sm,
   .starship-cap-hint { display: none; }
   .starship-deck-grid { grid-template-columns: 1fr; gap: 6px; }
   .starship-seats-grid { grid-template-columns: 1fr; gap: 6px; }
+  .starship-vip-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .civ-starship-link { flex-direction: column; align-items: stretch; }
 }

@@ -1,4 +1,5 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { AI_SQUAD_CATALOG } from "../catalog";
 import { useBunkerI18n } from "../i18n";
 import type { BunkerAppData, StarshipDeckId, StarshipRouteId } from "../types";
@@ -7,10 +8,20 @@ import { RollingNumber, SpringSegmentedControl } from "./KineticWidgets";
 
 export type StarshipTab = "decks" | "seats" | "voyages";
 
+const STARSHIP_DECK_ORDER: readonly StarshipDeckId[] = [
+  "warp_core",
+  "observatory",
+  "bridge",
+  "cargo_bay",
+  "hydroponics",
+  "hangar",
+];
+
 export function StarshipOverlay({
   data,
   selectedDeck,
   busyAction,
+  portalTarget,
   resolveAssetUrl,
   onSelectDeck,
   onBackToBunker,
@@ -25,6 +36,7 @@ export function StarshipOverlay({
   data: BunkerAppData;
   selectedDeck: StarshipDeckId | null;
   busyAction: boolean;
+  portalTarget?: HTMLElement | null;
   resolveAssetUrl: (rel: string) => string;
   onSelectDeck: (deckId: StarshipDeckId) => void;
   onBackToBunker: () => void;
@@ -40,8 +52,27 @@ export function StarshipOverlay({
   const [tab, setTab] = useState<StarshipTab>("decks");
   const [collapsed, setCollapsed] = useState(false);
   const [pickingSeat, setPickingSeat] = useState<number | null>(null);
+  const [hoverVipId, setHoverVipId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pickingSeat === null) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setPickingSeat(null);
+      }
+    };
+    window.addEventListener("keydown", onEsc, true);
+    return () => window.removeEventListener("keydown", onEsc, true);
+  }, [pickingSeat]);
 
   const st = data.starship;
+  const orderedSeats = useMemo(() => {
+    if (!st) return [];
+    return [...st.seats].sort(
+      (a, b) => STARSHIP_DECK_ORDER.indexOf(a.deckId) - STARSHIP_DECK_ORDER.indexOf(b.deckId),
+    );
+  }, [st]);
   if (!st) return null;
 
   const unitLabel = isEn && data.pointsLabel === "积分" ? "pts" : data.pointsLabel;
@@ -187,7 +218,7 @@ export function StarshipOverlay({
           )}
           <button
             type="button"
-            className={`collect-btn starship-collect-btn${st.pendingCollect > 0 ? " is-ready" : ""}`}
+            className={`collect-btn starship-collect-btn${st.pendingCollect > 0 ? " is-ready is-primary-pulse" : ""}`}
             data-starship-collect
             disabled={st.pendingCollect <= 0 || busyAction}
             onClick={(e: MouseEvent<HTMLButtonElement>) => onCollectYield(e.currentTarget)}
@@ -203,11 +234,16 @@ export function StarshipOverlay({
           </button>
           <button
             type="button"
-            className="action-btn is-ghost is-sm"
+            className="starship-collapse-icon-btn"
             data-starship-collapse
-            onClick={() => setCollapsed((c) => !c)}
+            title={collapsed ? t("展开指挥台", "Expand Console") : t("收起指挥台", "Collapse Console")}
+            aria-label={collapsed ? t("展开指挥台", "Expand Console") : t("收起指挥台", "Collapse Console")}
+            onClick={() => {
+              setCollapsed((c) => !c);
+              setPickingSeat(null);
+            }}
           >
-            {collapsed ? t("展开指挥台", "Expand") : t("收起", "Hide")}
+            <BunkerIcon name={collapsed ? "chevronUp" : "chevronDown"} size={15} />
           </button>
         </div>
       </div>
@@ -314,7 +350,7 @@ export function StarshipOverlay({
                       ) : d.nextUpgradeCost !== null ? (
                         <button
                           type="button"
-                          className="action-btn is-cyan is-sm"
+                          className={`action-btn is-sm ${canAffordUpgrade ? "is-tonal" : "is-ghost"}`}
                           data-deck-upgrade={d.id}
                           disabled={!canAffordUpgrade || busyAction}
                           onClick={(e: MouseEvent<HTMLButtonElement>) => {
@@ -322,7 +358,7 @@ export function StarshipOverlay({
                             onUpgradeDeck(d.id, e.currentTarget);
                           }}
                         >
-                          {t("升级", "Up")} ({d.nextUpgradeCost})
+                          {t("升级", "Up")} · {d.nextUpgradeCost.toLocaleString()}
                         </button>
                       ) : (
                         <span className="row-max-label">{t("满级", "MAX")}</span>
@@ -358,7 +394,7 @@ export function StarshipOverlay({
               </div>
 
               <div className="starship-seats-grid">
-                {st.seats.map((seat) => {
+                {orderedSeats.map((seat) => {
                   const isOpen = pickingSeat === seat.index;
                   const deckCode = st.decks.find((d) => d.id === seat.deckId)?.code ?? "";
                   return (
@@ -376,9 +412,12 @@ export function StarshipOverlay({
                           type="button"
                           className="action-btn is-tonal is-sm"
                           data-pick-seat={seat.index}
-                          onClick={() => setPickingSeat(isOpen ? null : seat.index)}
+                          onClick={() => {
+                            setHoverVipId(null);
+                            setPickingSeat(isOpen ? null : seat.index);
+                          }}
                         >
-                          {isOpen ? t("收起", "Done") : seat.vipId ? t("换人", "Swap") : t("指派", "Assign")}
+                          {isOpen ? t("取消", "Close") : seat.vipId ? t("换人", "Swap") : t("指派", "Assign")}
                         </button>
                       </div>
 
@@ -399,50 +438,121 @@ export function StarshipOverlay({
                           <span>{isEn ? seat.bonusEn : seat.bonusLabel}</span>
                         </div>
                       )}
-
-                      {isOpen && (
-                        <div className="starship-vip-picker" data-vip-picker={seat.index}>
-                          {AI_SQUAD_CATALOG.map((vip) => {
-                            const isHere = seat.vipId === vip.id;
-                            const isElsewhere = !isHere && seatedVipIds.has(vip.id);
-                            return (
-                              <button
-                                key={vip.id}
-                                type="button"
-                                className={`starship-vip-chip${isHere ? " is-active" : ""}${isElsewhere ? " is-elsewhere" : ""}`}
-                                data-assign-vip={`${seat.index}:${vip.id}`}
-                                disabled={busyAction}
-                                onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                                  onAssignSeat(seat.index, vip.id, e.currentTarget);
-                                  setPickingSeat(null);
-                                }}
-                              >
-                                <img src={resolveAssetUrl(`bunker-aaa/troupe/${vip.id}.webp`)} alt={vip.name} />
-                                <span>{vip.name}</span>
-                              </button>
-                            );
-                          })}
-                          {seat.vipId && (
-                            <button
-                              type="button"
-                              className="starship-vip-chip is-clear"
-                              disabled={busyAction}
-                              onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                                onAssignSeat(seat.index, "", e.currentTarget);
-                                setPickingSeat(null);
-                              }}
-                            >
-                              {t("撤下", "Clear")}
-                            </button>
-                          )}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
               </div>
             </div>
           )}
+
+          {/* Portal-rendered Floating Bridge Officer Picker (never clipped by console overflow) */}
+          {pickingSeat !== null && (() => {
+            const activeSeat = st.seats.find((s) => s.index === pickingSeat);
+            if (!activeSeat) return null;
+            const deckInfo = st.decks.find((d) => d.id === activeSeat.deckId);
+            const previewVip = hoverVipId ? data.bunker.vips.find((v) => v.id === hoverVipId) : null;
+            const pickerNode = (
+              <div
+                className="starship-picker-backdrop"
+                data-vip-picker-backdrop
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setPickingSeat(null);
+                }}
+              >
+                <div
+                  className="brass-panel craft-surface starship-vip-picker-sheet"
+                  data-vip-picker={activeSeat.index}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={t("指派驻舰官", "Assign Bridge Officer")}
+                >
+                  <div className="starship-picker-head">
+                    <div style={{ minWidth: 0 }}>
+                      <div className="row-title">
+                        <span className="floor-code">{deckInfo?.code ?? "S"}</span>
+                        <strong>{isEn ? activeSeat.roleEn : activeSeat.role}</strong>
+                        <span className="row-lv-tag">{isEn ? deckInfo?.nameEn : deckInfo?.name}</span>
+                      </div>
+                      <div className="row-meta" style={{ marginTop: 2 }}>
+                        {previewVip
+                          ? isEn
+                            ? `Preview: ${previewVip.name} (Bond Lv.${previewVip.affinityLevel}) · ${activeSeat.bonusEn}`
+                            : `预览：${previewVip.name}（羁绊 Lv.${previewVip.affinityLevel}）· ${activeSeat.bonusLabel}`
+                          : isEn
+                            ? activeSeat.bonusEn
+                            : activeSeat.bonusLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="close-btn"
+                      aria-label={t("关闭", "Close")}
+                      onClick={() => setPickingSeat(null)}
+                    >
+                      <BunkerIcon name="close" size={14} />
+                    </button>
+                  </div>
+
+                  <div className="starship-vip-picker">
+                    {AI_SQUAD_CATALOG.map((vip) => {
+                      const isHere = activeSeat.vipId === vip.id;
+                      const otherSeat = !isHere ? st.seats.find((s) => s.vipId === vip.id) : null;
+                      const otherDeckCode = otherSeat ? st.decks.find((d) => d.id === otherSeat.deckId)?.code : "";
+                      const vipState = data.bunker.vips.find((v) => v.id === vip.id);
+                      const affLv = vipState?.affinityLevel ?? 1;
+                      return (
+                        <button
+                          key={vip.id}
+                          type="button"
+                          className={`starship-vip-chip${isHere ? " is-active" : ""}${otherSeat ? " is-elsewhere" : ""}`}
+                          data-assign-vip={`${activeSeat.index}:${vip.id}`}
+                          disabled={busyAction}
+                          onMouseEnter={() => setHoverVipId(vip.id)}
+                          onMouseLeave={() => setHoverVipId(null)}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                            onAssignSeat(activeSeat.index, vip.id, e.currentTarget);
+                            setPickingSeat(null);
+                          }}
+                        >
+                          <img src={resolveAssetUrl(`bunker-aaa/troupe/${vip.id}.webp`)} alt={vip.name} />
+                          <div className="starship-vip-chip-meta">
+                            <strong>{vip.name}</strong>
+                            <span>
+                              {isHere
+                                ? t("当前驻守", "Active")
+                                : otherDeckCode
+                                  ? isEn
+                                    ? `In ${otherDeckCode} · Swap`
+                                    : `在 ${otherDeckCode} · 调岗`
+                                  : `Lv.${affLv}`}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeSeat.vipId && (
+                    <div className="starship-picker-foot">
+                      <button
+                        type="button"
+                        className="action-btn is-ghost is-sm"
+                        data-clear-seat={activeSeat.index}
+                        disabled={busyAction}
+                        onClick={(e: MouseEvent<HTMLButtonElement>) => {
+                          onAssignSeat(activeSeat.index, "", e.currentTarget);
+                          setPickingSeat(null);
+                        }}
+                      >
+                        {t("撤下当前席位（可撤销）", "Clear Seat (Undoable)")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+            return portalTarget ? createPortal(pickerNode, portalTarget) : pickerNode;
+          })()}
 
           {/* TAB 3: Deep-Space Warp Voyages */}
           {tab === "voyages" && (

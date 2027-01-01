@@ -54,8 +54,8 @@ import { dailyTitle } from "../dailyTitles";
 // prices or rewards.
 
 describe("economy constants", () => {
-  it("is economy v2 with backend pity caps", () => {
-    expect(ECONOMY_VERSION).toBe(2);
+  it("is economy v3 with backend pity caps", () => {
+    expect(ECONOMY_VERSION).toBe(3);
     expect(GACHA_SR_PITY_CAP).toBe(10);
     expect(GACHA_SSR_PITY_CAP).toBe(30);
     expect(GACHA_HAJIMI_SSR_PITY_CAP).toBe(24);
@@ -63,7 +63,7 @@ describe("economy constants", () => {
   });
 
   it("gacha bundle pricing is discounted vs singles but never free", () => {
-    expect(GACHA_SINGLE_COST).toBe(60);
+    expect(GACHA_SINGLE_COST).toBe(120);
     expect(GACHA_TEN_COST).toBeLessThan(GACHA_SINGLE_COST * 10);
     expect(GACHA_FIFTY_COST).toBeLessThan(GACHA_SINGLE_COST * 50);
     expect(GACHA_HUNDRED_COST).toBeLessThan(GACHA_SINGLE_COST * 100);
@@ -134,20 +134,20 @@ describe("floor catalog invariants", () => {
     expect(nextEraUnlockLabels(5)).toEqual([]);
   });
 
-  it("floorUpgradeCostForLevel uses the table then linear post-Lv10 compression", () => {
+  it("floorUpgradeCostForLevel uses the table then convex post-Lv10 compression", () => {
     const b1 = FLOOR_CATALOG.find((f) => f.id === "b1")!;
-    expect(floorUpgradeCostForLevel(b1, 0)).toBe(40);
-    expect(floorUpgradeCostForLevel(b1, 1)).toBe(40);
-    expect(floorUpgradeCostForLevel(b1, 9)).toBe(680);
-    // Lv10+ : last * (1 + steps*0.22), no exponential blow-up
-    expect(floorUpgradeCostForLevel(b1, 10)).toBe(Math.round(680 * 1.22));
-    expect(floorUpgradeCostForLevel(b1, 20)).toBe(Math.round(680 * (1 + 11 * 0.22)));
+    expect(floorUpgradeCostForLevel(b1, 0)).toBe(60);
+    expect(floorUpgradeCostForLevel(b1, 1)).toBe(60);
+    expect(floorUpgradeCostForLevel(b1, 9)).toBe(2850);
+    // Lv10+ : last * (1 + steps*0.32 + steps^2*0.03), bounded smooth convex curve
+    expect(floorUpgradeCostForLevel(b1, 10)).toBe(Math.round(2850 * (1 + 0.32 + 0.03)));
+    expect(floorUpgradeCostForLevel(b1, 20)).toBe(Math.round(2850 * (1 + 11 * 0.32 + 121 * 0.03)));
   });
 
   it("era cost / level cap / milestone multipliers match backend formulas", () => {
     expect(eraCostMultiplier(1)).toBe(1);
-    expect(eraCostMultiplier(2)).toBe(1.35);
-    expect(eraCostMultiplier(6)).toBe(2.75);
+    expect(eraCostMultiplier(2)).toBe(1.45);
+    expect(eraCostMultiplier(6)).toBe(3.25);
     expect(floorMaxLevelForEra(10, 1)).toBe(10);
     expect(floorMaxLevelForEra(10, 6)).toBe(35);
     expect(floorMaxLevelForEra(10, 99)).toBe(35);
@@ -166,10 +166,10 @@ describe("crew / chip / squad catalogs", () => {
     const cost = new Map(CREW_CATALOG.map((c) => [c.id, c.recruitCost]));
     expect(CREW_CATALOG).toHaveLength(16);
     expect(cost.get("wrench_qiang")).toBe(0);
-    expect(cost.get("drill_zhuang")).toBe(100);
-    expect(cost.get("model_broker")).toBe(200);
-    expect(cost.get("star_admiral")).toBe(3400);
-    expect(cost.get("singularity_king")).toBe(9600);
+    expect(cost.get("drill_zhuang")).toBe(180);
+    expect(cost.get("model_broker")).toBe(380);
+    expect(cost.get("star_admiral")).toBe(12500);
+    expect(cost.get("singularity_king")).toBe(55000);
     const paid = CREW_CATALOG.filter((c) => c.recruitCost > 0).map((c) => c.recruitCost);
     expect([...paid].sort((a, b) => a - b)).toEqual(paid);
     // Every underground floor M1 + B1..B15 has a dedicated 1-to-1 specialty pony
@@ -291,19 +291,19 @@ describe("formulas", () => {
   it("overclock tiers, soft cap, star cores, core overdrive", () => {
     expect(OVERCLOCK_TIERS).toHaveLength(7);
     expect(computeOverclock(0)).toMatchObject({ tierIndex: 0, multiplier: 1, progressPct: 0 });
-    expect(computeOverclock(2_000_000)).toMatchObject({ tierIndex: 1, multiplier: 1.08 });
-    expect(computeOverclock(9_999_999_999)).toMatchObject({ tierIndex: 6, multiplier: 1.5, progressPct: 100, nextTierTokens: null });
+    expect(computeOverclock(2_000_000)).toMatchObject({ tierIndex: 1, multiplier: 1.06 });
+    expect(computeOverclock(9_999_999_999)).toMatchObject({ tierIndex: 6, multiplier: 1.35, progressPct: 100, nextTierTokens: null });
     expect(computeOverclock(-100).personalTokens).toBe(0);
     expect(softCapYieldBonusPct(50)).toBe(50);
-    expect(softCapYieldBonusPct(100)).toBe(100);
-    expect(softCapYieldBonusPct(250)).toBe(175);
-    expect(softCapYieldBonusPct(100000)).toBeLessThanOrEqual(250);
+    expect(softCapYieldBonusPct(60)).toBe(60);
+    expect(softCapYieldBonusPct(160)).toBe(110);
+    expect(softCapYieldBonusPct(100000)).toBeLessThanOrEqual(160);
     expect(starCoreBonusPctForCount(0)).toBe(0);
     expect(starCoreBonusPctForCount(10)).toBe(25);
     expect(starCoreBonusPctForCount(10000)).toBe(60);
-    expect(coreOverdriveCost(0)).toBe(1200);
-    expect(coreOverdriveCost(1)).toBe(1895);
-    expect(coreOverdriveCost(-3)).toBe(1200);
+    expect(coreOverdriveCost(0)).toBe(3600);
+    expect(coreOverdriveCost(1)).toBe(5520);
+    expect(coreOverdriveCost(-3)).toBe(3600);
   });
 });
 
@@ -322,8 +322,8 @@ describe("dailyTitle", () => {
 
 describe("paid daily actions pricing (optimization batch)", () => {
   it("alchemy/stress paid tiers are priced to break even mid-game", () => {
-    expect(ALCHEMY_COSTS).toEqual([0, 30, 70]);
-    expect(STRESS_TEST_COSTS).toEqual([0, 40, 90]);
+    expect(ALCHEMY_COSTS).toEqual([0, 60, 150]);
+    expect(STRESS_TEST_COSTS).toEqual([0, 80, 200]);
   });
   it("alchemy summaries match backend settlement rewards", () => {
     const byId = Object.fromEntries(ALCHEMY_RECIPES.map((r) => [r.id, r.summary]));

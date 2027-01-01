@@ -9,7 +9,7 @@ export type BunkerIconName =
   | "soundOn" | "soundOff" | "zoomIn" | "zoomOut" | "reset" | "upgrade"
   | "coffee" | "check" | "close" | "spark" | "layers" | "crew" | "chip"
   | "codex" | "star" | "flask" | "gift" | "help" | "expand" | "flame"
-  | "visit" | "poster";
+  | "visit" | "poster" | "sun" | "moon" | "chevronUp" | "chevronDown";
 
 function defaultResolveAssetUrl(rel: string): string {
   const cleanRel = rel.replace(/^\/+/, "");
@@ -33,7 +33,109 @@ export function useBunkerAssetUrl(): (rel: string) => string {
   return useContext(BunkerAssetContext);
 }
 
+/** Crisp hairline vector glyphs strictly for tiny 14–16px UI chrome controls (close, audio, zoom, theme, collapse). */
+function renderChromeControlGlyph(name: BunkerIconName, size: number) {
+  const common = {
+    className: "ui-ico ui-ico-chrome",
+    "data-icon": name,
+    width: size,
+    height: size,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.75,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+  switch (name) {
+    case "close":
+      return (
+        <svg {...common}>
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
+      );
+    case "soundOn":
+      return (
+        <svg {...common}>
+          <path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5z" />
+          <path d="M11 5.6a3.4 3.4 0 0 1 0 4.8" />
+          <path d="M13 3.9a5.8 5.8 0 0 1 0 8.2" />
+        </svg>
+      );
+    case "soundOff":
+      return (
+        <svg {...common}>
+          <path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5z" />
+          <path d="M11 6l3.5 4M14.5 6L11 10" />
+        </svg>
+      );
+    case "zoomOut":
+      return (
+        <svg {...common}>
+          <path d="M3.5 8h9" />
+        </svg>
+      );
+    case "zoomIn":
+      return (
+        <svg {...common}>
+          <path d="M8 3.5v9M3.5 8h9" />
+        </svg>
+      );
+    case "reset":
+      return (
+        <svg {...common}>
+          <path d="M3.5 7.5a4.7 4.7 0 1 1 1.2 3.4" />
+          <path d="M3.5 4v3.5H7" />
+        </svg>
+      );
+    case "expand":
+      return (
+        <svg {...common}>
+          <path d="M2.8 6V2.8H6M10 2.8h3.2V6M13.2 10v3.2H10M6 13.2H2.8V10" />
+        </svg>
+      );
+    case "help":
+      return (
+        <svg {...common}>
+          <circle cx="8" cy="8" r="5.8" />
+          <path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.6-.8 1.2v.3" />
+          <circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "sun":
+      return (
+        <svg {...common}>
+          <circle cx="8" cy="8" r="2.8" />
+          <path d="M8 2v1.4M8 12.6V14M2 8h1.4M12.6 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1" />
+        </svg>
+      );
+    case "moon":
+      return (
+        <svg {...common}>
+          <path d="M12.6 9.8A5 5 0 0 1 6.2 3.4a5.2 5.2 0 1 0 6.4 6.4z" />
+        </svg>
+      );
+    case "chevronUp":
+      return (
+        <svg {...common}>
+          <path d="M4 10l4-4 4 4" />
+        </svg>
+      );
+    case "chevronDown":
+      return (
+        <svg {...common}>
+          <path d="M4 6l4 4 4-4" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
 export function BunkerIcon({ name, size = 15 }: { name: BunkerIconName; size?: number }) {
+  const chrome = renderChromeControlGlyph(name, size);
+  if (chrome) return chrome;
   const resolveAssetUrl = useBunkerAssetUrl();
   return (
     <img

@@ -35,7 +35,7 @@ function ensureOverlayHost(root: HTMLElement): HTMLElement {
 }
 
 const RIPPLE_SELECTOR =
-  ".action-btn, .collect-btn, .dock-btn, .square-btn, .airdrop-hud-btn, .fever-hud-btn, .zoom-btn, .spring-seg-btn, .gauge-cell, .alchemy-pill, .alchemy-combo-cell";
+  ".action-btn, .collect-btn, .dock-btn, .square-btn, .airdrop-hud-btn, .fever-hud-btn, .zoom-btn, .spring-seg-btn, .gauge-cell, .alchemy-pill, .alchemy-combo-cell, .realm-btn, .close-btn, .next-goal-bar, .starship-vip-chip, .pillar-mini-card, .micro-pill.is-link, .cult-strip-toggle, .toast-undo-btn";
 
 /**
  * Delegated specular porcelain rim-light tracker (zero per-card listener leak).

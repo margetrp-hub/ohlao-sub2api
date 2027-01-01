@@ -592,7 +592,7 @@ func (s *UsageService) BunkerCollectIdleYield(ctx context.Context, actor BunkerA
 			collected += bonuses.CollectFlatBonus
 			if randv2.Float64()*100 < float64(bonuses.CritChancePct) {
 				critical = true
-				collected *= 2
+				collected = int64(math.Round(float64(collected) * 1.5))
 			}
 			bunkerAddPoints(rec, collected)
 			bunkerAddSeasonXP(rec, 20)
@@ -790,7 +790,7 @@ func (s *UsageService) BunkerHandleEvent(ctx context.Context, actor BunkerActor,
 			awarded = int64(math.Round(float64(spec.Points+int64(bonuses.EventPointsBonus)) * bonuses.FeverMult))
 			if randv2.Float64()*100 < float64(bonuses.CritChancePct) {
 				critical = true
-				awarded *= 2
+				awarded = int64(math.Round(float64(awarded) * 1.5))
 			}
 			if spec.TicketChance > 0 && randv2.Float64() < spec.TicketChance {
 				rec.Blob.Bunker.Gacha.Tickets++
@@ -2088,6 +2088,7 @@ func (s *UsageService) BunkerForgeChip(ctx context.Context, actor BunkerActor, c
 		return nil, bunkerBadRequest("unknown_chip", "未知芯片")
 	}
 	now := time.Now()
+	weekKey := bunkerShanghaiWeekKey(now)
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
@@ -2095,17 +2096,29 @@ func (s *UsageService) BunkerForgeChip(ctx context.Context, actor BunkerActor, c
 			return err
 		}
 		cRec := rec.Blob.Bunker.Chips[chipID]
-		if cRec == nil || cRec.Count < 3 {
-			return bunkerBadRequest("insufficient_duplicates", "需至少持有 3 枚同名芯片（保留 1 枚并熔铸 2 枚富余芯片）")
-		}
-		cRec.Count -= 2
 		rewardText := ""
 		if cdef.Rarity == "SSR" {
+			if cRec == nil || cRec.Count < 5 {
+				return bunkerBadRequest("insufficient_duplicates", "SSR 芯片熔铸星核需至少持有 5 枚同名芯片（保留 1 枚并熔铸 4 枚富余）")
+			}
+			if rec.Blob.Bunker.WeeklySSRForgeCores == nil {
+				rec.Blob.Bunker.WeeklySSRForgeCores = map[string]int{}
+			}
+			used := rec.Blob.Bunker.WeeklySSRForgeCores[weekKey]
+			if used >= BunkerMaxWeeklySSRForgeCores {
+				return bunkerBadRequest("ssr_forge_weekly_cap", fmt.Sprintf("本周 SSR 芯片熔铸星核已达上限（%d/%d），下周一重置", used, BunkerMaxWeeklySSRForgeCores))
+			}
+			cRec.Count -= 4
+			rec.Blob.Bunker.WeeklySSRForgeCores[weekKey] = used + 1
 			rec.Blob.Bunker.StarCores++
 			rec.Blob.Bunker.TotalStarCoresEarned++
-			bunkerAddPoints(rec, 25)
-			rewardText = "熔铸溢出传奇能量，转化为 +1 枚星核与 +25 积分"
+			bunkerAddPoints(rec, 40)
+			rewardText = fmt.Sprintf("熔铸 4 枚富余 SSR 芯片，转化为 +1 星核与 +40 积分（本周 %d/%d）", used+1, BunkerMaxWeeklySSRForgeCores)
 		} else {
+			if cRec == nil || cRec.Count < 3 {
+				return bunkerBadRequest("insufficient_duplicates", "需至少持有 3 枚同名芯片（保留 1 枚并熔铸 2 枚富余芯片）")
+			}
+			cRec.Count -= 2
 			targetRarity := "SSR"
 			if cdef.Rarity == "R" {
 				targetRarity = "SR"
@@ -2150,11 +2163,15 @@ func (s *UsageService) BunkerForgeChipsBatch(ctx context.Context, actor BunkerAc
 		}
 	}
 	now := time.Now()
+	weekKey := bunkerShanghaiWeekKey(now)
 	var out map[string]any
 	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
 		if err != nil {
 			return err
+		}
+		if rec.Blob.Bunker.WeeklySSRForgeCores == nil {
+			rec.Blob.Bunker.WeeklySSRForgeCores = map[string]int{}
 		}
 		rForged := 0
 		srForged := 0
@@ -2215,21 +2232,27 @@ func (s *UsageService) BunkerForgeChipsBatch(ctx context.Context, actor BunkerAc
 			}
 		}
 
-		// Pass 3: Optional SSR surplus -> Star Cores + Points
+		// Pass 3: Optional SSR surplus -> Star Cores + Points (4 surplus -> 1 core, capped weekly to prevent gacha core printing)
 		if includeSSR {
+			remainWeekly := max(0, BunkerMaxWeeklySSRForgeCores-rec.Blob.Bunker.WeeklySSRForgeCores[weekKey])
 			for _, def := range BunkerChipCatalog {
+				if remainWeekly <= 0 {
+					break
+				}
 				if def.Rarity != "SSR" || (setID != "" && def.SetID != setID) {
 					continue
 				}
 				cRec := rec.Blob.Bunker.Chips[def.ID]
-				if cRec == nil || cRec.Count < 3 {
+				if cRec == nil || cRec.Count < 5 {
 					continue
 				}
-				pairs := (cRec.Count - 1) / 2
-				cRec.Count -= pairs * 2
+				pairs := min(remainWeekly, (cRec.Count-1)/4)
+				cRec.Count -= pairs * 4
+				remainWeekly -= pairs
+				rec.Blob.Bunker.WeeklySSRForgeCores[weekKey] += pairs
 				ssrForged += pairs
 				gainedCores += pairs
-				gainedPts += int64(pairs * 25)
+				gainedPts += int64(pairs * 40)
 			}
 		}
 
@@ -2410,7 +2433,7 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 			}
 			catRoll := randv2.Float64()
 			switch {
-			case catRoll < 0.46:
+			case catRoll < 0.48:
 				pick := bunkerPickRandomCrew(rarity)
 				if rec.Blob.Bunker.Crew[pick.ID] == nil {
 					rec.Blob.Bunker.Crew[pick.ID] = &BunkerCrewSave{Stars: 1, Shards: 0, AssignedFloor: ""}
@@ -2429,7 +2452,7 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 						Detail: fmt.Sprintf("+%d 升星碎片", addShards),
 					})
 				}
-			case catRoll < 0.90:
+			case catRoll < 0.96:
 				pick := bunkerPickRandomChip(rarity)
 				isNew := bunkerGrantChip(rec.Blob.Bunker, pick.ID)
 				rawRewards = append(rawRewards, BunkerGachaRewardItem{
@@ -2508,11 +2531,13 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 			if rec.Blob.Bunker.VIPInvites < 1 {
 				return bunkerBadRequest("no_invites", "VIP 邀请函不足")
 			}
-			actual = count
-			if actual > rec.Blob.Bunker.VIPInvites {
-				actual = rec.Blob.Bunker.VIPInvites
+			remainDailyInv := max(0, BunkerMaxDailyVIPInvites-daily.VIPInvitesUsed)
+			if remainDailyInv <= 0 {
+				return bunkerBadRequest("vip_invite_daily_cap", fmt.Sprintf("今日邀请函接待已达上限（%d/%d），明日重置", BunkerMaxDailyVIPInvites, BunkerMaxDailyVIPInvites))
 			}
+			actual = min(count, min(rec.Blob.Bunker.VIPInvites, remainDailyInv))
 			rec.Blob.Bunker.VIPInvites -= actual
+			daily.VIPInvitesUsed += actual
 		} else {
 			if daily.RandomVIPGreets >= BunkerMaxDailyRandomVIPGreets {
 				return bunkerBadRequest("vip_greet_daily_cap", fmt.Sprintf("今日偶遇接待已达上限（%d/%d），可使用邀请函继续接待", BunkerMaxDailyRandomVIPGreets, BunkerMaxDailyRandomVIPGreets))
@@ -2840,6 +2865,9 @@ func (s *UsageService) BunkerBrewAlchemy(ctx context.Context, actor BunkerActor,
 		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
 		if err != nil {
 			return err
+		}
+		if b6 := rec.Blob.Bunker.Floors["b6"]; b6 == nil || !b6.Unlocked {
+			return bunkerBadRequest("alchemy_locked", "请先向下掘通 B6 全栈模型炼丹房后再开炉炼丹")
 		}
 		daily := ensureBunkerDaily(rec.Blob, day)
 		cnt := daily.AlchemyCount

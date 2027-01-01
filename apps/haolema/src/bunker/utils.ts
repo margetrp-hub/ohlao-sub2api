@@ -7,7 +7,7 @@ export type BuildTab = "floors" | "tech" | "alchemy" | "prestige";
 export type CrewTab = "roster" | "chips" | "vips" | "expeditions";
 export type RankTab = "tokens" | "practice" | "bunker" | "wonder" | "milestones";
 export type QuestTab = "daily" | "season" | "achievements";
-export type CodexTab = "overclock" | "chips" | "collection" | "poster";
+export type CodexTab = "overclock" | "collection" | "poster";
 
 export type PowerRankTier = "C" | "B" | "A" | "S" | "SS" | "SSS" | "EX";
 
@@ -222,37 +222,37 @@ export const MODE_LABELS: Record<string, string> = {
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: "欢迎入驻 3A 算力地堡",
-    body: "你是本座地下算力地堡的总控堡主！地堡 24 小时自动挂机产出游戏积分，用于向下开挖 B1 到 B10、招募 3A 小马船员、抽扭蛋与收集官方 AI 天团。游戏积分与真实网关钱包严格隔离，放心畅玩。",
-    tip: "电脑端支持滚轮上下逛楼层、鼠标拖拽平移；手机端支持单指任意滑动与双指捏合缩放。",
+    body: "你是本座地下算力地堡的总控堡主！地堡 24 小时自动挂机产出游戏积分，用于向下开挖 B1 到 B15、招募 3A 小马船员、抽扭蛋与收集官方 AI 天团。游戏积分与真实网关钱包严格隔离，放心畅玩。",
+    tip: "支持滚轮/拖拽逛楼层，手机端支持单指滑动与双指缩放。",
     position: "bottom",
   },
   {
-    title: "第 1 步：先收第一桶离线产出",
-    body: "地堡哪怕离线也会持续蓄能（升级科技与星核圣物最高可扩至 48 小时）。点击右上角高亮的「收取产出」按钮，立刻把已蓄积的积分收入囊中！",
+    title: "先收第一桶离线产出",
+    body: "地堡哪怕离线也会持续蓄能（升级科技与星核圣物最高可扩至 48 小时）。点击右上角高亮的「收取」按钮，立刻把已蓄积的积分收入囊中！",
     tip: "点击场景里冒出的冰红茶、液冷泄压、撸橘猫或矿脉气泡，也能随时领额外积分。",
     target: "[data-collect-idle]",
+    position: "top",
+  },
+  {
+    title: "向下开挖与 5 级阶段跃迁",
+    body: "点击下方高亮的「建设」即可开挖新楼层（B1~B15，随纪元逐步深掘）和研发 6 大地堡科技。每层升到 Lv.5、Lv.10、Lv.15 都会触发阶段产速跃迁；发育成熟后还能在「纪元飞升」解锁全新地面地标与独立星舰！",
+    tip: "直接点击画面里的任意楼层，也能呼出右侧快捷卡片插装楼层芯片。",
+    target: '[data-dock="build"]',
     position: "bottom",
   },
   {
-    title: "第 2 步：向下开挖与 5 级阶段跃迁",
-    body: "点击底部「建设」即可开挖新楼层（B1~B15，随纪元逐步深掘）和研发 6 大地堡科技。每层升到 Lv.5、Lv.10、Lv.15 都会触发阶段产速跃迁；发育成熟后还能在「纪元飞升」解锁全新地面地标与更深地层！",
-    tip: "直接点击画面里的任意楼层，也能呼出快捷操作卡片，随时插装楼层增益芯片。",
-    target: '[data-dock="build"]',
-    position: "top",
-  },
-  {
-    title: "第 3 步：小马养成、芯片重铸与 AI 天团",
-    body: "点击底部「养成」可查看 C→EX 战力评级，将 16 位 3A 小马派驻专精楼层（M1 + B1~B15）、一键插装与重铸芯片套装，还能派出地心远征或邀请官方 AI 天团坐电梯来串门送礼。",
-    tip: "B3 扭蛋机支持 10 抽 SR 保底与 30 抽 SSR 保底，每日签到和远征都会白送免费扭蛋币。",
+    title: "小马养成、芯片重铸与 AI 天团",
+    body: "点击下方「养成」可查看 C→EX 战力评级，将 16 位 3A 小马派驻专精楼层（M1 + B1~B15）、一键插装与重铸芯片套装，还能派出地心远征或邀请官方 AI 天团坐电梯来串门送礼。",
+    tip: "B3 扭蛋机支持 10 抽 SR 保底与 30 抽 SSR 保底，每日签到和远征都会赠送免费扭蛋币。",
     target: '[data-dock="crew"]',
-    position: "top",
+    position: "bottom",
   },
   {
-    title: "第 4 步：每天 1 分钟正反馈闭环",
-    body: "点击底部「任务」完成每日连签（满 30 天颁授永久全勤勋章），所有操作都会推进 30 级免费「月度赛季通行证」和 24 项永久产速「终身成就」。平时使用 API 消耗的 Token 还会自动激活顶部青色超频倍率！",
-    tip: "如果在内嵌窗口里觉得画面偏小，点右上角「大屏」按钮即可一键全屏或独立大窗畅玩。随时可点右上角「?」重看本教程。",
+    title: "每天 1 分钟正反馈闭环",
+    body: "点击下方「任务」完成每日连签（满 30 天颁授永久全勤勋章），所有操作都会推进 30 级免费「月度赛季通行证」和 26 项永久产速「终身成就」。平时使用 API 消耗的 Token 还会自动激活顶部青色超频倍率！",
+    tip: "按快捷键 1~6 可秒开各面板，按 [ / ] 可在地堡与星舰之间快速切换。",
     target: '[data-dock="quests"]',
-    position: "top",
+    position: "bottom",
   },
 ];
 

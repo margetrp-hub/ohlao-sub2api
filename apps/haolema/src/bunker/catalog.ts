@@ -19,34 +19,36 @@ import type {
   TechDef,
 } from "./types";
 
-export const ECONOMY_VERSION = 2;
+export const ECONOMY_VERSION = 3;
 export const SEASON_MAX_LEVEL = 30;
 export const SEASON_XP_PER_LEVEL = 300;
-export const GACHA_SINGLE_COST = 60;
-export const GACHA_TEN_COST = 540;
-export const GACHA_FIFTY_COST = 2500;
-export const GACHA_HUNDRED_COST = 4800;
+export const GACHA_SINGLE_COST = 120;
+export const GACHA_TEN_COST = 1080;
+export const GACHA_FIFTY_COST = 5200;
+export const GACHA_HUNDRED_COST = 10000;
 export const GACHA_SR_PITY_CAP = 10;
 export const GACHA_SSR_PITY_CAP = 30;
 export const GACHA_HAJIMI_SSR_PITY_CAP = 24;
 export const BOSS_POKE_HITS_THRESHOLD = 10;
 export const PRACTICE_PASS_SCORE_THRESHOLD = 500;
-export const VIP_MAX_BATCH_INVITE = 50;
+export const VIP_MAX_BATCH_INVITE = 10;
+export const MAX_DAILY_VIP_INVITES = 10;
+export const MAX_WEEKLY_SSR_FORGE_CORES = 3;
 export const MAX_DAILY_EVENTS = 15;
 export const MAX_DAILY_NEIGHBOR_HELPS = 3;
 export const SITE_MILESTONE_B5_POINTS = 15;
 export const SITE_MILESTONE_B10_POINTS = 40;
 export const SITE_MILESTONE_ASCEND_POINTS = 30;
 export const SITE_MILESTONE_ALCHEMY_POINTS = 15;
-export const VIP_GIFT_COST = 80;
+export const VIP_GIFT_COST = 140;
 export const MAX_DAILY_VIP_GIFTS = 3;
 export const MAX_DAILY_STRESS_TESTS = 3;
-export const STRESS_TEST_COSTS = [0, 40, 90];
+export const STRESS_TEST_COSTS = [0, 80, 200];
 export const MAX_DAILY_ALCHEMY = 3;
-export const ALCHEMY_COSTS = [0, 30, 70];
+export const ALCHEMY_COSTS = [0, 60, 150];
 export const MAX_DAILY_WONDER_CONTRIBS = 5;
-export const WONDER_CONTRIBUTE_COST = 60;
-export const CHIP_UPGRADE_COSTS = [0, 80, 180, 380, 750];
+export const WONDER_CONTRIBUTE_COST = 120;
+export const CHIP_UPGRADE_COSTS = [0, 160, 450, 1200, 3000];
 export const AFFINITY_THRESHOLDS = [0, 35, 100, 190, 305, 445, 610, 800, 1015, 1255];
 
 export function computeWonderTokenBoost(stationTokens: number): number {
@@ -71,23 +73,23 @@ export interface FloorCatalogItem {
 }
 
 export const FLOOR_CATALOG: FloorCatalogItem[] = [
-  { id: "surface", code: "地表", name: "街角算力亭", subtitle: "伪装门面与黄铜防爆电梯", roomTheme: "b1", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, upgradeCosts: [30, 55, 85, 125, 175, 240, 320, 420, 540], tierNames: ["街角铁门", "暖木算力亭", "黄铜接待亭", "秋枫灯亭", "算力门厅", "全息驿站", "霓虹哨塔", "黄金穹顶", "算力地标", "传奇总部"], yieldPerLevel: 2 },
-  { id: "m1", code: "M1", name: "实况模型敲码层", subtitle: "实时联动在用 Sub2API 模型 · AI 天团坐席敲码工坊", roomTheme: "m1", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, isModelHub: true, upgradeCosts: [35, 60, 95, 140, 195, 265, 350, 460, 590], tierNames: ["初创双屏工坊", "光纤热敲室", "全栈模型工位", "多核并行机台", "天团联合编室", "超导推理舱", "万亿上下文厅", "自主代理工场", "奇点架构室", "全模型旗舰总署"], yieldPerLevel: 4 },
-  { id: "b1", code: "B1", name: "算力指挥大厅", subtitle: "牛老板坐镇与编程工位", roomTheme: "b1", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, upgradeCosts: [40, 70, 110, 160, 225, 305, 405, 530, 680], tierNames: ["红砖初创室", "暖木工位厅", "拱顶指挥部", "黄铜调度厅", "多核协作舱", "极客战略厅", "全息作战室", "超频总控部", "旗舰指令厅", "黄金中枢殿"], yieldPerLevel: 5 },
-  { id: "b2", code: "B2", name: "GPU 液冷核心", subtitle: "铜管蒸汽与高密算力机柜", roomTheme: "b2", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, upgradeCosts: [50, 85, 135, 195, 275, 375, 495, 645, 830], tierNames: ["风冷旧机柜", "双排机柜阵", "铜管液冷室", "蓝光冷却舱", "超导散热环", "高压算力墙", "万卡集束 bay", "极寒液冷核", "恒星散热阵", "无限算力炉"], yieldPerLevel: 7 },
-  { id: "b3", code: "B3", name: "茶水扭蛋休闲层", subtitle: "冰红茶吧台与扭蛋猫咖", roomTheme: "b3", tint: "", unlockCost: 80, maxLevel: 10, minEra: 1, upgradeCosts: [65, 110, 170, 245, 345, 470, 620, 810, 1040], tierNames: ["泡面补给角", "冰茶小吧台", "橘猫咖啡厅", "扭蛋游戏角", "暖木酒廊", "复古街机厅", "星光猫咖馆", "黑胶音乐吧", "奢华休整层", "永恒摸鱼殿"], yieldPerLevel: 9 },
-  { id: "b4", code: "B4", name: "深层晶石矿脉", subtitle: "凿岩钻机与黄金算力岩脉", roomTheme: "deep", tint: "", unlockCost: 180, maxLevel: 10, minEra: 1, upgradeCosts: [85, 145, 220, 320, 445, 605, 800, 1040, 1340], tierNames: ["木桩探矿道", "蒸汽凿岩井", "黄金矿脉区", "双机掘进坑", "晶石精炼站", "高压共振矿", "深地富矿床", "赤金晶矿库", "地幔开采站", "源晶宝库"], yieldPerLevel: 12 },
-  { id: "b5", code: "B5", name: "液氮超频实验室", subtitle: "深冷蓝光与高频张量实验", roomTheme: "b2", tint: "rgba(38, 178, 224, 0.16)", unlockCost: 380, maxLevel: 10, minEra: 1, upgradeCosts: [115, 190, 290, 420, 585, 795, 1050, 1370, 1760], tierNames: ["液氮冷雾舱", "零下超频台", "蓝晶谐振室", "超导试验场", "冰核机柜阵", "极低温中枢", "量子冷却库", "绝对零度湾", "冰晶超算舱", "永恒超频核"], yieldPerLevel: 15 },
-  { id: "b6", code: "B6", name: "全栈模型炼丹房", subtitle: "百亿参数调优与暖木炼丹炉", roomTheme: "b1", tint: "rgba(232, 146, 56, 0.14)", unlockCost: 720, maxLevel: 10, minEra: 1, upgradeCosts: [150, 250, 380, 550, 765, 1040, 1380, 1800, 2320], tierNames: ["微调试验台", "琥珀炼丹炉", "梯度蒸馏室", "多模态工坊", "参数锻造厅", "千亿训练 bay", "权重结晶库", "涌现观测室", "智慧熔炉厅", "大统一炼丹殿"], yieldPerLevel: 19 },
-  { id: "b7", code: "B7", name: "暗物质算力金库", subtitle: "紫金晶岩与深层储能库", roomTheme: "deep", tint: "rgba(154, 88, 224, 0.18)", unlockCost: 1250, maxLevel: 10, minEra: 1, upgradeCosts: [200, 330, 500, 725, 1010, 1370, 1820, 2370, 3050], tierNames: ["紫晶探矿库", "暗能采集井", "重力井矿 bay", "虚空晶石阵", "反物质熔舱", "暗纹保险库", "星尘聚能窟", "高维晶矿脉", "奇点储能室", "暗金圣库"], yieldPerLevel: 24 },
-  { id: "b8", code: "B8", name: "量子张量圣殿", subtitle: "光子互联与量子比特阵列", roomTheme: "b2", tint: "rgba(64, 214, 186, 0.16)", unlockCost: 2100, maxLevel: 10, minEra: 1, upgradeCosts: [260, 430, 655, 950, 1320, 1790, 2380, 3100, 3980], tierNames: ["量子位初阵", "纠缠光路舱", "叠加态机房", "张量矩阵厅", "光子总控湾", "超弦计算室", "波函数圣堂", "量子霸权核", "时空推演殿", "无限并行圣殿"], yieldPerLevel: 30 },
-  { id: "b9", code: "B9", name: "戴森球微缩炉心", subtitle: "赤金恒星熔炉与无限供能", roomTheme: "deep", tint: "rgba(235, 114, 48, 0.18)", unlockCost: 3300, maxLevel: 10, minEra: 1, upgradeCosts: [340, 560, 850, 1230, 1710, 2320, 3080, 4020, 5160], tierNames: ["微型聚变环", "赤焰能量井", "日冕采能 bay", "恒星磁约束", "熔金热能库", "戴森环雏形", "超新星反应舱", "双星供能炉", "恒星引擎核", "微缩戴森球"], yieldPerLevel: 37 },
-  { id: "b10", code: "B10", name: "星际中继母舰港", subtitle: "深空算力中继与银河总控", roomTheme: "b3", tint: "rgba(86, 166, 255, 0.16)", unlockCost: 4800, maxLevel: 10, minEra: 1, upgradeCosts: [440, 725, 1100, 1590, 2210, 3000, 3980, 5200, 6680], tierNames: ["深空信号基", "轨道停泊舱", "曲率通讯台", "星图酒廊港", "跃迁中继核", "星际网关 bay", "银河调度港", "文明灯塔台", "方舟指挥舰", "宇宙算力母港"], yieldPerLevel: 45 },
-  { id: "b11", code: "B11", name: "光子超导阵列", subtitle: "纪元 II 开放 · 蓝晶光子矩阵与零阻总线", roomTheme: "b11", tint: "", unlockCost: 6800, maxLevel: 10, minEra: 2, upgradeCosts: [570, 940, 1420, 2050, 2850, 3870, 5140, 6700, 8600], tierNames: ["光子初试井", "蓝晶波导阵", "无损激光腔", "全光交换核", "超导光子链", "极速干涉仪", "晶格光学殿", "超流光子库", "苍穹光算心", "永恒光子阵列"], yieldPerLevel: 54 },
-  { id: "b12", code: "B12", name: "反物质引力井", subtitle: "纪元 II 开放 · 磁约束湮灭炉与高维能源井", roomTheme: "b12", tint: "", unlockCost: 9500, maxLevel: 10, minEra: 2, upgradeCosts: [740, 1210, 1830, 2650, 3680, 5000, 6640, 8650, 11100], tierNames: ["磁环捕获坑", "反质子储罐", "引力微缩井", "绯红湮灭核", "奇点牵引阵", "负压能源殿", "黑洞微晶炉", "深空潮汐井", "终末引力塔", "反物质圣心"], yieldPerLevel: 65 },
-  { id: "b13", code: "B13", name: "曲率空间算力穹顶", subtitle: "纪元 III 开放 · 折叠时空与并行推理星穹", roomTheme: "b13", tint: "", unlockCost: 13000, maxLevel: 10, minEra: 3, upgradeCosts: [960, 1570, 2380, 3440, 4780, 6500, 8620, 11200, 14400], tierNames: ["曲率观测台", "折跃算力环", "超空间机房", "星穹调度舱", "时间晶体库", "量子虫洞井", "跨维总线殿", "相位锚定核", "银河曲率穹", "无界时空天穹"], yieldPerLevel: 78 },
-  { id: "b14", code: "B14", name: "超弦维度编译舱", subtitle: "纪元 IV 开放 · 十一维弦振计算与赤金编译炉", roomTheme: "b14", tint: "", unlockCost: 17500, maxLevel: 10, minEra: 4, upgradeCosts: [1240, 2030, 3080, 4450, 6180, 8400, 11150, 14500, 18600], tierNames: ["弦振初编室", "高维谐振炉", "膜宇宙堆栈", "赤金编译器", "流形拓扑舱", "维度折叠核", "万象权重殿", "全息宇宙炉", "神谕编译圣所", "超弦真理引擎"], yieldPerLevel: 92 },
-  { id: "b15", code: "B15", name: "永恒奇点共识王座", subtitle: "纪元 V 开放 · 全宇宙模型共识与算力终极王殿", roomTheme: "b15", tint: "", unlockCost: 23500, maxLevel: 10, minEra: 5, upgradeCosts: [1600, 2620, 3980, 5750, 7980, 10850, 14400, 18750, 24000], tierNames: ["奇点圣阶", "星环议会厅", "黄金共识台", "神圣天体仪", "宇宙算力殿", "永恒星辰穹", "万界中枢座", "全知奇点冠", "苍穹主宰厅", "永恒奇点王座"], yieldPerLevel: 110 },
+  { id: "surface", code: "地表", name: "街角算力亭", subtitle: "伪装门面与黄铜防爆电梯", roomTheme: "b1", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, upgradeCosts: [40, 80, 145, 245, 400, 620, 930, 1360, 1950], tierNames: ["街角铁门", "暖木算力亭", "黄铜接待亭", "秋枫灯亭", "算力门厅", "全息驿站", "霓虹哨塔", "黄金穹顶", "算力地标", "传奇总部"], yieldPerLevel: 1 },
+  { id: "m1", code: "M1", name: "实况模型敲码层", subtitle: "实时联动在用 Sub2API 模型 · AI 天团坐席敲码工坊", roomTheme: "m1", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, isModelHub: true, upgradeCosts: [50, 95, 175, 295, 480, 750, 1120, 1640, 2350], tierNames: ["初创双屏工坊", "光纤热敲室", "全栈模型工位", "多核并行机台", "天团联合编室", "超导推理舱", "万亿上下文厅", "自主代理工场", "奇点架构室", "全模型旗舰总署"], yieldPerLevel: 2 },
+  { id: "b1", code: "B1", name: "算力指挥大厅", subtitle: "牛老板坐镇与编程工位", roomTheme: "b1", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, upgradeCosts: [60, 115, 210, 355, 580, 900, 1350, 1980, 2850], tierNames: ["红砖初创室", "暖木工位厅", "拱顶指挥部", "黄铜调度厅", "多核协作舱", "极客战略厅", "全息作战室", "超频总控部", "旗舰指令厅", "黄金中枢殿"], yieldPerLevel: 2 },
+  { id: "b2", code: "B2", name: "GPU 液冷核心", subtitle: "铜管蒸汽与高密算力机柜", roomTheme: "b2", tint: "", unlockCost: 0, maxLevel: 10, minEra: 1, upgradeCosts: [75, 145, 265, 450, 730, 1140, 1710, 2500, 3600], tierNames: ["风冷旧机柜", "双排机柜阵", "铜管液冷室", "蓝光冷却舱", "超导散热环", "高压算力墙", "万卡集束 bay", "极寒液冷核", "恒星散热阵", "无限算力炉"], yieldPerLevel: 3 },
+  { id: "b3", code: "B3", name: "茶水扭蛋休闲层", subtitle: "冰红茶吧台与扭蛋猫咖", roomTheme: "b3", tint: "", unlockCost: 120, maxLevel: 10, minEra: 1, upgradeCosts: [100, 195, 350, 600, 970, 1510, 2260, 3300, 4750], tierNames: ["泡面补给角", "冰茶小吧台", "橘猫咖啡厅", "扭蛋游戏角", "暖木酒廊", "复古街机厅", "星光猫咖馆", "黑胶音乐吧", "奢华休整层", "永恒摸鱼殿"], yieldPerLevel: 4 },
+  { id: "b4", code: "B4", name: "深层晶石矿脉", subtitle: "凿岩钻机与黄金算力岩脉", roomTheme: "deep", tint: "", unlockCost: 350, maxLevel: 10, minEra: 1, upgradeCosts: [140, 270, 490, 830, 1350, 2100, 3150, 4600, 6600], tierNames: ["木桩探矿道", "蒸汽凿岩井", "黄金矿脉区", "双机掘进坑", "晶石精炼站", "高压共振矿", "深地富矿床", "赤金晶矿库", "地幔开采站", "源晶宝库"], yieldPerLevel: 5 },
+  { id: "b5", code: "B5", name: "液氮超频实验室", subtitle: "深冷蓝光与高频张量实验", roomTheme: "b2", tint: "rgba(38, 178, 224, 0.16)", unlockCost: 880, maxLevel: 10, minEra: 1, upgradeCosts: [200, 385, 700, 1180, 1920, 2980, 4460, 6520, 9350], tierNames: ["液氮冷雾舱", "零下超频台", "蓝晶谐振室", "超导试验场", "冰核机柜阵", "极低温中枢", "量子冷却库", "绝对零度湾", "冰晶超算舱", "永恒超频核"], yieldPerLevel: 7 },
+  { id: "b6", code: "B6", name: "全栈模型炼丹房", subtitle: "百亿参数调优与暖木炼丹炉", roomTheme: "b1", tint: "rgba(232, 146, 56, 0.14)", unlockCost: 2000, maxLevel: 10, minEra: 1, upgradeCosts: [285, 550, 990, 1680, 2720, 4240, 6350, 9280, 13300], tierNames: ["微调试验台", "琥珀炼丹炉", "梯度蒸馏室", "多模态工坊", "参数锻造厅", "千亿训练 bay", "权重结晶库", "涌现观测室", "智慧熔炉厅", "大统一炼丹殿"], yieldPerLevel: 9 },
+  { id: "b7", code: "B7", name: "暗物质算力金库", subtitle: "紫金晶岩与深层储能库", roomTheme: "deep", tint: "rgba(154, 88, 224, 0.18)", unlockCost: 4200, maxLevel: 10, minEra: 1, upgradeCosts: [405, 780, 1410, 2400, 3880, 6040, 9050, 13200, 18900], tierNames: ["紫晶探矿库", "暗能采集井", "重力井矿 bay", "虚空晶石阵", "反物质熔舱", "暗纹保险库", "星尘聚能窟", "高维晶矿脉", "奇点储能室", "暗金圣库"], yieldPerLevel: 12 },
+  { id: "b8", code: "B8", name: "量子张量圣殿", subtitle: "光子互联与量子比特阵列", roomTheme: "b2", tint: "rgba(64, 214, 186, 0.16)", unlockCost: 8200, maxLevel: 10, minEra: 1, upgradeCosts: [580, 1110, 2010, 3420, 5540, 8620, 12900, 18850, 27000], tierNames: ["量子位初阵", "纠缠光路舱", "叠加态机房", "张量矩阵厅", "光子总控湾", "超弦计算室", "波函数圣堂", "量子霸权核", "时空推演殿", "无限并行圣殿"], yieldPerLevel: 15 },
+  { id: "b9", code: "B9", name: "戴森球微缩炉心", subtitle: "赤金恒星熔炉与无限供能", roomTheme: "deep", tint: "rgba(235, 114, 48, 0.18)", unlockCost: 14800, maxLevel: 10, minEra: 1, upgradeCosts: [820, 1580, 2850, 4850, 7850, 12200, 18300, 26700, 38300], tierNames: ["微型聚变环", "赤焰能量井", "日冕采能 bay", "恒星磁约束", "熔金热能库", "戴森环雏形", "超新星反应舱", "双星供能炉", "恒星引擎核", "微缩戴森球"], yieldPerLevel: 19 },
+  { id: "b10", code: "B10", name: "星际中继母舰港", subtitle: "深空算力中继与银河总控", roomTheme: "b3", tint: "rgba(86, 166, 255, 0.16)", unlockCost: 25000, maxLevel: 10, minEra: 1, upgradeCosts: [1160, 2230, 4030, 6850, 11100, 17250, 25800, 37700, 54000], tierNames: ["深空信号基", "轨道停泊舱", "曲率通讯台", "星图酒廊港", "跃迁中继核", "星际网关 bay", "银河调度港", "文明灯塔台", "方舟指挥舰", "宇宙算力母港"], yieldPerLevel: 24 },
+  { id: "b11", code: "B11", name: "光子超导阵列", subtitle: "纪元 II 开放 · 蓝晶光子矩阵与零阻总线", roomTheme: "b11", tint: "", unlockCost: 39000, maxLevel: 10, minEra: 2, upgradeCosts: [1580, 3040, 5500, 9350, 15100, 23500, 35200, 51400, 73600], tierNames: ["光子初试井", "蓝晶波导阵", "无损激光腔", "全光交换核", "超导光子链", "极速干涉仪", "晶格光学殿", "超流光子库", "苍穹光算心", "永恒光子阵列"], yieldPerLevel: 29 },
+  { id: "b12", code: "B12", name: "反物质引力井", subtitle: "纪元 II 开放 · 磁约束湮灭炉与高维能源井", roomTheme: "b12", tint: "", unlockCost: 58000, maxLevel: 10, minEra: 2, upgradeCosts: [2120, 4080, 7380, 12550, 20300, 31600, 47300, 69000, 99000], tierNames: ["磁环捕获坑", "反质子储罐", "引力微缩井", "绯红湮灭核", "奇点牵引阵", "负压能源殿", "黑洞微晶炉", "深空潮汐井", "终末引力塔", "反物质圣心"], yieldPerLevel: 35 },
+  { id: "b13", code: "B13", name: "曲率空间算力穹顶", subtitle: "纪元 III 开放 · 折叠时空与并行推理星穹", roomTheme: "b13", tint: "", unlockCost: 82000, maxLevel: 10, minEra: 3, upgradeCosts: [2800, 5400, 9750, 16600, 26800, 41700, 62400, 91200, 130500], tierNames: ["曲率观测台", "折跃算力环", "超空间机房", "星穹调度舱", "时间晶体库", "量子虫洞井", "跨维总线殿", "相位锚定核", "银河曲率穹", "无界时空天穹"], yieldPerLevel: 42 },
+  { id: "b14", code: "B14", name: "超弦维度编译舱", subtitle: "纪元 IV 开放 · 十一维弦振计算与赤金编译炉", roomTheme: "b14", tint: "", unlockCost: 112000, maxLevel: 10, minEra: 4, upgradeCosts: [3650, 7020, 12700, 21600, 34900, 54300, 81300, 118800, 170000], tierNames: ["弦振初编室", "高维谐振炉", "膜宇宙堆栈", "赤金编译器", "流形拓扑舱", "维度折叠核", "万象权重殿", "全息宇宙炉", "神谕编译圣所", "超弦真理引擎"], yieldPerLevel: 50 },
+  { id: "b15", code: "B15", name: "永恒奇点共识王座", subtitle: "纪元 V 开放 · 全宇宙模型共识与算力终极王殿", roomTheme: "b15", tint: "", unlockCost: 148000, maxLevel: 10, minEra: 5, upgradeCosts: [4700, 9050, 16350, 27800, 45000, 70000, 104800, 153000, 219000], tierNames: ["奇点圣阶", "星环议会厅", "黄金共识台", "神圣天体仪", "宇宙算力殿", "永恒星辰穹", "万界中枢座", "全知奇点冠", "苍穹主宰厅", "永恒奇点王座"], yieldPerLevel: 60 },
 ];
 
 export function eraCapstoneSpec(era = 1): { floorId: FloorId; floorCode: string; diggableCount: number } {
@@ -116,20 +118,20 @@ export function nextEraUnlockLabels(curEra = 1): string[] {
 export const CREW_CATALOG: CrewDef[] = [
   { id: "wrench_qiang", name: "扳手阿强", role: "运维工程师", rarity: "R", spriteRow: 0, specialtyFloor: "b2", specialtyBonus: 12, recruitCost: 0, trait: "液冷老手" },
   { id: "tea_ju", name: "冰茶小橘", role: "茶水补给员", rarity: "R", spriteRow: 1, specialtyFloor: "b3", specialtyBonus: 12, recruitCost: 0, trait: "冰茶续命" },
-  { id: "drill_zhuang", name: "钻头大壮", role: "深井掘进手", rarity: "R", spriteRow: 2, specialtyFloor: "b4", specialtyBonus: 14, recruitCost: 100, trait: "岩脉爆破" },
-  { id: "code_xiaoma", name: "摸鱼码农马", role: "全栈值班员", rarity: "R", spriteRow: 0, specialtyFloor: "b1", specialtyBonus: 14, recruitCost: 140, trait: "手速如飞" },
-  { id: "model_broker", name: "模型管家马", role: "模型调度官", rarity: "R", spriteRow: 1, specialtyFloor: "m1", specialtyBonus: 16, recruitCost: 200, trait: "热切换快手" },
-  { id: "cryo_chen", name: "液氮陈工", role: "低温超频师", rarity: "SR", spriteRow: 0, specialtyFloor: "b5", specialtyBonus: 18, recruitCost: 280, trait: "极寒调优" },
-  { id: "alch_laoma", name: "炼丹老马", role: "首席炼丹师", rarity: "SR", spriteRow: 1, specialtyFloor: "b6", specialtyBonus: 20, recruitCost: 480, trait: "零 429 体质" },
-  { id: "vault_guard", name: "暗金守卫马", role: "金库总巡查", rarity: "SR", spriteRow: 2, specialtyFloor: "b7", specialtyBonus: 22, recruitCost: 800, trait: "紫晶寻脉" },
-  { id: "tensor_sage", name: "张量学霸马", role: "量子架构师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b8", specialtyBonus: 26, recruitCost: 1400, trait: "并行奇才" },
-  { id: "dyson_chief", name: "炉心熔铸长", role: "恒星能源官", rarity: "SSR", spriteRow: 2, specialtyFloor: "b9", specialtyBonus: 29, recruitCost: 2200, trait: "熔炉增压" },
-  { id: "star_admiral", name: "星际总工长", role: "传奇总控官", rarity: "SSR", spriteRow: 1, specialtyFloor: "b10", specialtyBonus: 32, recruitCost: 3400, trait: "全层共鸣王" },
-  { id: "photon_rider", name: "光子骑手马", role: "波导工程师", rarity: "SR", spriteRow: 0, specialtyFloor: "b11", specialtyBonus: 28, recruitCost: 4200, trait: "波导疾驰" },
-  { id: "antimatter_smith", name: "反物质铁匠马", role: "磁约束匠师", rarity: "SR", spriteRow: 2, specialtyFloor: "b12", specialtyBonus: 31, recruitCost: 5200, trait: "磁约束大师" },
-  { id: "warp_pilot", name: "曲率领航马", role: "超光速航行长", rarity: "SSR", spriteRow: 1, specialtyFloor: "b13", specialtyBonus: 35, recruitCost: 6400, trait: "超光速定标" },
-  { id: "string_weaver", name: "超弦织梦马", role: "高维谐振师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b14", specialtyBonus: 38, recruitCost: 7800, trait: "高维谐振" },
-  { id: "singularity_king", name: "奇点元首马", role: "奇点大统领", rarity: "SSR", spriteRow: 2, specialtyFloor: "b15", specialtyBonus: 42, recruitCost: 9600, trait: "万维算力核" },
+  { id: "drill_zhuang", name: "钻头大壮", role: "深井掘进手", rarity: "R", spriteRow: 2, specialtyFloor: "b4", specialtyBonus: 14, recruitCost: 180, trait: "岩脉爆破" },
+  { id: "code_xiaoma", name: "摸鱼码农马", role: "全栈值班员", rarity: "R", spriteRow: 0, specialtyFloor: "b1", specialtyBonus: 14, recruitCost: 260, trait: "手速如飞" },
+  { id: "model_broker", name: "模型管家马", role: "模型调度官", rarity: "R", spriteRow: 1, specialtyFloor: "m1", specialtyBonus: 16, recruitCost: 380, trait: "热切换快手" },
+  { id: "cryo_chen", name: "液氮陈工", role: "低温超频师", rarity: "SR", spriteRow: 0, specialtyFloor: "b5", specialtyBonus: 18, recruitCost: 650, trait: "极寒调优" },
+  { id: "alch_laoma", name: "炼丹老马", role: "首席炼丹师", rarity: "SR", spriteRow: 1, specialtyFloor: "b6", specialtyBonus: 20, recruitCost: 1200, trait: "零 429 体质" },
+  { id: "vault_guard", name: "暗金守卫马", role: "金库总巡查", rarity: "SR", spriteRow: 2, specialtyFloor: "b7", specialtyBonus: 22, recruitCost: 2400, trait: "紫晶寻脉" },
+  { id: "tensor_sage", name: "张量学霸马", role: "量子架构师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b8", specialtyBonus: 26, recruitCost: 4500, trait: "并行奇才" },
+  { id: "dyson_chief", name: "炉心熔铸长", role: "恒星能源官", rarity: "SSR", spriteRow: 2, specialtyFloor: "b9", specialtyBonus: 29, recruitCost: 7800, trait: "熔炉增压" },
+  { id: "star_admiral", name: "星际总工长", role: "传奇总控官", rarity: "SSR", spriteRow: 1, specialtyFloor: "b10", specialtyBonus: 32, recruitCost: 12500, trait: "全层共鸣王" },
+  { id: "photon_rider", name: "光子骑手马", role: "波导工程师", rarity: "SR", spriteRow: 0, specialtyFloor: "b11", specialtyBonus: 28, recruitCost: 17500, trait: "波导疾驰" },
+  { id: "antimatter_smith", name: "反物质铁匠马", role: "磁约束匠师", rarity: "SR", spriteRow: 2, specialtyFloor: "b12", specialtyBonus: 31, recruitCost: 24000, trait: "磁约束大师" },
+  { id: "warp_pilot", name: "曲率领航马", role: "超光速航行长", rarity: "SSR", spriteRow: 1, specialtyFloor: "b13", specialtyBonus: 35, recruitCost: 32000, trait: "超光速定标" },
+  { id: "string_weaver", name: "超弦织梦马", role: "高维谐振师", rarity: "SSR", spriteRow: 0, specialtyFloor: "b14", specialtyBonus: 38, recruitCost: 42000, trait: "高维谐振" },
+  { id: "singularity_king", name: "奇点元首马", role: "奇点大统领", rarity: "SSR", spriteRow: 2, specialtyFloor: "b15", specialtyBonus: 42, recruitCost: 55000, trait: "万维算力核" },
 ];
 
 export const CHIP_CATALOG: ChipDef[] = [
@@ -148,7 +150,7 @@ export const CHIP_CATALOG: ChipDef[] = [
 ];
 
 export const CHIP_SET_DEFS = [
-  { id: "cryo" as const, name: "极寒超导套", tier2Desc: "2件：暴击率 +8%，全堡产速 +6%", tier4Desc: "4件：暴击率 +16%，全堡产速 +14%" },
+  { id: "cryo" as const, name: "极寒超导套", tier2Desc: "2件：暴击率 +5%，全堡产速 +6%", tier4Desc: "4件：暴击率 +10%，全堡产速 +14%" },
   { id: "slacker" as const, name: "带薪摸鱼套", tier2Desc: "2件：离线蓄能 +3h，全堡产速 +6%", tier4Desc: "4件：离线蓄能 +7h，事件积分 +2" },
   { id: "singularity" as const, name: "量子奇点套", tier2Desc: "2件：小马共鸣 +10%，全堡产速 +8%", tier4Desc: "4件：小马共鸣 +20%，全堡产速 +18%" },
 ];
@@ -185,7 +187,7 @@ export const STRESS_GRADE_TABLE = [
 
 export const AIRDROP_TOKENS_PER_CRATE = 500_000;
 export const AIRDROP_MAX_DAILY_CRATES = 6;
-export const AIRDROP_POINTS_PER_CRATE = 35;
+export const AIRDROP_POINTS_PER_CRATE = 45;
 export const CORE_OVERDRIVE_MAX_RANK = 50;
 
 export const WONDER_TIERS = [
@@ -196,17 +198,17 @@ export const WONDER_TIERS = [
 ];
 
 export const TECH_CATALOG: TechDef[] = [
-  { id: "drilling", name: "地质钻探学", desc: "降低所有楼层开挖与升级消耗", maxLevel: 10, baseCost: 55, costMult: 1.45, perLevelLabel: "建造成本 -2%/级" },
-  { id: "battery", name: "离线蓄能电池", desc: "延长离线放置收益累计上限", maxLevel: 10, baseCost: 50, costMult: 1.42, perLevelLabel: "离线蓄能 +1h/级" },
-  { id: "compound", name: "算力复利调度", desc: "全局提升全部已开挖楼层产速", maxLevel: 10, baseCost: 70, costMult: 1.46, perLevelLabel: "全堡产出 +4%/级" },
-  { id: "elevator", name: "黄铜电梯提速", desc: "提高全部在岗小马的岗位共鸣效率", maxLevel: 10, baseCost: 60, costMult: 1.45, perLevelLabel: "岗位共鸣 +3%/级" },
-  { id: "vip_magnet", name: "天团引力信标", desc: "提升 AI 天团串门接待积分与收益", maxLevel: 10, baseCost: 55, costMult: 1.44, perLevelLabel: "天团奖励 +5%/级" },
-  { id: "gacha_luck", name: "扭蛋欧皇磁铁", desc: "提升 B3 扭蛋机 SR 与 SSR 掉率", maxLevel: 10, baseCost: 80, costMult: 1.46, perLevelLabel: "高阶掉率 +0.6%/级" },
+  { id: "drilling", name: "地质钻探学", desc: "降低所有楼层开挖与升级消耗", maxLevel: 10, baseCost: 120, costMult: 1.60, perLevelLabel: "建造成本 -2%/级" },
+  { id: "battery", name: "离线蓄能电池", desc: "延长离线放置收益累计上限", maxLevel: 10, baseCost: 110, costMult: 1.58, perLevelLabel: "离线蓄能 +1h/级" },
+  { id: "compound", name: "算力复利调度", desc: "全局提升全部已开挖楼层产速", maxLevel: 10, baseCost: 160, costMult: 1.62, perLevelLabel: "全堡产出 +4%/级" },
+  { id: "elevator", name: "黄铜电梯提速", desc: "提高全部在岗小马的岗位共鸣效率", maxLevel: 10, baseCost: 140, costMult: 1.60, perLevelLabel: "岗位共鸣 +3%/级" },
+  { id: "vip_magnet", name: "天团引力信标", desc: "提升 AI 天团串门接待积分与收益", maxLevel: 10, baseCost: 130, costMult: 1.58, perLevelLabel: "天团奖励 +5%/级" },
+  { id: "gacha_luck", name: "扭蛋欧皇磁铁", desc: "提升 B3 扭蛋机 SR 与 SSR 掉率", maxLevel: 10, baseCost: 180, costMult: 1.62, perLevelLabel: "高阶掉率 +0.6%/级" },
 ];
 
 export const RELIC_CATALOG: RelicDef[] = [
   { id: "relic_drill", name: "开荒量子钻", desc: "飞升开局赠送启动资金并降低全堡造价", maxLevel: 20, baseCost: 2, costStep: 1, perLevelLabel: "开局 +80 积分，造价 -1%/级" },
-  { id: "relic_crit", name: "超频暴击核心", desc: "收取离线产出与处理事件触发 2x 超级暴击", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "暴击概率 +3%/级（最高 60%）" },
+  { id: "relic_crit", name: "超频暴击核心", desc: "收取离线产出与处理事件触发 1.5x 超级暴击", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "1.5x 暴击概率 +2%/级（最高 35%）" },
   { id: "relic_battery", name: "星际长效反应堆", desc: "离线蓄能上限突破 24h，最高扩至 48 小时", maxLevel: 20, baseCost: 2, costStep: 1, perLevelLabel: "离线蓄能 +1.5h/级" },
   { id: "relic_expedition", name: "远征跃迁引擎", desc: "缩短远征耗时并放大远征积分与掉落收益", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "耗时 -2%/级，奖励 +5%/级" },
   { id: "relic_troupe", name: "天团引力灯塔", desc: "稳步提升官方 AI 天团来访积分收益", maxLevel: 20, baseCost: 3, costStep: 2, perLevelLabel: "天团奖励 +6%/级" },
@@ -345,17 +347,17 @@ export const AI_SQUAD_CATALOG: AiVipDef[] = [
   { id: "luna-lab", name: "红后", title: "蜂巢主控 AI", spriteIndex: 4, accentColor: "#ef4444", quote: "推眼镜。全站多池健康度正常，冰美式还剩半杯，无须人工干预", bondQuote: "冰美式已接收。地堡异常事件已接管为全自动秒收模式。", favDrink: "双份冷萃冰美式", advisorTitle: "全自动防御主控", advisorPassive: "在线自动秒收随机事件气泡，事件积分 +2", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
   { id: "xiaoman", name: "小满", title: "站点总务大管家", spriteIndex: 5, accentColor: "#f59e0b", quote: "刚核完一轮全站日志，各项指标都稳稳的，后院交给我看着", bondQuote: "桂花乌龙真暖胃，远征队路线和干粮我都提前打点妥当啦。", favDrink: "热泡桂花乌龙茶", advisorTitle: "总务远征大管家", advisorPassive: "所有地心远征耗时缩短 15%，远征积分 +12%", rewardPoints: 15, rewardSummary: "15 积分大管家专项补给" },
   { id: "doubao", name: "豆包", title: "邻家元气妹妹", spriteIndex: 6, accentColor: "#22c55e", quote: "来咯来咯！全站绿灯亮堂堂的，今天也一起元气开工包在我身上", bondQuote: "青柠水超清爽！今天去邻居家串门和签到都有元气加成惊喜哦！", favDrink: "手打青柠气泡水", advisorTitle: "外交元气大使", advisorPassive: "签到与邻里互助奖励 ×1.25，全堡产速 +8%", rewardPoints: 11, rewardSummary: "11 积分与 1 枚免费扭蛋币" },
-  { id: "kmei", name: "K 妹", title: "越之安学霸甜妹", spriteIndex: 7, accentColor: "#8b5cf6", quote: "银色弯月发夹信号满格，两秒用荧光笔帮你划完 200 万字重点", bondQuote: "蓝莓果茶收到！所有芯片参数我都帮你重新推导了一遍最优解。", favDrink: "蓝莓护眼果茶", advisorTitle: "超长上下文首席学者", advisorPassive: "所有已装备芯片加成放大 +15%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
+  { id: "kmei", name: "K 妹", title: "越之安学霸甜妹", spriteIndex: 7, accentColor: "#c08497", quote: "银色弯月发夹信号满格，两秒用荧光笔帮你划完 200 万字重点", bondQuote: "蓝莓果茶收到！所有芯片参数我都帮你重新推导了一遍最优解。", favDrink: "蓝莓护眼果茶", advisorTitle: "超长上下文首席学者", advisorPassive: "所有已装备芯片加成放大 +15%，全堡产速 +8%", rewardPoints: 10, rewardSummary: "10 积分与 1 枚随机增益芯片" },
 ];
 
 export const OVERCLOCK_TIERS = [
   { tokens: 0, multiplier: 1.0, badge: "新晋掘进员" },
-  { tokens: 2_000_000, multiplier: 1.08, badge: "算力值班长" },
-  { tokens: 10_000_000, multiplier: 1.16, badge: "液冷架构师" },
-  { tokens: 40_000_000, multiplier: 1.25, badge: "深地算力王" },
-  { tokens: 150_000_000, multiplier: 1.34, badge: "量子总控官" },
-  { tokens: 500_000_000, multiplier: 1.42, badge: "戴森炉心主" },
-  { tokens: 1_500_000_000, multiplier: 1.5, badge: "星际母港传奇" },
+  { tokens: 2_000_000, multiplier: 1.06, badge: "算力值班长" },
+  { tokens: 10_000_000, multiplier: 1.12, badge: "液冷架构师" },
+  { tokens: 40_000_000, multiplier: 1.18, badge: "深地算力王" },
+  { tokens: 150_000_000, multiplier: 1.24, badge: "量子总控官" },
+  { tokens: 500_000_000, multiplier: 1.30, badge: "戴森炉心主" },
+  { tokens: 1_500_000_000, multiplier: 1.35, badge: "星际母港传奇" },
 ];
 
 export const STATION_MILESTONE_DEFS = [
@@ -372,7 +374,7 @@ export function floorMaxLevelForEra(baseMax: number, era = 1): number {
 }
 
 export function eraCostMultiplier(era = 1): number {
-  return era <= 1 ? 1.0 : Number((1.0 + (era - 1) * 0.35).toFixed(2));
+  return era <= 1 ? 1.0 : Number((1.0 + (era - 1) * 0.45).toFixed(2));
 }
 
 export function starCoreBonusPctForCount(starCores: number): number {
@@ -384,14 +386,14 @@ export function starCoreBonusPctForCount(starCores: number): number {
 }
 
 export function softCapYieldBonusPct(rawPct: number): number {
-  if (rawPct <= 100) return Math.max(0, Math.round(rawPct));
-  const excess = rawPct - 100;
-  return Math.round(100 + excess / (1 + excess / 150));
+  if (rawPct <= 60) return Math.max(0, Math.round(rawPct));
+  const excess = rawPct - 60;
+  return Math.round(60 + excess / (1 + excess / 100));
 }
 
 export function coreOverdriveCost(rank: number): number {
   const r = Math.max(0, Math.trunc(rank));
-  return 1200 + r * 650 + r * r * 45;
+  return 3600 + r * 1800 + r * r * 120;
 }
 
 export function stressGradeForScore(score: number) {
@@ -437,7 +439,8 @@ export function floorUpgradeCostForLevel(def: FloorCatalogItem, curLevel: number
   if (curLevel < 1) return def.upgradeCosts[0];
   if (curLevel - 1 < def.upgradeCosts.length) return def.upgradeCosts[curLevel - 1];
   const last = def.upgradeCosts[def.upgradeCosts.length - 1];
-  return Math.round(last * (1 + (curLevel - def.upgradeCosts.length) * 0.22));
+  const extraSteps = curLevel - def.upgradeCosts.length;
+  return Math.round(last * (1 + extraSteps * 0.32 + extraSteps * extraSteps * 0.03));
 }
 
 export function floorMilestoneMultiplier(level: number): number {

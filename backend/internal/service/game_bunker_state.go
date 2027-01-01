@@ -172,6 +172,7 @@ type BunkerCoreState struct {
 	LastAirdropTokens     int64                       `json:"lastAirdropTokens,omitempty"`
 	AirdropBaselineInit   bool                        `json:"airdropBaselineInit,omitempty"`
 	ClaimedSiteMilestones []string                    `json:"claimedSiteMilestones,omitempty"`
+	WeeklySSRForgeCores   map[string]int              `json:"weeklySsrForgeCores,omitempty"`
 	EconomyVersion        int                         `json:"economyVersion,omitempty"`
 }
 
@@ -186,6 +187,7 @@ type BunkerDailySave struct {
 	StressTestCount    int              `json:"stressTestCount"`
 	AlchemyCount       int              `json:"alchemyCount"`
 	VIPGiftCount       int              `json:"vipGiftCount"`
+	VIPInvitesUsed     int              `json:"vipInvitesUsed,omitempty"`
 	RandomVIPGreets    int              `json:"randomVipGreets"`
 	WonderContribCount int              `json:"wonderContribCount"`
 	AirdropClaimsToday int              `json:"airdropClaimsToday,omitempty"`
@@ -755,6 +757,7 @@ func defaultBunkerCoreState(nowMs int64) *BunkerCoreState {
 		ClaimedWonderTiers:    map[string][]int{},
 		NeighborLogs:          []string{},
 		ClaimedSiteMilestones: []string{},
+		WeeklySSRForgeCores:   map[string]int{},
 		EconomyVersion:        BunkerEconomyVersion,
 	}
 }
@@ -893,6 +896,10 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 	if claimedSiteMs == nil {
 		claimedSiteMs = []string{}
 	}
+	weeklySSRForge := raw.WeeklySSRForgeCores
+	if weeklySSRForge == nil {
+		weeklySSRForge = map[string]int{}
+	}
 	overdriveRank := max(0, min(BunkerCoreOverdriveMaxRank, raw.CoreOverdriveRank))
 	feverMult := raw.FeverMultiplier
 	if feverMult < 1.15 || feverMult > 1.60 {
@@ -970,13 +977,14 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 		LastAirdropTokens:     bunkerMax64(int64(0), raw.LastAirdropTokens),
 		AirdropBaselineInit:   raw.AirdropBaselineInit,
 		ClaimedSiteMilestones: claimedSiteMs,
+		WeeklySSRForgeCores:   weeklySSRForge,
 		EconomyVersion:        max(0, raw.EconomyVersion),
 	}
 }
 
-// squishLegacyBunkerRecord performs a one-time non-punitive numeric compression (EconomyVersion -> 2)
-// on pre-squish saves so already-inflated hoards compress cleanly into the unified 10~50k economy
-// while preserving 100% of player floors, eras, crew, stars, chips, tech, relics, and achievements.
+// squishLegacyBunkerRecord performs a one-time non-punitive numeric compression (EconomyVersion -> 3)
+// on pre-v3 saves so already-inflated hoards compress cleanly into the v3 long-term pacing economy
+// while preserving 100% of player floors, eras, crew, stars, chips, tech, relics, starship, and achievements.
 func squishLegacyBunkerRecord(rec *BunkerUserRecord) bool {
 	if rec == nil || rec.Blob == nil || rec.Blob.Bunker == nil {
 		return false
@@ -987,37 +995,37 @@ func squishLegacyBunkerRecord(rec *BunkerUserRecord) bool {
 	}
 	b.EconomyVersion = BunkerEconomyVersion
 
-	if rec.GamePoints > 5000 {
-		excess := float64(rec.GamePoints - 5000)
-		squished := int64(5000) + int64(math.Round(math.Sqrt(excess)*40.0))
-		if squished > 60000 {
-			squished = 60000
+	if rec.GamePoints > 6000 {
+		excess := float64(rec.GamePoints - 6000)
+		squished := int64(6000) + int64(math.Round(math.Sqrt(excess)*32.0))
+		if squished > 40000 {
+			squished = 40000
 		}
 		rec.GamePoints = squished
 	}
-	if b.StarCores > 25 {
-		b.StarCores = min(120, 25+int(math.Round(float64(b.StarCores-25)*0.25)))
+	if b.StarCores > 15 {
+		b.StarCores = min(40, 15+int(math.Round(float64(b.StarCores-15)*0.15)))
 	}
-	if b.TotalStarCoresEarned > 40 {
-		b.TotalStarCoresEarned = max(b.StarCores, min(240, 40+int(math.Round(float64(b.TotalStarCoresEarned-40)*0.25))))
+	if b.TotalStarCoresEarned > 30 {
+		b.TotalStarCoresEarned = max(b.StarCores, min(120, 30+int(math.Round(float64(b.TotalStarCoresEarned-30)*0.15))))
 	}
-	if b.Gacha.Tickets > 50 {
-		b.Gacha.Tickets = min(300, 50+int(math.Round(float64(b.Gacha.Tickets-50)*0.30)))
+	if b.Gacha.Tickets > 30 {
+		b.Gacha.Tickets = min(60, 30+int(math.Round(float64(b.Gacha.Tickets-30)*0.20)))
 	}
-	if b.VIPInvites > 30 {
-		b.VIPInvites = min(150, 30+int(math.Round(float64(b.VIPInvites-30)*0.30)))
+	if b.VIPInvites > 15 {
+		b.VIPInvites = min(40, 15+int(math.Round(float64(b.VIPInvites-15)*0.20)))
 	}
-	if b.Stats.LifetimePoints > 5000 {
-		b.Stats.LifetimePoints = 5000 + int64(math.Round(float64(b.Stats.LifetimePoints-5000)*0.15))
+	if b.Stats.LifetimePoints > 8000 {
+		b.Stats.LifetimePoints = 8000 + int64(math.Round(float64(b.Stats.LifetimePoints-8000)*0.12))
 	}
 	for _, ch := range b.Chips {
-		if ch != nil && ch.Count > 99 {
-			ch.Count = 99
+		if ch != nil && ch.Count > 50 {
+			ch.Count = 50
 		}
 	}
 	for _, cr := range b.Crew {
-		if cr != nil && cr.Shards > 60 {
-			cr.Shards = 60
+		if cr != nil && cr.Shards > 50 {
+			cr.Shards = 50
 		}
 	}
 	return true
@@ -1177,7 +1185,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 			case "relic_drill":
 				eff = fmt.Sprintf("飞升初始 +%d 积分，造价 -%d%%", lv*80, lv)
 			case "relic_crit":
-				eff = fmt.Sprintf("2x 暴击概率 %d%%", min(60, lv*3))
+				eff = fmt.Sprintf("1.5x 暴击概率 %d%%", min(35, lv*2))
 			case "relic_battery":
 				eff = fmt.Sprintf("离线蓄能 +%.1fh", float64(lv)*1.5)
 			case "relic_expedition":
@@ -1219,7 +1227,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	techResonancePct := bunker.Tech["elevator"] * 3
 	techVIPPct := bunker.Tech["vip_magnet"]*5 + relicTroupeLv*6
 	techGachaLuck := float64(bunker.Tech["gacha_luck"]) * 0.006
-	critChancePct := min(60, relicCritLv*3)
+	critChancePct := min(35, relicCritLv*2)
 
 	equippedMap := make(map[string][]BunkerChipEquipLoc)
 	equippedSetIDs := map[string]map[string]struct{}{
@@ -1285,11 +1293,11 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		switch s.ID {
 		case "cryo":
 			if t2 {
-				critChancePct = min(60, critChancePct+8)
+				critChancePct = min(35, critChancePct+5)
 				globalChipPct += 6
 			}
 			if t4 {
-				critChancePct = min(60, critChancePct+8)
+				critChancePct = min(35, critChancePct+5)
 				globalChipPct += 8
 			}
 		case "slacker":
@@ -1330,8 +1338,8 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	if vipBonusPct > 100 {
 		vipBonusPct = 100
 	}
-	if overclockChipBonus > 0.25 {
-		overclockChipBonus = 0.25
+	if overclockChipBonus > 0.15 {
+		overclockChipBonus = 0.15
 	}
 	if globalChipPct > 80 {
 		globalChipPct = 80

@@ -1,9 +1,9 @@
-import { useMemo, useState, type MouseEvent } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { OVERCLOCK_TIERS } from "../catalog";
 import { useBunkerI18n } from "../i18n";
-import type { BunkerAppData, ChipSetId, OverclockState } from "../types";
-import { chipRankForItem, fmtTokens, type CodexTab } from "../utils";
-import { BunkerIcon, ItemArt } from "./BunkerIcon";
+import type { BunkerAppData, OverclockState } from "../types";
+import { fmtTokens, type ActivePanel, type CodexTab } from "../utils";
+import { BunkerIcon } from "./BunkerIcon";
 import { KineticRing, MilestoneRail, SpringSegmentedControl, YieldWaterfall } from "./KineticWidgets";
 
 export function CodexPanel({
@@ -12,14 +12,10 @@ export function CodexPanel({
   tab,
   siteLabel,
   posterDataUrl,
-  lastFlashKey,
   onTabChange,
   onClaimAirdrop,
   onNavigateHost,
-  onUpgradeChip,
-  onForgeChip,
-  onForgeChipsBatch,
-  onAutoEquipAllChips,
+  onJumpPanel,
   onCopyPoster,
 }: {
   data: BunkerAppData;
@@ -27,33 +23,15 @@ export function CodexPanel({
   tab: CodexTab;
   siteLabel: string;
   posterDataUrl: string;
-  lastFlashKey: string;
   onTabChange: (tab: CodexTab) => void;
   onClaimAirdrop: (anchor: HTMLElement) => void;
   onNavigateHost: (path: string) => void;
-  onUpgradeChip: (chipId: string, anchor: HTMLElement) => void;
-  onForgeChip: (chipId: string, anchor: HTMLElement) => void;
-  onForgeChipsBatch: (opts: { setId?: ChipSetId | ""; includeSsr?: boolean }, anchor: HTMLElement) => void;
-  onAutoEquipAllChips: (anchor: HTMLElement) => void;
+  onJumpPanel?: (panel: ActivePanel, subTab?: string) => void;
   onCopyPoster: () => void;
 }) {
-  const { t, isEn, chipText, chipSetText, overclockBadge } = useBunkerI18n();
-  const [includeSsrForge, setIncludeSsrForge] = useState(false);
+  const { t, isEn, overclockBadge } = useBunkerI18n();
   const b = data.bunker;
   const ad = b.tokenAirdrop;
-  const hasAnyOwnedChip = b.chips.some((c) => c.owned);
-
-  const forgeableBySet = useMemo(() => {
-    const counts: Record<string, number> = { all: 0, cryo: 0, slacker: 0, singularity: 0 };
-    for (const ch of b.chips) {
-      if (!ch.owned || ch.count < 3) continue;
-      if (ch.rarity === "SSR" && !includeSsrForge) continue;
-      const pairs = Math.floor((ch.count - 1) / 2);
-      counts.all += pairs;
-      counts[ch.setId] = (counts[ch.setId] || 0) + pairs;
-    }
-    return counts;
-  }, [b.chips, includeSsrForge]);
 
   const baseFloorYield = useMemo(
     () =>
@@ -109,15 +87,55 @@ export function CodexPanel({
 
   const ringSlices = useMemo(
     () => [
-      { id: "crew", label: t("3A 小马船员", "3A Pony Crew"), value: b.codex.crewCollected, maxValue: b.codex.crewTotal, countText: `${b.codex.crewCollected}/${b.codex.crewTotal}`, bonusText: `+${crewBonus}%`, color: "#e8b55c" },
-      { id: "chips", label: t("楼层增益芯片", "Boost Chips"), value: b.codex.chipsCollected, maxValue: b.codex.chipsTotal, countText: `${b.codex.chipsCollected}/${b.codex.chipsTotal}`, bonusText: `+${chipBonusPct}%`, color: "#5ce6ff" },
-      { id: "vips", label: t("AI 天团访客", "AI Squad VIPs"), value: b.codex.vipsMet, maxValue: b.codex.vipsTotal, countText: `${b.codex.vipsMet}/${b.codex.vipsTotal}`, bonusText: `+${vipBonusPct}%`, color: "#c792ff" },
-      { id: "alchemy", label: t("B6 炼丹丹方", "Alchemy Codex"), value: b.alchemy.discoveredCount, maxValue: b.alchemy.totalRecipes, countText: `${b.alchemy.discoveredCount}/${b.alchemy.totalRecipes}`, bonusText: `+${alchBonusPct}%`, color: "#57d68d" },
+      {
+        id: "crew",
+        label: t("3A 小马船员", "3A Pony Crew"),
+        value: b.codex.crewCollected,
+        maxValue: b.codex.crewTotal,
+        countText: `${b.codex.crewCollected}/${b.codex.crewTotal}`,
+        bonusText: `+${crewBonus}%`,
+        color: "#e8b55c",
+        title: t("点击前往「养成 → 小马」招募船员", "Click to open Crew Roster"),
+        onClick: onJumpPanel ? () => onJumpPanel("crew", "roster") : undefined,
+      },
+      {
+        id: "chips",
+        label: t("楼层增益芯片", "Boost Chips"),
+        value: b.codex.chipsCollected,
+        maxValue: b.codex.chipsTotal,
+        countText: `${b.codex.chipsCollected}/${b.codex.chipsTotal}`,
+        bonusText: `+${chipBonusPct}%`,
+        color: "#5ce6ff",
+        title: t("点击前往「养成 → 芯片」查看与重铸", "Click to open Chips & Sets"),
+        onClick: onJumpPanel ? () => onJumpPanel("crew", "chips") : undefined,
+      },
+      {
+        id: "vips",
+        label: t("AI 天团访客", "AI Squad VIPs"),
+        value: b.codex.vipsMet,
+        maxValue: b.codex.vipsTotal,
+        countText: `${b.codex.vipsMet}/${b.codex.vipsTotal}`,
+        bonusText: `+${vipBonusPct}%`,
+        color: "#c792ff",
+        title: t("需在「养成 → 天团」邀请或招待邂逅后计入图鉴", "Invite & greet AI Squad members in Cultivation → Squad to collect"),
+        onClick: onJumpPanel ? () => onJumpPanel("crew", "vips") : undefined,
+      },
+      {
+        id: "alchemy",
+        label: t("B6 炼丹丹方", "Alchemy Codex"),
+        value: b.alchemy.discoveredCount,
+        maxValue: b.alchemy.totalRecipes,
+        countText: `${b.alchemy.discoveredCount}/${b.alchemy.totalRecipes}`,
+        bonusText: `+${alchBonusPct}%`,
+        color: "#57d68d",
+        title: t("点击前往「建设 → 炼丹」探索丹方", "Click to open B6 Alchemy"),
+        onClick: onJumpPanel ? () => onJumpPanel("build", "alchemy") : undefined,
+      },
       ...(metaAuraPct > 0
         ? [{ id: "meta", label: t("羁绊成就星核", "Bonds & Cores"), value: metaAuraPct, maxValue: Math.max(metaAuraPct, 20), countText: t("常驻光环", "Permanent"), bonusText: `+${metaAuraPct}%`, color: "#f59e0b" }]
         : []),
     ],
-    [b.codex, b.alchemy, crewBonus, chipBonusPct, vipBonusPct, alchBonusPct, metaAuraPct, t],
+    [b.codex, b.alchemy, crewBonus, chipBonusPct, vipBonusPct, alchBonusPct, metaAuraPct, t, onJumpPanel],
   );
 
   return (
@@ -128,7 +146,6 @@ export function CodexPanel({
         onChange={onTabChange}
         options={[
           { value: "overclock", label: <><BunkerIcon name="bolt" size={13} /><span>{t("Token 超频", "Overclock")}</span></>, dataAttr: { "data-xtab": "overclock" } },
-          { value: "chips", label: <><BunkerIcon name="chip" size={13} /><span>{t("芯片与套装", "Chips & Sets")} ({b.codex.chipsCollected}/{b.codex.chipsTotal})</span></>, dataAttr: { "data-xtab": "chips" } },
           { value: "collection", label: <><BunkerIcon name="star" size={13} /><span>{t("图鉴加成", "Codex")} (+{b.codex.permanentBonusPct}%)</span></>, dataAttr: { "data-xtab": "collection" } },
           { value: "poster", label: <><BunkerIcon name="poster" size={13} /><span>{t("极客战报卡", "Report Card")}</span></>, dataAttr: { "data-xtab": "poster" } },
         ]}
@@ -157,11 +174,11 @@ export function CodexPanel({
             <div className="sub2api-bridge-bar">
               <div className="sub2api-bridge-info">
                 <span className="floor-code">{siteLabel} {t("真实用量空投", "Live Usage Airdrop")}</span>
-                <strong>
+                <strong style={{ wordBreak: "keep-all" }}>
                   {ad.ready
                     ? isEn
                       ? `Ready Crates ×${ad.claimableCrates} (Est. +${ad.claimableCrates * ad.pointsPerCrate} pts)`
-                      : `待拆补给箱 ×${ad.claimableCrates}（预计 +${ad.claimableCrates * ad.pointsPerCrate} 积分）`
+                      : `待拆补给箱 ×${ad.claimableCrates} · 预计 +${ad.claimableCrates * ad.pointsPerCrate} 积分`
                     : isEn
                       ? `Crate charge ${ad.nextCratePct}% (1 crate per ${fmtTokens(ad.tokensPerCrate)} Tokens)`
                       : `当前充能 ${ad.nextCratePct}%（每消耗 ${fmtTokens(ad.tokensPerCrate)} Token 得 1 箱）`}
@@ -229,159 +246,6 @@ export function CodexPanel({
                 : `当前实际时产 +${finalHourly}/时（服务器真实结算含超频${softCapNote}）`
             }
           />
-        </div>
-      )}
-
-      {tab === "chips" && (
-        <div key="codex:chips" className="modal-pane-enter" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="chip-forge-bar">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="row-title">
-                <span>{t("芯片配装与级联重铸", "Chip Loadout & Cascade Forge")}</span>
-              </div>
-              <label className="chip-forge-toggle">
-                <input
-                  type="checkbox"
-                  checked={includeSsrForge}
-                  data-forge-include-ssr
-                  onChange={(e) => setIncludeSsrForge(e.target.checked)}
-                />
-                <span>{t("富余 SSR (≥3) 熔铸星核", "Melt surplus SSR (≥3) to Cores")}</span>
-              </label>
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="action-btn is-gold is-sm"
-                data-chip-auto-equip-all
-                disabled={!hasAnyOwnedChip}
-                onClick={(e: MouseEvent<HTMLButtonElement>) => onAutoEquipAllChips(e.currentTarget)}
-              >
-                <BunkerIcon name="spark" size={13} />
-                <span>{t("全堡一键配装", "Auto-Equip All")}</span>
-              </button>
-              <button
-                type="button"
-                className="action-btn is-cyan is-sm"
-                data-chip-forge-all
-                disabled={forgeableBySet.all <= 0}
-                onClick={(e: MouseEvent<HTMLButtonElement>) =>
-                  onForgeChipsBatch({ setId: "", includeSsr: includeSsrForge }, e.currentTarget)
-                }
-              >
-                <BunkerIcon name="bolt" size={13} />
-                <span>
-                  {forgeableBySet.all > 0
-                    ? isEn
-                      ? `Forge All (${forgeableBySet.all})`
-                      : `一键重铸 (${forgeableBySet.all})`
-                    : t("无富余", "No Surplus")}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="grouped-list">
-            {b.chipSets.map((cs) => {
-              const setForgeable = forgeableBySet[cs.id] || 0;
-              const cst = chipSetText(cs);
-              return (
-                <div key={cs.id} className={`grouped-row${cs.tier2Active ? " is-highlight" : ""}`}>
-                  <div>
-                    <div className="row-title">
-                      <span className="floor-code">{cst.name}</span>
-                      <span style={{ fontSize: 12, color: cs.tier2Active ? "var(--ui-accent-cyan)" : "var(--ui-text-secondary)" }}>
-                        {isEn ? `${cs.equippedCount}/4 equipped` : `已插装 ${cs.equippedCount}/4 件`}
-                      </span>
-                    </div>
-                    <div className="row-meta">{cst.bonusSummary}</div>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    {setForgeable > 0 && (
-                      <button
-                        type="button"
-                        className="action-btn is-cyan is-sm"
-                        data-chip-forge-set={cs.id}
-                        onClick={(e: MouseEvent<HTMLButtonElement>) =>
-                          onForgeChipsBatch({ setId: cs.id, includeSsr: includeSsrForge }, e.currentTarget)
-                        }
-                      >
-                        {isEn ? `Forge (${setForgeable})` : `重铸 (${setForgeable})`}
-                      </button>
-                    )}
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: cs.tier4Active ? "var(--ui-accent-gold)" : cs.tier2Active ? "var(--ui-state-ok)" : "var(--ui-text-secondary)",
-                      }}
-                    >
-                      {cs.tier4Active ? t("4件满共鸣", "4pc Full") : cs.tier2Active ? t("2件已激活", "2pc Active") : t("未激活", "Inactive")}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="grouped-list">
-            {b.chips.map((ch) => {
-              const cht = chipText(ch);
-              const rank = chipRankForItem(ch.rarity, ch.level, ch.owned);
-              return (
-                <div
-                  key={ch.id}
-                  className={`grouped-row${ch.equippedOn.length > 0 ? " is-highlight" : ""}${lastFlashKey === `chip:${ch.id}` ? " is-just-upgraded" : ""}`}
-                  data-flash-key={`chip:${ch.id}`}
-                >
-                  <div>
-                    <div className="row-title">
-                      <ItemArt rel={`bunker-aaa/items/chip-${ch.id}.webp`} dim={!ch.owned} />
-                      <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
-                      <span>{cht.name}</span>
-                      <span className="row-lv-tag">
-                        {ch.owned ? `Lv.${ch.level}/${ch.maxLevel} · ×${ch.count}` : t("未拥有", "Locked")}
-                      </span>
-                    </div>
-                    <div className="row-meta row-meta-tokens">
-                      <span>{cht.effectLabel}</span>
-                      <span>· {cht.setName}</span>
-                      {ch.equippedOn.length > 0 && (
-                        <span>· {ch.equippedOn.map((e) => e.floorId.toUpperCase()).join("/")}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    {ch.owned && ch.count >= 3 && (
-                      <button
-                        type="button"
-                        className="action-btn is-cyan is-sm"
-                        data-chip-forge={ch.id}
-                        onClick={(e: MouseEvent<HTMLButtonElement>) => onForgeChip(ch.id, e.currentTarget)}
-                      >
-                        {t("重铸", "Forge")}
-                      </button>
-                    )}
-                    {!ch.owned ? (
-                      <span className="row-locked-pill">{t("扭蛋获取", "Gacha")}</span>
-                    ) : ch.upgradeCost !== null ? (
-                      <button
-                        type="button"
-                        className="action-btn is-tonal is-sm"
-                        data-chip-up={ch.id}
-                        disabled={data.points < ch.upgradeCost}
-                        onClick={(e: MouseEvent<HTMLButtonElement>) => onUpgradeChip(ch.id, e.currentTarget)}
-                      >
-                        {isEn ? `Lv.${ch.level + 1} (${ch.upgradeCost})` : `Lv.${ch.level + 1} (${ch.upgradeCost})`}
-                      </button>
-                    ) : (
-                      <span className="row-max-label">{t("满级", "MAX")}</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
       )}
 

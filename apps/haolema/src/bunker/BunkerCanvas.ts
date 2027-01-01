@@ -1168,10 +1168,12 @@ export class BunkerCanvas {
       this.targetCamX = Math.max(minWorldX + halfW, Math.min(maxWorldX - halfW, this.targetCamX));
     }
 
-    if (halfH * 2 >= maxY) {
-      this.targetCamY = maxY / 2;
+    const topHudPad = t.cssW < 760 ? Math.round(64 / Math.max(0.4, t.scale)) : 0;
+    const minCamY = halfH - topHudPad;
+    if (halfH * 2 >= maxY + topHudPad) {
+      this.targetCamY = (maxY - topHudPad) / 2;
     } else {
-      this.targetCamY = Math.max(halfH, Math.min(maxY - halfH, this.targetCamY));
+      this.targetCamY = Math.max(minCamY, Math.min(maxY - halfH, this.targetCamY));
     }
   }
 
@@ -1756,7 +1758,7 @@ export class BunkerCanvas {
     const isEn = this.locale === "en";
     const candidates: Array<{ floorId: UndergroundFloorId; kind: BunkerEventKind; x: number; y: number; label: string; rewardText: string }> = [];
     if (this.isFloorUnlocked("b1")) {
-      candidates.push({ floorId: "b1", kind: "feed_coffee", x: ROOM_X + ROOM_W * 0.60, y: FLOOR_RECTS.b1.y + 150, label: isEn ? "Iced Tea Boost" : "冰红茶提神", rewardText: "+2" });
+      candidates.push({ floorId: "b1", kind: "feed_coffee", x: ROOM_X + ROOM_W * 0.60, y: FLOOR_RECTS.b1.y + 66, label: isEn ? "Iced Tea Boost" : "冰红茶提神", rewardText: "+2" });
     }
     for (const coolId of ["b2", "b5", "b8"] as UndergroundFloorId[]) {
       if (this.isFloorUnlocked(coolId)) {

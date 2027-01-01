@@ -65,7 +65,7 @@ func TestComputeBunkerMetrics_DefaultAndSynergies(t *testing.T) {
 	nightNow := time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)
 	nightMetrics, _ := computeBunkerMetrics(raw, nightNow, bunkerShanghaiWeekKey(nightNow), bunkerExtraCtx{})
 	require.True(t, nightMetrics.NightOwlActive)
-	require.Greater(t, nightMetrics.HourlyYield, metrics.HourlyYield)
+	require.Greater(t, nightMetrics.RawBonusPct, metrics.RawBonusPct)
 
 	// Verify 2pc cryo chip set + crew duo synergy + advisor passives
 	raw.Floors["b2"].Level = 7 // unlocks 3 slots
@@ -82,7 +82,7 @@ func TestComputeBunkerMetrics_DefaultAndSynergies(t *testing.T) {
 	require.Equal(t, "hajimi", synergyMetrics.AdvisorVIPID)
 	require.Equal(t, 24, synBonuses.SSRPityCap)
 	require.Equal(t, BunkerGachaHajimiSSRPityCap, synergyMetrics.Gacha.PitySsrCap)
-	require.Equal(t, 14, synBonuses.CritChancePct) // 2*3 + 8 (cryo 2pc)
+	require.Equal(t, 9, synBonuses.CritChancePct) // 2*2 + 5 (cryo 2pc)
 	require.True(t, synergyMetrics.ChipSets[0].Tier2Active)
 	require.True(t, synergyMetrics.Synergies[0].Active)
 	require.Equal(t, "b2", synergyMetrics.Synergies[0].ActiveFloor)
@@ -102,8 +102,8 @@ func TestComputeBunkerMetrics_DefaultAndSynergies(t *testing.T) {
 	raw.Floors["b1"].Chips = []string{"singularity_amp", "quantum_core"}
 	raw.Floors["b2"].Chips = []string{"singularity_amp", "quantum_core"}
 	dupM, dupB := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
-	require.LessOrEqual(t, dupB.OverclockChipBonus, 0.25)
-	require.LessOrEqual(t, dupM.OverclockChipBonus, 0.25)
+	require.LessOrEqual(t, dupB.OverclockChipBonus, 0.15)
+	require.LessOrEqual(t, dupM.OverclockChipBonus, 0.15)
 	require.LessOrEqual(t, dupB.VIPBonusPct, 100)
 }
 
@@ -117,11 +117,11 @@ func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
 		PersonalLifetimeTokens: 0,
 	})
 	ocM, _ := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
-		PersonalWeeklyTokens:   50_000_000, // 1.25x tier
+		PersonalWeeklyTokens:   50_000_000, // 1.18x tier
 		PersonalLifetimeTokens: 2_200_000,  // >= 2 welcome crates (capped at 2)
 	})
 	require.InDelta(t, 1.0, baseM.Overclock.TotalMultiplier, 1e-6)
-	require.InDelta(t, 1.25, ocM.Overclock.TotalMultiplier, 1e-6)
+	require.InDelta(t, 1.18, ocM.Overclock.TotalMultiplier, 1e-6)
 	require.Greater(t, ocM.HourlyYield, baseM.HourlyYield)
 	require.Greater(t, ocM.PendingCollect, baseM.PendingCollect)
 	require.Equal(t, 2, ocM.TokenAirdrop.ClaimableCrates)
@@ -167,29 +167,29 @@ func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
 	raw.StarCores = 100
 	raw.Relics["relic_singularity"] = 20 // +80% plus starCore +60% pushes rawBonusPct > 100% so soft-cap engages
 	era2M, era2B := computeBunkerMetrics(raw, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
-	require.InDelta(t, 1.35, era2B.EraCostMult, 1e-6)
+	require.InDelta(t, 1.45, era2B.EraCostMult, 1e-6)
 	require.LessOrEqual(t, bunkerStarCoreBonusPct(100), 60)
-	require.Greater(t, era2M.RawBonusPct, 100)
+	require.Greater(t, era2M.RawBonusPct, 60)
 	require.Less(t, era2M.EffectiveBonusPct, era2M.RawBonusPct)
-	require.LessOrEqual(t, era2M.EffectiveBonusPct, 250)
+	require.LessOrEqual(t, era2M.EffectiveBonusPct, 160)
 
-	// 4a. Verify polynomial post-Lv.10 & Core Overdrive compression (no multi-billion explosion!)
+	// 4a. Verify bounded convex post-Lv.10 & Core Overdrive compression (no multi-billion explosion!)
 	b15Def, _, _ := bunkerFindFloor("b15")
-	require.Less(t, bunkerFloorUpgradeCostForLevel(b15Def, 34), int64(200_000))
-	require.Less(t, bunkerCoreOverdriveCost(50), int64(200_000))
+	require.Less(t, bunkerFloorUpgradeCostForLevel(b15Def, 34), int64(7_000_000))
+	require.Less(t, bunkerCoreOverdriveCost(50), int64(500_000))
 
-	// 4a-bis. Verify one-time EconomyVersion v2 save squish compresses inflated legacy hoards cleanly & idempotently!
+	// 4a-bis. Verify one-time EconomyVersion v3 save squish compresses inflated legacy hoards cleanly & idempotently!
 	whale := &BunkerUserRecord{
 		ActorKey:   "u:999",
 		GamePoints: 5_000_000,
 		Blob: &BunkerUserBlob{
 			Bunker: &BunkerCoreState{
-				EconomyVersion:       0,
-				StarCores:            400,
-				TotalStarCoresEarned: 600,
-				VIPInvites:           500,
+				EconomyVersion:       2,
+				StarCores:            1121,
+				TotalStarCoresEarned: 1200,
+				VIPInvites:           674,
 				Gacha:                BunkerGachaSave{Tickets: 800},
-				Stats:                BunkerStatsSave{LifetimePoints: 8_000_000},
+				Stats:                BunkerStatsSave{LifetimePoints: 356_000_000},
 				Chips:                map[string]*BunkerChipSave{"copper_turbo": {Count: 999, Level: 5}},
 				Crew:                 map[string]*BunkerCrewSave{"wrench_qiang": {Stars: 5, Shards: 500}},
 			},
@@ -197,15 +197,15 @@ func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
 	}
 	require.True(t, squishLegacyBunkerRecord(whale))
 	require.Equal(t, BunkerEconomyVersion, whale.Blob.Bunker.EconomyVersion)
-	require.Equal(t, int64(60000), whale.GamePoints)
-	require.Equal(t, 119, whale.Blob.Bunker.StarCores)
-	require.Equal(t, 275, whale.Blob.Bunker.Gacha.Tickets)
-	require.Equal(t, 150, whale.Blob.Bunker.VIPInvites)
-	require.Equal(t, 99, whale.Blob.Bunker.Chips["copper_turbo"].Count)
-	require.Equal(t, 60, whale.Blob.Bunker.Crew["wrench_qiang"].Shards)
+	require.Equal(t, int64(40000), whale.GamePoints)
+	require.Equal(t, 40, whale.Blob.Bunker.StarCores)
+	require.Equal(t, 60, whale.Blob.Bunker.Gacha.Tickets)
+	require.Equal(t, 40, whale.Blob.Bunker.VIPInvites)
+	require.Equal(t, 50, whale.Blob.Bunker.Chips["copper_turbo"].Count)
+	require.Equal(t, 50, whale.Blob.Bunker.Crew["wrench_qiang"].Shards)
 	// Running squish a second time MUST be a no-op (idempotent!)
 	require.False(t, squishLegacyBunkerRecord(whale))
-	require.Equal(t, int64(60000), whale.GamePoints)
+	require.Equal(t, int64(40000), whale.GamePoints)
 	require.Equal(t, "B12", era2M.Prestige.ReqCapstoneCode)
 	require.Equal(t, 12, era2M.Prestige.ReqUnderground)
 	require.Equal(t, 15, era2M.Prestige.ReqCapstoneLevel)
@@ -264,9 +264,9 @@ func TestBunkerAntiInflationStrictAscensionOverclockAndEndgame(t *testing.T) {
 	c50, u50, _ := bunkerGachaBatchSpec(50)
 	c100, u100, _ := bunkerGachaBatchSpec(100)
 	require.Equal(t, 50, c50)
-	require.Equal(t, int64(50), u50)
+	require.Equal(t, int64(104), u50)
 	require.Equal(t, 100, c100)
-	require.Equal(t, int64(48), u100)
+	require.Equal(t, int64(100), u100)
 	grp, sum := bunkerAggregateGachaRewards([]BunkerGachaRewardItem{
 		{Kind: "chip", ID: "copper_turbo", Name: "铜管", Rarity: "R"},
 		{Kind: "chip", ID: "copper_turbo", Name: "铜管", Rarity: "R"},
@@ -448,7 +448,9 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 
 	bunker.Floors["b3"] = &BunkerFloorSave{Unlocked: true, Level: 1}
 	bunker.Floors["b4"] = &BunkerFloorSave{Unlocked: true, Level: 1}
-	svReady := computeStarshipView(nil, bunker, metrics, 400, now)
+	bunker.Floors["b5"] = &BunkerFloorSave{Unlocked: true, Level: 1}
+	bunker.Floors["b6"] = &BunkerFloorSave{Unlocked: true, Level: 1}
+	svReady := computeStarshipView(nil, bunker, metrics, StarshipLaunchCost, now)
 	require.True(t, svReady.CanLaunch)
 
 	// Verify legacy 4-seat JSON unmarshals seamlessly into 6-seat array

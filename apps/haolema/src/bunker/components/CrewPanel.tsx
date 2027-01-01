@@ -67,6 +67,8 @@ export function CrewPanel({
   const [selectedExpCrew, setSelectedExpCrew] = useState<Record<string, string>>({});
   const [batchBusyId, setBatchBusyId] = useState("");
   const [includeSsrForge, setIncludeSsrForge] = useState(false);
+  const [rankDrawerOpen, setRankDrawerOpen] = useState(false);
+  const [showAllSynergies, setShowAllSynergies] = useState(false);
 
   const b = data.bunker;
   const cult = useMemo(() => computeBunkerCultivationSummary(data), [data]);
@@ -82,81 +84,26 @@ export function CrewPanel({
   const forgeableBySet = useMemo(() => {
     const counts: Record<string, number> = { all: 0, cryo: 0, slacker: 0, singularity: 0 };
     for (const ch of b.chips) {
-      if (!ch.owned || ch.count < 3) continue;
-      if (ch.rarity === "SSR" && !includeSsrForge) continue;
-      const pairs = Math.floor((ch.count - 1) / 2);
-      counts.all += pairs;
-      counts[ch.setId] = (counts[ch.setId] || 0) + pairs;
+      if (!ch.owned) continue;
+      if (ch.rarity === "SSR") {
+        if (!includeSsrForge || ch.count < 5) continue;
+        const pairs = Math.floor((ch.count - 1) / 4);
+        counts.all += pairs;
+        counts[ch.setId] = (counts[ch.setId] || 0) + pairs;
+      } else if (ch.count >= 3) {
+        const pairs = Math.floor((ch.count - 1) / 2);
+        counts.all += pairs;
+        counts[ch.setId] = (counts[ch.setId] || 0) + pairs;
+      }
     }
     return counts;
   }, [b.chips, includeSsrForge]);
 
   const curRankIdx = POWER_RANK_ORDER.indexOf(cult.overall.tier);
+  const visibleSynergies = showAllSynergies ? b.synergies : b.synergies.filter((s) => s.active);
 
   return (
     <>
-      {/* Unified C -> B -> A -> S -> SS -> SSS -> EX Cultivation Leap Hero Card */}
-      <div className="cultivation-hero craft-surface">
-        <div className="cultivation-hero-top">
-          <div className="cultivation-crest-group">
-            <span className={`rank-badge is-lg is-${cult.overall.tier.toLowerCase()}`}>{cult.overall.tier}</span>
-            <div style={{ minWidth: 0 }}>
-              <div className="cultivation-title">
-                {isEn ? `Rank ${cult.overall.tier} Compute Bunker` : `${cult.overall.tier} 级算力地堡`}
-              </div>
-              <div className="row-meta" style={{ marginTop: 1 }}>
-                {cult.overall.nextTier
-                  ? isEn
-                    ? `${cult.overall.score}/${cult.overall.nextScore} power · ${cult.overall.missingScore} to ${cult.overall.nextTier}`
-                    : `综合战力 ${cult.overall.score}/${cult.overall.nextScore} · 距 ${cult.overall.nextTier} 级差 ${cult.overall.missingScore}`
-                  : isEn
-                    ? `Peak Power ${cult.overall.score} · EX Singularity`
-                    : `巅峰战力 ${cult.overall.score} · EX 奇点满阶`}
-              </div>
-            </div>
-          </div>
-          <div className="rank-ladder-rail" aria-label={t("C 至 EX 跃升阶梯", "C to EX Rank Ladder")}>
-            {POWER_RANK_ORDER.map((rk, idx) => (
-              <span
-                key={rk}
-                className={`rank-ladder-step${idx === curRankIdx ? ` is-current is-${rk.toLowerCase()}` : idx < curRankIdx ? " is-passed" : ""}`}
-              >
-                {rk}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="hairline-bar">
-          <div className="hairline-fill" style={{ width: `${cult.overall.progressPct}%` }} />
-        </div>
-        <div className="cultivation-pillars">
-          {(
-            [
-              { key: "infra", tabKey: null, label: t("基建", "Infra"), p: cult.pillars.infra, onClick: onOpenBuild },
-              { key: "crew", tabKey: "roster", label: t("小马", "Crew"), p: cult.pillars.crew, onClick: () => onTabChange("roster") },
-              { key: "chips", tabKey: "chips", label: t("芯片", "Chips"), p: cult.pillars.chips, onClick: () => onTabChange("chips") },
-              { key: "squad", tabKey: "vips", label: t("天团", "Squad"), p: cult.pillars.squad, onClick: () => onTabChange("vips") },
-            ] as const
-          ).map((item) => {
-            const isTabActive = item.tabKey === tab;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                className={`pillar-mini-card${isTabActive ? " is-active-tab" : ""}`}
-                onClick={item.onClick}
-              >
-                <div className="pillar-mini-head">
-                  <span>{item.label}</span>
-                  <span className={`rank-badge is-${item.p.tier.toLowerCase()}`}>{item.p.tier}</span>
-                </div>
-                <div className="pillar-mini-sub">{isEn ? item.p.detailEn : item.p.detailZh}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       <div className="panel-toolbar">
         <SpringSegmentedControl<CrewTab>
           id="crew"
@@ -171,28 +118,114 @@ export function CrewPanel({
         />
       </div>
 
-      {/* TAB 1: Crew Roster + Integrated Synergy Strip */}
+      {/* Compact 1-Row Rank Strip + Expandable C -> EX Ladder & 4-Pillar Drawer */}
+      <div className={`cultivation-strip craft-surface${rankDrawerOpen ? " is-open" : ""}`} data-cultivation-strip>
+        <button
+          type="button"
+          className="cult-strip-toggle"
+          aria-expanded={rankDrawerOpen}
+          data-cult-toggle
+          onClick={() => setRankDrawerOpen((v) => !v)}
+        >
+          <span className={`rank-badge is-${cult.overall.tier.toLowerCase()}`}>{cult.overall.tier}</span>
+          <span className="cult-strip-main">
+            <strong>{isEn ? `Power ${cult.overall.score}` : `综合战力 ${cult.overall.score}`}</strong>
+            <span className="cult-strip-sub">
+              {cult.overall.nextTier
+                ? isEn
+                  ? `${cult.overall.missingScore} to ${cult.overall.nextTier}`
+                  : `距 ${cult.overall.nextTier} 级差 ${cult.overall.missingScore}`
+                : t("EX 巅峰满阶", "EX Apex")}
+            </span>
+          </span>
+          <span className="cult-strip-bar" aria-hidden="true">
+            <span className="cult-strip-bar-fill" style={{ width: `${cult.overall.progressPct}%` }} />
+          </span>
+          <span className="cult-strip-chevron">
+            <BunkerIcon name={rankDrawerOpen ? "chevronUp" : "chevronDown"} size={14} />
+          </span>
+        </button>
+
+        {rankDrawerOpen && (
+          <div className="cult-strip-drawer modal-pane-enter">
+            <div className="rank-ladder-rail" aria-label={t("C 至 EX 跃升阶梯", "C to EX Rank Ladder")}>
+              {POWER_RANK_ORDER.map((rk, idx) => (
+                <span
+                  key={rk}
+                  className={`rank-ladder-step${idx === curRankIdx ? ` is-current is-${rk.toLowerCase()}` : idx < curRankIdx ? " is-passed" : ""}`}
+                >
+                  {rk}
+                </span>
+              ))}
+            </div>
+            <div className="cultivation-pillars">
+              {(
+                [
+                  { key: "infra", tabKey: null, label: t("基建", "Infra"), p: cult.pillars.infra, onClick: onOpenBuild },
+                  { key: "crew", tabKey: "roster", label: t("小马", "Crew"), p: cult.pillars.crew, onClick: () => onTabChange("roster") },
+                  { key: "chips", tabKey: "chips", label: t("芯片", "Chips"), p: cult.pillars.chips, onClick: () => onTabChange("chips") },
+                  { key: "squad", tabKey: "vips", label: t("天团", "Squad"), p: cult.pillars.squad, onClick: () => onTabChange("vips") },
+                ] as const
+              ).map((item) => {
+                const isTabActive = item.tabKey === tab;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`pillar-mini-card${isTabActive ? " is-active-tab" : ""}`}
+                    onClick={item.onClick}
+                  >
+                    <div className="pillar-mini-head">
+                      <span>{item.label}</span>
+                      <span className={`rank-badge is-${item.p.tier.toLowerCase()}`}>{item.p.tier}</span>
+                    </div>
+                    <div className="pillar-mini-sub">{isEn ? item.p.detailEn : item.p.detailZh}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* TAB 1: Crew Roster + Compact Collapsible Synergy Strip */}
       {tab === "roster" && (
         <div key="crew:roster" className="modal-pane-enter" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="qol-action-strip">
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="row-title">
                 <span>{t("羁绊共鸣", "Synergies")} {activeSynCount}/{b.synergies.length}</span>
+                <button
+                  type="button"
+                  className="micro-pill is-link"
+                  data-synergy-toggle
+                  onClick={() => setShowAllSynergies((v) => !v)}
+                >
+                  {showAllSynergies
+                    ? t("收起未激活", "Hide Locked")
+                    : t(`查看全部 (${b.synergies.length})`, `All (${b.synergies.length})`)}
+                </button>
               </div>
-              <div className="synergy-pill-row">
-                {b.synergies.map((syn) => {
-                  const st = synergyText(syn);
-                  return (
-                    <span
-                      key={syn.id}
-                      className={`micro-pill${syn.active ? " is-ok" : ""}`}
-                      title={`${st.crewNames[0]} + ${st.crewNames[1]} · ${st.desc}`}
-                    >
-                      {syn.active ? <BunkerIcon name="check" size={12} /> : null}{st.name}
-                    </span>
-                  );
-                })}
-              </div>
+              {visibleSynergies.length > 0 ? (
+                <div className="synergy-pill-row">
+                  {visibleSynergies.map((syn) => {
+                    const st = synergyText(syn);
+                    return (
+                      <span
+                        key={syn.id}
+                        className={`micro-pill${syn.active ? " is-ok" : ""}`}
+                        title={`${st.crewNames[0]} + ${st.crewNames[1]} · ${st.desc}`}
+                      >
+                        {syn.active ? <BunkerIcon name="check" size={12} /> : null}{st.name}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="row-meta">
+                  {t("招募并派驻成对搭档小马即可激活额外产速羁绊", "Recruit & deploy paired crew to activate synergy bonuses")}
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -316,7 +349,7 @@ export function CrewPanel({
                   data-forge-include-ssr
                   onChange={(e) => setIncludeSsrForge(e.target.checked)}
                 />
-                <span>{t("富余 SSR (≥3) 熔铸星核", "Melt surplus SSR (≥3) to Cores")}</span>
+                <span>{t("富余 SSR (≥5，4合1，每周限3核) 熔铸星核", "Melt surplus SSR (≥5, 4→1 Core, max 3/wk)")}</span>
               </label>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -416,14 +449,14 @@ export function CrewPanel({
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    {ch.owned && ch.count >= 3 && (
+                    {ch.owned && (ch.rarity === "SSR" ? ch.count >= 5 : ch.count >= 3) && (
                       <button
                         type="button"
                         className="action-btn is-cyan is-sm"
                         data-chip-forge={ch.id}
                         onClick={(e: MouseEvent<HTMLButtonElement>) => onForgeChip(ch.id, e.currentTarget)}
                       >
-                        {t("重铸", "Forge")}
+                        {ch.rarity === "SSR" ? t("熔核", "Melt") : t("重铸", "Forge")}
                       </button>
                     )}
                     {!ch.owned ? (
@@ -488,7 +521,11 @@ export function CrewPanel({
                         <span className={`rank-badge is-${rank.toLowerCase()}`}>{rank}</span>
                         <span style={{ color: v.accentColor, fontWeight: 600 }}>{vt.name}</span>
                         <span className="row-lv-tag">Lv.{v.affinityLevel}/10</span>
-                        {v.isAdvisor && <span className="tier-pill is-t2">{t("首席顾问", "Advisor")}</span>}
+                        {v.isAdvisor ? (
+                          <span className="tier-pill is-t2">{t("首席顾问", "Advisor")}</span>
+                        ) : !v.canSignAdvisor ? (
+                          <span className="row-lv-tag">{t("· Lv.3 解锁顾问", "· Advisor @Lv.3")}</span>
+                        ) : null}
                       </div>
                       <div className="row-meta">{vt.advisorPassive}</div>
                       <div className="hairline-bar" style={{ marginTop: 6, maxWidth: 220 }}>
@@ -516,12 +553,13 @@ export function CrewPanel({
                       >
                         {t("邀请", "Invite")}
                       </button>
-                      {b.vipInvites >= 2 && (
+                      {b.vipInvites >= 2 && maxBatch >= 2 && (
                         <button
                           type="button"
                           className="action-btn is-cyan is-sm"
                           data-vip-batch={v.id}
                           data-count={String(maxBatch)}
+                          title={isEn ? `Batch invite ×${maxBatch} (daily cap 10)` : `批量一键邀请 ×${maxBatch}（每日上限 10 次）`}
                           disabled={batchBusyId === v.id}
                           onClick={(e: MouseEvent<HTMLButtonElement>) => {
                             setBatchBusyId(v.id);
@@ -533,22 +571,17 @@ export function CrewPanel({
                         </button>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className={`action-btn is-sm ${v.isAdvisor ? "is-cyan" : "is-ghost"}`}
-                      style={{ width: "100%" }}
-                      data-vip-advisor={v.id}
-                      disabled={!v.canSignAdvisor}
-                      onClick={(e: MouseEvent<HTMLButtonElement>) => onSetAdvisorVip(v.id, e.currentTarget)}
-                    >
-                      {v.isAdvisor
-                        ? t("卸任顾问", "Unassign")
-                        : v.canSignAdvisor
-                          ? t("签约 B1 顾问", "Sign Advisor")
-                          : isEn
-                            ? `Lv.3 Unlocks`
-                            : `Lv.3 签约顾问`}
-                    </button>
+                    {(v.isAdvisor || v.canSignAdvisor) && (
+                      <button
+                        type="button"
+                        className={`action-btn is-sm ${v.isAdvisor ? "is-cyan" : "is-tonal"}`}
+                        style={{ width: "100%" }}
+                        data-vip-advisor={v.id}
+                        onClick={(e: MouseEvent<HTMLButtonElement>) => onSetAdvisorVip(v.id, e.currentTarget)}
+                      >
+                        {v.isAdvisor ? t("卸任顾问", "Unassign") : t("签约 B1 顾问", "Sign Advisor")}
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -563,7 +596,7 @@ export function CrewPanel({
           <div className="qol-action-strip">
             <div className="row-title">
               <span>{t("远征队列", "Active Missions")} {exp.active.length}/{exp.maxSlots}</span>
-              <span className="row-lv-tag">{t("星级越高大成功 1.5x 越高", "Higher stars = 1.5x loot odds")}</span>
+              <span className="row-lv-tag">{t("大成功率 = 星级×14%（上限 75%，大成功 1.5x 战利品）", "Great-success = stars×14% (cap 75%, 1.5× loot)")}</span>
             </div>
             {exp.readyCount > 0 && (
               <button
@@ -623,7 +656,7 @@ export function CrewPanel({
                       <span>{mt.name}</span>
                     </div>
                     <div className="row-meta">{mt.summary}</div>
-                    <div className="row-meta">{(() => { const picked = idleCrew.find((c) => c.id === pickedCrewId); const rate = picked ? Math.min(75, picked.stars * 14) : 0; return t(`大成功率 ${rate}%（星级×14%，上限 75%）`, `Great-success ${rate}% (stars×14%, cap 75%)`); })()}</div>
+                    <div className="row-meta">{(() => { const picked = idleCrew.find((c) => c.id === pickedCrewId); const rate = picked ? Math.min(75, picked.stars * 14) : 0; return t(`预计大成功 ${rate}%`, `Est. great-success ${rate}%`); })()}</div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
                     <select

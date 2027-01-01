@@ -49,13 +49,13 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(locked.canLaunch).toBe(false);
     expect(locked.hourlyYield).toBe(0);
 
-    // Unlockable at 4 underground strata + enough points
+    // Unlockable at 6 underground strata (B1-B6) + enough points
     const ready = computeLocalStarshipView({
       raw,
-      curUnderground: 4,
+      curUnderground: 6,
       era: 1,
       points: STARSHIP_LAUNCH_COST,
-      overclockMult: 1.5,
+      overclockMult: 1.35,
       vipsMet: {},
       vipAffinity: {},
       nowMs,
