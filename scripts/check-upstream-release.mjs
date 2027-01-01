@@ -139,6 +139,17 @@ function writeSummary(summaryFile, markdown) {
   }
 }
 
+export function writeGithubOutputs(outputFile, outputs) {
+  if (!outputFile || !outputs) return
+  const lines = Object.entries(outputs).map(([key, val]) => {
+    const clean = String(val ?? '').replace(/[\r\n]+/g, ' ')
+    return `${key}=${clean}`
+  })
+  if (lines.length) {
+    appendFileSync(outputFile, `${lines.join('\n')}\n`, 'utf8')
+  }
+}
+
 async function notifyGitHubIssue({
   repo,
   token,
@@ -284,7 +295,22 @@ export async function main(argv = process.argv.slice(2)) {
       `- **Action Taken**: None (\`main\` and production untouched)`,
     ].join('\n')
     writeSummary(opts.summaryFile, md)
-    return { status: 'UP_TO_DATE', latestTag: latestTag.name, targetLabel }
+    const result = {
+      status: 'UP_TO_DATE',
+      latestTag: latestTag.name,
+      targetLabel,
+      mergeState: '',
+      previewBranch: '',
+      previewAction: 'none',
+    }
+    writeGithubOutputs(process.env.GITHUB_OUTPUT || '', {
+      status: result.status,
+      target_label: result.targetLabel,
+      merge_state: result.mergeState,
+      preview_branch: result.previewBranch,
+      preview_action: result.previewAction,
+    })
+    return result
   }
 
   // 2. 无损沙盒合并演练
@@ -450,7 +476,7 @@ export async function main(argv = process.argv.slice(2)) {
     }
   }
 
-  return {
+  const result = {
     status: 'UPDATE_DETECTED',
     targetLabel,
     mergeState,
@@ -458,6 +484,14 @@ export async function main(argv = process.argv.slice(2)) {
     previewBranch,
     previewAction,
   }
+  writeGithubOutputs(process.env.GITHUB_OUTPUT || '', {
+    status: result.status,
+    target_label: result.targetLabel,
+    merge_state: result.mergeState,
+    preview_branch: result.previewBranch,
+    preview_action: result.previewAction,
+  })
+  return result
 }
 
 const isDirectRun =

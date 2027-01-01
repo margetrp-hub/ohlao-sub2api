@@ -1,10 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {
   classifyTouchedAreas,
   parseSemverTag,
   pickLatestReleaseTag,
   sanitizePreviewBranchSuffix,
+  writeGithubOutputs,
 } from '../check-upstream-release.mjs'
 
 describe('check-upstream-release helpers', () => {
@@ -60,5 +64,24 @@ describe('check-upstream-release helpers', () => {
   it('sanitizes preview branch suffix cleanly', () => {
     assert.equal(sanitizePreviewBranchSuffix('v0.2.28'), 'v0.2.28')
     assert.equal(sanitizePreviewBranchSuffix('upstream/main'), 'main')
+  })
+
+  it('writes single-line GITHUB_OUTPUT key=value entries safely', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'upstream-watch-test-'))
+    try {
+      const out = path.join(dir, 'github_output.txt')
+      writeGithubOutputs(out, {
+        status: 'UPDATE_DETECTED',
+        merge_state: 'CLEAN',
+        preview_branch: 'upstream-preview/v0.2.34\nignored',
+      })
+      const content = readFileSync(out, 'utf8')
+      assert.equal(
+        content,
+        'status=UPDATE_DETECTED\nmerge_state=CLEAN\npreview_branch=upstream-preview/v0.2.34 ignored\n',
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

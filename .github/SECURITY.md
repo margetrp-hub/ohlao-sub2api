@@ -10,11 +10,11 @@
 
 Report them privately through GitHub's private vulnerability reporting:
 
-**[Report a vulnerability](https://github.com/margetrp-hub/ohlao-sub2api/security/advisories/new)**
+**[Report a vulnerability](https://github.com/ohlao/ohlao-sub2api/security/advisories/new)**
 
-(Repository → **Security** tab → **Report a vulnerability**.) Only the maintainers can see the report, and the advisory becomes the place to discuss, fix, and eventually publish the issue.
+(Repository → **Security** tab → **Report a vulnerability**.) Only the `ohlao/ohlao-sub2api` maintainers can see the report, and the advisory becomes the place to discuss, fix, and eventually publish the issue.
 
-If you cannot use GitHub private vulnerability reporting, email **dev@sub2api.org** instead, with `[Security]` in the subject line.
+> **Fork boundary**: This repository is the OHLAO commercial fork of `Wei-Shaw/sub2api`. Please report vulnerabilities affecting this fork (including multi-tenant subsites, payment/invoicing, React C-side frontend, and embedded Studio/Haolema modules) privately via the `ohlao/ohlao-sub2api` GitHub Security Advisory link above—do **not** send fork-specific reports to upstream contacts. Vulnerabilities that reproduce purely on unmodified upstream `Wei-Shaw/sub2api` may also be reported upstream.
 
 A useful report includes:
 
@@ -26,7 +26,7 @@ A useful report includes:
 
 ### Supported Versions
 
-Sub2API releases frequently, and fixes ship in a new release rather than being backported.
+OHLao Sub2API follows a **rolling commercial release** cadence (`v<upstream>-OL.<seq>`) aligned with production deployments. Security fixes ship in a new release rather than being backported to older LTS branches.
 
 | Version | Supported |
 | ------- | --------- |
@@ -62,11 +62,11 @@ Please keep details private until the advisory is published. This is a volunteer
 
 请使用 GitHub 私密漏洞报告功能提交：
 
-**[提交漏洞报告](https://github.com/margetrp-hub/sub2api/security/advisories/new)**
+**[提交漏洞报告](https://github.com/ohlao/ohlao-sub2api/security/advisories/new)**
 
-（仓库 → **Security** 标签页 → **Report a vulnerability**。）报告仅维护者可见，后续的讨论、修复与公告发布都在该安全公告中进行。
+（仓库 → **Security** 标签页 → **Report a vulnerability**。）报告仅 `ohlao/ohlao-sub2api` 维护者可见，后续的讨论、修复与公告发布都在该安全公告中进行。
 
-如果无法使用 GitHub 私密漏洞报告，也可以发送邮件至 **dev@sub2api.org**，邮件标题请注明 `[Security]`。
+> **Fork 边界说明**：本仓库为 `Wei-Shaw/sub2api` 的 OHLAO 商业发行分支。凡涉及本分支（含分站多租户、支付与开票、React C 端前端、内置 Studio / 薅乐马模块）的漏洞，请务必通过上方 `ohlao/ohlao-sub2api` 私密漏洞报告提交，**切勿发送至上游联系邮箱**；如漏洞在未修改的上游 `Wei-Shaw/sub2api` 上独立可复现，也可同步向上游报告。
 
 报告中建议包含：
 
@@ -78,7 +78,7 @@ Please keep details private until the advisory is published. This is a volunteer
 
 ### 支持的版本
 
-Sub2API 发版频繁，安全修复随新版本发布，不向旧版本回移。
+OHLao Sub2API 采用面向生产发布的**滚动发版策略**（`v<上游>-OL.<序号>`），安全修复随新版本发布，不维护旧版 LTS 分支或向旧版本回移。
 
 | 版本 | 是否支持 |
 | ---- | -------- |
