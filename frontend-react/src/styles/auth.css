@@ -33,7 +33,7 @@
 .pearl-auth-platform-text strong{font-size:13.5px;font-weight:700;line-height:1.2;letter-spacing:.01em;white-space:nowrap}
 .pearl-auth-platform-text small{font-size:12.5px;line-height:1.25;color:#ffffffb8;white-space:nowrap}
 .pearl-auth-platforms[data-reduced='true'] .pearl-auth-platforms-window{overflow-x:auto;mask-image:none;-webkit-mask-image:none}
-.pearl-auth-platforms[data-reduced='true'] .pearl-auth-platforms-track{animation:none;padding-inline:clamp(28px,4vw,64px)}
+.pearl-auth-platforms[data-reduced='true'] .pearl-auth-platforms-track{animation:none !important;padding-inline:clamp(28px,4vw,64px)}
 @keyframes pearl-auth-platform-drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 .pearl-auth-identity-rule{display:block;width:36px;height:3px;border-radius:3px;background:#ffffffe6;margin-bottom:22px}
 .pearl-auth-identity-copy h1{margin:0;font-size:clamp(2rem,3.5vw,3.5rem);font-weight:450;line-height:1.15;letter-spacing:-.045em;overflow-wrap:anywhere;text-shadow:0 2px 16px #071a2a40}
@@ -56,7 +56,7 @@
 .pearl-auth-label-row a,.pearl-auth-link{color:var(--accent);font-size:.75rem;line-height:1.5;text-decoration:none}
 .pearl-auth-label-row a:hover,.pearl-auth-link:hover{text-decoration:underline}
 .pearl-auth-input-wrap{position:relative;min-width:0}
-.pearl-auth-input{width:100%;min-width:0;min-height:48px;border:1px solid color-mix(in srgb,var(--text) 16%,var(--border));border-radius:12px;padding:12px 14px;background:var(--auth-input-surface,var(--surface));color:var(--text);font-family:inherit;font-size:.875rem;line-height:1.5;box-shadow:inset 0 1px 2px color-mix(in srgb,var(--text) 3%,transparent);transition:border-color .18s ease,box-shadow .22s ease}
+.pearl-auth-input{width:100%;min-width:0;min-height:48px;border:1px solid var(--auth-input-border,color-mix(in srgb,var(--text) 16%,var(--border)));border-radius:12px;padding:12px 14px;background:var(--auth-input-surface,var(--surface));color:var(--text);font-family:inherit;font-size:.875rem;line-height:1.5;box-shadow:var(--auth-input-shadow,inset 0 1px 2px color-mix(in srgb,var(--text) 3%,transparent));transition:border-color .18s ease,box-shadow .22s ease}
 .pearl-auth-input:focus,.pearl-auth-shell .pearl-auth-input:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .pearl-auth-input:disabled{cursor:not-allowed;background:var(--surface-soft);color:var(--muted);opacity:.72}
 .pearl-auth-input.input-error{border-color:var(--danger,#b14351)}
@@ -69,7 +69,7 @@ html:is(.dark,[data-theme='dark']) .pearl-auth-input::placeholder{color:color-mi
 .pearl-auth-hint,.pearl-auth-field-error{margin:0;font-size:.6875rem;line-height:1.6}
 .pearl-auth-hint{color:var(--muted)}
 .pearl-auth-field-error{color:var(--danger,#b14351)}
-.pearl-auth-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:12px 16px;border:1px solid transparent;border-radius:8px;background:var(--accent);color:var(--surface);font-family:inherit;font-size:.8125rem;line-height:1.5;font-weight:500;text-align:center;text-decoration:none;cursor:pointer;transition:background .16s}
+.pearl-auth-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:12px 16px;border:1px solid transparent;border-radius:8px;background:var(--accent);color:var(--on-accent,#ffffff);font-family:inherit;font-size:.8125rem;line-height:1.5;font-weight:500;text-align:center;text-decoration:none;cursor:pointer;transition:background .16s}
 .pearl-auth-button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 88%,var(--text))}
 .pearl-auth-button:disabled{opacity:.68;cursor:not-allowed}
 .pearl-auth-button[data-variant=secondary]{border-color:var(--border);background:var(--surface);color:var(--text)}
@@ -96,18 +96,39 @@ html:is(.dark,[data-theme='dark']) .pearl-auth-input::placeholder{color:color-mi
 @keyframes pearl-caret-blink{0%,46%{opacity:.7}47%,100%{opacity:0}}
 .pearl-pointer-trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;will-change:transform}
 @media(pointer:coarse){.pearl-pointer-trail{display:none}}
-html:root[data-ui-theme=pearl] .pearl-auth-shell{--auth-input-surface:#f7f2e7}
-html:root[data-ui-theme=pearl][data-theme=dark] .pearl-auth-shell{--auth-input-surface:#27201b}
+html:root[data-ui-theme=pearl] .pearl-auth-shell{--auth-input-surface:var(--surface-soft)}
+html:root[data-ui-theme=pearl]:is([data-palette=ios],[data-ui-design=ios],[data-palette=liquid-glass]) .pearl-auth-shell{--auth-input-surface:color-mix(in srgb,var(--surface) 84%,var(--surface-soft));--auth-input-border:var(--ios-border,color-mix(in srgb,var(--text) 14%,var(--border)));--auth-input-shadow:inset 0 1px 0 var(--ios-rim,rgba(255,255,255,.72)),0 1px 2px rgba(15,23,42,.05)}
+html:root[data-ui-theme=pearl]:is([data-palette=ios],[data-ui-design=ios],[data-palette=liquid-glass])[data-theme=dark] .pearl-auth-shell{--auth-input-surface:color-mix(in srgb,var(--surface-soft) 84%,var(--surface));--auth-input-border:var(--ios-border,color-mix(in srgb,var(--text) 16%,var(--border)));--auth-input-shadow:inset 0 1px 0 var(--ios-rim,rgba(255,255,255,.12)),0 1px 3px rgba(0,0,0,.28)}
 html:root[data-ui-theme=pearl][data-palette=vermilion] .pearl-auth-shell{--auth-input-surface:#f7f2e7}
 html:root[data-ui-theme=pearl][data-palette=vermilion][data-theme=dark] .pearl-auth-shell{--auth-input-surface:#27201b}
 html:root[data-ui-theme=pearl][data-palette=black-gold] .pearl-auth-shell{--auth-input-surface:#f7f4ee}
 html:root[data-ui-theme=pearl][data-palette=black-gold][data-theme=dark] .pearl-auth-shell{--auth-input-surface:#1a1711}
-html:root[data-ui-theme=pearl][data-palette=liquid-glass] .pearl-auth-shell{--auth-input-surface:#f5f8fd}
-html:root[data-ui-theme=pearl][data-palette=liquid-glass][data-theme=dark] .pearl-auth-shell{--auth-input-surface:#161e2e}
 html:root[data-ui-theme=pearl][data-palette=wasteland-industrial] .pearl-auth-shell{--auth-input-surface:#f1f3f6}
 html:root[data-ui-theme=pearl][data-palette=wasteland-industrial][data-theme=dark] .pearl-auth-shell{--auth-input-surface:#191f26}
 html:root[data-ui-theme=pearl][data-palette=neutral-black] .pearl-auth-shell{--auth-input-surface:#f7f7f9}
 html:root[data-ui-theme=pearl][data-palette=neutral-black][data-theme=dark] .pearl-auth-shell{--auth-input-surface:#121216}
+@media(min-width:861px){
+  html:root[data-ui-theme=pearl][data-palette=wasteland-industrial]:not([data-theme=dark]) .pearl-auth-preferences{padding:4px 6px;border-radius:calc(var(--radius-control,4px) + 4px);background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid color-mix(in srgb,var(--border) 90%,transparent);box-shadow:0 6px 20px -8px rgba(7,26,42,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  html:root[data-ui-theme=pearl][data-palette=wasteland-industrial]:not([data-theme=dark]) .pearl-auth-preferences .pearl-auth-website{margin-right:0;background:var(--surface);color:var(--text);border-color:var(--border)}
+  html:root[data-ui-theme=pearl][data-palette=wasteland-industrial]:not([data-theme=dark]) .pearl-auth-preferences :is(.pearl-mode-segment,.ui-locale-switcher){background:var(--surface-soft);border-color:var(--border)}
+  html:root[data-ui-theme=pearl][data-palette=wasteland-industrial]:not([data-theme=dark]) .pearl-auth-preferences :is(.pearl-mode-segment-btn,.ui-locale-switcher-btn){color:var(--text)}
+  html:root[data-ui-theme=pearl][data-palette=wasteland-industrial]:not([data-theme=dark]) .pearl-auth-preferences .pearl-mode-segment-btn.is-active{background:var(--text);color:var(--surface)}
+  html:root[data-ui-theme=pearl][data-palette=wasteland-industrial]:not([data-theme=dark]) .pearl-auth-preferences .ui-locale-switcher-btn[aria-pressed=true]{background:var(--surface);color:var(--text);border-color:var(--border)}
+}
+@media(prefers-reduced-motion:reduce){
+  .pearl-auth-platforms-window{overflow-x:auto;mask-image:none;-webkit-mask-image:none}
+  .pearl-auth-platforms-track{animation:none !important}
+  .pearl-typewriter-caret{animation:none !important;display:none}
+  .pearl-pointer-trail{display:none !important}
+  .pearl-auth-platform-card,.pearl-auth-platform-card::before,.pearl-auth-input,.pearl-auth-button,.pearl-auth-website{transition:none !important}
+}
+.pearl-mcp-auth-page{min-height:100dvh;display:flex;flex-direction:column;background:var(--canvas);color:var(--text)}
+.pearl-mcp-auth-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(16px,3vw,28px);border-bottom:1px solid var(--border);background:var(--surface)}
+.pearl-mcp-auth-brand{display:inline-flex;align-items:center;gap:9px;min-width:0;color:var(--text);text-decoration:none;font-size:.9rem;font-weight:600}
+.pearl-mcp-auth-brand>img,.pearl-mcp-auth-brand-mark{flex:none;width:26px;height:26px;object-fit:contain;border-radius:7px}
+.pearl-mcp-auth-brand-mark{display:grid;place-items:center;background:var(--accent);color:var(--on-accent,#ffffff);font-size:12.5px;font-weight:700;line-height:1}
+.pearl-mcp-auth-brand>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pearl-mcp-auth-main{flex:1;padding:32px 16px 48px}
 @media(min-width:861px){.pearl-auth-identity{position:sticky;top:0;height:100dvh;align-self:start}}
 @media(max-width:1024px){.pearl-auth-frame{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pearl-auth-wordmark{max-width:calc(50% - 28px)}.pearl-auth-form-region{padding:88px 32px 48px}.pearl-auth-identity-copy{padding:32px}}
 @media(max-width:860px){.pearl-auth-toolbar{position:relative;inset:auto;padding:12px 18px;gap:8px;background:var(--surface);border-bottom:1px solid var(--border)}.pearl-auth-wordmark{max-width:none;color:var(--text);font-size:.875rem;gap:7px}.pearl-auth-wordmark>img,.pearl-auth-logo-fallback,.pearl-auth-subsite-mark{width:24px;height:24px;font-size:12px}.pearl-auth-frame{display:flex;flex:1;flex-direction:column;min-height:0}.pearl-auth-identity{min-height:84px;max-height:96px;justify-content:center}.pearl-auth-identity::after{background:linear-gradient(180deg,#071a2a9e,#071a2ac2)}.pearl-auth-identity-copy{padding:14px 20px}.pearl-auth-identity-rule,.pearl-auth-identity-copy p,.pearl-auth-platforms{display:none}.pearl-auth-identity-copy h1{font-size:1.35rem}.pearl-auth-form-region{flex:1;justify-content:flex-start;padding:24px 20px 36px}.pearl-auth-preferences{gap:4px}.pearl-auth-website{margin-right:4px;padding-inline:8px;font-size:.75rem}}

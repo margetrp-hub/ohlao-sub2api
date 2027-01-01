@@ -2,15 +2,18 @@
  * /orders — 1:1 visual & interactive port of Vue
  * frontend/src/views/user/UserOrdersView.vue + PearlOrderHistoryTable.vue.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowLeft,
+  ArrowUpRight,
   ChevronRight,
   DollarSign,
+  LoaderCircle,
   ReceiptText,
   RefreshCw,
   Search,
+  Wallet,
   X,
 } from 'lucide-react'
 import { UiDialog, UiDrawer, UiSkeleton, useToast } from '@ai-design-system/react/primitives'
@@ -18,6 +21,7 @@ import { UiOrderStatusTrack, type OrderStage } from '@ai-design-system/react/dom
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { PearlPagination } from '@/components/PearlPagination'
 import { PearlSelect } from '@/components/PearlSelect'
@@ -25,6 +29,7 @@ import { BillingHubTabs } from '@/components/WorkspaceHubTabs'
 import { ordersDomain } from '@/api/domains/orders'
 import type { PaymentOrder, UserRefundableSummary } from '@/api/contracts/orders'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
+import { readSavedPageSize, savePageSize } from '@/lib/persistence'
 
 const ORDER_STATUSES = [
   'PENDING',
@@ -115,12 +120,29 @@ export function OrdersPage() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
-  const [statusFilter, setStatusFilter] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [detailOrderId, setDetailOrderId] = useState<number | null>(null)
+  const [pageSize, setPageSize] = useState(() => readSavedPageSize(20))
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '')
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '')
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(() => {
+    const raw = Number(searchParams.get('id'))
+    return Number.isInteger(raw) && raw > 0 ? raw : null
+  })
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (statusFilter) next.set('status', statusFilter)
+    else next.delete('status')
+    if (searchQuery.trim()) next.set('q', searchQuery.trim())
+    else next.delete('q')
+    if (detailOrderId !== null) next.set('id', String(detailOrderId))
+    else next.delete('id')
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true })
+    }
+  }, [detailOrderId, searchParams, searchQuery, setSearchParams, statusFilter])
   const [actionLoading, setActionLoading] = useState(false)
 
   const [cancelTargetId, setCancelTargetId] = useState<number | null>(null)
@@ -128,6 +150,8 @@ export function OrdersPage() {
   const [refundAmount, setRefundAmount] = useState(0)
   const [refundReason, setRefundReason] = useState('')
   const [refundableSummary, setRefundableSummary] = useState<UserRefundableSummary | null>(null)
+  const refundAmountDirtyRef = useRef(false)
+  const refundRequestSeqRef = useRef(0)
   const [appealTarget, setAppealTarget] = useState<PaymentOrder | null>(null)
   const [appealReason, setAppealReason] = useState('')
 
@@ -223,6 +247,32 @@ export function OrdersPage() {
     }
   }
 
+  const reviewStatusStyle = (status?: string | null): CSSProperties | undefined => {
+    switch (status) {
+      case 'subsite_approved':
+        return {
+          color: 'var(--success)',
+          background: 'var(--success-soft)',
+          borderColor: 'var(--success-border)',
+        }
+      case 'subsite_rejected':
+        return {
+          color: 'var(--danger)',
+          background: 'var(--danger-soft)',
+          borderColor: 'var(--danger-border)',
+        }
+      case 'pending_subsite':
+      case 'escalated_to_admin':
+        return {
+          color: 'var(--warning)',
+          background: 'var(--warning-soft)',
+          borderColor: 'var(--warning-border)',
+        }
+      default:
+        return undefined
+    }
+  }
+
   const canRequestRefund = (order: PaymentOrder): boolean => {
     if (order.status !== 'COMPLETED' && order.status !== 'PARTIALLY_REFUNDED') return false
     if (order.order_type !== 'balance') return false
@@ -265,6 +315,9 @@ export function OrdersPage() {
 
   const openRefundDialog = async (order: PaymentOrder) => {
     if (actionLoading) return
+    const reqId = ++refundRequestSeqRef.current
+    refundAmountDirtyRef.current = false
+    setRefundableSummary(null)
     setRefundTarget(order)
     setRefundReason('')
     const refunded = order.status === 'PARTIALLY_REFUNDED' ? order.refund_amount || 0 : 0
@@ -272,12 +325,15 @@ export function OrdersPage() {
     setRefundAmount(remaining)
     try {
       const info = await ordersDomain.getRefundableSummary()
+      if (refundRequestSeqRef.current !== reqId) return
       setRefundableSummary(info)
-      setRefundAmount(
-        Math.max(0, Number(Math.min(remaining, info.online_refundable_balance).toFixed(2))),
-      )
+      if (!refundAmountDirtyRef.current) {
+        setRefundAmount(
+          Math.max(0, Number(Math.min(remaining, info.online_refundable_balance).toFixed(2))),
+        )
+      }
     } catch {
-      setRefundableSummary(null)
+      if (refundRequestSeqRef.current === reqId) setRefundableSummary(null)
     }
   }
 
@@ -342,8 +398,9 @@ export function OrdersPage() {
 
   const actions = (
     <PlaneLink to="/purchase" className="btn btn-primary">
-      <ArrowLeft size={14} aria-hidden="true" />
-      {t('payment.result.backToRecharge')}
+      <Wallet size={14} aria-hidden="true" />
+      <span>{isZh ? '去充值' : 'Top Up'}</span>
+      <ArrowUpRight size={14} aria-hidden="true" />
     </PlaneLink>
   )
 
@@ -407,8 +464,8 @@ export function OrdersPage() {
                   type="search"
                   value={searchQuery}
                   className="input"
-                  placeholder={isZh ? '搜订单号 / 支付方式…' : 'Search order # / method…'}
-                  aria-label={isZh ? '搜索订单' : 'Search orders'}
+                  placeholder={isZh ? '筛选本页单号/方式…' : 'Filter this page by order # / method…'}
+                  aria-label={isZh ? '筛选本页订单' : 'Filter orders on this page'}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
@@ -418,19 +475,23 @@ export function OrdersPage() {
               <span className="pearl-order-count" role="status" aria-live="polite">
                 {searchQuery.trim()
                   ? isZh
-                    ? `匹配 ${filteredOrders.length} / ${total}`
-                    : `${filteredOrders.length} / ${total} matched`
+                    ? `本页匹配 ${filteredOrders.length} / ${orders.length}`
+                    : `${filteredOrders.length} / ${orders.length} on page`
                   : `${t('common.total')} ${total}`}
               </span>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary btn-sm"
                 disabled={ordersQuery.isFetching}
                 title={t('common.refresh')}
                 aria-label={t('common.refresh')}
                 onClick={() => void ordersQuery.refetch()}
               >
-                <RefreshCw size={14} />
+                <RefreshCw
+                  size={14}
+                  className={ordersQuery.isFetching ? 'animate-spin' : undefined}
+                  aria-hidden="true"
+                />
               </button>
             </div>
           </div>
@@ -493,7 +554,12 @@ export function OrdersPage() {
                         >
                           {isZh ? '清空筛选条件' : 'Clear filters'}
                         </button>
-                      ) : null}
+                      ) : (
+                        <PlaneLink to="/purchase" className="btn btn-primary btn-sm">
+                          <Wallet size={14} aria-hidden="true" />
+                          <span>{isZh ? '去充值' : 'Top Up'}</span>
+                        </PlaneLink>
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -507,7 +573,19 @@ export function OrdersPage() {
                             <ReceiptText size={16} />
                             <div>
                               <strong>#{row.id}</strong>
-                              <span>{row.out_trade_no || '—'}</span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <span>{row.out_trade_no || '—'}</span>
+                                {row.out_trade_no ? (
+                                  <CopyActionButton
+                                    text={row.out_trade_no}
+                                    iconOnly
+                                    iconSize={12}
+                                    className="btn btn-ghost btn-sm"
+                                    ariaLabel={isZh ? '复制订单编号' : 'Copy order no.'}
+                                    style={{ width: 24, height: 24, minHeight: 24, padding: 0 }}
+                                  />
+                                ) : null}
+                              </span>
                             </div>
                           </div>
                         </td>
@@ -550,7 +628,12 @@ export function OrdersPage() {
                               {t(`payment.status.${row.status.toLowerCase()}`)}
                             </span>
                             {reviewLabel ? (
-                              <span className="order-review-pill">{reviewLabel}</span>
+                              <span
+                                className="order-review-pill"
+                                style={reviewStatusStyle(row.subsite_review_status)}
+                              >
+                                {reviewLabel}
+                              </span>
                             ) : null}
                           </div>
                         </td>
@@ -579,6 +662,7 @@ export function OrdersPage() {
                               <button
                                 type="button"
                                 className="order-action order-action-cancel"
+                                style={{ color: 'var(--danger)' }}
                                 disabled={actionLoading}
                                 onClick={() => setCancelTargetId(row.id)}
                               >
@@ -600,7 +684,7 @@ export function OrdersPage() {
                             {canAppealRefund(row) ? (
                               <button
                                 type="button"
-                                className="order-action order-action-cancel"
+                                className="order-action"
                                 disabled={actionLoading}
                                 onClick={() => {
                                   setAppealTarget(row)
@@ -629,6 +713,7 @@ export function OrdersPage() {
                 onPageChange={setPage}
                 onPageSizeChange={(nextSize) => {
                   setPageSize(nextSize)
+                  savePageSize(nextSize)
                   setPage(1)
                 }}
               />
@@ -732,8 +817,25 @@ export function OrdersPage() {
                 <dl>
                   <div>
                     <dt>{t('payment.orders.orderNo')}</dt>
-                    <dd style={{ fontFamily: 'var(--font-mono)' }}>
-                      {detailOrder.out_trade_no || '—'}
+                    <dd
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span>{detailOrder.out_trade_no || '—'}</span>
+                      {detailOrder.out_trade_no ? (
+                        <CopyActionButton
+                          text={detailOrder.out_trade_no}
+                          iconOnly
+                          iconSize={12}
+                          className="btn btn-ghost btn-sm"
+                          ariaLabel={isZh ? '复制订单编号' : 'Copy order no.'}
+                          style={{ width: 26, height: 26, minHeight: 26, padding: 0 }}
+                        />
+                      ) : null}
                     </dd>
                   </div>
                   <div>
@@ -805,38 +907,72 @@ export function OrdersPage() {
 
         <UiDialog
           open={cancelTargetId !== null}
+          preventClose={actionLoading}
           onOpenChange={(open) => {
             if (!open && !actionLoading) setCancelTargetId(null)
           }}
           title={t('payment.orders.cancel')}
+          footer={
+            <div className="order-dialog-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={actionLoading}
+                onClick={() => setCancelTargetId(null)}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={actionLoading}
+                onClick={() => void confirmCancel()}
+              >
+                {actionLoading ? <LoaderCircle size={13} className="pearl-payment-spinner" /> : null}
+                <span>{actionLoading ? t('common.processing') : t('payment.orders.cancel')}</span>
+              </button>
+            </div>
+          }
         >
-          <p style={{ fontSize: 'var(--fs-body)', lineHeight: 1.6 }}>{t('payment.confirmCancel')}</p>
-          <div className="order-dialog-footer">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={actionLoading}
-              onClick={() => setCancelTargetId(null)}
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              disabled={actionLoading}
-              onClick={() => void confirmCancel()}
-            >
-              {actionLoading ? t('common.processing') : t('payment.orders.cancel')}
-            </button>
-          </div>
+          <p style={{ fontSize: 'var(--fs-body)', lineHeight: 1.6, margin: 0 }}>
+            {t('payment.confirmCancel')}
+          </p>
         </UiDialog>
 
         <UiDialog
           open={refundTarget !== null}
+          className="pearl-dialog-top"
+          preventClose={actionLoading}
           onOpenChange={(open) => {
             if (!open && !actionLoading) setRefundTarget(null)
           }}
           title={t('payment.orders.requestRefund')}
+          footer={
+            <div className="order-dialog-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={actionLoading}
+                onClick={() => setRefundTarget(null)}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={
+                  actionLoading ||
+                  !refundReason.trim() ||
+                  refundAmount <= 0 ||
+                  refundAmount > refundMaxAllowed + 0.005
+                }
+                onClick={() => void confirmRefund()}
+              >
+                {actionLoading ? <LoaderCircle size={13} className="pearl-payment-spinner" /> : null}
+                <span>{actionLoading ? t('common.processing') : t('payment.orders.requestRefund')}</span>
+              </button>
+            </div>
+          }
         >
           {refundTarget ? (
             <div className="order-dialog-stack">
@@ -861,8 +997,11 @@ export function OrdersPage() {
                 ) : null}
               </div>
               <div>
-                <label className="input-label">{t('payment.orders.refundAmountLabel')}</label>
+                <label htmlFor="order-refund-amount" className="input-label">
+                  {t('payment.orders.refundAmountLabel')}
+                </label>
                 <input
+                  id="order-refund-amount"
                   type="number"
                   min="0.01"
                   max={refundMaxAllowed}
@@ -870,8 +1009,18 @@ export function OrdersPage() {
                   value={refundAmount}
                   disabled={actionLoading}
                   className="input"
-                  onChange={(e) => setRefundAmount(Number(e.target.value))}
+                  onChange={(e) => {
+                    refundAmountDirtyRef.current = true
+                    setRefundAmount(Number(e.target.value))
+                  }}
                 />
+                {refundAmount > refundMaxAllowed + 0.005 ? (
+                  <p role="alert" style={{ marginTop: 6, fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>
+                    {isZh
+                      ? `申请金额超出当前可退上限（最高 $${refundMaxAllowed.toFixed(2)} USD）`
+                      : `Amount exceeds refundable limit (max $${refundMaxAllowed.toFixed(2)} USD)`}
+                  </p>
+                ) : null}
                 {refundableSummary && refundableSummary.refund_fee_rate > 0 && refundAmount > 0 ? (
                   <p style={{ marginTop: 6, fontSize: 'var(--fs-sm)', color: 'var(--warning)' }}>
                     {t('payment.orders.refundFeeEstimate', {
@@ -886,8 +1035,11 @@ export function OrdersPage() {
                 {t('payment.orders.refundHoldHint')}
               </p>
               <div>
-                <label className="input-label">{t('payment.refundReason')}</label>
+                <label htmlFor="order-refund-reason" className="input-label">
+                  {t('payment.refundReason')}
+                </label>
                 <textarea
+                  id="order-refund-reason"
                   rows={3}
                   value={refundReason}
                   disabled={actionLoading}
@@ -896,39 +1048,39 @@ export function OrdersPage() {
                   onChange={(e) => setRefundReason(e.target.value)}
                 />
               </div>
-              <div className="order-dialog-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={actionLoading}
-                  onClick={() => setRefundTarget(null)}
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={
-                    actionLoading ||
-                    !refundReason.trim() ||
-                    refundAmount <= 0 ||
-                    refundAmount > refundMaxAllowed + 0.005
-                  }
-                  onClick={() => void confirmRefund()}
-                >
-                  {actionLoading ? t('common.processing') : t('payment.orders.requestRefund')}
-                </button>
-              </div>
             </div>
           ) : null}
         </UiDialog>
 
         <UiDialog
           open={appealTarget !== null}
+          className="pearl-dialog-top"
+          preventClose={actionLoading}
           onOpenChange={(open) => {
             if (!open && !actionLoading) setAppealTarget(null)
           }}
           title={t('payment.orders.appealDialogTitle')}
+          footer={
+            <div className="order-dialog-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={actionLoading}
+                onClick={() => setAppealTarget(null)}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={actionLoading || !appealReason.trim()}
+                onClick={() => void confirmAppeal()}
+              >
+                {actionLoading ? <LoaderCircle size={13} className="pearl-payment-spinner" /> : null}
+                <span>{actionLoading ? t('common.processing') : t('payment.orders.appealRefund')}</span>
+              </button>
+            </div>
+          }
         >
           {appealTarget ? (
             <div className="order-dialog-stack">
@@ -945,8 +1097,11 @@ export function OrdersPage() {
                 ) : null}
               </div>
               <div>
-                <label className="input-label">{t('payment.orders.appealReasonLabel')}</label>
+                <label htmlFor="order-appeal-reason" className="input-label">
+                  {t('payment.orders.appealReasonLabel')}
+                </label>
                 <textarea
+                  id="order-appeal-reason"
                   rows={3}
                   value={appealReason}
                   disabled={actionLoading}
@@ -954,24 +1109,6 @@ export function OrdersPage() {
                   placeholder={t('payment.orders.appealReasonPlaceholder')}
                   onChange={(e) => setAppealReason(e.target.value)}
                 />
-              </div>
-              <div className="order-dialog-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={actionLoading}
-                  onClick={() => setAppealTarget(null)}
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={actionLoading || !appealReason.trim()}
-                  onClick={() => void confirmAppeal()}
-                >
-                  {actionLoading ? t('common.processing') : t('payment.orders.appealRefund')}
-                </button>
               </div>
             </div>
           ) : null}

@@ -3,7 +3,8 @@
  * 1:1 mirror of Vue frontend/src/components/modelPlaza/PlazaModelCard.vue.
  */
 import { useState } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp } from 'lucide-react'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { PlazaOfferDetails } from './PlazaOfferDetails'
 import { useLocale } from '@/app/useLocale'
@@ -22,6 +23,7 @@ import {
 export function PlazaModelCard({
   card,
   compact = false,
+  inDrawer = false,
   selected = false,
   connectable = false,
   addToComparison = false,
@@ -31,6 +33,7 @@ export function PlazaModelCard({
 }: {
   card: ModelCard
   compact?: boolean
+  inDrawer?: boolean
   selected?: boolean
   connectable?: boolean
   addToComparison?: boolean
@@ -41,7 +44,11 @@ export function PlazaModelCard({
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const [showAll, setShowAll] = useState(false)
-  const [openedDetails, setOpenedDetails] = useState<Set<string>>(() => new Set())
+  const [openedDetails, setOpenedDetails] = useState<Set<string>>(() => {
+    if (!inDrawer) return new Set()
+    if (card.offers.length <= 2) return new Set(card.offers.map((o) => o.key))
+    return new Set(card.offers.slice(0, 1).map((o) => o.key))
+  })
 
   const groupCount = new Set(card.offers.map((o) => o.group.id)).size
   const visibleOffers = showAll ? card.offers : card.offers.slice(0, 4)
@@ -74,32 +81,45 @@ export function PlazaModelCard({
 
   return (
     <article
-      className={`plaza-model-card${compact ? ' plaza-model-compact' : ''}${selected ? ' plaza-model-selected' : ''}`}
+      className={`plaza-model-card${compact ? ' plaza-model-compact' : ''}${inDrawer ? ' plaza-model-card--drawer' : ''}${selected ? ' plaza-model-selected' : ''}`}
       data-model-name={card.name}
     >
       <header className="plaza-model-header">
-        <div className="plaza-model-platforms">
-          {card.platforms.map((platform) => (
-            <span key={platform}>
-              <PlatformIcon platform={platform} size="sm" />
-              {platformLabel(platform)}
-            </span>
-          ))}
+        <div className="plaza-model-header-top">
+          <div className="plaza-model-platforms">
+            {card.platforms.map((platform) => (
+              <span key={platform}>
+                <PlatformIcon platform={platform} size="sm" />
+                {platformLabel(platform)}
+              </span>
+            ))}
+          </div>
+          <CopyActionButton
+            text={card.name}
+            iconOnly
+            iconSize={13}
+            className="plaza-card-copy-btn"
+            ariaLabel={t('modelPlaza.table.copyModelId', { model: card.name })}
+            title={t('modelPlaza.table.copyModelId', { model: card.name })}
+            toastMessage={isZh ? `已复制模型名：${card.name}` : `Copied ${card.name}`}
+          />
         </div>
-        <h2>
-          {addToComparison && onInspect ? (
-            <button
-              type="button"
-              className="plaza-model-detail-link"
-              aria-label={`${card.name} · ${t('modelPlaza.cards.details')}`}
-              onClick={onInspect}
-            >
-              {card.name}
-            </button>
-          ) : (
-            card.name
-          )}
-        </h2>
+        {!inDrawer ? (
+          <h2>
+            {addToComparison && onInspect ? (
+              <button
+                type="button"
+                className="plaza-model-detail-link"
+                aria-label={`${card.name} · ${t('modelPlaza.cards.details')}`}
+                onClick={onInspect}
+              >
+                {card.name}
+              </button>
+            ) : (
+              card.name
+            )}
+          </h2>
+        ) : null}
         <span className="plaza-model-count">
           {t('modelPlaza.cards.groupCount', { count: groupCount })}
         </span>
@@ -141,17 +161,38 @@ export function PlazaModelCard({
               </p>
             </div>
           ) : null}
-          {onSelect ? (
-            <button
-              type="button"
-              className="btn btn-secondary plaza-compare-button"
-              aria-pressed={addToComparison ? selected : undefined}
-              onClick={onSelect}
-            >
-              <span>{addToComparison && selected ? (isZh ? '已加入比价' : 'Comparing') : t('modelJourney.compare')}</span>
-              <span aria-hidden="true">{addToComparison ? (selected ? '✓' : '+') : '↗'}</span>
-            </button>
-          ) : null}
+          <div className="plaza-card-actions-row">
+            {onSelect ? (
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm plaza-compare-button${selected ? ' is-selected' : ''}`}
+                aria-pressed={addToComparison ? selected : undefined}
+                onClick={onSelect}
+              >
+                <span>
+                  {addToComparison && selected
+                    ? isZh
+                      ? '已比价'
+                      : 'Compared'
+                    : isZh
+                      ? '比价'
+                      : t('modelJourney.compare')}
+                </span>
+                <span aria-hidden="true">{addToComparison ? (selected ? '✓' : '+') : '↗'}</span>
+              </button>
+            ) : null}
+            {firstOffer && onConnect ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm plaza-card-connect-btn"
+                disabled={!connectable}
+                onClick={() => onConnect(firstOffer)}
+              >
+                <span>{isZh ? '接入' : 'Connect'}</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
           {addToComparison && onInspect ? (
             <button type="button" className="plaza-preview-details" onClick={onInspect}>
               {t('modelPlaza.cards.details')}
@@ -227,9 +268,11 @@ export function PlazaModelCard({
 
                 <details
                   className="plaza-offer-disclosure"
+                  open={openedDetails.has(offer.key)}
                   onToggle={(e) => {
                     const isOpen = (e.currentTarget as HTMLDetailsElement).open
                     setOpenedDetails((prev) => {
+                      if (prev.has(offer.key) === isOpen) return prev
                       const next = new Set(prev)
                       if (isOpen) next.add(offer.key)
                       else next.delete(offer.key)
@@ -239,7 +282,7 @@ export function PlazaModelCard({
                 >
                   <summary>
                     <span>{t('modelPlaza.cards.details')}</span>
-                    <ChevronDown size={13} />
+                    <ChevronDown size={13} aria-hidden="true" />
                   </summary>
                   {openedDetails.has(offer.key) ? <PlazaOfferDetails offer={offer} /> : null}
                 </details>

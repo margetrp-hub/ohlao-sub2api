@@ -1,15 +1,26 @@
 /**
  * /tickets — 1:1 mirror of Vue TicketsView.vue (summary pills, categories, split desk, create/reply/close + IP whitelist).
  */
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, MessageSquare, Plus, Receipt, RefreshCw, Send, ShieldCheck, Trash2 } from 'lucide-react'
-import { UiBadge, UiDialog, useToast } from '@ai-design-system/react/primitives'
+import {
+  AlertCircle,
+  ArrowLeft,
+  MessageSquare,
+  Plus,
+  Receipt,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react'
+import { UiBadge, UiDrawer, UiPopconfirm, UiSkeleton, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
+import { PearlPagination } from '@/components/PearlPagination'
 import { PearlSelect } from '@/components/PearlSelect'
 import {
   ticketsDomain,
@@ -20,6 +31,48 @@ import {
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/lib/format'
+import {
+  readStorageJson,
+  readStorageString,
+  removeStorageKey,
+  writeStorageJson,
+  writeStorageString,
+} from '@/lib/persistence'
+
+const TICKET_CREATE_DRAFT_KEY = 'ohlao:draft:ticket-create'
+const ticketReplyDraftKey = (id: number) => `ohlao:draft:ticket-reply:${id}`
+
+interface TicketCreateDraft {
+  category: TicketCategory
+  priority: TicketPriority
+  subject: string
+  body: string
+  orderNo: string
+  ipAddress: string
+  ipNote: string
+}
+
+const EMPTY_TICKET_DRAFT: TicketCreateDraft = {
+  category: 'billing',
+  priority: 'normal',
+  subject: '',
+  body: '',
+  orderNo: '',
+  ipAddress: '',
+  ipNote: '',
+}
+
+function isTicketCreateDraft(raw: unknown): raw is TicketCreateDraft {
+  if (!raw || typeof raw !== 'object') return false
+  const obj = raw as Record<string, unknown>
+  return (
+    typeof obj.subject === 'string' &&
+    typeof obj.body === 'string' &&
+    typeof obj.orderNo === 'string' &&
+    typeof obj.ipAddress === 'string' &&
+    typeof obj.ipNote === 'string'
+  )
+}
 
 const CATEGORIES: TicketCategory[] = [
   'billing',
@@ -38,12 +91,19 @@ function statusTone(status: TicketStatus): 'success' | 'warning' | 'neutral' | '
   return 'neutral'
 }
 
+function getErrMsg(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object' && 'message' in err && (err as { message: unknown }).message) {
+    return String((err as { message: unknown }).message)
+  }
+  return fallback
+}
+
 function TicketsContent() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const toast = useToast()
   const queryClient = useQueryClient()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const user = useAuthStore((s) => s.user)
   const publicSettings = useAppStore((s) => s.publicSettings)
@@ -52,29 +112,86 @@ function TicketsContent() {
   const currentBalance = Number(user?.balance ?? 0)
   const belowMinBalance = minBalance > 0 && currentBalance < minBalance
 
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '')
   const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get('category') || '')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [page, setPage] = useState(1)
-  const [activeId, setActiveId] = useState<number | null>(null)
-  const [replyText, setReplyText] = useState('')
+  const [activeId, setActiveId] = useState<number | null>(() => {
+    const raw = Number(searchParams.get('id'))
+    return Number.isInteger(raw) && raw > 0 ? raw : null
+  })
+  const [replyText, setReplyText] = useState(() => {
+    const raw = Number(searchParams.get('id'))
+    return Number.isInteger(raw) && raw > 0 ? readStorageString('session', ticketReplyDraftKey(raw), '') : ''
+  })
   const [replying, setReplying] = useState(false)
+  const [closingTicket, setClosingTicket] = useState(false)
+  const [deletingIpId, setDeletingIpId] = useState('')
 
-  // Create modal
+  // Create / IP Whitelist drawer (draft persisted in sessionStorage across route switches)
+  const savedDraft = useMemo(
+    () => readStorageJson('session', TICKET_CREATE_DRAFT_KEY, EMPTY_TICKET_DRAFT, isTicketCreateDraft),
+    [],
+  )
   const [createOpen, setCreateOpen] = useState(false)
-  const [createCategory, setCreateCategory] = useState<TicketCategory>('billing')
-  const [createPriority, setCreatePriority] = useState<TicketPriority>('normal')
-  const [createSubject, setCreateSubject] = useState('')
-  const [createBody, setCreateBody] = useState('')
-  const [createOrderNo, setCreateOrderNo] = useState('')
-  const [ipAddress, setIpAddress] = useState('')
-  const [ipNote, setIpNote] = useState('')
+  const [createCategory, setCreateCategory] = useState<TicketCategory>(savedDraft.category || 'billing')
+  const [createPriority, setCreatePriority] = useState<TicketPriority>(savedDraft.priority || 'normal')
+  const [createSubject, setCreateSubject] = useState(savedDraft.subject)
+  const [createBody, setCreateBody] = useState(savedDraft.body)
+  const [createOrderNo, setCreateOrderNo] = useState(savedDraft.orderNo)
+  const [ipAddress, setIpAddress] = useState(savedDraft.ipAddress)
+  const [ipNote, setIpNote] = useState(savedDraft.ipNote)
   const [creating, setCreating] = useState(false)
+
+  useEffect(() => {
+    const hasContent = Boolean(
+      createSubject.trim() || createBody.trim() || createOrderNo.trim() || ipAddress.trim() || ipNote.trim(),
+    )
+    if (!hasContent) {
+      removeStorageKey('session', TICKET_CREATE_DRAFT_KEY)
+      return
+    }
+    writeStorageJson<TicketCreateDraft>('session', TICKET_CREATE_DRAFT_KEY, {
+      category: createCategory,
+      priority: createPriority,
+      subject: createSubject,
+      body: createBody,
+      orderNo: createOrderNo,
+      ipAddress,
+      ipNote,
+    })
+  }, [createBody, createCategory, createOrderNo, createPriority, createSubject, ipAddress, ipNote])
+
+  useEffect(() => {
+    if (activeId == null) return
+    writeStorageString('session', ticketReplyDraftKey(activeId), replyText)
+  }, [activeId, replyText])
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (statusFilter) next.set('status', statusFilter)
+    else next.delete('status')
+    if (categoryFilter) next.set('category', categoryFilter)
+    else next.delete('category')
+    if (search.trim()) next.set('q', search.trim())
+    else next.delete('q')
+    if (activeId != null) next.set('id', String(activeId))
+    else next.delete('id')
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true })
+    }
+  }, [activeId, categoryFilter, search, searchParams, setSearchParams, statusFilter])
+
+  const listPaneRef = useRef<HTMLDivElement | null>(null)
+  const detailPaneRef = useRef<HTMLDivElement | null>(null)
+  const chatListRef = useRef<HTMLDivElement | null>(null)
+  const replyTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     const qCat = searchParams.get('category')
     if (qCat === 'ip_whitelist') {
       setCategoryFilter('ip_whitelist')
+      setPage(1)
     }
   }, [searchParams])
 
@@ -109,14 +226,38 @@ function TicketsContent() {
   const summary = listQuery.data?.summary
   const activeTicket = detailQuery.data
 
+  useEffect(() => {
+    const el = chatListRef.current
+    if (!el) return
+    el.scrollTop = el.scrollHeight
+  }, [activeTicket?.id, activeTicket?.messages?.length])
+
+  useEffect(() => {
+    const ta = replyTextareaRef.current
+    if (!ta) return
+    ta.style.height = 'auto'
+    ta.style.height = `${Math.min(132, Math.max(54, ta.scrollHeight))}px`
+  }, [replyText])
+
+  function handleSelectTicket(id: number) {
+    setActiveId(id)
+    setReplyText(readStorageString('session', ticketReplyDraftKey(id), ''))
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      window.requestAnimationFrame(() => {
+        detailPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    }
+  }
+
+  function handleBackToList() {
+    setActiveId(null)
+    window.requestAnimationFrame(() => {
+      listPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
   function openCreate(cat: TicketCategory) {
     setCreateCategory(cat)
-    setCreatePriority('normal')
-    setCreateSubject('')
-    setCreateBody('')
-    setCreateOrderNo('')
-    setIpAddress('')
-    setIpNote('')
     setCreateOpen(true)
   }
 
@@ -133,6 +274,7 @@ function TicketsContent() {
         await ipWhitelistQuery.refetch()
         setIpAddress('')
         setIpNote('')
+        removeStorageKey('session', TICKET_CREATE_DRAFT_KEY)
         toast.notify({ title: isZh ? 'IP 白名单申请已提交' : 'IP whitelist submitted', tone: 'success' })
         setCreateOpen(false)
         return
@@ -144,40 +286,61 @@ function TicketsContent() {
         body: createBody.trim(),
         related_order_no: createOrderNo.trim() || undefined,
       })
+      setCreatePriority('normal')
+      setCreateSubject('')
+      setCreateBody('')
+      setCreateOrderNo('')
+      removeStorageKey('session', TICKET_CREATE_DRAFT_KEY)
       setCreateOpen(false)
       setActiveId(created.id)
+      setReplyText('')
       await queryClient.invalidateQueries({ queryKey: ['user-tickets'] })
       toast.notify({ title: isZh ? '工单已提交' : 'Ticket created', tone: 'success' })
     } catch (err) {
-      toast.notify({
-        title: err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Failed',
-        tone: 'danger',
-      })
+      toast.notify({ title: getErrMsg(err, isZh ? '提交失败' : 'Failed'), tone: 'danger' })
     } finally {
       setCreating(false)
     }
   }
 
-  async function handleReply(e: FormEvent) {
-    e.preventDefault()
+  async function submitReply() {
     if (!activeId || !replyText.trim() || replying) return
     setReplying(true)
     try {
       await ticketsDomain.reply(activeId, { body: replyText.trim() })
       setReplyText('')
+      removeStorageKey('session', ticketReplyDraftKey(activeId))
       await Promise.all([
         detailQuery.refetch(),
         queryClient.invalidateQueries({ queryKey: ['user-tickets'] }),
       ])
-    } catch {
-      toast.notify({ title: isZh ? '发送回复失败' : 'Reply failed', tone: 'danger' })
+      window.requestAnimationFrame(() => {
+        if (chatListRef.current) {
+          chatListRef.current.scrollTop = chatListRef.current.scrollHeight
+        }
+      })
+    } catch (err) {
+      toast.notify({ title: getErrMsg(err, isZh ? '发送回复失败' : 'Reply failed'), tone: 'danger' })
     } finally {
       setReplying(false)
     }
   }
 
+  function handleReplySubmit(e: FormEvent) {
+    e.preventDefault()
+    void submitReply()
+  }
+
+  function handleReplyKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault()
+      void submitReply()
+    }
+  }
+
   async function handleCloseTicket() {
-    if (!activeId) return
+    if (!activeId || closingTicket) return
+    setClosingTicket(true)
     try {
       await ticketsDomain.close(activeId)
       await Promise.all([
@@ -185,8 +348,24 @@ function TicketsContent() {
         queryClient.invalidateQueries({ queryKey: ['user-tickets'] }),
       ])
       toast.notify({ title: isZh ? '工单已关闭' : 'Ticket closed', tone: 'success' })
-    } catch {
-      toast.notify({ title: isZh ? '关闭失败' : 'Close failed', tone: 'danger' })
+    } catch (err) {
+      toast.notify({ title: getErrMsg(err, isZh ? '关闭失败' : 'Close failed'), tone: 'danger' })
+    } finally {
+      setClosingTicket(false)
+    }
+  }
+
+  async function handleDeleteIP(entryId: string) {
+    if (deletingIpId) return
+    setDeletingIpId(entryId)
+    try {
+      await ticketsDomain.deleteIPWhitelist(entryId)
+      await ipWhitelistQuery.refetch()
+      toast.notify({ title: isZh ? '白名单 IP 已移除' : 'IP removed from whitelist', tone: 'success' })
+    } catch (err) {
+      toast.notify({ title: getErrMsg(err, isZh ? '删除失败' : 'Delete failed'), tone: 'danger' })
+    } finally {
+      setDeletingIpId('')
     }
   }
 
@@ -199,7 +378,7 @@ function TicketsContent() {
           disabled={listQuery.isFetching}
           onClick={() => void listQuery.refetch()}
         >
-          <RefreshCw size={15} />
+          <RefreshCw size={15} className={listQuery.isFetching ? 'animate-spin' : undefined} />
           <span>{t('tickets.common.refresh')}</span>
         </button>
         {ticketEnabled && (
@@ -321,7 +500,10 @@ function TicketsContent() {
             <button
               type="button"
               className={`b3-pill${categoryFilter === '' ? ' is-active' : ''}`}
-              onClick={() => setCategoryFilter('')}
+              onClick={() => {
+                setCategoryFilter('')
+                setPage(1)
+              }}
             >
               {t('tickets.common.allCategories')}
             </button>
@@ -330,7 +512,10 @@ function TicketsContent() {
                 key={cat}
                 type="button"
                 className={`b3-pill${categoryFilter === cat ? ' is-active' : ''}`}
-                onClick={() => setCategoryFilter(cat)}
+                onClick={() => {
+                  setCategoryFilter(cat)
+                  setPage(1)
+                }}
               >
                 {t(`tickets.categories.${cat}`)}
               </button>
@@ -338,8 +523,15 @@ function TicketsContent() {
           </div>
         </div>
 
-        {/* Empty or Split Desk */}
-        {!listQuery.isLoading && tickets.length === 0 && !activeTicket ? (
+        {/* List Error, Empty, or Split Desk */}
+        {listQuery.isError ? (
+          <div className="pearl-account-surface pearl-account-error-state" role="alert">
+            <span>{isZh ? '工单列表加载失败，请重试。' : 'Failed to load tickets. Please retry.'}</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void listQuery.refetch()}>
+              {t('common.tryAgain')}
+            </button>
+          </div>
+        ) : !listQuery.isLoading && tickets.length === 0 && !activeTicket ? (
           <div className="pearl-account-surface pearl-empty-cta" style={{ minHeight: 280 }}>
             <MessageSquare size={24} style={{ color: 'var(--muted)' }} />
             <p style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }}>{t('tickets.user.empty')}</p>
@@ -367,138 +559,243 @@ function TicketsContent() {
             )}
           </div>
         ) : (
-          <div className="pearl-account-surface tickets-split-surface">
-            <div className="pearl-split-desk is-flush tickets-split-shell">
-              <div className="tickets-list-pane">
-                {tickets.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '13px 16px',
-                      border: 0,
-                      borderBottom: '1px solid var(--border)',
-                      background: activeId === item.id ? 'var(--accent-soft)' : 'transparent',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => setActiveId(item.id)}
-                  >
-                    <div className="b3-between">
-                      <span className="font-mono" style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
-                        {item.ticket_no}
-                      </span>
-                      <UiBadge variant="dot" tone={statusTone(item.status)}>
-                        {t(`tickets.statuses.${item.status}`)}
-                      </UiBadge>
-                    </div>
-                    <div style={{ fontWeight: 550, marginTop: 5, fontSize: 'var(--fs-body)' }}>{item.subject}</div>
-                    <div className="b3-between" style={{ marginTop: 5, fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
-                      <span>
-                        {t(`tickets.categories.${item.category}`) === `tickets.categories.${item.category}`
-                          ? t('tickets.categories.other')
-                          : t(`tickets.categories.${item.category}`)}
-                      </span>
-                      <span>{formatDateTime(item.updated_at)}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
+          <>
+            <div className="pearl-account-surface tickets-split-surface">
+              <div className="pearl-split-desk is-flush tickets-split-shell">
+                <div ref={listPaneRef} className="tickets-list-pane">
+                  {tickets.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`tickets-list-item${activeId === item.id ? ' is-active' : ''}`}
+                      aria-current={activeId === item.id ? 'true' : undefined}
+                      onClick={() => handleSelectTicket(item.id)}
+                    >
+                      <div className="b3-between">
+                        <span className="font-mono" style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+                          {item.ticket_no}
+                        </span>
+                        <UiBadge variant="dot" tone={statusTone(item.status)}>
+                          {t(`tickets.statuses.${item.status}`)}
+                        </UiBadge>
+                      </div>
+                      <div style={{ fontWeight: 550, marginTop: 5, fontSize: 'var(--fs-body)' }}>{item.subject}</div>
+                      <div className="b3-between" style={{ marginTop: 5, fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+                        <span>
+                          {t(`tickets.categories.${item.category}`) === `tickets.categories.${item.category}`
+                            ? t('tickets.categories.other')
+                            : t(`tickets.categories.${item.category}`)}
+                        </span>
+                        <span>{formatDateTime(item.updated_at)}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
 
-              <div className="tickets-detail-pane">
-                {!activeTicket ? (
-                  <div className="tickets-detail-empty">
-                    <MessageSquare size={26} aria-hidden="true" />
-                    <p>
-                      {isZh ? '点击左侧工单查看详情与对话记录' : 'Select a ticket to inspect conversation'}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="b3-between b3-pad" style={{ borderBottom: '1px solid var(--border)' }}>
-                      <div>
-                        <strong style={{ fontSize: 'var(--fs-title)' }}>{activeTicket.subject}</strong>
-                        <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
-                          {activeTicket.ticket_no} · {t(`tickets.categories.${activeTicket.category}`)}
-                        </p>
+                <div ref={detailPaneRef} className="tickets-detail-pane">
+                  {activeId != null && detailQuery.isLoading ? (
+                    <div className="b3-pad b3-stack">
+                      <UiSkeleton variant="lines" lines={2} />
+                      <UiSkeleton variant="block" height={72} />
+                      <UiSkeleton variant="block" height={72} />
+                    </div>
+                  ) : activeId != null && detailQuery.isError ? (
+                    <div className="tickets-detail-empty" role="alert">
+                      <AlertCircle size={22} aria-hidden="true" />
+                      <p>{isZh ? '工单详情加载失败' : 'Failed to load ticket details'}</p>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => void detailQuery.refetch()}
+                      >
+                        {t('common.tryAgain')}
+                      </button>
+                    </div>
+                  ) : !activeTicket ? (
+                    <div className="tickets-detail-empty">
+                      <MessageSquare size={26} aria-hidden="true" />
+                      <p>
+                        {isZh ? '点击左侧工单查看详情与对话记录' : 'Select a ticket to inspect conversation'}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="b3-between b3-pad" style={{ borderBottom: '1px solid var(--border)' }}>
+                        <div className="b3-row" style={{ gap: 10, minWidth: 0 }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm tickets-mobile-back"
+                            onClick={handleBackToList}
+                          >
+                            <ArrowLeft size={14} />
+                            <span>{isZh ? '返回列表' : 'Back'}</span>
+                          </button>
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ fontSize: 'var(--fs-title)', overflowWrap: 'anywhere' }}>
+                              {activeTicket.subject}
+                            </strong>
+                            <p style={{ margin: '4px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+                              {activeTicket.ticket_no} · {t(`tickets.categories.${activeTicket.category}`)}
+                            </p>
+                          </div>
+                        </div>
+                        {activeTicket.status !== 'closed' && (
+                          closingTicket ? (
+                            <button type="button" className="btn btn-secondary btn-sm" disabled>
+                              {isZh ? '关闭中…' : 'Closing…'}
+                            </button>
+                          ) : (
+                            <UiPopconfirm
+                              tone="danger"
+                              title={isZh ? '确认关闭此工单？' : 'Close this ticket?'}
+                              description={
+                                isZh
+                                  ? '关闭后将无法继续在此工单内回复。'
+                                  : 'You will no longer be able to reply after closing.'
+                              }
+                              confirmLabel={isZh ? '确认关闭' : 'Close Ticket'}
+                              cancelLabel={t('common.cancel')}
+                              loading={closingTicket}
+                              disabled={closingTicket}
+                              onConfirm={() => void handleCloseTicket()}
+                              trigger={
+                                <button type="button" className="btn btn-secondary btn-sm">
+                                  {isZh ? '关闭工单' : 'Close Ticket'}
+                                </button>
+                              }
+                            />
+                          )
+                        )}
+                      </div>
+                      <div ref={chatListRef} className="b3-chat-list" style={{ flex: 1 }}>
+                        {(activeTicket.messages ?? []).map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={`b3-chat-msg${msg.sender_role === 'user' ? ' is-user' : ''}`}
+                          >
+                            <div className="b3-between" style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted)', marginBottom: 4 }}>
+                              <strong>{msg.sender_name || msg.sender_role}</strong>
+                              <span>{formatDateTime(msg.created_at)}</span>
+                            </div>
+                            <div style={{ fontSize: 'var(--fs-body)', whiteSpace: 'pre-wrap' }}>{msg.body}</div>
+                          </div>
+                        ))}
                       </div>
                       {activeTicket.status !== 'closed' && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => void handleCloseTicket()}
+                        <form
+                          onSubmit={handleReplySubmit}
+                          className="tickets-reply-bar b3-pad"
+                          style={{ borderTop: '1px solid var(--border)' }}
                         >
-                          {isZh ? '关闭工单' : 'Close Ticket'}
-                        </button>
+                          <textarea
+                            ref={replyTextareaRef}
+                            rows={2}
+                            className="input tickets-reply-textarea"
+                            value={replyText}
+                            placeholder={
+                              isZh ? '输入回复内容…（Ctrl/⌘ + Enter 发送）' : 'Write a reply… (Ctrl/⌘ + Enter to send)'
+                            }
+                            onKeyDown={handleReplyKeyDown}
+                            onChange={(e) => setReplyText(e.target.value)}
+                          />
+                          <button
+                            type="submit"
+                            className="btn btn-primary"
+                            disabled={replying || !replyText.trim()}
+                          >
+                            <Send size={14} />
+                            {replying ? t('common.saving') : isZh ? '发送' : 'Send'}
+                          </button>
+                        </form>
                       )}
-                    </div>
-                    <div className="b3-chat-list" style={{ flex: 1 }}>
-                      {(activeTicket.messages ?? []).map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={`b3-chat-msg${msg.sender_role === 'user' ? ' is-user' : ''}`}
-                        >
-                          <div className="b3-between" style={{ fontSize: 'var(--fs-xs)', color: 'var(--muted)', marginBottom: 4 }}>
-                            <strong>{msg.sender_name || msg.sender_role}</strong>
-                            <span>{formatDateTime(msg.created_at)}</span>
-                          </div>
-                          <div style={{ fontSize: 'var(--fs-body)', whiteSpace: 'pre-wrap' }}>{msg.body}</div>
-                        </div>
-                      ))}
-                    </div>
-                    {activeTicket.status !== 'closed' && (
-                      <form
-                        onSubmit={(e) => void handleReply(e)}
-                        className="b3-row b3-pad"
-                        style={{ borderTop: '1px solid var(--border)' }}
-                      >
-                        <input
-                          type="text"
-                          className="input"
-                          style={{ flex: 1 }}
-                          value={replyText}
-                          placeholder={isZh ? '输入回复内容…' : 'Write a reply…'}
-                          onChange={(e) => setReplyText(e.target.value)}
-                        />
-                        <button
-                          type="submit"
-                          className="btn btn-primary"
-                          disabled={replying || !replyText.trim()}
-                        >
-                          <Send size={14} />
-                          {isZh ? '发送' : 'Send'}
-                        </button>
-                      </form>
-                    )}
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+
+            {listQuery.data && listQuery.data.total > 0 && (
+              <PearlPagination
+                page={listQuery.data.page}
+                pageSize={listQuery.data.page_size}
+                total={listQuery.data.total}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         )}
       </div>
 
-      {/* Create Ticket / IP Whitelist Modal */}
-      <UiDialog
+      {/* Create Ticket / IP Whitelist Right Drawer */}
+      <UiDrawer
+        side="right"
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(next) => {
+          if (!next && creating) return
+          setCreateOpen(next)
+        }}
+        preventClose={creating}
         title={
           createCategory === 'ip_whitelist'
             ? t('tickets.ipWhitelist.actionButton')
             : t('tickets.user.newTicket')
         }
+        description={
+          createCategory === 'ip_whitelist'
+            ? isZh
+              ? '管理您的固定出口 IP 白名单与自动配额。'
+              : 'Manage whitelisted egress IPs and auto-approval slots.'
+            : isZh
+              ? '详细描述问题以便客服团队快速定位处理。'
+              : 'Describe your issue so our support team can respond promptly.'
+        }
+        footer={
+          <div className="b3-row" style={{ justifyContent: 'flex-end', width: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={creating}
+              onClick={() => setCreateOpen(false)}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="tickets-drawer-form"
+              className="btn btn-primary"
+              disabled={
+                creating ||
+                (createCategory === 'ip_whitelist'
+                  ? !ipAddress.trim()
+                  : !createSubject.trim() || !createBody.trim())
+              }
+            >
+              {creating ? t('common.saving') : isZh ? '提交' : 'Submit'}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={(e) => void handleCreateSubmit(e)} className="b3-stack">
+        <form id="tickets-drawer-form" onSubmit={(e) => void handleCreateSubmit(e)} className="b3-stack">
           {createCategory === 'ip_whitelist' ? (
             <>
               {ipWhitelistQuery.data && (
-                <div className="b3-soft-box" style={{ fontSize: 'var(--fs-sm)' }}>
-                  <div>
-                    {isZh ? '当前出口 IP：' : 'Current IP: '}
-                    <strong className="font-mono">{ipWhitelistQuery.data.current_client_ip}</strong>
+                <div className="b3-soft-box b3-stack" style={{ fontSize: 'var(--fs-sm)', gap: 8 }}>
+                  <div className="b3-between">
+                    <div>
+                      {isZh ? '当前出口 IP：' : 'Current IP: '}
+                      <strong className="font-mono">{ipWhitelistQuery.data.current_client_ip}</strong>
+                    </div>
+                    {ipWhitelistQuery.data.current_client_ip ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setIpAddress(ipWhitelistQuery.data!.current_client_ip)}
+                      >
+                        {isZh ? '一键填入当前 IP' : 'Use current IP'}
+                      </button>
+                    ) : null}
                   </div>
-                  <div style={{ color: 'var(--muted)', marginTop: 4 }}>
+                  <div style={{ color: 'var(--muted)' }}>
                     {isZh
                       ? `剩余自动配额 ${ipWhitelistQuery.data.remaining_auto_slots} / 上限 ${ipWhitelistQuery.data.max_slots_per_user}`
                       : `Auto slots left: ${ipWhitelistQuery.data.remaining_auto_slots} / ${ipWhitelistQuery.data.max_slots_per_user}`}
@@ -527,22 +824,60 @@ function TicketsContent() {
               </div>
               {(ipWhitelistQuery.data?.entries ?? []).length > 0 && (
                 <div className="b3-stack" style={{ gap: 6 }}>
+                  <strong style={{ fontSize: 'var(--fs-sm)' }}>
+                    {isZh ? '已登记白名单 IP' : 'Registered Whitelist IPs'}
+                  </strong>
                   {(ipWhitelistQuery.data?.entries ?? []).map((entry) => (
                     <div key={entry.id} className="b3-between b3-soft-box" style={{ fontSize: 'var(--fs-sm)' }}>
-                      <span className="font-mono">
-                        {entry.ip} ({entry.status})
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() =>
-                          void ticketsDomain
-                            .deleteIPWhitelist(entry.id)
-                            .then(() => ipWhitelistQuery.refetch())
-                        }
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <div className="b3-row" style={{ gap: 8 }}>
+                        <span className="font-mono">{entry.ip}</span>
+                        <UiBadge
+                          variant="dot"
+                          tone={
+                            entry.status === 'approved'
+                              ? 'success'
+                              : entry.status === 'pending'
+                                ? 'warning'
+                                : 'neutral'
+                          }
+                        >
+                          {entry.status}
+                        </UiBadge>
+                      </div>
+                      {deletingIpId === entry.id ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled
+                          aria-label={isZh ? '删除中' : 'Deleting'}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      ) : (
+                        <UiPopconfirm
+                          tone="danger"
+                          title={isZh ? `移除白名单 IP ${entry.ip}？` : `Remove IP ${entry.ip}?`}
+                          description={
+                            isZh ? '移除后该 IP 将失去白名单放行权限。' : 'This IP will no longer be whitelisted.'
+                          }
+                          confirmLabel={isZh ? '移除' : 'Remove'}
+                          cancelLabel={t('common.cancel')}
+                          loading={deletingIpId === entry.id}
+                          disabled={Boolean(deletingIpId)}
+                          onConfirm={() => void handleDeleteIP(entry.id)}
+                          trigger={
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ color: 'var(--danger)' }}
+                              aria-label={isZh ? `移除白名单 IP ${entry.ip}` : `Remove IP ${entry.ip}`}
+                              title={isZh ? '移除' : 'Remove'}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          }
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -602,7 +937,7 @@ function TicketsContent() {
               <div className="b3-field">
                 <label>{isZh ? '问题描述' : 'Description'} *</label>
                 <textarea
-                  rows={4}
+                  rows={5}
                   required
                   className="input"
                   value={createBody}
@@ -611,16 +946,8 @@ function TicketsContent() {
               </div>
             </>
           )}
-          <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setCreateOpen(false)}>
-              {t('common.cancel')}
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={creating}>
-              {creating ? t('common.saving') : isZh ? '提交' : 'Submit'}
-            </button>
-          </div>
         </form>
-      </UiDialog>
+      </UiDrawer>
     </PearlAccountPage>
   )
 }

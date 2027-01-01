@@ -134,12 +134,29 @@ export function CompareOverlay({
             <button
               type="button"
               className={`compareOverlayAction ${showingBefore ? 'active' : ''}`}
-              onPointerDown={() => setShowingBefore(true)}
+              aria-pressed={showingBefore}
+              onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+                setShowingBefore(true);
+              }}
               onPointerUp={() => setShowingBefore(false)}
+              onPointerCancel={() => setShowingBefore(false)}
               onPointerLeave={() => setShowingBefore(false)}
-              onClick={() => setShowingBefore((current) => !current)}
+              onBlur={() => setShowingBefore(false)}
+              onKeyDown={(event) => {
+                if (event.key === ' ' || event.key === 'Enter') {
+                  event.preventDefault();
+                  setShowingBefore(true);
+                }
+              }}
+              onKeyUp={(event) => {
+                if (event.key === ' ' || event.key === 'Enter') {
+                  event.preventDefault();
+                  setShowingBefore(false);
+                }
+              }}
             >
-              <span>{showingBefore ? beforeText : t('compare.holdBefore', '切换原图')}</span>
+              <span>{showingBefore ? beforeText : t('compare.holdBefore', '按住看原图')}</span>
             </button>
             {onDownloadAfter ? (
               <button

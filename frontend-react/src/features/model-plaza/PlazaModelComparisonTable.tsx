@@ -2,8 +2,9 @@
  * PlazaModelComparisonTable — official benchmark vs discounted paid price comparison table,
  * 1:1 mirror of Vue frontend/src/components/modelPlaza/PlazaModelComparisonTable.vue.
  */
-import { Fragment, useState } from 'react'
-import { ArrowRight, Check, ChevronDown, Copy } from 'lucide-react'
+import { Fragment, useMemo, useState } from 'react'
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { useLocale } from '@/app/useLocale'
 import { BILLING_MODE_IMAGE, BILLING_MODE_VIDEO, formatScaled } from '@/lib/pricing'
@@ -118,8 +119,30 @@ export function PlazaModelComparisonTable({
 }) {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
-  const [copiedName, setCopiedName] = useState('')
   const [expandedModels, setExpandedModels] = useState<Set<string>>(() => new Set())
+  const [sortBy, setSortBy] = useState<'name' | 'rate'>('name')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+
+  const toggleSort = (col: 'name' | 'rate') => {
+    if (sortBy === col) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortBy(col)
+      setSortDir('asc')
+    }
+  }
+
+  const sortedCards = useMemo(() => {
+    const dir = sortDir === 'asc' ? 1 : -1
+    return [...cards].sort((a, b) => {
+      if (sortBy === 'rate') {
+        const ra = a.offers[0]?.rate ?? Number.POSITIVE_INFINITY
+        const rb = b.offers[0]?.rate ?? Number.POSITIVE_INFINITY
+        if (ra !== rb) return (ra - rb) * dir
+      }
+      return a.name.localeCompare(b.name, undefined, { numeric: true }) * dir
+    })
+  }, [cards, sortBy, sortDir])
 
   const isExpanded = (name: string) => expandAll || expandedModels.has(name)
   const toggleExpand = (name: string) => {
@@ -133,16 +156,6 @@ export function PlazaModelComparisonTable({
 
   const isCardSelected = (card: ModelCard) =>
     card.offers.length > 0 && card.offers.every((offer) => comparisonKeys.includes(offer.key))
-
-  const copyModelName = async (name: string) => {
-    try {
-      await navigator.clipboard.writeText(name)
-      setCopiedName(name)
-      window.setTimeout(() => setCopiedName((cur) => (cur === name ? '' : cur)), 1600)
-    } catch {
-      // ignore clipboard error
-    }
-  }
 
   const billingLabel = (offer: ModelOffer) =>
     isTokenModel(offer.model)
@@ -262,8 +275,50 @@ export function PlazaModelComparisonTable({
         </caption>
         <thead>
           <tr>
-            <th scope="col" className="col-model">{t('modelPlaza.table.model')}</th>
-            <th scope="col" className="col-group">{isZh ? '分组 · 折扣倍率' : 'Group · Multiplier'}</th>
+            <th
+              scope="col"
+              className="col-model"
+              aria-sort={sortBy === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+            >
+              <button
+                type="button"
+                className={`plaza-th-sort-btn${sortBy === 'name' ? ' is-active' : ''}`}
+                onClick={() => toggleSort('name')}
+              >
+                <span>{t('modelPlaza.table.model')}</span>
+                {sortBy === 'name' ? (
+                  sortDir === 'asc' ? (
+                    <ArrowUp size={12} aria-hidden="true" />
+                  ) : (
+                    <ArrowDown size={12} aria-hidden="true" />
+                  )
+                ) : (
+                  <ArrowUpDown size={12} aria-hidden="true" />
+                )}
+              </button>
+            </th>
+            <th
+              scope="col"
+              className="col-group"
+              aria-sort={sortBy === 'rate' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+            >
+              <button
+                type="button"
+                className={`plaza-th-sort-btn${sortBy === 'rate' ? ' is-active' : ''}`}
+                onClick={() => toggleSort('rate')}
+              >
+                <span>{isZh ? '分组 · 最低倍率' : 'Group · Lowest Rate'}</span>
+                {sortBy === 'rate' ? (
+                  sortDir === 'asc' ? (
+                    <ArrowUp size={12} aria-hidden="true" />
+                  ) : (
+                    <ArrowDown size={12} aria-hidden="true" />
+                  )
+                ) : (
+                  <ArrowUpDown size={12} aria-hidden="true" />
+                )}
+              </button>
+            </th>
             <th scope="col" className="col-official">
               <span className="th-main">{t('modelPlaza.table.officialPrice')}</span>
               <span className="th-sub">{isZh ? '官方基准 · 输入 / 输出' : 'Official · Input / Output'}</span>
@@ -276,7 +331,7 @@ export function PlazaModelComparisonTable({
           </tr>
         </thead>
         <tbody>
-          {cards.map((card) => {
+          {sortedCards.map((card) => {
             const offer = card.offers[0]
             if (!offer) return null
             const selected = isCardSelected(card)
@@ -306,15 +361,15 @@ export function PlazaModelComparisonTable({
                       >
                         {card.name}
                       </button>
-                      <button
-                        type="button"
+                      <CopyActionButton
+                        text={card.name}
+                        iconOnly
+                        iconSize={13}
                         className="copy-id-btn"
                         title={t('modelPlaza.table.copyModelId', { model: card.name })}
-                        aria-label={t('modelPlaza.table.copyModelId', { model: card.name })}
-                        onClick={() => void copyModelName(card.name)}
-                      >
-                        {copiedName === card.name ? <Check size={13} /> : <Copy size={13} />}
-                      </button>
+                        ariaLabel={t('modelPlaza.table.copyModelId', { model: card.name })}
+                        toastMessage={isZh ? `已复制模型名：${card.name}` : `Copied ${card.name}`}
+                      />
                     </div>
                     <div className="model-meta-row">
                       {card.platforms.map((platform) => (

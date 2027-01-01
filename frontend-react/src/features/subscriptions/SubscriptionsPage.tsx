@@ -4,8 +4,8 @@
  */
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, CreditCard, KeyRound, RefreshCw } from 'lucide-react'
-import { useToast } from '@ai-design-system/react/primitives'
+import { ArrowRight, CreditCard, KeyRound, LoaderCircle, RefreshCw } from 'lucide-react'
+import { UiPopconfirm, UiSkeleton, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -99,6 +99,7 @@ export function SubscriptionsPage() {
   const refreshUser = useAuthStore((s) => s.refreshUser)
   const pointsSectionRef = useRef<HTMLElement | null>(null)
   const [redeemBusyId, setRedeemBusyId] = useState('')
+  const [confirmRedeemId, setConfirmRedeemId] = useState('')
 
   const subsQuery = useQuery({
     queryKey: ['user', 'subscriptions'],
@@ -176,6 +177,7 @@ export function SubscriptionsPage() {
       })
     } finally {
       setRedeemBusyId('')
+      setConfirmRedeemId('')
     }
   }
 
@@ -211,6 +213,8 @@ export function SubscriptionsPage() {
     return `${t('userSubscriptions.daysRemaining', { days })} (${dateStr})`
   }
 
+  const isRefreshing = subsQuery.isFetching || catalogQuery.isFetching
+
   const actions = (
     <>
       <PlaneLink to="/purchase?tab=subscription" className="btn btn-primary">
@@ -224,13 +228,13 @@ export function SubscriptionsPage() {
       <button
         type="button"
         className="btn btn-secondary"
-        disabled={subsQuery.isFetching}
+        disabled={isRefreshing}
         onClick={() => {
           void subsQuery.refetch()
           void catalogQuery.refetch()
         }}
       >
-        <RefreshCw size={14} />
+        <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : undefined} aria-hidden="true" />
         {t('common.refresh')}
       </button>
     </>
@@ -253,13 +257,12 @@ export function SubscriptionsPage() {
                     : `Available: ${redeemCatalog?.balance ?? 0} pts · ${redeemCatalog?.redeemRemainingToday ?? 0} left today`}
                 </p>
               </div>
-              <PlaneLink to="/keys" className="btn btn-secondary btn-sm">
-                {isZh ? '去绑定 API Key' : 'Manage API Keys'}
-              </PlaneLink>
             </div>
             <div className="points-pass-grid">
               {passRedeemItems.map((item) => {
                 const reason = disabledReason(item)
+                const isBusy = redeemBusyId === item.id
+                const isDisabled = redeemBusyId !== '' || Boolean(reason)
                 return (
                   <div key={item.id} className="points-pass-item">
                     <div style={{ minWidth: 0 }}>
@@ -275,18 +278,51 @@ export function SubscriptionsPage() {
                           (isZh ? '有效期内免余额畅用' : 'Zero wallet charge while active')}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={redeemBusyId !== '' || Boolean(reason)}
-                      onClick={() => void handleRedeemPass(item)}
-                    >
-                      {redeemBusyId === item.id
-                        ? isZh
-                          ? '兑换中…'
-                          : 'Redeeming…'
-                        : reason || `${item.cost_points} ${isZh ? '积分兑换' : 'pts'}`}
-                    </button>
+                    <UiPopconfirm
+                      open={confirmRedeemId === item.id}
+                      onOpenChange={(next) => {
+                        if (isDisabled) return
+                        setConfirmRedeemId(next ? item.id : '')
+                      }}
+                      tone="warning"
+                      title={
+                        isZh
+                          ? `确认消耗 ${item.cost_points} 积分兑换？`
+                          : `Redeem for ${item.cost_points} pts?`
+                      }
+                      description={
+                        isZh
+                          ? `将扣除 ${item.cost_points} 积分，开通「${item.group_name || `#${item.group_id}`}」+${item.duration_hours || 0} 小时有效期。`
+                          : `Deducts ${item.cost_points} pts to activate "${item.group_name || `#${item.group_id}`}" for +${item.duration_hours || 0}h.`
+                      }
+                      confirmLabel={isZh ? '确认兑换' : 'Confirm Redeem'}
+                      cancelLabel={t('common.cancel')}
+                      loading={isBusy}
+                      disabled={isDisabled}
+                      onConfirm={() => void handleRedeemPass(item)}
+                      trigger={
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={isDisabled}
+                        >
+                          {isBusy ? (
+                            <LoaderCircle
+                              size={13}
+                              className="pearl-payment-spinner"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span>
+                            {isBusy
+                              ? isZh
+                                ? '兑换中…'
+                                : 'Redeeming…'
+                              : reason || `${item.cost_points} ${isZh ? '积分兑换' : 'pts'}`}
+                          </span>
+                        </button>
+                      }
+                    />
                   </div>
                 )
               })}
@@ -307,12 +343,7 @@ export function SubscriptionsPage() {
             </button>
           </div>
         ) : subsQuery.isPending && subscriptions.length === 0 ? (
-          <div className="pearl-breath-loader is-visible" role="status">
-            <div className="pearl-breath-rings" aria-hidden="true">
-              <span className="pearl-breath-dot" />
-            </div>
-            <span>{t('common.loading')}</span>
-          </div>
+          <UiSkeleton variant="card" cards={3} label={t('common.loading')} />
         ) : subscriptions.length === 0 ? (
           <div className="pearl-account-surface pearl-empty-cta">
             <CreditCard size={34} style={{ color: 'var(--muted)' }} />
@@ -486,6 +517,27 @@ export function SubscriptionsPage() {
                           {t('payment.renewNow')}
                           <ArrowRight size={14} />
                         </PlaneLink>
+                      ) : sub.status === 'expired' ? (
+                        pointsPassGroupIds.has(sub.group_id) ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() =>
+                              pointsSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
+                            }
+                          >
+                            {isZh ? '重新订阅' : 'Resubscribe'}
+                            <ArrowRight size={14} />
+                          </button>
+                        ) : (
+                          <PlaneLink
+                            to={`/purchase?tab=subscription&group=${sub.group_id}`}
+                            className="btn btn-secondary"
+                          >
+                            {isZh ? '重新订阅' : 'Resubscribe'}
+                            <ArrowRight size={14} />
+                          </PlaneLink>
+                        )
                       ) : null}
                     </footer>
                   </article>

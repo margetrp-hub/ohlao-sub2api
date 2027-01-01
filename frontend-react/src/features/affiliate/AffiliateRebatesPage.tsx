@@ -18,9 +18,6 @@ export function AffiliateRebatesPanel() {
   const copy = isZh
     ? {
         title: '返现记录',
-        start: '开始日期',
-        end: '结束日期',
-        reset: '清除日期',
         refresh: '刷新返现记录',
         range: '筛选范围',
         count: '笔',
@@ -40,9 +37,6 @@ export function AffiliateRebatesPanel() {
       }
     : {
         title: 'Cashback history',
-        start: 'Start date',
-        end: 'End date',
-        reset: 'Clear dates',
         refresh: 'Refresh cashback history',
         range: 'Filtered results',
         count: 'records',
@@ -94,7 +88,10 @@ export function AffiliateRebatesPanel() {
             {copy.range} <b>{data?.total != null ? data.total.toLocaleString() : '—'}</b> {copy.count}
           </span>
           <span>
-            {copy.total} <strong>{data ? formatRebateUSD(data.total_rebate) : '—'}</strong>
+            {copy.total}{' '}
+            <strong style={{ color: 'var(--success)' }}>
+              {data ? formatRebateUSD(data.total_rebate) : '—'}
+            </strong>
           </span>
         </div>
       </header>
@@ -112,27 +109,16 @@ export function AffiliateRebatesPanel() {
             setPage(1)
           }}
         />
-        {(start || end) && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              setStart('')
-              setEnd('')
-              setPage(1)
-            }}
-          >
-            {copy.reset}
-          </button>
-        )}
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary btn-sm"
+          style={{ height: 30, minHeight: 30 }}
           aria-label={copy.refresh}
+          title={copy.refresh}
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
         >
-          <RotateCw size={15} />
+          <RotateCw size={14} className={query.isFetching ? 'animate-spin' : undefined} />
         </button>
       </div>
 
@@ -143,7 +129,7 @@ export function AffiliateRebatesPanel() {
       ) : query.isError ? (
         <div className="rebate-state" role="alert">
           <span>{copy.failed}</span>
-          <button type="button" className="btn btn-secondary" onClick={() => void query.refetch()}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void query.refetch()}>
             {copy.retry}
           </button>
         </div>
@@ -164,13 +150,19 @@ export function AffiliateRebatesPanel() {
             <tbody>
               {data.items.map((item) => (
                 <tr key={item.ledger_id}>
-                  <td>{item.invitee_email || item.invitee_username || copy.deleted}</td>
-                  <td>{item.source === 'order' ? copy.order : copy.other}</td>
-                  <td style={{ textAlign: 'right' }} className="rebate-amount">
+                  <td data-cell="primary" data-label={copy.user}>
+                    {item.invitee_email || item.invitee_username || copy.deleted}
+                  </td>
+                  <td data-label={copy.source}>
+                    {item.source === 'order' ? copy.order : copy.other}
+                  </td>
+                  <td data-label={copy.amount} style={{ textAlign: 'right' }} className="rebate-amount">
                     {formatRebateUSD(item.rebate_amount)}
                   </td>
-                  <td>{formatDateTime(item.created_at)}</td>
-                  <td>{item.frozen_until ? formatDateTime(item.frozen_until) : '—'}</td>
+                  <td data-label={copy.date}>{formatDateTime(item.created_at)}</td>
+                  <td data-label={copy.frozen}>
+                    {item.frozen_until ? formatDateTime(item.frozen_until) : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>

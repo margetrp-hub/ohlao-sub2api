@@ -48,20 +48,12 @@
     var(--lg-hero-shadow);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(h2, dt, .billing-label, small, .pearl-hint-trigger) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid .billing-summary :is(h2, dt, .billing-label, small, .pearl-hint-trigger) {
   color: var(--wallet-muted);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(.billing-value, .billing-detail dd, dd, .summary-icon) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid .billing-summary :is(.billing-value, .billing-detail dd, dd, .summary-icon) {
   color: var(--wallet-text);
-}
-
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics:not(.simple-mode) > div:nth-child(3) {
-  background: var(--wallet-surface);
-  border-color: var(--wallet-border);
-  border-radius: var(--radius-panel);
-  color: var(--wallet-text);
-  box-shadow: var(--lg-hero-shadow);
 }
 
 :root[data-ui-theme='pearl']:is([data-palette='liquid-glass'], [data-ui-design='ios']) .pearl-main .overview-grid .billing-summary .period-switch {

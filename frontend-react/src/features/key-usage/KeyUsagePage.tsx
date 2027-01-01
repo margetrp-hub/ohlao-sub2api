@@ -2,7 +2,7 @@
  * /key-usage — 1:1 visual & interactive port of Vue frontend/src/views/KeyUsageView.vue.
  * Uses CraftUI UiCraftCard + UiKineticRing + UiRollingNumber + UiAppearancePicker + UiLocaleSwitcher.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import {
   BookOpen,
@@ -21,11 +21,14 @@ import {
   UiAlert,
   UiLocaleSwitcher,
   UiSegmentedControl,
+  useToast,
   type LocaleOption,
   type UiLocale,
 } from '@ai-design-system/react/primitives'
 import { UiKineticRing } from '@ai-design-system/react/charts'
 import { UiCraftCard, UiRollingNumber } from '@ai-design-system/react/kinetic'
+import { PlaneLink } from '@/app/PlaneLink'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PearlAppearance } from '@/components/PearlAppearance'
 import { PearlDateRangePicker } from '@/components/PearlDatePicker'
 import { cleanApiKeyInput, keyUsageDomain, type KeyUsageQuery } from '@/api/domains/keyUsage'
@@ -34,7 +37,7 @@ import { setLocale } from '@/i18n'
 import { useLocale } from '@/app/useLocale'
 import { useAppStore } from '@/stores/app'
 import { browserTimezone, fmtNum, formatDateLocalInput } from '@/lib/format'
-import { PUBLIC_WEBSITE_URL, sanitizeUrl } from '@/lib/url'
+import { sanitizeUrl } from '@/lib/url'
 
 type RangeKey = 'today' | '7d' | '30d' | 'custom'
 
@@ -107,8 +110,17 @@ function usageToneClass(pct: number): string {
   return 'is-success'
 }
 
+function defaultLast7Days(): { start: string; end: string } {
+  const now = new Date()
+  const end = formatDateLocalInput(now)
+  const start = formatDateLocalInput(new Date(now.getTime() - 6 * 86_400_000))
+  return { start, end }
+}
+
 export function KeyUsagePage() {
   const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
+  const toast = useToast()
   const uiLocale: UiLocale = locale === 'zh' ? 'zh-CN' : 'en-US'
   const siteName = useAppStore((s) => s.siteName)
   const siteLogo = useAppStore((s) => s.siteLogo)
@@ -122,6 +134,8 @@ export function KeyUsagePage() {
   const [customEnd, setCustomEnd] = useState('')
   const [days, setDays] = useState<7 | 30 | 90>(30)
   const [notice, setNotice] = useState<string | null>(null)
+  const [lastData, setLastData] = useState<KeyUsageResponse | undefined>(undefined)
+  const lastQueriedKeyRef = useRef<string>('')
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
@@ -132,20 +146,50 @@ export function KeyUsagePage() {
   const mutation = useMutation({
     mutationFn: (input: { key: string; query: KeyUsageQuery }) =>
       keyUsageDomain.getKeyUsage(input.key, input.query),
+    onSuccess: (res, variables) => {
+      lastQueriedKeyRef.current = variables.key
+      setLastData(res)
+    },
+    onError: (_err, variables) => {
+      if (lastQueriedKeyRef.current !== variables.key) {
+        setLastData(undefined)
+      }
+    },
   })
 
-  const runQuery = (nextRange: RangeKey, nextDays: 7 | 30 | 90) => {
+  const runQuery = (
+    nextRange: RangeKey,
+    nextDays: 7 | 30 | 90,
+    startOverride?: string,
+    endOverride?: string,
+  ) => {
     const key = cleanApiKeyInput(apiKey)
     if (!key) {
       setNotice(t('keyUsage.enterApiKey'))
       return
     }
+    const effStart = startOverride ?? customStart
+    const effEnd = endOverride ?? customEnd
+    if (nextRange === 'custom') {
+      if (!effStart || !effEnd) {
+        const msg = isZh ? '请选择完整的开始与结束日期' : 'Please select both start and end dates'
+        setNotice(msg)
+        toast.notify({ tone: 'warning', title: msg })
+        return
+      }
+      if (effStart > effEnd) {
+        const msg = isZh ? '开始日期不能晚于结束日期' : 'Start date must be on or before end date'
+        setNotice(msg)
+        toast.notify({ tone: 'warning', title: msg })
+        return
+      }
+    }
     if (key !== apiKey) setApiKey(key)
     setNotice(null)
-    mutation.mutate({ key, query: buildQuery(nextRange, customStart, customEnd, nextDays) })
+    mutation.mutate({ key, query: buildQuery(nextRange, effStart, effEnd, nextDays) })
   }
 
-  const data: KeyUsageResponse | undefined = mutation.data
+  const data: KeyUsageResponse | undefined = mutation.data ?? lastData
   const safeLogo = sanitizeUrl(siteLogo || '', { allowRelative: true, allowDataUrl: true })
   const safeDocUrl = sanitizeUrl(docUrl || '', { allowRelative: true })
 
@@ -153,23 +197,29 @@ export function KeyUsagePage() {
     if (!data) return null
     if (data.mode === 'quota_limited') {
       const isValid = data.isValid !== false
-      const statusMap: Record<string, string> = {
-        active: 'Active',
-        quota_exhausted: 'Quota Exhausted',
-        expired: 'Expired',
-      }
+      const statusMap: Record<string, string> = isZh
+        ? {
+            active: '正常',
+            quota_exhausted: '额度已用尽',
+            expired: '已过期',
+          }
+        : {
+            active: 'Active',
+            quota_exhausted: 'Quota Exhausted',
+            expired: 'Expired',
+          }
       return {
         label: t('keyUsage.quotaMode'),
-        statusText: statusMap[data.status || ''] || data.status || 'Unknown',
+        statusText: statusMap[data.status || ''] || data.status || (isZh ? '未知' : 'Unknown'),
         isActive: isValid && data.status === 'active',
       }
     }
     return {
       label: data.planName || t('keyUsage.walletBalance'),
-      statusText: 'Active',
+      statusText: isZh ? '正常' : 'Active',
       isActive: true,
     }
-  }, [data, t])
+  }, [data, isZh, t])
 
   const ringItems = useMemo<RingItem[]>(() => {
     if (!data) return []
@@ -409,14 +459,14 @@ export function KeyUsagePage() {
     <div className="public-composition pearl-key-lookup">
       <header className="ku-header">
         <nav className="ku-nav">
-          <a href={PUBLIC_WEBSITE_URL} className="ku-brand">
+          <PlaneLink to="/" className="ku-brand">
             <div className="ku-brand-logo">
               <img src={safeLogo || '/logo.svg'} alt="Logo" />
             </div>
             <span className="ku-brand-name">{siteName}</span>
-          </a>
+          </PlaneLink>
           <div className="ku-nav-tools">
-            <PearlAppearance />
+            <PearlAppearance hideWorkspaceLayout />
             <UiLocaleSwitcher
               value={uiLocale}
               locales={LOCALE_OPTIONS}
@@ -429,9 +479,10 @@ export function KeyUsagePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ku-doc-icon-link"
+                aria-label={t('home.viewDocs')}
                 title={t('home.viewDocs')}
               >
-                <BookOpen size={18} />
+                <BookOpen size={18} aria-hidden="true" />
               </a>
             ) : null}
           </div>
@@ -469,10 +520,18 @@ export function KeyUsagePage() {
               <button
                 type="button"
                 className="ku-input-eye"
-                aria-label={keyVisible ? 'Hide API key' : 'Show API key'}
+                aria-label={
+                  keyVisible
+                    ? isZh
+                      ? '隐藏 API Key'
+                      : 'Hide API key'
+                    : isZh
+                      ? '显示 API Key'
+                      : 'Show API key'
+                }
                 onClick={() => setKeyVisible((v) => !v)}
               >
-                {keyVisible ? <Eye size={18} /> : <EyeOff size={18} />}
+                {keyVisible ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
               </button>
             </div>
             <button
@@ -480,7 +539,11 @@ export function KeyUsagePage() {
               disabled={mutation.isPending}
               className="btn btn-primary ku-submit-btn"
             >
-              {mutation.isPending ? <LoaderCircle size={16} /> : <Search size={16} />}
+              {mutation.isPending ? (
+                <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Search size={16} aria-hidden="true" />
+              )}
               {mutation.isPending ? t('keyUsage.querying') : t('keyUsage.query')}
             </button>
           </div>
@@ -498,7 +561,15 @@ export function KeyUsagePage() {
                 onValueChange={(v) => {
                   const next = String(v) as typeof range
                   setRange(next)
-                  if (next !== 'custom') runQuery(next, days)
+                  if (next === 'custom') {
+                    if (!customStart || !customEnd) {
+                      const def = defaultLast7Days()
+                      setCustomStart(def.start)
+                      setCustomEnd(def.end)
+                    }
+                  } else {
+                    runQuery(next, days)
+                  }
                 }}
               />
               {range === 'custom' ? (
@@ -516,6 +587,7 @@ export function KeyUsagePage() {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
+                    disabled={mutation.isPending}
                     onClick={() => runQuery('custom', days)}
                   >
                     {t('keyUsage.apply')}
@@ -547,7 +619,7 @@ export function KeyUsagePage() {
           </div>
         ) : null}
 
-        {mutation.isPending ? (
+        {mutation.isPending && !data ? (
           <div className="ku-results-stack" role="status">
             <div className="ku-skeleton-grid">
               {[0, 1].map((i) => (
@@ -562,7 +634,10 @@ export function KeyUsagePage() {
             </div>
           </div>
         ) : data ? (
-          <div className="ku-results-stack">
+          <div
+            className={`ku-results-stack${mutation.isPending ? ' is-refreshing' : ''}`}
+            aria-busy={mutation.isPending}
+          >
             {statusInfo ? (
               <div className="ku-status-wrap">
                 <div className="ku-status-pill">
@@ -572,6 +647,12 @@ export function KeyUsagePage() {
                   <span style={{ fontWeight: 550 }}>{statusInfo.label}</span>
                   <span style={{ color: 'var(--muted)' }}>|</span>
                   <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>{statusInfo.statusText}</span>
+                  {mutation.isPending ? (
+                    <span className="ku-refreshing-pill" role="status">
+                      <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
+                      {t('common.refreshing')}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -780,7 +861,26 @@ export function KeyUsagePage() {
                     <tbody>
                       {data.model_stats.map((m, idx) => (
                         <tr key={m.model || idx}>
-                          <td className="strong">{m.model || '-'}</td>
+                          <td className="strong">
+                            <div className="ku-model-cell">
+                              <span>{m.model || '-'}</span>
+                              {m.model ? (
+                                <CopyActionButton
+                                  text={m.model}
+                                  iconOnly
+                                  iconSize={12}
+                                  className="ku-model-copy-btn"
+                                  ariaLabel={
+                                    isZh ? `复制模型名 ${m.model}` : `Copy model ${m.model}`
+                                  }
+                                  title={isZh ? `复制 ${m.model}` : `Copy ${m.model}`}
+                                  toastMessage={
+                                    isZh ? `已复制模型名：${m.model}` : `Copied ${m.model}`
+                                  }
+                                />
+                              ) : null}
+                            </div>
+                          </td>
                           <td className="num">{fmtNum(m.requests)}</td>
                           <td className="num">{fmtNum(m.input_tokens)}</td>
                           <td className="num">{fmtNum(m.output_tokens)}</td>

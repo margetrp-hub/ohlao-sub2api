@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BotMessageSquare,
   CirclePlus,
@@ -60,6 +60,7 @@ export function LeftRail({
   const railRef = useRef(null);
   const mobileCloseRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -271,22 +272,42 @@ export function LeftRail({
                       <em title={bottomTitle}>{bottomMeta}</em>
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    className="sideProjectDelete"
-                    onClick={() => {
-                      if (item.current) {
-                        onNewSession();
-                        onCloseMobile?.();
-                        return;
-                      }
-                      onDeleteHistory(item);
-                    }}
-                    aria-label={t('rail.deleteNamed', '删除 {title}', { title })}
-                    title={item.current ? t('rail.clearCurrent', '清空当前会话') : t('rail.delete', '删除')}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  {confirmDeleteId === item.id ? (
+                    <span className="studioInlineConfirm studioRailConfirm" role="group" aria-label={t('rail.deleteNamed', '删除 {title}', { title })}>
+                      <button
+                        type="button"
+                        className="studioInlineConfirmDanger"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          if (item.current) {
+                            onNewSession();
+                            onCloseMobile?.();
+                            return;
+                          }
+                          onDeleteHistory(item);
+                        }}
+                      >
+                        {item.current ? t('rail.confirmClear', '确认清空') : t('rail.confirmDelete', '确认')}
+                      </button>
+                      <button
+                        type="button"
+                        className="studioInlineConfirmCancel"
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        {t('settings.cancel', '取消')}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sideProjectDelete"
+                      onClick={() => setConfirmDeleteId(item.id)}
+                      aria-label={t('rail.deleteNamed', '删除 {title}', { title })}
+                      title={item.current ? t('rail.clearCurrent', '清空当前会话') : t('rail.delete', '删除')}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
                 </div>
               );
             })}

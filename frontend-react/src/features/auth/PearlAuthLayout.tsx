@@ -78,20 +78,46 @@ function PearlBrandMark() {
   )
 }
 
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReduced(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
+
+  return reduced
+}
+
 function PearlTypewriter({
   text,
   speed = 52,
   delay = 80,
+  reducedMotion = false,
 }: {
   text: string
   speed?: number
   delay?: number
+  reducedMotion?: boolean
 }) {
-  const [count, setCount] = useState(0)
-  const [caretDone, setCaretDone] = useState(false)
   const chars = Array.from(text)
+  const [count, setCount] = useState(() => (reducedMotion ? chars.length : 0))
+  const [caretDone, setCaretDone] = useState(() => reducedMotion)
 
   useEffect(() => {
+    if (reducedMotion) {
+      setCount(chars.length)
+      setCaretDone(true)
+      return
+    }
     setCount(0)
     setCaretDone(false)
     let cancelled = false
@@ -115,9 +141,9 @@ function PearlTypewriter({
       if (timer !== undefined) window.clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, speed, delay])
+  }, [text, speed, delay, reducedMotion])
 
-  const visibleText = chars.slice(0, count).join('')
+  const visibleText = reducedMotion ? text : chars.slice(0, count).join('')
   return (
     <span className="pearl-typewriter">
       <span className="pearl-typewriter-accessible">{text}</span>
@@ -127,7 +153,7 @@ function PearlTypewriter({
       </span>
       <span className="pearl-typewriter-letters" aria-hidden="true">
         {visibleText}
-        {!caretDone && <i className="pearl-typewriter-caret" />}
+        {!caretDone && !reducedMotion && <i className="pearl-typewriter-caret" />}
       </span>
     </span>
   )
@@ -143,6 +169,7 @@ function PearlPointerTrail() {
     const context = element.getContext('2d')
     if (!context) return
     const preference = window.matchMedia('(pointer: coarse)')
+    const motionPref = window.matchMedia('(prefers-reduced-motion: reduce)')
     const points: Array<{ x: number; y: number; time: number }> = []
     let frame = 0
     let width = 0
@@ -175,7 +202,7 @@ function PearlPointerTrail() {
       frame = 0
       while (points.length && now - points[0].time > 650) points.shift()
       context.clearRect(0, 0, width, height)
-      if (preference.matches || document.hidden) {
+      if (preference.matches || motionPref.matches || document.hidden) {
         points.length = 0
         return
       }
@@ -201,7 +228,7 @@ function PearlPointerTrail() {
     }
 
     const move = (event: PointerEvent) => {
-      if (preference.matches || document.hidden || event.pointerType !== 'mouse') return
+      if (preference.matches || motionPref.matches || document.hidden || event.pointerType !== 'mouse') return
       const point = { x: event.clientX - left, y: event.clientY - top, time: performance.now() }
       const last = points[points.length - 1]
       if (last && Math.hypot(point.x - last.x, point.y - last.y) < 5) return
@@ -218,6 +245,7 @@ function PearlPointerTrail() {
     host.addEventListener('pointermove', move, { passive: true })
     document.addEventListener('visibilitychange', clear)
     preference.addEventListener?.('change', clear)
+    motionPref.addEventListener?.('change', clear)
     measure()
 
     return () => {
@@ -228,6 +256,7 @@ function PearlPointerTrail() {
       host.removeEventListener('pointermove', move)
       document.removeEventListener('visibilitychange', clear)
       preference.removeEventListener?.('change', clear)
+      motionPref.removeEventListener?.('change', clear)
     }
   }, [])
 
@@ -347,9 +376,7 @@ function PearlAuthShellChrome({ children }: { children: ReactNode }) {
   const logoSrc = sanitizeUrl(siteLogo || '', { allowRelative: true, allowDataUrl: true })
   const subtitle = String(publicSettings?.site_subtitle || '').trim()
   const websiteLabel = isZh ? '返回官网' : 'Visit website'
-  // Windows RDP / OS animation setting often advertises prefers-reduced-motion: reduce;
-  // keep intentional auth atmosphere (marquee, video, gentle entrance) active on desktop.
-  const reducedMotion = false
+  const reducedMotion = usePrefersReducedMotion()
 
   const customMediaUrl = sanitizeUrl(
     String(publicSettings?.subsite_login_media_url || '').trim(),
@@ -600,12 +627,12 @@ function PearlAuthShellChrome({ children }: { children: ReactNode }) {
           <div className="pearl-auth-identity-copy">
             <span className="pearl-auth-identity-rule" aria-hidden="true" />
             <h1>
-              <PearlTypewriter text={siteName} />
+              <PearlTypewriter text={siteName} reducedMotion={reducedMotion} />
             </h1>
             {subtitle && <p>{subtitle}</p>}
           </div>
           <PearlAuthPlatforms isZh={isZh} reducedMotion={reducedMotion} />
-          <PearlPointerTrail />
+          {!reducedMotion && <PearlPointerTrail />}
         </aside>
 
         <div className="pearl-auth-form-region">

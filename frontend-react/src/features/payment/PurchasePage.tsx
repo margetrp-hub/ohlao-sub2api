@@ -15,6 +15,7 @@ import {
   ReceiptText,
   ShoppingBag,
   Wallet,
+  X,
 } from 'lucide-react'
 import { UiDialog, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
@@ -34,6 +35,7 @@ import { formatUsd } from '@/lib/format'
 import { sanitizeUrl } from '@/lib/url'
 import { resolveBackupRechargeLinks } from '@/lib/workspaceNav'
 import { useAppStore } from '@/stores/app'
+import { readStorageString, writeStorageString } from '@/lib/persistence'
 import { useAuthStore } from '@/stores/auth'
 
 const PRESET_AMOUNTS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
@@ -115,10 +117,14 @@ function PurchaseContent() {
     }
     return ''
   })
-  const [selectedMethod, setSelectedMethod] = useState('')
+  const [selectedMethod, setSelectedMethod] = useState(() =>
+    readStorageString('local', 'ohlao:pref:payment-method', ''),
+  )
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null)
+  const [amountTouched, setAmountTouched] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
+  const autoSelectedGroupRef = useRef('')
   const [errorMessage, setErrorMessage] = useState('')
 
   const checkoutQuery = useQuery({
@@ -140,8 +146,55 @@ function PurchaseContent() {
   useEffect(() => {
     if (methodEntries.length > 0 && !methodEntries.some(([k]) => k === selectedMethod)) {
       setSelectedMethod(methodEntries[0][0])
+    } else if (selectedMethod && methodEntries.some(([k]) => k === selectedMethod)) {
+      writeStorageString('local', 'ohlao:pref:payment-method', selectedMethod)
     }
   }, [methodEntries, selectedMethod])
+
+  const paramTab = searchParams.get('tab')
+  const paramAmount = searchParams.get('amount')
+  const paramGroup = searchParams.get('group')
+  const plans = useMemo(() => checkout?.plans ?? [], [checkout?.plans])
+
+  useEffect(() => {
+    if (paramTab === 'subscription' && subscriptionEnabled) {
+      setTab('subscription')
+    } else if (paramTab === 'redeem') {
+      setTab('redeem')
+      setSelectedPlan(null)
+    } else if (paramTab === 'recharge' && !checkout?.balance_disabled) {
+      setTab('recharge')
+      setSelectedPlan(null)
+    }
+  }, [checkout?.balance_disabled, paramTab, subscriptionEnabled])
+
+  useEffect(() => {
+    if (!paramAmount) return
+    const q = Number(paramAmount)
+    if (Number.isFinite(q) && q > 0) {
+      if (PRESET_AMOUNTS.includes(q)) {
+        setSelectedPreset(q)
+        setCustomAmountInput('')
+      } else {
+        setSelectedPreset(null)
+        setCustomAmountInput(String(q))
+      }
+      setAmountTouched(false)
+    }
+  }, [paramAmount])
+
+  useEffect(() => {
+    if (!paramGroup || plans.length === 0) return
+    if (autoSelectedGroupRef.current === paramGroup) return
+    const gid = Number(paramGroup)
+    if (!Number.isFinite(gid) || gid <= 0) return
+    const matched = plans.find((p) => p.group_id === gid)
+    if (matched) {
+      autoSelectedGroupRef.current = paramGroup
+      if (subscriptionEnabled) setTab('subscription')
+      setSelectedPlan(matched)
+    }
+  }, [paramGroup, plans, subscriptionEnabled])
 
   useEffect(() => {
     if (checkout?.balance_disabled && subscriptionEnabled) {
@@ -198,7 +251,20 @@ function PurchaseContent() {
     return ''
   }, [currency, isZh, maxAmt, minAmt, parsedAmount])
 
+  const subCurrency = normalizePaymentCurrency(selectedPlan?.currency || currency)
+  const subFeeAmount =
+    selectedPlan && feeRate > 0 && selectedPlan.price > 0
+      ? Math.ceil(((selectedPlan.price * feeRate) / 100) * 100) / 100
+      : 0
+  const subTotalPay = selectedPlan
+    ? Math.round((selectedPlan.price + subFeeAmount) * 100) / 100
+    : 0
+
   async function launchOrder(orderType: 'balance' | 'subscription', amountVal: number, planId?: number) {
+    if (orderType === 'balance') {
+      setAmountTouched(true)
+      if (amountError) return
+    }
     if (!selectedMethod || submitting || submittingRef.current) return
     submittingRef.current = true
     setSubmitting(true)
@@ -294,7 +360,6 @@ function PurchaseContent() {
     [t],
   )
 
-  const plans = checkout?.plans ?? []
   const safeHelpImg = sanitizeUrl(checkout?.help_image_url || '', {
     allowRelative: true,
     allowDataUrl: true,
@@ -391,6 +456,14 @@ function PurchaseContent() {
                 <PlaneLink to="/orders" className="btn btn-secondary btn-sm">
                   {t('nav.myOrders')}
                 </PlaneLink>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  aria-label={t('common.close')}
+                  onClick={() => setErrorMessage('')}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
               </div>
             )}
 
@@ -419,7 +492,7 @@ function PurchaseContent() {
 
                 {methodEntries.length === 0 ? (
                   <div className="pearl-checkout-empty">
-                    <CreditCard size={26} style={{ opacity: 0.6 }} />
+                    <CreditCard size={26} style={{ color: 'var(--muted)' }} />
                     <p style={{ margin: 0, fontWeight: 550, color: 'var(--text)' }}>
                       {t('payment.notAvailable')}
                     </p>
@@ -476,18 +549,25 @@ function PurchaseContent() {
                             placeholder={isZh ? '自定义金额' : 'Custom amount'}
                             value={customAmountInput}
                             aria-label={t('payment.customAmount')}
+                            onBlur={() => {
+                              if (customAmountInput.trim() !== '' || selectedPreset === null) {
+                                setAmountTouched(true)
+                              }
+                            }}
                             onChange={(e) => {
                               const next = e.target.value
                               if (!/^\d*(\.\d{0,2})?$/.test(next)) return
                               setCustomAmountInput(next)
                               if (next.trim() !== '') {
                                 setSelectedPreset(null)
+                              } else {
+                                setAmountTouched(false)
                               }
                             }}
                           />
                           <small>{currency}</small>
                         </div>
-                        {amountError && (
+                        {amountTouched && amountError && (
                           <p className="pearl-checkout-inline-error" role="status">
                             {amountError}
                           </p>
@@ -520,6 +600,7 @@ function PurchaseContent() {
                                 onClick={() => {
                                   setSelectedPreset(val)
                                   setCustomAmountInput('')
+                                  setAmountTouched(false)
                                 }}
                               >
                                 <span className="pearl-checkout-amount-value">{val}</span>
@@ -643,7 +724,7 @@ function PurchaseContent() {
                                 aria-label={t('common.expand')}
                                 onClick={() => setPreviewImage(safeHelpImg)}
                               >
-                                <img src={safeHelpImg} alt="" />
+                                <img src={safeHelpImg} alt={isZh ? '帮助说明图片' : 'Help illustration'} />
                               </button>
                             )}
                             {checkout?.help_text && <Markdown source={checkout.help_text} />}
@@ -685,6 +766,11 @@ function PurchaseContent() {
                         >
                           <div className="pearl-checkout-method-copy">
                             {methodDisplayName(key, info.display_name, isZh)}
+                            {info.fee_rate > 0 && (
+                              <small>
+                                {t('payment.fee')}: {info.fee_rate}%
+                              </small>
+                            )}
                           </div>
                           <span className="pearl-checkout-choice">
                             {selectedMethod === key && <Check size={11} />}
@@ -693,13 +779,38 @@ function PurchaseContent() {
                       ))}
                     </div>
                   </fieldset>
+                  <div className="pearl-checkout-recap">
+                    <div className="pearl-checkout-total">
+                      <span>{t('payment.actualPay')}</span>
+                      <strong>{formatPaymentAmount(subTotalPay, subCurrency)}</strong>
+                    </div>
+                    <dl className="pearl-checkout-lines">
+                      <div>
+                        <dt>{t('payment.paymentAmount')}</dt>
+                        <dd>{formatPaymentAmount(selectedPlan.price, subCurrency)}</dd>
+                      </div>
+                      {feeRate > 0 && (
+                        <div>
+                          <dt>
+                            {t('payment.fee')} ({feeRate}%)
+                          </dt>
+                          <dd>{formatPaymentAmount(subFeeAmount, subCurrency)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
                   <button
                     type="button"
                     className="btn btn-primary pearl-checkout-submit"
                     disabled={!selectedMethod || submitting}
                     onClick={() => void launchOrder('subscription', selectedPlan.price, selectedPlan.id)}
                   >
-                    {submitting ? t('common.processing') : t('payment.createOrder')}
+                    {submitting ? (
+                      <LoaderCircle size={16} className="pearl-payment-spinner" />
+                    ) : null}
+                    <span>{submitting ? t('common.processing') : t('payment.createOrder')}</span>
+                    {!submitting && <span>{formatPaymentAmount(subTotalPay, subCurrency)}</span>}
+                    {!submitting && <ArrowUpRight size={15} />}
                   </button>
                   <button
                     type="button"
@@ -720,8 +831,13 @@ function PurchaseContent() {
                   </div>
                 ) : (
                   <div className="pearl-purchase-plans">
-                    {plans.map((plan) => (
-                      <article key={plan.id} className="pearl-purchase-plan">
+                    {plans.map((plan, idx) => {
+                      const isFeatured = idx === 0 && plans.length > 1
+                      return (
+                      <article
+                        key={plan.id}
+                        className={`pearl-purchase-plan${isFeatured ? ' is-featured' : ''}`}
+                      >
                         <div className="pearl-purchase-plan-heading">
                           <span className="pearl-purchase-platform">
                             {plan.group_platform || plan.group_name || 'Plan'}
@@ -749,8 +865,8 @@ function PurchaseContent() {
                         </dl>
                         {plan.features?.length > 0 && (
                           <ul className="pearl-purchase-features">
-                            {plan.features.map((f, idx) => (
-                              <li key={idx}>
+                            {plan.features.map((f, fIdx) => (
+                              <li key={fIdx}>
                                 <Check size={13} />
                                 <span>{f}</span>
                               </li>
@@ -759,14 +875,15 @@ function PurchaseContent() {
                         )}
                         <button
                           type="button"
-                          className="btn btn-primary pearl-purchase-select"
+                          className={`btn ${isFeatured || plans.length === 1 ? 'btn-primary' : 'btn-secondary'} pearl-purchase-select`}
                           onClick={() => setSelectedPlan(plan)}
                         >
                           <span>{isZh ? '立即订阅' : 'Select Plan'}</span>
                           <ArrowUpRight size={14} />
                         </button>
                       </article>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
 
@@ -799,7 +916,7 @@ function PurchaseContent() {
                           aria-label={t('common.expand')}
                           onClick={() => setPreviewImage(safeHelpImg)}
                         >
-                          <img src={safeHelpImg} alt="" />
+                          <img src={safeHelpImg} alt={isZh ? '帮助说明图片' : 'Help illustration'} />
                         </button>
                       )}
                       {checkout?.help_text && <Markdown source={checkout.help_text} />}
@@ -814,12 +931,19 @@ function PurchaseContent() {
 
       <UiDialog
         open={Boolean(previewImage)}
+        className="pearl-dialog-lightbox"
         onOpenChange={(open) => {
           if (!open) setPreviewImage('')
         }}
-        title={t('common.info')}
+        title={isZh ? '帮助图片预览' : 'Help Preview'}
       >
-        {previewImage ? <img src={previewImage} alt="" className="pearl-checkout-preview-image" /> : null}
+        {previewImage ? (
+          <img
+            src={previewImage}
+            alt={isZh ? '帮助说明大图预览' : 'Help preview image'}
+            className="pearl-checkout-preview-image"
+          />
+        ) : null}
       </UiDialog>
     </PearlAccountPage>
   )

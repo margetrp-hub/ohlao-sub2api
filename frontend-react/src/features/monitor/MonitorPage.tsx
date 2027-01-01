@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, ChevronDown, LayoutGrid, RefreshCw, Table2, Zap } from 'lucide-react'
+import { Activity, ChevronDown, LayoutGrid, RefreshCw, Table2, X, Zap } from 'lucide-react'
 import { PublicSiteLayout } from '@/app/PublicSiteLayout'
 import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
@@ -41,6 +41,7 @@ import {
   monitorRowDisplayStatus,
 } from '@/lib/monitorPresentation'
 import { platformLabel } from '@/lib/platforms'
+import { sanitizeUrl } from '@/lib/url'
 
 const RANGES: readonly MonitorRange[] = ['90m', '24h', '7d', '30d']
 const GROUP_BYS: readonly MonitorMatrixGroupBy[] = [
@@ -64,43 +65,233 @@ function Sparkline({
   buckets,
   mode,
   idleLabel,
+  isZh,
 }: {
   buckets: MonitorMatrixBucket[]
   mode: 'ttft' | 'tps'
   idleLabel: string
+  isZh: boolean
 }) {
-  const values = buckets
-    .map((b) => (mode === 'ttft' ? b.metrics.ttft.avg_ms ?? b.metrics.ttft.p50_ms : b.metrics.tpm / 60))
-    .filter((v): v is number => v != null && Number.isFinite(v) && v > 0)
-  if (values.length < 2) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null)
+  const samples = useMemo(
+    () =>
+      buckets
+        .map((b) => ({
+          ts: b.bucket_start,
+          value: mode === 'ttft' ? b.metrics.ttft.avg_ms ?? b.metrics.ttft.p50_ms : b.metrics.tpm / 60,
+          requests: b.metrics.request_count,
+        }))
+        .filter((s): s is { ts: string; value: number; requests: number } => s.value != null && Number.isFinite(s.value) && s.value > 0),
+    [buckets, mode],
+  )
+  if (samples.length < 2) {
     return (
       <div className="monitor-idle-band" style={{ fontSize: 'var(--fs-xs)' }}>
         {idleLabel}
       </div>
     )
   }
-  const max = Math.max(...values, 1)
+  const max = Math.max(...samples.map((s) => s.value), 1)
   const w = 240
   const h = 28
-  const points = values
-    .map((v, i) => {
-      const x = (i / (values.length - 1)) * w
-      const y = h - Math.max(2, (v / max) * (h - 4))
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    .join(' ')
-  const color = mode === 'ttft' ? '#3b82f6' : '#16a34a'
+  const coords = samples.map((s, i) => ({
+    x: (i / (samples.length - 1)) * w,
+    y: h - Math.max(2, (s.value / max) * (h - 4)),
+    ...s,
+  }))
+  const points = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
+  const color = mode === 'ttft' ? 'var(--accent)' : 'var(--success)'
+  const active = activeIdx !== null && activeIdx >= 0 && activeIdx < coords.length ? coords[activeIdx] : null
+
+  const pickFromPointer = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)))
+    const idx = Math.round(ratio * (coords.length - 1))
+    setActiveIdx(idx)
+  }
+
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 28, overflow: 'visible' }}>
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={points}
-      />
-    </svg>
+    <div className="monitor-sparkline-wrap">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="monitor-sparkline-svg"
+        role="img"
+        aria-label={mode === 'ttft' ? (isZh ? '首字延迟趋势' : 'TTFT trend') : (isZh ? '吞吐速率趋势' : 'TPS trend')}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse') pickFromPointer(e)
+        }}
+        onPointerDown={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)))
+          const idx = Math.round(ratio * (coords.length - 1))
+          setActiveIdx((prev) => (prev === idx && e.pointerType !== 'mouse' ? null : idx))
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') setActiveIdx(null)
+        }}
+      >
+        <polyline
+          fill="none"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={points}
+        />
+        {active ? (
+          <>
+            <line
+              x1={active.x}
+              x2={active.x}
+              y1={0}
+              y2={h}
+              stroke={color}
+              strokeWidth="1"
+              strokeDasharray="2 2"
+              strokeOpacity="0.55"
+            />
+            <circle cx={active.x} cy={active.y} r="3" fill="var(--surface)" stroke={color} strokeWidth="1.8" />
+          </>
+        ) : null}
+      </svg>
+      {active ? (
+        <div className="monitor-bucket-readout" role="status" aria-live="polite">
+          <span>
+            {new Date(active.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <strong>
+            {mode === 'ttft'
+              ? formatMonitorMs(active.value)
+              : `${active.value >= 1000 ? `${(active.value / 1000).toFixed(1)}k/s` : `${active.value.toFixed(1)}/s`}`}
+          </strong>
+          <span>
+            {active.requests} {isZh ? '次请求' : 'req'}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function MonitorTimelineBar({
+  slots,
+  rowStatus,
+  slotDisplayStatus,
+  isZh,
+  t,
+}: {
+  slots: Array<{ key: string; bucket?: MonitorMatrixBucket; isIdle: boolean }>
+  rowStatus: HealthState
+  slotDisplayStatus: (
+    slot: { bucket?: MonitorMatrixBucket; isIdle: boolean },
+    rowStatus: HealthState,
+  ) => HealthState
+  isZh: boolean
+  t: (k: string, p?: Record<string, string | number>) => string
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null)
+  const activeIdx = pinnedIdx ?? hoveredIdx
+  const activeSlot = activeIdx !== null ? slots[activeIdx] : null
+
+  const activeDetails = useMemo(() => {
+    if (!activeSlot) return null
+    const bStatus = slotDisplayStatus(activeSlot, rowStatus)
+    const timeStr = activeSlot.bucket
+      ? new Date(activeSlot.bucket.bucket_start).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : activeSlot.key.startsWith('empty-')
+        ? ''
+        : new Date(activeSlot.key).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+    if (!activeSlot.bucket) {
+      const label =
+        bStatus !== 'healthy'
+          ? t(`channelMonitorV2.history.status.${bStatus}`)
+          : t('channelMonitorV2.history.idle')
+      return { timeStr, status: bStatus, label, rateText: null, ttftText: null, requests: 0 }
+    }
+    const b = activeSlot.bucket
+    const rate =
+      monitorFilteredSuccessRate(b.metrics, b.health) ??
+      monitorObservedSuccessRate(b.metrics, b.health)
+    const ttft = b.metrics.ttft.avg_ms ?? b.metrics.ttft.p50_ms
+    return {
+      timeStr,
+      status: bStatus,
+      label: t(`channelMonitorV2.history.status.${bStatus}`),
+      rateText: rate != null ? formatMonitorPercent(rate) : '—',
+      ttftText: formatMonitorMs(ttft),
+      requests: b.metrics.request_count ?? 0,
+    }
+  }, [activeSlot, rowStatus, slotDisplayStatus, t])
+
+  return (
+    <div
+      className="monitor-timeline-interactive"
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      <div
+        className="timeline-grid"
+        style={{
+          gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))`,
+        }}
+      >
+        {slots.map((slot, idx) => {
+          const bStatus = slotDisplayStatus(slot, rowStatus)
+          const timePrefix = slot.bucket
+            ? new Date(slot.bucket.bucket_start).toLocaleString()
+            : slot.key.startsWith('empty-')
+              ? ''
+              : new Date(slot.key).toLocaleString()
+          const statusLabel =
+            slot.bucket || bStatus !== 'healthy'
+              ? t(`channelMonitorV2.history.status.${bStatus}`)
+              : t('channelMonitorV2.history.idle')
+          const isActive = activeIdx === idx
+          return (
+            <button
+              key={slot.key}
+              type="button"
+              className={`timeline-cell${isActive ? ' is-active' : ''}`}
+              aria-label={timePrefix ? `${timePrefix} · ${statusLabel}` : statusLabel}
+              aria-pressed={pinnedIdx === idx}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
+              onClick={() => setPinnedIdx((cur) => (cur === idx ? null : idx))}
+            >
+              <span
+                className={`timeline-bar health-${bStatus}`}
+                style={{ height: monitorBarHeight(bStatus) }}
+              />
+            </button>
+          )
+        })}
+      </div>
+      {activeDetails ? (
+        <div className="monitor-bucket-readout" role="status" aria-live="polite">
+          {activeDetails.timeStr ? <span className="bucket-time">{activeDetails.timeStr}</span> : null}
+          {activeDetails.rateText !== null ? (
+            <>
+              <strong className={`monitor-value-${activeDetails.status}`}>
+                {activeDetails.rateText}
+              </strong>
+              <span>TTFT {activeDetails.ttftText}</span>
+              <span>
+                {activeDetails.requests} {isZh ? '次' : 'req'}
+              </span>
+            </>
+          ) : (
+            <span>{activeDetails.label}</span>
+          )}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -459,55 +650,60 @@ export function MonitorPage() {
     return row.group_name || row.model || platformLabel(row.platform)
   }
 
-  const toolbarActions = (
-    <div className="pearl-service-actions">
-      {viewMode === 'cards' ? (
-        <>
-          <div className="global-chart-switch" role="group" aria-label={isZh ? '图表模式' : 'Chart mode'}>
-            <button
-              type="button"
-              className={`global-chart-btn${chartMode === 'bars' ? ' is-active' : ''}`}
-              onClick={() => setChartMode('bars')}
-            >
-              {isZh ? '柱条' : 'Bars'}
-            </button>
-            <button
-              type="button"
-              className={`global-chart-btn${chartMode === 'ttft' ? ' is-active' : ''}`}
-              onClick={() => setChartMode('ttft')}
-            >
-              TTFT
-            </button>
-            {showThroughput ? (
-              <button
-                type="button"
-                className={`global-chart-btn${chartMode === 'tps' ? ' is-active' : ''}`}
-                onClick={() => setChartMode('tps')}
-              >
-                TPS
-              </button>
-            ) : null}
-          </div>
+  const chartAndProbeActions =
+    viewMode === 'cards' ? (
+      <div className="pearl-service-actions">
+        <div className="global-chart-switch" role="group" aria-label={isZh ? '图表模式' : 'Chart mode'}>
           <button
             type="button"
-            className="speed-probe-btn"
-            disabled={speedProbing}
-            onClick={() => void handleSpeedProbe()}
+            className={`global-chart-btn${chartMode === 'bars' ? ' is-active' : ''}`}
+            aria-pressed={chartMode === 'bars'}
+            onClick={() => setChartMode('bars')}
           >
-            <Zap size={13} aria-hidden="true" />
-            <span>
-              {speedProbing
-                ? isZh
-                  ? '测速中…'
-                  : 'Testing…'
-                : isZh
-                  ? '测测我的网速'
-                  : 'Ping Speed'}
-            </span>
+            {isZh ? '柱条' : 'Bars'}
           </button>
-        </>
-      ) : null}
+          <button
+            type="button"
+            className={`global-chart-btn${chartMode === 'ttft' ? ' is-active' : ''}`}
+            aria-pressed={chartMode === 'ttft'}
+            onClick={() => setChartMode('ttft')}
+          >
+            TTFT
+          </button>
+          {showThroughput ? (
+            <button
+              type="button"
+              className={`global-chart-btn${chartMode === 'tps' ? ' is-active' : ''}`}
+              aria-pressed={chartMode === 'tps'}
+              onClick={() => setChartMode('tps')}
+            >
+              TPS
+            </button>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="speed-probe-btn"
+          disabled={speedProbing}
+          aria-busy={speedProbing}
+          onClick={() => void handleSpeedProbe()}
+        >
+          <Zap size={13} aria-hidden="true" />
+          <span>
+            {speedProbing
+              ? isZh
+                ? '测速中…'
+                : 'Testing…'
+              : isZh
+                ? '测测我的网速'
+                : 'Ping Speed'}
+          </span>
+        </button>
+      </div>
+    ) : null
 
+  const shellHeaderActions = (
+    <div className="pearl-service-actions">
       <div className="global-chart-switch" role="group" aria-label={isZh ? '监控视图' : 'Monitor view'}>
         <button
           type="button"
@@ -515,8 +711,8 @@ export function MonitorPage() {
           aria-pressed={viewMode === 'cards'}
           onClick={() => switchView('cards')}
         >
-          <LayoutGrid size={12} style={{ display: 'inline', marginRight: 4 }} />
-          {isZh ? '卡片' : 'Cards'}
+          <LayoutGrid size={12} aria-hidden="true" />
+          <span>{isZh ? '卡片' : 'Cards'}</span>
         </button>
         <button
           type="button"
@@ -524,8 +720,8 @@ export function MonitorPage() {
           aria-pressed={viewMode === 'matrix'}
           onClick={() => switchView('matrix')}
         >
-          <Table2 size={12} style={{ display: 'inline', marginRight: 4 }} />
-          {isZh ? '矩阵' : 'Matrix'}
+          <Table2 size={12} aria-hidden="true" />
+          <span>{isZh ? '矩阵' : 'Matrix'}</span>
         </button>
       </div>
 
@@ -537,7 +733,7 @@ export function MonitorPage() {
         aria-label={t('common.refresh')}
         onClick={refreshAll}
       >
-        <RefreshCw size={14} />
+        <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : undefined} aria-hidden="true" />
       </button>
     </div>
   )
@@ -591,7 +787,10 @@ export function MonitorPage() {
               ) : null}
             </div>
           </div>
-          {!isAuthenticated ? toolbarActions : null}
+          <div className="pearl-service-header-right">
+            {chartAndProbeActions}
+            {!isAuthenticated ? shellHeaderActions : null}
+          </div>
         </header>
 
         {speedResult || speedError ? (
@@ -625,12 +824,15 @@ export function MonitorPage() {
             )}
             <button
               type="button"
+              className="speed-probe-dismiss"
+              aria-label={isZh ? '关闭测速结果' : 'Dismiss speed test result'}
+              title={isZh ? '关闭' : 'Dismiss'}
               onClick={() => {
                 setSpeedResult(null)
                 setSpeedError(false)
               }}
             >
-              ✕
+              <X size={14} aria-hidden="true" />
             </button>
           </div>
         ) : null}
@@ -642,6 +844,7 @@ export function MonitorPage() {
                 key={r}
                 type="button"
                 className={`monitor-range-tab${range === r ? ' is-active' : ''}`}
+                aria-pressed={range === r}
                 onClick={() => setRange(r)}
               >
                 {t(`channelMonitorV2.ranges.${r}`)}
@@ -807,17 +1010,31 @@ export function MonitorPage() {
                   </span>
                 </div>
                 <div className="unified-dual-strip">
-                  <a
-                    href={item.official_page_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`unified-track-item official-${item.official_status}`}
-                  >
-                    <i className="radar-dot" aria-hidden="true" />
-                    <span>
-                      {isZh ? '官方' : 'Vendor'} · {officialStatusShort(item.official_status, isZh)}
-                    </span>
-                  </a>
+                  {(() => {
+                    const safeOfficialUrl = sanitizeUrl(item.official_page_url || '')
+                    const trackContent = (
+                      <>
+                        <i className="radar-dot" aria-hidden="true" />
+                        <span>
+                          {isZh ? '官方' : 'Vendor'} · {officialStatusShort(item.official_status, isZh)}
+                        </span>
+                      </>
+                    )
+                    return safeOfficialUrl ? (
+                      <a
+                        href={safeOfficialUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`unified-track-item official-${item.official_status}`}
+                      >
+                        {trackContent}
+                      </a>
+                    ) : (
+                      <span className={`unified-track-item official-${item.official_status}`}>
+                        {trackContent}
+                      </span>
+                    )
+                  })()}
                   <span style={{ color: 'var(--border)' }}>|</span>
                   <span className={`unified-track-item local-${item.local_status}`}>
                     <i className="radar-dot" aria-hidden="true" />
@@ -1004,37 +1221,13 @@ export function MonitorPage() {
                       {formatObservedCache(displaySnap.metrics, displaySnap.health)}
                     </td>
                     <td style={{ minWidth: 180 }}>
-                      <div
-                        className="timeline-grid"
-                        style={{
-                          gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))`,
-                        }}
-                      >
-                        {slots.map((slot) => {
-                          const bStatus = slotDisplayStatus(slot, st)
-                          const timePrefix = slot.bucket
-                            ? new Date(slot.bucket.bucket_start).toLocaleString()
-                            : slot.key.startsWith('empty-')
-                              ? ''
-                              : new Date(slot.key).toLocaleString()
-                          const statusLabel =
-                            slot.bucket || bStatus !== 'healthy'
-                              ? t(`channelMonitorV2.history.status.${bStatus}`)
-                              : t('channelMonitorV2.history.idle')
-                          return (
-                            <span
-                              key={slot.key}
-                              className="timeline-cell"
-                              title={timePrefix ? `${timePrefix} · ${statusLabel}` : statusLabel}
-                            >
-                              <span
-                                className={`timeline-bar health-${bStatus}`}
-                                style={{ height: monitorBarHeight(bStatus) }}
-                              />
-                            </span>
-                          )
-                        })}
-                      </div>
+                      <MonitorTimelineBar
+                        slots={slots}
+                        rowStatus={st}
+                        slotDisplayStatus={slotDisplayStatus}
+                        isZh={isZh}
+                        t={t}
+                      />
                     </td>
                   </tr>
                 )
@@ -1071,7 +1264,7 @@ export function MonitorPage() {
                     >
                       <div className="monitor-card-head">
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <h2 title={rowTitle(row)}>{rowTitle(row)}</h2>
+                          <h3 title={rowTitle(row)}>{rowTitle(row)}</h3>
                           <div
                             style={{
                               marginTop: 4,
@@ -1161,47 +1354,19 @@ export function MonitorPage() {
 
                       <div className="monitor-timeline-box">
                         {chartMode === 'bars' ? (
-                          (() => {
-                            const slots = buildTimelineSlots(row.buckets, coverage, row.idle_bucket_starts)
-                            return (
-                              <div
-                                className="timeline-grid"
-                                style={{
-                                  gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))`,
-                                }}
-                              >
-                                {slots.map((slot) => {
-                                  const bStatus = slotDisplayStatus(slot, st)
-                                  const timePrefix = slot.bucket
-                                    ? new Date(slot.bucket.bucket_start).toLocaleString()
-                                    : slot.key.startsWith('empty-')
-                                      ? ''
-                                      : new Date(slot.key).toLocaleString()
-                                  const statusLabel =
-                                    slot.bucket || bStatus !== 'healthy'
-                                      ? t(`channelMonitorV2.history.status.${bStatus}`)
-                                      : t('channelMonitorV2.history.idle')
-                                  return (
-                                    <span
-                                      key={slot.key}
-                                      className="timeline-cell"
-                                      title={timePrefix ? `${timePrefix} · ${statusLabel}` : statusLabel}
-                                    >
-                                      <span
-                                        className={`timeline-bar health-${bStatus}`}
-                                        style={{ height: monitorBarHeight(bStatus) }}
-                                      />
-                                    </span>
-                                  )
-                                })}
-                              </div>
-                            )
-                          })()
+                          <MonitorTimelineBar
+                            slots={buildTimelineSlots(row.buckets, coverage, row.idle_bucket_starts)}
+                            rowStatus={st}
+                            slotDisplayStatus={slotDisplayStatus}
+                            isZh={isZh}
+                            t={t}
+                          />
                         ) : (
                           <Sparkline
                             buckets={row.buckets}
                             mode={chartMode}
                             idleLabel={t('channelMonitorV2.history.idle')}
+                            isZh={isZh}
                           />
                         )}
                       </div>
@@ -1222,7 +1387,7 @@ export function MonitorPage() {
 
   return (
     <PearlWorkspaceShell>
-      <MonitorDockedWrapper title={t('nav.channelStatus')} actions={toolbarActions}>
+      <MonitorDockedWrapper title={t('nav.channelStatus')} actions={shellHeaderActions}>
         {body}
       </MonitorDockedWrapper>
     </PearlWorkspaceShell>

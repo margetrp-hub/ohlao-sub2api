@@ -5,7 +5,7 @@
  * - Guest or /catalog -> PublicSiteLayout (.oh-public-models editorial presentation)
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Layers3,
   LayoutGrid,
   List,
+  RotateCcw,
   RotateCw,
   Search,
   X,
@@ -22,6 +23,7 @@ import { UiDrawer, UiTabs, useToast } from '@ai-design-system/react/primitives'
 import { catalogDomain } from '@/api/domains/catalog'
 import { PublicSiteLayout } from '@/app/PublicSiteLayout'
 import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
+import { isTargetOnReactPlane } from '@/app/plane'
 import { useLocale } from '@/app/useLocale'
 import { useAuthStore } from '@/stores/auth'
 import { PlatformIcon } from '@/components/PlatformIcon'
@@ -30,6 +32,7 @@ import { PearlHint } from '@/components/PearlHint'
 import { PearlSelect } from '@/components/PearlSelect'
 import { Markdown } from '@/components/Markdown'
 import { platformAccentColor, platformMeta } from '@/lib/platforms'
+import { readStorageJson, writeStorageJson } from '@/lib/persistence'
 import {
   aggregateModelCards,
   groupRate,
@@ -43,6 +46,35 @@ import { PlazaModelComparisonTable } from './PlazaModelComparisonTable'
 import { PlazaModelCard } from './PlazaModelCard'
 import { PearlModelComparison, type ModelComparisonEntry } from './PearlModelComparison'
 
+const PLAZA_VIEW_PREF_KEY = 'ohlao:pref:plaza-view'
+const PLAZA_COMPARE_KEY = 'ohlao:pref:plaza-compare'
+
+interface PlazaViewPref {
+  viewMode: 'list' | 'card'
+  expandAllGroups: boolean
+}
+
+function isPlazaViewPref(raw: unknown): raw is PlazaViewPref {
+  if (!raw || typeof raw !== 'object') return false
+  const obj = raw as Record<string, unknown>
+  return (obj.viewMode === 'list' || obj.viewMode === 'card') && typeof obj.expandAllGroups === 'boolean'
+}
+
+function isSavedCompareList(raw: unknown): raw is Array<Omit<ModelComparisonEntry, 'offer'>> {
+  return (
+    Array.isArray(raw) &&
+    raw.every(
+      (item) =>
+        item &&
+        typeof item === 'object' &&
+        typeof (item as Record<string, unknown>).key === 'string' &&
+        typeof (item as Record<string, unknown>).name === 'string' &&
+        typeof (item as Record<string, unknown>).groupName === 'string' &&
+        typeof (item as Record<string, unknown>).platform === 'string',
+    )
+  )
+}
+
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
@@ -55,6 +87,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const toast = useToast()
+  const navigate = useNavigate()
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const [searchParams, setSearchParams] = useSearchParams()
   const rootRef = useRef<HTMLElement | null>(null)
@@ -66,13 +99,32 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
   const [filterGroupId, setFilterGroupId] = useState<number | 'all'>('all')
   const [filterRate, setFilterRate] = useState<number | 'all'>('all')
   const [filterSearch, setFilterSearch] = useState('')
-  const [viewMode, setViewMode] = useState<'list' | 'card'>('list')
-  const [expandAllGroups, setExpandAllGroups] = useState(false)
+  const savedViewPref = useMemo(
+    () =>
+      readStorageJson<PlazaViewPref>(
+        'local',
+        PLAZA_VIEW_PREF_KEY,
+        { viewMode: 'list', expandAllGroups: false },
+        isPlazaViewPref,
+      ),
+    [],
+  )
+  const [viewMode, setViewMode] = useState<'list' | 'card'>(savedViewPref.viewMode)
+  const [expandAllGroups, setExpandAllGroups] = useState(savedViewPref.expandAllGroups)
   const [visibleCount, setVisibleCount] = useState(24)
 
   const [comparisonSelections, setComparisonSelections] = useState<
     Array<Omit<ModelComparisonEntry, 'offer'>>
-  >([])
+  >(() => readStorageJson('local', PLAZA_COMPARE_KEY, [], isSavedCompareList))
+
+  useEffect(() => {
+    writeStorageJson<PlazaViewPref>('local', PLAZA_VIEW_PREF_KEY, { viewMode, expandAllGroups })
+  }, [expandAllGroups, viewMode])
+
+  useEffect(() => {
+    writeStorageJson('local', PLAZA_COMPARE_KEY, comparisonSelections)
+  }, [comparisonSelections])
+  const [compareDrawerOpen, setCompareDrawerOpen] = useState(false)
   const [detailsName, setDetailsName] = useState('')
   const [detailsKeys, setDetailsKeys] = useState<string[]>([])
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -130,10 +182,13 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
       if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (event.key !== '/' || isEditableElement(event.target)) return
-      const input = (rootRef.current || document).querySelector<HTMLInputElement>(
-        'input[data-search-input], input[type="search"]',
-      )
-      if (!input || input.disabled) return
+      const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('[data-plaza-search]'))
+      const input = inputs.find((el) => {
+        if (el.disabled) return false
+        const rect = el.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0
+      })
+      if (!input) return
       event.preventDefault()
       input.focus()
       input.select()
@@ -141,6 +196,12 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    if (comparisonSelections.length === 0 && compareDrawerOpen) {
+      setCompareDrawerOpen(false)
+    }
+  }, [comparisonSelections.length, compareDrawerOpen])
 
   const openPlatform = (key: string) => {
     setSelectedKey(key)
@@ -160,7 +221,21 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
     setSearchParams(next, { replace: true })
   }
 
-  const addComparison = (card: ModelCard) => {
+  const toggleComparison = (card: ModelCard) => {
+    const cardKeys = new Set(card.offers.map((o) => o.key))
+    const currentKeySet = new Set(comparisonSelections.map((e) => e.key))
+    const alreadySelected =
+      card.offers.length > 0 && card.offers.every((o) => currentKeySet.has(o.key))
+
+    if (alreadySelected) {
+      setComparisonSelections((prev) => prev.filter((e) => !cardKeys.has(e.key)))
+      toast.notify({
+        tone: 'info',
+        title: isZh ? `已从比价移除 ${card.name}` : `Removed ${card.name} from comparison`,
+      })
+      return
+    }
+
     setComparisonSelections((prev) => {
       const keys = new Set(prev.map((e) => e.key))
       const added = [...prev]
@@ -176,6 +251,10 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
       }
       return added
     })
+    toast.notify({
+      tone: 'success',
+      title: isZh ? `已加入比价：${card.name}` : `Added ${card.name} to comparison`,
+    })
   }
 
   const removeComparison = (key: string) => {
@@ -185,6 +264,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
   const clearComparison = () => {
     const previous = [...comparisonSelections]
     setComparisonSelections([])
+    setCompareDrawerOpen(false)
     if (previous.length > 0) {
       toast.notify({
         title: isZh ? `已清空 ${previous.length} 项比价模型` : `Cleared ${previous.length} compared offers`,
@@ -206,17 +286,22 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
     if (query.isFetching || query.isError || !currentOffers.has(offer.key)) return
     const qs = new URLSearchParams({ model: offer.model.name, group: String(offer.group.id) }).toString()
     const target = `/keys/connect?${qs}`
-    if (isAuthenticated) {
-      window.location.assign(target)
+    const dest = isAuthenticated ? target : `/login?redirect=${encodeURIComponent(target)}`
+    if (isTargetOnReactPlane(dest)) {
+      navigate(dest)
     } else {
-      window.location.assign(`/login?redirect=${encodeURIComponent(target)}`)
+      window.location.assign(dest)
     }
   }
 
   const focusComparison = () => {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1000px)').matches) {
+      setCompareDrawerOpen(true)
+      return
+    }
     const el = rootRef.current?.querySelector<HTMLElement>('#pearl-model-comparison')
     el?.focus({ preventScroll: true })
-    el?.scrollIntoView?.({ behavior: 'auto', block: 'nearest' })
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
   }
 
   // Selected platform sub-filtering (1:1 ModelPlazaContent + PlazaFilterBar)
@@ -307,15 +392,29 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
         </button>
       ) : (
         <label className="platform-search">
-          <Search size={15} />
+          <Search size={15} aria-hidden="true" />
           <input
             value={search}
+            data-plaza-search
             data-search-input
             type="search"
             placeholder={isZh ? '搜索平台、模型或分组 (/)' : 'Search platforms, models, or groups (/)'}
             aria-label={isZh ? '搜索平台、模型或分组' : 'Search platforms, models, or groups'}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {search ? (
+            <button
+              type="button"
+              className="platform-search-clear"
+              aria-label={isZh ? '清除搜索' : 'Clear search'}
+              onClick={(e) => {
+                e.preventDefault()
+                setSearch('')
+              }}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          ) : null}
         </label>
       )}
     </div>
@@ -329,9 +428,51 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
   const filtersActive =
     filterGroupId !== 'all' || filterRate !== 'all' || filterSearch.trim() !== ''
 
+  const resetDrillFilters = () => {
+    setFilterGroupId('all')
+    setFilterRate('all')
+    setFilterSearch('')
+  }
+
+  const billingHintNode = (
+    <PearlHint
+      align="left"
+      title={isZh ? '计费倍率' : 'Billing Multiplier'}
+      text={
+        isZh
+          ? '基准价 × 分组倍率 × 个人或会员折扣。缓存命中享折扣。'
+          : 'Base price × group multiplier × personal or membership discount. Cache hits apply reduced rates.'
+      }
+      label={isZh ? '查看计费倍率公式' : 'View billing multiplier formula'}
+    />
+  )
+
   return (
     <section ref={rootRef} className="pearl-model-plaza" aria-busy={query.isFetching}>
-      {embedded ? <ModelHubTabs /> : null}
+      {embedded ? (
+        <div className="plaza-embedded-topbar">
+          <ModelHubTabs />
+          <div className="plaza-embedded-meta">
+            <span className="plaza-embedded-hint-wrap">
+              <span>{isZh ? '计费说明' : 'Pricing formula'}</span>
+              {billingHintNode}
+            </span>
+            {selected ? (
+              <span className="plaza-count-pill">
+                {isZh
+                  ? `${selected.modelCount} 个模型 · ${selected.groups.length} 个分组`
+                  : `${selected.modelCount} models · ${selected.groups.length} groups`}
+              </span>
+            ) : allModelCards.length > 0 ? (
+              <span className="plaza-count-pill">
+                {isZh
+                  ? `${allModelCards.length} 个模型 · ${allPlatforms.length} 个平台`
+                  : `${allModelCards.length} models · ${allPlatforms.length} platforms`}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {!embedded ? (
         <header className="plaza-heading">
           <div className="plaza-heading-main">
@@ -339,16 +480,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
             <div className="plaza-title-row">
               <h1 className="plaza-heading-title">
                 {selected ? selected.label : t('modelPlaza.title')}
-                <PearlHint
-                  align="left"
-                  title={isZh ? '计费倍率' : 'Billing Multiplier'}
-                  text={
-                    isZh
-                      ? '基准价 × 分组倍率 × 个人或会员折扣。缓存命中享折扣。'
-                      : 'Base price × group multiplier × personal or membership discount. Cache hits apply reduced rates.'
-                  }
-                  label={isZh ? '查看计费倍率公式' : 'View billing multiplier formula'}
-                />
+                {billingHintNode}
               </h1>
               {selected ? (
                 <span className="plaza-count-pill">
@@ -523,9 +655,10 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                     </div>
 
                     <div className="plaza-search-inline">
-                      <Search size={14} className="plaza-search-icon" />
+                      <Search size={14} className="plaza-search-icon" aria-hidden="true" />
                       <input
                         value={filterSearch}
+                        data-plaza-search
                         data-search-input
                         type="search"
                         placeholder={t('modelPlaza.filters.searchPlaceholder')}
@@ -539,7 +672,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                           aria-label={t('common.reset')}
                           onClick={() => setFilterSearch('')}
                         >
-                          <X size={13} />
+                          <X size={13} aria-hidden="true" />
                         </button>
                       ) : null}
                     </div>
@@ -549,12 +682,24 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                 {selectedModelCards.length > 0 ? (
                   <>
                     <div className="plaza-results-heading">
-                      <p>
-                        {t('modelPlaza.cards.modelCount', {
-                          count: selectedModelCards.length,
-                          groups: filteredSelectedGroups.length,
-                        })}
-                      </p>
+                      <div className="plaza-results-meta">
+                        <p>
+                          {t('modelPlaza.cards.modelCount', {
+                            count: selectedModelCards.length,
+                            groups: filteredSelectedGroups.length,
+                          })}
+                        </p>
+                        {filtersActive ? (
+                          <button
+                            type="button"
+                            className="plaza-reset-filter-btn"
+                            onClick={resetDrillFilters}
+                          >
+                            <RotateCcw size={12} aria-hidden="true" />
+                            <span>{isZh ? '重置筛选' : 'Reset filters'}</span>
+                          </button>
+                        ) : null}
+                      </div>
                       <div className="plaza-results-controls">
                         {viewMode === 'list' && hasMultiGroupCards ? (
                           <button
@@ -604,7 +749,7 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                         cards={selectedModelCards.slice(0, visibleCount)}
                         comparisonKeys={comparisonKeys}
                         expandAll={expandAllGroups}
-                        onCompare={addComparison}
+                        onCompare={toggleComparison}
                         onInspect={openDetails}
                         onConnect={connectOffer}
                       />
@@ -616,9 +761,11 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                             card={card}
                             compact
                             addToComparison
+                            connectable={!query.isFetching && !query.isError}
                             selected={card.offers.every((o) => comparisonKeys.includes(o.key))}
-                            onSelect={() => addComparison(card)}
+                            onSelect={() => toggleComparison(card)}
                             onInspect={() => openDetails(card)}
+                            onConnect={connectOffer}
                           />
                         ))}
                       </div>
@@ -643,13 +790,9 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => {
-                          setFilterGroupId('all')
-                          setFilterRate('all')
-                          setFilterSearch('')
-                        }}
+                        onClick={resetDrillFilters}
                       >
-                        {t('common.reset')}
+                        {isZh ? '重置筛选' : 'Reset filters'}
                       </button>
                     ) : null}
                   </div>
@@ -684,49 +827,61 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
                     </button>
                   </div>
                   <div className="quick-match-grid pearl-stagger">
-                    {quickMatches.slice(0, 12).map((card) => (
-                      <article key={card.name} className="quick-match-card">
-                        <div className="quick-match-top">
-                          <strong>{card.name}</strong>
-                          <span className="quick-match-offers">
-                            {isZh ? `${card.offers.length} 档分组` : `${card.offers.length} groups`}
-                          </span>
-                        </div>
-                        <div className="quick-match-groups">
-                          {card.offers.slice(0, 3).map((offer) => (
-                            <span key={offer.key} className="quick-match-tag">
-                              {offer.group.name} · {offer.rate}×
+                    {quickMatches.slice(0, 12).map((card) => {
+                      const isCompared =
+                        card.offers.length > 0 &&
+                        card.offers.every((o) => comparisonKeys.includes(o.key))
+                      return (
+                        <article key={card.name} className="quick-match-card">
+                          <div className="quick-match-top">
+                            <strong>{card.name}</strong>
+                            <span className="quick-match-offers">
+                              {isZh ? `${card.offers.length} 档分组` : `${card.offers.length} groups`}
                             </span>
-                          ))}
-                        </div>
-                        <div className="quick-match-actions">
-                          {card.offers[0] ? (
+                          </div>
+                          <div className="quick-match-groups">
+                            {card.offers.slice(0, 3).map((offer) => (
+                              <span key={offer.key} className="quick-match-tag">
+                                {offer.group.name} · {offer.rate}×
+                              </span>
+                            ))}
+                          </div>
+                          <div className="quick-match-actions">
+                            {card.offers[0] ? (
+                              <button
+                                type="button"
+                                className="quick-match-btn is-primary"
+                                disabled={query.isFetching || query.isError}
+                                onClick={() => connectOffer(card.offers[0])}
+                              >
+                                {isZh ? '立即接入' : 'Connect'}
+                              </button>
+                            ) : null}
                             <button
                               type="button"
-                              className="quick-match-btn is-primary"
-                              disabled={query.isFetching || query.isError}
-                              onClick={() => connectOffer(card.offers[0])}
+                              className={`quick-match-btn${isCompared ? ' is-selected' : ''}`}
+                              aria-pressed={isCompared}
+                              onClick={() => toggleComparison(card)}
                             >
-                              {isZh ? '立即接入' : 'Connect'}
+                              {isCompared
+                                ? isZh
+                                  ? '已比价 ✓'
+                                  : 'Compared ✓'
+                                : isZh
+                                  ? '加入比价'
+                                  : 'Compare'}
                             </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            className="quick-match-btn"
-                            onClick={() => addComparison(card)}
-                          >
-                            {isZh ? '加入比价' : 'Compare'}
-                          </button>
-                          <button
-                            type="button"
-                            className="quick-match-btn"
-                            onClick={() => openDetails(card)}
-                          >
-                            {isZh ? '查看详情' : 'Details'}
-                          </button>
-                        </div>
-                      </article>
-                    ))}
+                            <button
+                              type="button"
+                              className="quick-match-btn"
+                              onClick={() => openDetails(card)}
+                            >
+                              {isZh ? '查看详情' : 'Details'}
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })}
                   </div>
                 </section>
               ) : null}
@@ -795,17 +950,60 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
         </div>
 
         {comparisonEntries.length > 0 ? (
-          <PearlModelComparison
-            entries={comparisonEntries}
-            refreshing={query.isFetching}
-            error={query.isError}
-            onRemove={removeComparison}
-            onClear={clearComparison}
-            onConnect={connectOffer}
-            onRetry={() => void query.refetch()}
-          />
+          <div className="plaza-comparison-desktop">
+            <PearlModelComparison
+              entries={comparisonEntries}
+              refreshing={query.isFetching}
+              error={query.isError}
+              onRemove={removeComparison}
+              onClear={clearComparison}
+              onConnect={connectOffer}
+              onRetry={() => void query.refetch()}
+            />
+          </div>
         ) : null}
       </div>
+
+      {comparisonEntries.length > 0 ? (
+        <button
+          type="button"
+          className="plaza-compare-fab"
+          aria-label={
+            isZh
+              ? `打开比价列表 (${comparisonEntries.length})`
+              : `Open comparison (${comparisonEntries.length})`
+          }
+          onClick={() => setCompareDrawerOpen(true)}
+        >
+          <Layers3 size={15} aria-hidden="true" />
+          <span>{isZh ? `比价 ${comparisonEntries.length}` : `Compare ${comparisonEntries.length}`}</span>
+        </button>
+      ) : null}
+
+      <UiDrawer
+        open={compareDrawerOpen && comparisonEntries.length > 0}
+        side="right"
+        onOpenChange={setCompareDrawerOpen}
+        title={
+          isZh
+            ? `比价列表 (${comparisonEntries.length})`
+            : `Comparison (${comparisonEntries.length})`
+        }
+      >
+        <PearlModelComparison
+          inDrawer
+          entries={comparisonEntries}
+          refreshing={query.isFetching}
+          error={query.isError}
+          onRemove={removeComparison}
+          onClear={clearComparison}
+          onConnect={(offer) => {
+            setCompareDrawerOpen(false)
+            connectOffer(offer)
+          }}
+          onRetry={() => void query.refetch()}
+        />
+      </UiDrawer>
 
       <UiDrawer
         open={detailsOpen}
@@ -833,7 +1031,9 @@ function PlazaWorkspaceBody({ embedded }: { embedded: boolean }) {
       >
         {detailsCard ? (
           <PlazaModelCard
+            key={detailsCard.name}
             card={detailsCard}
+            inDrawer
             connectable={!query.isFetching && !query.isError}
             onConnect={connectOffer}
           />

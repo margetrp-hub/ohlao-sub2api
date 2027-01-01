@@ -6,6 +6,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { ThemeRoot } from './ThemeRoot'
 import { RequireAuth } from '@/components/RequireAuth'
+import { RouteErrorFallback } from '@/components/RouteErrorFallback'
 import { RouteProgressFallback } from '@/components/StateViews'
 import { PearlAuthRouteShell } from '@/features/auth/PearlAuthLayout'
 import { ConditionalWorkspaceRouteShell } from './PearlWorkspaceShell'
@@ -202,6 +203,11 @@ function Page({ children, auth = false }: { children: React.ReactNode; auth?: bo
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    errorElement: (
+      <ThemeRoot>
+        <RouteErrorFallback />
+      </ThemeRoot>
+    ),
     children: [
       // Batch 6: Home Portal (main site flagship + subsite themes)
       { path: '/', element: <Page><HomePage /></Page> },
@@ -255,12 +261,13 @@ export const router = createBrowserRouter([
           { path: '/studio', element: <Page auth><StudioPage /></Page> },
           { path: '/purchase', element: <Page auth><PurchasePage /></Page> },
           { path: '/payment/qrcode', element: <Page auth><PaymentQrCodePage /></Page> },
-          { path: '/payment/result', element: <Page><PaymentResultPage /></Page> },
-          { path: '/payment/stripe', element: <Page><StripePaymentPage /></Page> },
-          { path: '/payment/airwallex', element: <Page><AirwallexPaymentPage /></Page> },
-          { path: '/payment/stripe-popup', element: <Page><StripePopupPage /></Page> },
+          { path: '/payment/stripe', element: <Page auth><StripePaymentPage /></Page> },
+          { path: '/payment/airwallex', element: <Page auth><AirwallexPaymentPage /></Page> },
         ],
       },
+      // Standalone payment result & popup routes (never wrap in workspace sidebar/header/mascot)
+      { path: '/payment/result', element: <Page><PaymentResultPage /></Page> },
+      { path: '/payment/stripe-popup', element: <Page><StripePopupPage /></Page> },
       // Batch 4: Auth & OAuth pages (persistent PearlAuthRouteShell keeps left video alive)
       {
         element: <PearlAuthRouteShell />,

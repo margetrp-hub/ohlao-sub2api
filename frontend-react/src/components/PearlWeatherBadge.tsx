@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useUiPortalThemeProps } from '@ai-design-system/react/primitives'
 import {
   ArrowUpRight,
   ChevronDown,
@@ -209,6 +210,7 @@ export function PearlWeatherBadge({ compact = false }: { compact?: boolean }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const popoverRef = useRef<HTMLDivElement | null>(null)
+  const portalProps = useUiPortalThemeProps()
 
   const currentSlide = slides[slideIndex % slides.length] ?? slides[0]
 
@@ -235,6 +237,12 @@ export function PearlWeatherBadge({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     if (!isVisible || open || hovered || slides.length <= 1) return
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return
+    }
     const timer = window.setInterval(() => {
       setSlideIndex((idx) => (idx + 1) % slides.length)
     }, 4500)
@@ -250,15 +258,29 @@ export function PearlWeatherBadge({ compact = false }: { compact?: boolean }) {
       setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        setOpen(false)
+      }
+    }
+    let raf = 0
+    const onScroll = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        updatePosition()
+      })
     }
     document.addEventListener('click', onDocClick)
-    document.addEventListener('keydown', onKey)
-    window.addEventListener('resize', updatePosition, { passive: true })
+    document.addEventListener('keydown', onKey, true)
+    window.addEventListener('resize', onScroll, { passive: true })
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     return () => {
+      if (raf) cancelAnimationFrame(raf)
       document.removeEventListener('click', onDocClick)
-      document.removeEventListener('keydown', onKey)
-      window.removeEventListener('resize', updatePosition)
+      document.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('scroll', onScroll, true)
     }
   }, [open, updatePosition])
 
@@ -297,6 +319,7 @@ export function PearlWeatherBadge({ compact = false }: { compact?: boolean }) {
 
       {open && typeof document !== 'undefined'
         ? createPortal(
+            <div {...portalProps}>
             <div
               ref={popoverRef}
               className="pearl-weather-popover"
@@ -420,6 +443,7 @@ export function PearlWeatherBadge({ compact = false }: { compact?: boolean }) {
                   <ArrowUpRight size={14} />
                 </button>
               </footer>
+            </div>
             </div>,
             document.body,
           )

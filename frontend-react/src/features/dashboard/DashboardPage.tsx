@@ -2,33 +2,32 @@
  * /dashboard — 1:1 mirror of Vue DashboardView.vue + PearlUserDashboard.vue.
  */
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
   ArrowRight,
   ArrowUpRight,
-  Check,
   Clock3,
   Code2,
   Compass,
-  Copy,
   Gauge,
   KeyRound,
   Layers3,
+  LoaderCircle,
   RefreshCw,
   Sparkles,
   Wallet,
 } from 'lucide-react'
-import { UiDialog, UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
-import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/react/effects'
+import { UiDrawer, UiSegmentedControl, UiSkeleton } from '@ai-design-system/react/primitives'
 import { resolveRuntimeOrigin } from '@/config/brand'
 import { UiMetricBarChart, UiTrendChart, type MetricBarItem, type TrendSeries } from '@ai-design-system/react/charts'
 import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PearlGroupBadge } from '@/components/PearlGroupBadge'
 import { PearlHint } from '@/components/PearlHint'
+import { PearlSelect } from '@/components/PearlSelect'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { dashboardDomain } from '@/api/domains/dashboard'
 import { subscriptionsDomain } from '@/api/domains/subscriptions'
@@ -50,7 +49,6 @@ function compactNum(val: number | null | undefined): string {
 function DashboardContent() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
-  const toast = useToast()
   const user = useAuthStore((s) => s.user)
   const refreshUser = useAuthStore((s) => s.refreshUser)
   const publicSettings = useAppStore((s) => s.publicSettings)
@@ -60,8 +58,9 @@ function DashboardContent() {
   const paymentEnabled = useAppStore((s) => s.paymentEnabled)
 
   const [preset, setPreset] = useState<ChartPreset>('7d')
-  const [copiedBase, setCopiedBase] = useState(false)
   const [bonusLedgerOpen, setBonusLedgerOpen] = useState(false)
+  const [selectedBonusSubsiteId, setSelectedBonusSubsiteId] = useState<number | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
   const plazaEnabled = publicSettings?.model_plaza_enabled !== false
   const headline = useMemo(() => {
@@ -74,8 +73,7 @@ function DashboardContent() {
     () => (
       <PlaneLink
         to={plazaEnabled ? '/keys/connect' : '/keys'}
-        className="connect-action"
-        data-pearl-action="primary"
+        className="btn btn-secondary btn-sm"
       >
         <Code2 size={15} />
         {t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys')}
@@ -133,6 +131,7 @@ function DashboardContent() {
         },
         signal,
       ),
+    placeholderData: (prev) => prev,
     staleTime: 30_000,
   })
 
@@ -162,17 +161,30 @@ function DashboardContent() {
     staleTime: 60_000,
   })
 
+  const bonusWallets = useMemo(
+    () => (Array.isArray(bonusWalletsQuery.data) ? bonusWalletsQuery.data : []),
+    [bonusWalletsQuery.data],
+  )
+  const activeBonusSubsiteId = useMemo(() => {
+    if (bonusWallets.length === 0) return undefined
+    if (
+      selectedBonusSubsiteId != null &&
+      bonusWallets.some((w) => w.subsite_id === selectedBonusSubsiteId)
+    ) {
+      return selectedBonusSubsiteId
+    }
+    return bonusWallets[0]?.subsite_id
+  }, [bonusWallets, selectedBonusSubsiteId])
+
   const bonusLedgerQuery = useQuery({
-    queryKey: ['dashboard-bonus-ledger', bonusWalletsQuery.data?.[0]?.subsite_id],
+    queryKey: ['dashboard-bonus-ledger', activeBonusSubsiteId],
     enabled: bonusLedgerOpen,
     queryFn: ({ signal }) =>
       dashboardDomain.listMyBonusLedger(
         {
           page: 1,
           page_size: 30,
-          ...(bonusWalletsQuery.data?.[0]?.subsite_id
-            ? { subsite_id: bonusWalletsQuery.data[0].subsite_id }
-            : {}),
+          ...(activeBonusSubsiteId ? { subsite_id: activeBonusSubsiteId } : {}),
         },
         signal,
       ),
@@ -180,7 +192,6 @@ function DashboardContent() {
 
   const stats = statsQuery.data
   const recentUsage = Array.isArray(recentQuery.data?.items) ? recentQuery.data.items : []
-  const bonusWallets = Array.isArray(bonusWalletsQuery.data) ? bonusWalletsQuery.data : []
   const activeSubs = Array.isArray(activeSubsQuery.data) ? activeSubsQuery.data : []
   const platformQuotas = Array.isArray(quotasQuery.data?.platform_quotas)
     ? quotasQuery.data.platform_quotas
@@ -212,9 +223,9 @@ function DashboardContent() {
     if (typeof bal === 'number' && bal < 2 && activeSubs.length === 0 && paymentEnabled) {
       return {
         tone: 'warning',
-        title: isZh ? `余额偏低（$${bal.toFixed(2)}）` : `Low available balance ($${bal.toFixed(2)})`,
-        cta: isZh ? '快速充值 ¥100' : 'Quick Top Up',
-        to: '/purchase?amount=100',
+        title: isZh ? `余额偏低（$${bal.toFixed(2)} USD）` : `Low available balance ($${bal.toFixed(2)} USD)`,
+        cta: isZh ? '快速充值' : 'Quick Top Up',
+        to: '/purchase',
       }
     }
     return null
@@ -261,85 +272,80 @@ function DashboardContent() {
     })
   }, [snapshotQuery.data?.models])
 
-  async function copyBase() {
+  const isRefreshing =
+    refreshing ||
+    statsQuery.isFetching ||
+    snapshotQuery.isFetching ||
+    recentQuery.isFetching ||
+    quotasQuery.isFetching ||
+    bonusWalletsQuery.isFetching ||
+    (subscriptionEnabled && activeSubsQuery.isFetching)
+
+  async function refreshAll() {
+    setRefreshing(true)
     try {
-      await navigator.clipboard.writeText(gatewayBaseUrl)
-      setCopiedBase(true)
-      window.setTimeout(() => setCopiedBase(false), 1800)
-    } catch {
-      toast.notify({
-        title: isZh ? '复制失败，请手动复制地址' : 'Copy failed',
-        tone: 'danger',
-      })
+      await Promise.all([
+        refreshUser().catch(() => null),
+        statsQuery.refetch(),
+        snapshotQuery.refetch(),
+        recentQuery.refetch(),
+        quotasQuery.refetch(),
+        bonusWalletsQuery.refetch(),
+        ...(subscriptionEnabled ? [activeSubsQuery.refetch()] : []),
+      ])
+    } finally {
+      setRefreshing(false)
     }
   }
-
-  function refreshAll() {
-    void Promise.all([
-      refreshUser().catch(() => null),
-      statsQuery.refetch(),
-      snapshotQuery.refetch(),
-      recentQuery.refetch(),
-      quotasQuery.refetch(),
-    ])
-  }
-
-  const canRenderCanvas =
-    typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
 
   return (
     <div className="pearl-dashboard-view">
       {statsQuery.isError && (
         <div className="workspace-error" role="alert">
           <span>{t('workspace.loadFailed')}</span>
-          <button type="button" className="btn btn-secondary" onClick={refreshAll}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={isRefreshing}
+            onClick={() => void refreshAll()}
+          >
             {t('workspace.retry')}
           </button>
         </div>
       )}
 
       <div className="pearl-workspace">
-        <UiGlowBorder
-          className="workspace-quickbar-glow"
-          frame="flush"
-          intensity="subtle"
-          trigger="hover"
-          color="color-mix(in srgb, var(--accent) 32%, transparent)"
-          duration={9}
-        >
-          <div className="workspace-quickbar" data-pearl-spotlight="">
-            <div className="quickbar-endpoint">
-              <span className="pearl-live-dot" aria-hidden="true" />
-              <span className="quickbar-label">{isZh ? 'API 接入地址' : 'API Base URL'}</span>
-              <code>{gatewayBaseUrl}</code>
-              <button
-                type="button"
-                className={`quickbar-copy${copiedBase ? ' is-copied' : ''}`}
-                aria-label={isZh ? '复制 API 接入地址' : 'Copy API Base URL'}
-                onClick={() => void copyBase()}
-              >
-                {copiedBase ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copiedBase ? (isZh ? '已复制' : 'Copied') : isZh ? '复制' : 'Copy'}</span>
-              </button>
-            </div>
-            <div className="quickbar-links">
-              <PlaneLink to="/keys" className="quickbar-chip">
-                <KeyRound size={13} />
-                {t('workbench.manageKeys')}
-              </PlaneLink>
-              {plazaEnabled && (
-                <PlaneLink to="/model-plaza" className="quickbar-chip">
-                  <Sparkles size={13} />
-                  {t('workbench.browse')}
-                </PlaneLink>
-              )}
-              <PlaneLink to="/monitor" className="quickbar-chip">
-                <Activity size={13} />
-                {isZh ? '渠道监控' : 'Channel Health'}
-              </PlaneLink>
-            </div>
+        <div className="workspace-quickbar" data-pearl-spotlight="">
+          <div className="quickbar-endpoint">
+            <span className="quickbar-label">{isZh ? 'API 接入地址' : 'API Base URL'}</span>
+            <code>{gatewayBaseUrl}</code>
+            <CopyActionButton
+              text={gatewayBaseUrl}
+              label={isZh ? '复制' : 'Copy'}
+              copiedLabel={isZh ? '已复制' : 'Copied'}
+              ariaLabel={isZh ? '复制 API 接入地址' : 'Copy API Base URL'}
+              toastMessage={isZh ? '已复制 API 接入地址' : 'API Base URL copied'}
+              className="quickbar-copy"
+              iconSize={13}
+            />
           </div>
-        </UiGlowBorder>
+          <div className="quickbar-links">
+            <PlaneLink to="/keys" className="quickbar-chip">
+              <KeyRound size={13} />
+              {t('workbench.manageKeys')}
+            </PlaneLink>
+            {plazaEnabled && (
+              <PlaneLink to="/model-plaza" className="quickbar-chip">
+                <Sparkles size={13} />
+                {t('workbench.browse')}
+              </PlaneLink>
+            )}
+            <PlaneLink to="/monitor" className="quickbar-chip">
+              <Activity size={13} />
+              {isZh ? '渠道监控' : 'Channel Health'}
+            </PlaneLink>
+          </div>
+        </div>
 
         {contextAction && (
           <section
@@ -351,7 +357,7 @@ function DashboardContent() {
             <div className="intent-banner-copy">
               <strong>{contextAction.title}</strong>
             </div>
-            <PlaneLink to={contextAction.to} className="btn btn-primary btn-sm intent-banner-cta">
+            <PlaneLink to={contextAction.to} className="btn btn-secondary btn-sm intent-banner-cta">
               <span>{contextAction.cta}</span>
               <ArrowRight size={14} aria-hidden="true" />
             </PlaneLink>
@@ -426,9 +432,22 @@ function DashboardContent() {
           <div className="workspace-primary">
             <section className="workspace-activity pearl-account-surface b3-pad">
               <div className="b3-between" style={{ marginBottom: 14 }}>
-                <h2 style={{ margin: 0, fontSize: 'var(--fs-title)', fontWeight: 600 }}>
-                  {isZh ? '用量趋势与热门模型' : 'Usage Trends & Top Models'}
-                </h2>
+                <div className="b3-row" style={{ gap: 8 }}>
+                  <h2 style={{ margin: 0, fontSize: 'var(--fs-title)', fontWeight: 600 }}>
+                    {isZh ? '用量趋势与热门模型' : 'Usage Trends & Top Models'}
+                  </h2>
+                  {snapshotQuery.isFetching && snapshotQuery.data ? (
+                    <span
+                      className="b3-row"
+                      role="status"
+                      aria-live="polite"
+                      style={{ gap: 4, fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}
+                    >
+                      <LoaderCircle size={13} className="pearl-payment-spinner" aria-hidden="true" />
+                      <span>{t('common.loading')}</span>
+                    </span>
+                  ) : null}
+                </div>
                 <div className="b3-row">
                   <UiSegmentedControl
                     value={preset}
@@ -444,34 +463,46 @@ function DashboardContent() {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    onClick={refreshAll}
+                    disabled={isRefreshing}
+                    onClick={() => void refreshAll()}
                     aria-label={t('common.refresh')}
                   >
-                    <RefreshCw size={14} />
+                    <RefreshCw
+                      size={14}
+                      className={isRefreshing ? 'animate-spin' : undefined}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
               </div>
-              <div className="b3-grid-2">
-                <div>
-                  <UiTrendChart
-                    labels={trendLabels}
-                    series={trendSeries}
-                    height={210}
-                    curve="smooth"
-                    showGrid
-                    showLegend
-                    emptyText={isZh ? '暂无趋势数据' : 'No trend data'}
-                  />
+              {snapshotQuery.isPending && !snapshotQuery.data ? (
+                <div className="b3-grid-2">
+                  <UiSkeleton variant="block" height={210} label={t('common.loading')} />
+                  <UiSkeleton variant="block" height={210} label={t('common.loading')} />
                 </div>
-                <div>
-                  <UiMetricBarChart
-                    items={topModels}
-                    height={210}
-                    prefix="$"
-                    emptyText={isZh ? '暂无模型消耗' : 'No model usage'}
-                  />
+              ) : (
+                <div className="b3-grid-2">
+                  <div>
+                    <UiTrendChart
+                      labels={trendLabels}
+                      series={trendSeries}
+                      height={210}
+                      curve="smooth"
+                      showGrid
+                      showLegend
+                      emptyText={isZh ? '暂无趋势数据' : 'No trend data'}
+                    />
+                  </div>
+                  <div>
+                    <UiMetricBarChart
+                      items={topModels}
+                      height={210}
+                      prefix="$"
+                      emptyText={isZh ? '暂无模型消耗' : 'No model usage'}
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
             </section>
 
             <section className="workspace-models">
@@ -490,9 +521,7 @@ function DashboardContent() {
                 )}
               </div>
               {recentQuery.isLoading ? (
-                <p className="workspace-empty" role="status">
-                  {t('common.loading')}
-                </p>
+                <UiSkeleton variant="card" cards={4} label={t('common.loading')} />
               ) : sessions.length > 0 ? (
                 <div className="session-grid pearl-stagger">
                   {sessions.map((session) => (
@@ -545,7 +574,9 @@ function DashboardContent() {
                   <ArrowUpRight size={13} />
                 </PlaneLink>
               </div>
-              {recentUsage.length === 0 ? (
+              {recentQuery.isLoading ? (
+                <UiSkeleton variant="table" rows={5} columns={5} label={t('common.loading')} />
+              ) : recentUsage.length === 0 ? (
                 <p style={{ color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
                   {isZh ? '暂无调用记录' : 'No recent calls'}
                 </p>
@@ -586,50 +617,44 @@ function DashboardContent() {
           </div>
 
           <aside className="workspace-account">
-            <UiGlowBorder className="wallet-card-glow" frame="flush" trigger="hover" duration={7}>
-              <section className="wallet-card">
-                {canRenderCanvas && (
-                  <UiDitherCanvas className="wallet-dither" color="#7dd3fc" intensity={0.26} paused />
-                )}
-                <svg className="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" strokeWidth="1" />
-                  <path d="M-20 140 C 70 80, 150 175, 240 95 T 350 35" fill="none" stroke="currentColor" strokeWidth="1" />
-                  <path d="M-20 100 C 80 45, 160 140, 260 55 T 350 5" fill="none" stroke="currentColor" strokeWidth="1" />
-                  <circle cx="272" cy="44" r="28" fill="none" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 4" />
-                </svg>
-                <div className="wallet-heading">
-                  <span className="wallet-icon" data-pearl-glint="icon" aria-hidden="true">
-                    <Wallet size={18} strokeWidth={1.6} />
-                  </span>
-                  <span>{t('dashboard.balance')}</span>
-                  <small>USD</small>
-                </div>
-                <p className="wallet-value">
-                  <span>$</span>
-                  <b className="wallet-number">{formatUsdNumber(user?.balance)}</b>
-                </p>
-                {(user?.frozen_balance ?? 0) > 0 && (
-                  <dl className="wallet-frozen">
-                    <dt>
-                      <Clock3 size={13} />
-                      <span>{isZh ? '冻结金额' : 'Frozen'}</span>
-                    </dt>
-                    <dd>{formatUsd(user?.frozen_balance)}</dd>
-                  </dl>
-                )}
-                <PlaneLink
-                  to={paymentEnabled ? '/purchase' : '/redeem'}
-                  className="wallet-action"
-                  data-pearl-action="primary"
-                  data-pearl-glint="action"
-                >
-                  <span className="wallet-action-label">
-                    {paymentEnabled ? (isZh ? '充值余额' : 'Top Up Balance') : t('dashboard.redeemCode')}
-                  </span>
-                  <ArrowRight size={15} aria-hidden="true" />
-                </PlaneLink>
-              </section>
-            </UiGlowBorder>
+            <section className="wallet-card">
+              <svg className="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" strokeWidth="1" />
+                <path d="M-20 140 C 70 80, 150 175, 240 95 T 350 35" fill="none" stroke="currentColor" strokeWidth="1" />
+                <path d="M-20 100 C 80 45, 160 140, 260 55 T 350 5" fill="none" stroke="currentColor" strokeWidth="1" />
+                <circle cx="272" cy="44" r="28" fill="none" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 4" />
+              </svg>
+              <div className="wallet-heading">
+                <span className="wallet-icon" aria-hidden="true">
+                  <Wallet size={18} strokeWidth={1.6} />
+                </span>
+                <span>{t('dashboard.balance')}</span>
+                <small>USD</small>
+              </div>
+              <p className="wallet-value">
+                <span>$</span>
+                <b className="wallet-number">{formatUsdNumber(user?.balance)}</b>
+              </p>
+              {(user?.frozen_balance ?? 0) > 0 && (
+                <dl className="wallet-frozen">
+                  <dt>
+                    <Clock3 size={13} />
+                    <span>{isZh ? '冻结金额' : 'Frozen'}</span>
+                  </dt>
+                  <dd>{formatUsd(user?.frozen_balance)}</dd>
+                </dl>
+              )}
+              <PlaneLink
+                to={paymentEnabled ? '/purchase' : '/redeem'}
+                className="wallet-action"
+                data-pearl-action="primary"
+              >
+                <span className="wallet-action-label">
+                  {paymentEnabled ? (isZh ? '充值余额' : 'Top Up Balance') : t('dashboard.redeemCode')}
+                </span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </PlaneLink>
+            </section>
 
             {bonusWallets.length > 0 && (
               <section className="account-card" data-pearl-spotlight="">
@@ -739,10 +764,10 @@ function DashboardContent() {
                   </PlaneLink>
                 )}
                 {(publicSettings?.studio_enabled !== false && (!isSubsite || publicSettings?.studio_enabled === true)) && (
-                  <Link to="/studio" className="ecosystem-link">
+                  <PlaneLink to="/studio" className="ecosystem-link">
                     <span>{isZh ? 'AI 创作工坊' : 'AI Studio'}</span>
                     <ArrowUpRight size={13} />
-                  </Link>
+                  </PlaneLink>
                 )}
                 {isSubsite && plazaEnabled && (
                   <PlaneLink to="/model-plaza" className="ecosystem-link">
@@ -848,54 +873,100 @@ function DashboardContent() {
         )}
       </div>
 
-      <UiDialog
+      <UiDrawer
         open={bonusLedgerOpen}
+        side="right"
         onOpenChange={setBonusLedgerOpen}
         title={isZh ? '赠金收支明细' : 'Bonus Ledger'}
       >
-        {bonusLedgerQuery.isLoading ? (
-          <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-            {t('common.loading')}
-          </p>
-        ) : (bonusLedgerQuery.data?.items ?? []).length === 0 ? (
-          <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-            {isZh ? '暂无赠金流水' : 'No bonus ledger entries'}
-          </p>
-        ) : (
-          <div className="b3-table-wrap">
-            <table className="b3-table">
-              <thead>
-                <tr>
-                  <th>{isZh ? '类型' : 'Action'}</th>
-                  <th>{isZh ? '变动' : 'Amount'}</th>
-                  <th>{isZh ? '余额变化' : 'Balance'}</th>
-                  <th>{isZh ? '时间' : 'Time'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(bonusLedgerQuery.data?.items ?? []).map((entry) => (
-                  <tr key={entry.id}>
-                    <td>{entry.action}</td>
-                    <td
-                      className="font-mono"
-                      style={{ color: entry.amount >= 0 ? 'var(--success)' : 'var(--warning)' }}
-                    >
-                      {entry.amount >= 0 ? '+' : ''}
-                      {entry.amount.toFixed(4)}
-                    </td>
-                    <td className="font-mono">
-                      ${entry.balance_before.toFixed(2)} → ${entry.balance_after.toFixed(2)}
-                    </td>
-                    <td style={{ color: 'var(--muted)', fontSize: 'var(--fs-sm)' }}>
-                      {formatDateTime(entry.created_at)}
-                    </td>
+        <div className="b3-stack">
+          {bonusWallets.length > 1 && (
+            <div className="b3-field">
+              <label>{isZh ? '选择赠金钱包' : 'Bonus Wallet'}</label>
+              <PearlSelect
+                value={activeBonusSubsiteId != null ? String(activeBonusSubsiteId) : ''}
+                ariaLabel={isZh ? '选择赠金钱包' : 'Bonus Wallet'}
+                style={{ width: '100%' }}
+                options={bonusWallets.map((bw) => ({
+                  value: String(bw.subsite_id),
+                  label: bw.site_name || `#${bw.subsite_id}`,
+                  badge: formatUsd(bw.balance),
+                }))}
+                onChange={(val) => setSelectedBonusSubsiteId(Number(val))}
+              />
+            </div>
+          )}
+          {bonusLedgerQuery.isLoading ? (
+            <UiSkeleton variant="table" rows={5} columns={4} label={t('common.loading')} />
+          ) : bonusLedgerQuery.isError ? (
+            <div className="workspace-error" role="alert">
+              <span>{t('workspace.loadFailed')}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={bonusLedgerQuery.isFetching}
+                onClick={() => void bonusLedgerQuery.refetch()}
+              >
+                {t('workspace.retry')}
+              </button>
+            </div>
+          ) : (bonusLedgerQuery.data?.items ?? []).length === 0 ? (
+            <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
+              {isZh ? '暂无赠金流水' : 'No bonus ledger entries'}
+            </p>
+          ) : (
+            <div className="b3-table-wrap">
+              <table className="b3-table">
+                <thead>
+                  <tr>
+                    <th>{isZh ? '类型' : 'Action'}</th>
+                    <th>{isZh ? '变动' : 'Amount'}</th>
+                    <th>{isZh ? '余额变化' : 'Balance'}</th>
+                    <th>{isZh ? '时间' : 'Time'}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </UiDialog>
+                </thead>
+                <tbody>
+                  {(bonusLedgerQuery.data?.items ?? []).map((entry) => (
+                    <tr key={entry.id}>
+                      <td data-cell="primary" data-label={isZh ? '类型' : 'Action'}>
+                        {entry.action}
+                      </td>
+                      <td
+                        className="font-mono"
+                        data-label={isZh ? '变动' : 'Amount'}
+                        style={{ color: entry.amount >= 0 ? 'var(--success)' : 'var(--danger)' }}
+                      >
+                        {entry.amount >= 0 ? '+' : ''}
+                        {entry.amount.toFixed(4)}
+                      </td>
+                      <td className="font-mono" data-label={isZh ? '余额变化' : 'Balance'}>
+                        <span>${entry.balance_before.toFixed(2)}</span>
+                        <ArrowRight
+                          size={12}
+                          aria-hidden="true"
+                          style={{
+                            display: 'inline',
+                            verticalAlign: '-2px',
+                            marginInline: 4,
+                            color: 'var(--muted)',
+                          }}
+                        />
+                        <span>${entry.balance_after.toFixed(2)}</span>
+                      </td>
+                      <td
+                        data-label={isZh ? '时间' : 'Time'}
+                        style={{ color: 'var(--muted)', fontSize: 'var(--fs-sm)' }}
+                      >
+                        {formatDateTime(entry.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </UiDrawer>
     </div>
   )
 }

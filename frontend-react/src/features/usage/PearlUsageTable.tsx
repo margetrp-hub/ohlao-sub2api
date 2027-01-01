@@ -22,10 +22,12 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   PenLine,
+  RotateCcw,
 } from 'lucide-react'
 import { UiSkeleton, useUiPortalThemeProps } from '@ai-design-system/react/primitives'
 import type { UsageLog } from '@/api/contracts/usage'
 import { PearlGroupBadge } from '@/components/PearlGroupBadge'
+import { PearlSelect } from '@/components/PearlSelect'
 import { useLocale } from '@/app/useLocale'
 import {
   fetchIpGeoBatch,
@@ -214,12 +216,15 @@ export function UsageColumnSettingsMenu({
   columns,
   hiddenColumns,
   onToggleColumn,
+  onResetColumns,
 }: {
   columns: UsageColumnDef[]
   hiddenColumns: Set<UsageColumnKey>
   onToggleColumn: (key: UsageColumnKey) => void
+  onResetColumns?: () => void
 }) {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
   const portalProps = useUiPortalThemeProps()
   const [open, setOpen] = useState(false)
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({
@@ -236,11 +241,16 @@ export function UsageColumnSettingsMenu({
     [columns],
   )
 
+  const isDefaultHidden = useMemo(() => {
+    if (hiddenColumns.size !== USAGE_DEFAULT_HIDDEN_COLUMNS.length) return false
+    return USAGE_DEFAULT_HIDDEN_COLUMNS.every((k) => hiddenColumns.has(k))
+  }, [hiddenColumns])
+
   const updatePos = useCallback(() => {
     const anchor = btnRef.current
     if (!anchor || typeof window === 'undefined') return
     const rect = anchor.getBoundingClientRect()
-    const width = 196
+    const width = 204
     const margin = 10
     const spaceBelow = window.innerHeight - rect.bottom - margin
     const spaceAbove = rect.top - margin
@@ -282,6 +292,7 @@ export function UsageColumnSettingsMenu({
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation()
         setOpen(false)
         btnRef.current?.focus()
       }
@@ -291,18 +302,26 @@ export function UsageColumnSettingsMenu({
       if (!raf) {
         raf = requestAnimationFrame(() => {
           raf = 0
+          const anchor = btnRef.current
+          if (anchor) {
+            const rect = anchor.getBoundingClientRect()
+            if (rect.bottom < 56 || rect.top > window.innerHeight) {
+              setOpen(false)
+              return
+            }
+          }
           updatePos()
         })
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', onMove, { passive: true })
     window.addEventListener('scroll', onMove, { capture: true, passive: true })
     return () => {
       cancelAnimationFrame(raf)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, { capture: true })
     }
@@ -357,6 +376,19 @@ export function UsageColumnSettingsMenu({
                     )
                   })}
                 </div>
+                {onResetColumns ? (
+                  <div className="usage-col-settings-footer">
+                    <button
+                      type="button"
+                      className="usage-col-reset-btn"
+                      disabled={isDefaultHidden}
+                      onClick={onResetColumns}
+                    >
+                      <RotateCcw size={12} aria-hidden="true" />
+                      <span>{isZh ? '恢复默认列' : 'Reset defaults'}</span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </div>,
             document.body,
@@ -1116,7 +1148,44 @@ export function PearlUsageTable({
   }
 
   return (
-    <div className="usage-table-scroll pearl-usage-table">
+    <>
+      <div className="usage-mobile-sort-bar" aria-label={isZh ? '排序方式' : 'Sort records'}>
+        <span className="usage-mobile-sort-label">{isZh ? '排序' : 'Sort'}</span>
+        <PearlSelect
+          size="sm"
+          value={sortBy === 'model' ? 'model' : 'created_at'}
+          ariaLabel={isZh ? '排序字段' : 'Sort field'}
+          options={[
+            { value: 'created_at', label: t('usage.time') },
+            { value: 'model', label: t('usage.model') },
+          ]}
+          onChange={(val) => {
+            if (val !== sortBy) onToggleSort(val)
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm usage-mobile-sort-dir"
+          aria-label={
+            sortOrder === 'desc'
+              ? isZh
+                ? '当前降序，点击切换升序'
+                : 'Descending — switch to ascending'
+              : isZh
+                ? '当前升序，点击切换降序'
+                : 'Ascending — switch to descending'
+          }
+          onClick={() => onToggleSort(sortBy === 'model' ? 'model' : 'created_at')}
+        >
+          {sortOrder === 'desc' ? (
+            <ArrowDown size={13} aria-hidden="true" />
+          ) : (
+            <ArrowUp size={13} aria-hidden="true" />
+          )}
+          <span>{sortOrder === 'desc' ? (isZh ? '降序' : 'Desc') : isZh ? '升序' : 'Asc'}</span>
+        </button>
+      </div>
+      <div className="usage-table-scroll pearl-usage-table">
       <table className="usage-table">
         <thead>
           <tr>
@@ -1199,5 +1268,6 @@ export function PearlUsageTable({
         </tbody>
       </table>
     </div>
+    </>
   )
 }

@@ -424,7 +424,6 @@ export function useStudioLibraryAndHistory({
       if (!String(item?.id || '').startsWith('share-')) return;
       const historyClient = createHistoryClient({ session });
       if (action === 'withdraw') {
-        if (!window.confirm(t('gallery.withdrawConfirmation', '撤回这条公开分享？其他用户将无法继续查看，已下载或复制的内容无法收回。'))) return;
         await historyClient.withdrawCommunityPrompt(item.id);
         setSiteData((current) => (current?.cases ? {
           ...current,
@@ -432,16 +431,19 @@ export function useStudioLibraryAndHistory({
           cases: current.cases.filter((entry) => String(entry.id) !== String(item.id))
         } : current));
         setSelectedCase((current) => (String(current?.id) === String(item.id) ? null : current));
-        return;
+        return { ok: true };
       }
       const updated = await historyClient.reactCommunityPrompt(item.id, action);
-      if (!updated) return;
+      if (!updated) return { ok: true };
       setSiteData((current) => (current?.cases ? {
         ...current,
         cases: current.cases.map((caseItem) => (String(caseItem.id) === String(updated.id) ? { ...caseItem, ...updated } : caseItem))
       } : current));
+      return { ok: true };
     } catch (error) {
-      window.alert(`${t('gallery.actionFailed', '操作未完成，请重试。')}\n${error?.message || ''}`);
+      const msg = `${t('gallery.actionFailed', '操作未完成，请重试。')}${error?.message ? ` ${error.message}` : ''}`;
+      console.error('[StudioLibrary] reaction failed:', error);
+      return { ok: false, error: msg };
     }
   }
 

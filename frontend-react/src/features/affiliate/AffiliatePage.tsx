@@ -4,11 +4,12 @@
  */
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Copy, DollarSign, ReceiptText, Users } from 'lucide-react'
-import { useToast } from '@ai-design-system/react/primitives'
+import { DollarSign, ReceiptText, Users } from 'lucide-react'
+import { UiPopconfirm, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { affiliateDomain } from '@/api/domains/affiliate'
 import { useAuthStore } from '@/stores/auth'
@@ -43,16 +44,6 @@ export function AffiliatePanel({ onOpenRebates }: { onOpenRebates?: () => void }
     const rounded = Math.round((detail?.effective_rebate_rate_percent ?? 0) * 100) / 100
     return Number.isInteger(rounded) ? String(rounded) : String(rounded)
   }, [detail?.effective_rebate_rate_percent])
-
-  async function copy(val: string, msg: string) {
-    if (!val) return
-    try {
-      await navigator.clipboard.writeText(val)
-      toast.notify({ title: msg, tone: 'success' })
-    } catch {
-      toast.notify({ title: t('common.copyFailed'), tone: 'danger' })
-    }
-  }
 
   async function handleTransfer() {
     if (!detail || detail.aff_quota <= 0 || transferring) return
@@ -96,6 +87,8 @@ export function AffiliatePanel({ onOpenRebates }: { onOpenRebates?: () => void }
     )
   }
 
+  const canTransfer = !transferring && (detail.aff_quota ?? 0) > 0
+
   return (
     <div className="b3-stack">
       <div className="pearl-affiliate-layout">
@@ -106,30 +99,26 @@ export function AffiliatePanel({ onOpenRebates }: { onOpenRebates?: () => void }
               <p className="pearl-account-kicker">{t('affiliate.yourCode')}</p>
               <div className="pearl-affiliate-code-field">
                 <code title={affCode || undefined}>{affCode || '—'}</code>
-                <button
-                  type="button"
+                <CopyActionButton
+                  text={affCode}
                   className="btn btn-secondary"
+                  label={t('affiliate.copyCode')}
+                  toastMessage={t('affiliate.codeCopied')}
                   disabled={!affCode}
-                  onClick={() => void copy(affCode, t('affiliate.codeCopied'))}
-                >
-                  <Copy size={14} />
-                  {t('affiliate.copyCode')}
-                </button>
+                />
               </div>
             </div>
             <div>
               <p className="pearl-account-kicker">{t('affiliate.inviteLink')}</p>
               <div className="pearl-affiliate-code-field">
                 <code title={inviteLink || undefined}>{inviteLink || '—'}</code>
-                <button
-                  type="button"
+                <CopyActionButton
+                  text={inviteLink}
                   className="btn btn-secondary"
+                  label={t('affiliate.copyLink')}
+                  toastMessage={t('affiliate.linkCopied')}
                   disabled={!inviteLink}
-                  onClick={() => void copy(inviteLink, t('affiliate.linkCopied'))}
-                >
-                  <Copy size={14} />
-                  {t('affiliate.copyLink')}
-                </button>
+                />
               </div>
             </div>
           </div>
@@ -183,17 +172,39 @@ export function AffiliatePanel({ onOpenRebates }: { onOpenRebates?: () => void }
             )}
           </dl>
           <div className="pearl-affiliate-summary-actions">
-            <button
-              type="button"
-              className="btn pearl-affiliate-transfer-btn"
-              disabled={transferring || (detail.aff_quota ?? 0) <= 0}
-              onClick={() => void handleTransfer()}
-            >
-              <DollarSign size={15} />
-              <span>
-                {transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button')}
-              </span>
-            </button>
+            {canTransfer ? (
+              <UiPopconfirm
+                tone="warning"
+                title={
+                  isZh
+                    ? `划转 ${fmtUsd(detail.aff_quota)} 至账户余额？`
+                    : `Transfer ${fmtUsd(detail.aff_quota)} to account balance?`
+                }
+                description={
+                  isZh
+                    ? `将把全部可用返现 ${fmtUsd(detail.aff_quota)} 划转至您的可用余额，划转后立即生效且不可撤回。`
+                    : `All available rebate (${fmtUsd(detail.aff_quota)}) will be credited to your account balance immediately.`
+                }
+                confirmLabel={isZh ? '确认划转' : 'Confirm Transfer'}
+                cancelLabel={t('common.cancel')}
+                loading={transferring}
+                disabled={transferring}
+                onConfirm={() => void handleTransfer()}
+                trigger={
+                  <button type="button" className="btn pearl-affiliate-transfer-btn">
+                    <DollarSign size={15} />
+                    <span>{t('affiliate.transfer.button')}</span>
+                  </button>
+                }
+              />
+            ) : (
+              <button type="button" className="btn pearl-affiliate-transfer-btn" disabled>
+                <DollarSign size={15} />
+                <span>
+                  {transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button')}
+                </span>
+              </button>
+            )}
             {(detail.aff_quota ?? 0) <= 0 && (
               <small className="pearl-affiliate-empty-hint">{t('affiliate.transfer.empty')}</small>
             )}
@@ -228,14 +239,12 @@ export function AffiliatePanel({ onOpenRebates }: { onOpenRebates?: () => void }
                 : 'Share your invite link above; rebates accrue automatically once friends register and spend.'}
             </p>
             {inviteLink ? (
-              <button
-                type="button"
+              <CopyActionButton
+                text={inviteLink}
                 className="btn btn-primary btn-sm"
-                onClick={() => void copy(inviteLink, t('affiliate.linkCopied'))}
-              >
-                <Copy size={14} />
-                <span>{t('affiliate.copyLink')}</span>
-              </button>
+                label={t('affiliate.copyLink')}
+                toastMessage={t('affiliate.linkCopied')}
+              />
             ) : null}
           </div>
         ) : (
@@ -252,12 +261,21 @@ export function AffiliatePanel({ onOpenRebates }: { onOpenRebates?: () => void }
               <tbody>
                 {detail.invitees.map((item) => (
                   <tr key={item.user_id}>
-                    <td>{item.email || '—'}</td>
-                    <td>{item.username || '—'}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 600 }}>
+                    <td data-cell="primary" data-label={t('affiliate.invitees.columns.email')}>
+                      {item.email || '—'}
+                    </td>
+                    <td data-label={t('affiliate.invitees.columns.username')}>
+                      {item.username || '—'}
+                    </td>
+                    <td
+                      data-label={t('affiliate.invitees.columns.rebate')}
+                      style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 600 }}
+                    >
                       {fmtUsd(item.total_rebate)}
                     </td>
-                    <td>{formatDateTime(item.created_at) || '—'}</td>
+                    <td data-label={t('affiliate.invitees.columns.joinedAt')}>
+                      {formatDateTime(item.created_at) || '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

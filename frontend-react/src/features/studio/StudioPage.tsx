@@ -6,9 +6,10 @@
  * - Direct React Router SPA navigation & live wallet balance refresh
  * - Build-time PostCSS scoping under .ohlao-studio-host (zero global CSS leakage)
  */
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Maximize2, Minimize2, RefreshCw } from 'lucide-react'
+import { UiPopconfirm } from '@ai-design-system/react/primitives'
 import type { StudioNativeHostProps } from '@embedded-studio/StudioApp.jsx'
 import { useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
 import { useLocale } from '@/app/useLocale'
@@ -64,6 +65,14 @@ function StudioContent() {
   const [remountKey, setRemountKey] = useState(0)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
+  }, [])
+
   const rawMode = (searchParams.get('mode') || '').trim().toLowerCase()
   const studioMode: 'image' | 'video' | '' =
     rawMode === 'video' || rawMode === 'image' ? rawMode : ''
@@ -92,27 +101,58 @@ function StudioContent() {
   const headerActions = useMemo(
     () => (
       <div className="studio-native-header-actions">
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleRefresh}
-          title={locale === 'zh' ? '重新同步创作台' : 'Refresh Studio'}
-        >
-          <RefreshCw size={14} />
-          <span>{locale === 'zh' ? '刷新' : 'Refresh'}</span>
-        </button>
+        <UiPopconfirm
+          tone="warning"
+          side="bottom"
+          align="end"
+          title={locale === 'zh' ? '重新同步创作工作台？' : 'Reload Creative Studio?'}
+          description={
+            locale === 'zh'
+              ? '将重新加载创作台会话与模型连接，未保存的临时输入可能会重置。'
+              : 'Reloads Studio connection and session state. Unsaved drafts may reset.'
+          }
+          confirmLabel={locale === 'zh' ? '确认刷新' : 'Reload'}
+          cancelLabel={t('common.cancel')}
+          onConfirm={handleRefresh}
+          trigger={
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              title={locale === 'zh' ? '重新同步创作台' : 'Refresh Studio'}
+            >
+              <RefreshCw size={14} />
+              <span>{locale === 'zh' ? '刷新' : 'Refresh'}</span>
+            </button>
+          }
+        />
         <button
           type="button"
           className="btn btn-secondary btn-sm"
           onClick={handleToggleFullscreen}
-          title={isFullscreen ? (locale === 'zh' ? '退出全屏' : 'Exit fullscreen') : (locale === 'zh' ? '全屏创作' : 'Fullscreen')}
+          title={
+            isFullscreen
+              ? locale === 'zh'
+                ? '退出全屏'
+                : 'Exit fullscreen'
+              : locale === 'zh'
+                ? '全屏创作'
+                : 'Fullscreen'
+          }
         >
           {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          <span>{isFullscreen ? (locale === 'zh' ? '退出全屏' : 'Exit') : (locale === 'zh' ? '全屏' : 'Fullscreen')}</span>
+          <span>
+            {isFullscreen
+              ? locale === 'zh'
+                ? '退出全屏'
+                : 'Exit'
+              : locale === 'zh'
+                ? '全屏'
+                : 'Fullscreen'}
+          </span>
         </button>
       </div>
     ),
-    [handleRefresh, handleToggleFullscreen, isFullscreen, locale],
+    [handleRefresh, handleToggleFullscreen, isFullscreen, locale, t],
   )
 
   useWorkspaceHeader(t('nav.creativeStudio'), headerActions)

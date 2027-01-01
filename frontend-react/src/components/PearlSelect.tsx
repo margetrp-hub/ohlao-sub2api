@@ -161,6 +161,9 @@ export function PearlSelect({
     }
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         setOpen(false)
         setQuery('')
         triggerRef.current?.focus()
@@ -176,13 +179,13 @@ export function PearlSelect({
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', onMove, { passive: true })
     window.addEventListener('scroll', onMove, { capture: true, passive: true })
     return () => {
       cancelAnimationFrame(raf)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, true)
     }

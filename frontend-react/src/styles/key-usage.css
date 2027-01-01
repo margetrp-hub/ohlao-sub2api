@@ -175,19 +175,22 @@
 }
 
 .ku-privacy-note {
-  margin: 12px 0 0;
-  text-align: center;
+  margin: 0;
+  text-align: left;
   font-size: 12px;
+  line-height: 1.65;
   color: var(--muted, var(--ui-muted));
 }
 
 .ku-date-bar {
-  margin-top: 16px;
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pearl-divider, var(--border, var(--ui-border)));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 8px 10px;
 }
 
 .ku-date-label {
@@ -197,9 +200,9 @@
 
 .ku-custom-dates {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-left: 4px;
 }
 
 .ku-date-input {
@@ -215,6 +218,22 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  transition: opacity 160ms ease;
+}
+.ku-results-stack.is-refreshing {
+  opacity: 0.72;
+}
+.ku-refreshing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 550;
 }
 
 .ku-status-wrap {
@@ -473,6 +492,34 @@
 .ku-table th.num,
 .ku-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .ku-table td.strong { font-weight: 600; }
+.ku-model-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ku-model-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted, var(--ui-muted));
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ku-model-copy-btn:hover {
+  background: var(--surface-soft, var(--ui-soft));
+  color: var(--accent, var(--ui-accent));
+}
+.ku-model-copy-btn.is-copied {
+  color: var(--success, #16a34a);
+}
 
 .ku-empty-row {
   padding: 32px;

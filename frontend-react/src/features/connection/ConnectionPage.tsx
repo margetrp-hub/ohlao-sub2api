@@ -4,10 +4,20 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Clipboard, Plus, Sparkles } from 'lucide-react'
-import { useToast } from '@ai-design-system/react/primitives'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  LoaderCircle,
+  Plus,
+  Sparkles,
+} from 'lucide-react'
+import { UiSegmentedControl, UiSkeleton, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PearlSelect } from '@/components/PearlSelect'
 import { useLocale } from '@/app/useLocale'
 import { catalogDomain } from '@/api/domains/catalog'
@@ -28,6 +38,7 @@ import { usageDomain } from '@/api/domains/usage'
 import type { UsageLog } from '@/api/contracts/usage'
 import { aggregateModelCards, isTokenModel } from '@/features/model-plaza/modelCards'
 import { useAppStore } from '@/stores/app'
+import { readStorageString, writeStorageString } from '@/lib/persistence'
 import { formatDateTime } from '@/lib/format'
 
 function ConnectionContent() {
@@ -68,10 +79,12 @@ function ConnectionContent() {
   const [modelName, setModelName] = useState('')
   const [groupId, setGroupId] = useState(0)
   const [keyId, setKeyId] = useState(0)
-  const [client, setClient] = useState<ConnectionClient>('api')
+  const [client, setClient] = useState<ConnectionClient>(() => {
+    const saved = readStorageString('local', 'ohlao:pref:connect-client', 'api')
+    return saved === 'claude' || saved === 'codex' ? saved : 'api'
+  })
   const [newKeyName, setNewKeyName] = useState('')
   const [creating, setCreating] = useState(false)
-  const [copiedFile, setCopiedFile] = useState(-1)
   const [copiedCmd, setCopiedCmd] = useState<'' | 'powershell' | 'bash'>('')
   const [copiedAgent, setCopiedAgent] = useState(false)
 
@@ -86,7 +99,19 @@ function ConnectionContent() {
   const [usageLoading, setUsageLoading] = useState(false)
   const [usageChecked, setUsageChecked] = useState(false)
   const [usageRecord, setUsageRecord] = useState<UsageLog | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
+  const catalogAbortRef = useRef<AbortController | null>(null)
+  const smokeAbortRef = useRef<AbortController | null>(null)
+  const cmdTimerRef = useRef<number | null>(null)
+  const agentTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      catalogAbortRef.current?.abort()
+      smokeAbortRef.current?.abort()
+      if (cmdTimerRef.current !== null) window.clearTimeout(cmdTimerRef.current)
+      if (agentTimerRef.current !== null) window.clearTimeout(agentTimerRef.current)
+    }
+  }, [])
 
   const selectedCard = useMemo(() => cards.find((c) => c.name === modelName), [cards, modelName])
   const groupOffers = useMemo(() => {
@@ -169,6 +194,8 @@ function ConnectionContent() {
   }, [client, clients])
 
   useEffect(() => {
+    catalogAbortRef.current?.abort()
+    smokeAbortRef.current?.abort()
     setCatalog(null)
     setCheckError('')
     setSmokeResult(null)
@@ -180,6 +207,10 @@ function ConnectionContent() {
   const previewFiles = useMemo(
     () => connectionFiles(client, base, modelName, 'YOUR_API_KEY'),
     [base, client, modelName],
+  )
+  const copyableFiles = useMemo(
+    () => connectionFiles(client, base, modelName, selectedKey?.key || 'YOUR_API_KEY'),
+    [base, client, modelName, selectedKey?.key],
   )
 
   async function handleCreateKey(e: FormEvent) {
@@ -199,21 +230,31 @@ function ConnectionContent() {
     }
   }
 
-  async function copyFile(index: number) {
-    const files = connectionFiles(client, base, modelName, selectedKey?.key || 'YOUR_API_KEY')
-    const target = files[index]
-    if (!target) return
-    await navigator.clipboard.writeText(target.content)
-    setCopiedFile(index)
-    window.setTimeout(() => setCopiedFile(-1), 1800)
-  }
-
   async function copyTerminal(kind: 'powershell' | 'bash') {
     if (!selectedKey) return
-    const cmds = oneClickTerminalCommands(client, base, modelName, selectedKey.key)
-    await navigator.clipboard.writeText(cmds[kind])
-    setCopiedCmd(kind)
-    window.setTimeout(() => setCopiedCmd(''), 1800)
+    try {
+      const cmds = oneClickTerminalCommands(client, base, modelName, selectedKey.key)
+      await navigator.clipboard.writeText(cmds[kind])
+      setCopiedCmd(kind)
+      if (cmdTimerRef.current !== null) window.clearTimeout(cmdTimerRef.current)
+      cmdTimerRef.current = window.setTimeout(() => {
+        setCopiedCmd('')
+        cmdTimerRef.current = null
+      }, 1800)
+      toast.notify({
+        title:
+          kind === 'powershell'
+            ? isZh
+              ? '已复制 PowerShell 配置命令'
+              : 'Copied PowerShell command'
+            : isZh
+              ? '已复制 Bash 配置命令'
+              : 'Copied Bash command',
+        tone: 'success',
+      })
+    } catch {
+      toast.notify({ title: t('common.copyFailed'), tone: 'danger' })
+    }
   }
 
   async function copyAgentPrompt() {
@@ -221,43 +262,63 @@ function ConnectionContent() {
     const prompt = isZh
       ? `请帮我接入 API 网关（${base}/v1），模型 ${modelName || 'gpt-5.4'}，先读取 ${origin}/agent-setup/guide.md 并按步骤完成配置。`
       : `Configure my client for ${base}/v1 using model ${modelName || 'gpt-5.4'}. Read ${origin}/agent-setup/guide.md first.`
-    await navigator.clipboard.writeText(prompt)
-    setCopiedAgent(true)
-    window.setTimeout(() => setCopiedAgent(false), 1800)
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopiedAgent(true)
+      if (agentTimerRef.current !== null) window.clearTimeout(agentTimerRef.current)
+      agentTimerRef.current = window.setTimeout(() => {
+        setCopiedAgent(false)
+        agentTimerRef.current = null
+      }, 1800)
+      toast.notify({
+        title: isZh ? '已复制 Agent 接入指令' : 'Agent prompt copied',
+        tone: 'success',
+      })
+    } catch {
+      toast.notify({ title: t('common.copyFailed'), tone: 'danger' })
+    }
   }
 
   async function handleCheckCatalog() {
     if (!selectedKey || !base || checking) return
-    abortRef.current?.abort()
+    catalogAbortRef.current?.abort()
     const ctrl = new AbortController()
-    abortRef.current = ctrl
+    catalogAbortRef.current = ctrl
     setChecking(true)
     setCheckError('')
     try {
-      setCatalog(await connectionDomain.checkModelCatalog(base, selectedKey.key, modelName, ctrl.signal))
+      const res = await connectionDomain.checkModelCatalog(base, selectedKey.key, modelName, ctrl.signal)
+      if (!ctrl.signal.aborted) setCatalog(res)
     } catch (err) {
+      if (ctrl.signal.aborted) return
       setCheckError(err instanceof Error ? err.message : t('common.error'))
     } finally {
-      setChecking(false)
+      if (catalogAbortRef.current === ctrl) setChecking(false)
     }
   }
 
   async function handleSmokeTest() {
     if (!selectedKey || !base || !modelName || smokeLoading) return
-    abortRef.current?.abort()
+    smokeAbortRef.current?.abort()
     const ctrl = new AbortController()
-    abortRef.current = ctrl
+    smokeAbortRef.current = ctrl
     setSmokeLoading(true)
     setSmokeError('')
     try {
       const platform = availableGroup?.platform || offer?.group.platform
-      setSmokeResult(
-        await connectionDomain.runSmokeTest(base, selectedKey.key, modelName, platform, ctrl.signal),
+      const res = await connectionDomain.runSmokeTest(
+        base,
+        selectedKey.key,
+        modelName,
+        platform,
+        ctrl.signal,
       )
+      if (!ctrl.signal.aborted) setSmokeResult(res)
     } catch (err) {
+      if (ctrl.signal.aborted) return
       setSmokeError(err instanceof Error ? err.message : 'Smoke test failed')
     } finally {
-      setSmokeLoading(false)
+      if (smokeAbortRef.current === ctrl) setSmokeLoading(false)
     }
   }
 
@@ -274,6 +335,14 @@ function ConnectionContent() {
       })
       setUsageRecord(res.items[0] ?? null)
       setUsageChecked(true)
+    } catch (err) {
+      toast.notify({
+        title:
+          err && typeof err === 'object' && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : t('common.loadFailed'),
+        tone: 'danger',
+      })
     } finally {
       setUsageLoading(false)
     }
@@ -282,9 +351,38 @@ function ConnectionContent() {
   if (plazaQuery.isLoading || groupsQuery.isLoading) {
     return (
       <div className="connection-studio" data-composition="pearl">
-        <p style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }} role="status">
-          {t('connection.loading')}
-        </p>
+        <UiSkeleton variant="page" cards={3} label={t('connection.loading')} />
+      </div>
+    )
+  }
+
+  if (plazaQuery.isError || groupsQuery.isError) {
+    return (
+      <div className="connection-studio" data-composition="pearl">
+        <div className="connection-section connection-error-card" role="alert">
+          <div className="connection-result-head">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <strong>{t('common.loadFailed')}</strong>
+          </div>
+          <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--muted)' }}>
+            {isZh
+              ? '无法加载模型广场或可用分组信息，请稍后重试。'
+              : 'Failed to load model catalog or available groups. Please retry.'}
+          </p>
+          <div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={plazaQuery.isFetching || groupsQuery.isFetching}
+              onClick={() => {
+                void plazaQuery.refetch()
+                void groupsQuery.refetch()
+              }}
+            >
+              {t('common.retry')}
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
@@ -414,7 +512,25 @@ function ConnectionContent() {
                   </PlaneLink>
                 </div>
               )}
-              <label className="connection-key-label">
+              {keysQuery.isError ? (
+                <div className="connection-result" data-tone="danger" role="alert">
+                  <div className="connection-result-head">
+                    <AlertTriangle size={14} aria-hidden="true" />
+                    <strong>{isZh ? '加载可用密钥失败' : 'Failed to load API keys'}</strong>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={keysQuery.isFetching}
+                      onClick={() => void keysQuery.refetch()}
+                    >
+                      {t('common.retry')}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <label className="connection-field connection-key-label">
                 {t('connection.existing')}
                 <PearlSelect
                   value={String(keyId)}
@@ -441,9 +557,10 @@ function ConnectionContent() {
                     </span>
                   </summary>
                   <form onSubmit={(e) => void handleCreateKey(e)}>
-                    <label>
+                    <label className="connection-field" style={{ flex: '1 1 200px' }}>
                       {t('connection.name')}
                       <input
+                        className="input"
                         value={newKeyName}
                         onChange={(e) => setNewKeyName(e.target.value)}
                         required
@@ -453,11 +570,12 @@ function ConnectionContent() {
                       />
                     </label>
                     <button
-                      className="btn btn-primary"
+                      className="btn btn-secondary"
                       type="submit"
                       disabled={creating || !newKeyName.trim()}
                     >
-                      {t(creating ? 'connection.creating' : 'connection.createAction')}
+                      {creating ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+                      <span>{t(creating ? 'connection.creating' : 'connection.createAction')}</span>
                     </button>
                   </form>
                 </details>
@@ -498,47 +616,51 @@ function ConnectionContent() {
                   </span>
                 </div>
               )}
-              <fieldset className="connection-methods">
-                <legend>{t('connection.client')}</legend>
-                <div className="connection-methods-pill">
-                  {clients.map((method) => (
-                    <label key={method}>
-                      <input
-                        type="radio"
-                        name="connection-client"
-                        value={method}
-                        checked={client === method}
-                        onChange={() => setClient(method)}
-                      />
-                      {method === 'codex'
+              <div className="connection-methods">
+                <span className="connection-methods-label">{t('connection.client')}</span>
+                <UiSegmentedControl
+                  value={client}
+                  label={t('connection.client')}
+                  size="sm"
+                  options={clients.map((method) => ({
+                    value: method,
+                    label:
+                      method === 'codex'
                         ? 'Codex'
                         : method === 'claude'
                           ? 'Claude Code'
-                          : t('connection.api')}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              {previewFiles.map((file, idx) => (
-                <article key={file.path} className="connection-file">
-                  <header>
-                    <code>{file.path}</code>
-                    <button type="button" onClick={() => void copyFile(idx)}>
-                      {t(
-                        copiedFile === idx
-                          ? 'connection.copied'
-                          : selectedKey && file.secret
-                            ? 'connection.copySecret'
-                            : 'connection.copy',
-                      )}
-                      <Clipboard size={13} />
-                    </button>
-                  </header>
-                  <pre>
-                    <code>{file.content}</code>
-                  </pre>
-                </article>
-              ))}
+                          : t('connection.api'),
+                  }))}
+                  onValueChange={(v) => {
+                    const next = v as ConnectionClient
+                    setClient(next)
+                    writeStorageString('local', 'ohlao:pref:connect-client', next)
+                  }}
+                />
+              </div>
+              {previewFiles.map((file, idx) => {
+                const copyContent = copyableFiles[idx]?.content ?? file.content
+                const copyLabel = t(
+                  selectedKey && file.secret ? 'connection.copySecret' : 'connection.copy',
+                )
+                return (
+                  <article key={file.path} className="connection-file">
+                    <header className="connection-file-head">
+                      <code>{file.path}</code>
+                      <CopyActionButton
+                        text={copyContent}
+                        label={copyLabel}
+                        copiedLabel={t('connection.copied')}
+                        className="btn btn-ghost btn-sm"
+                        iconSize={13}
+                      />
+                    </header>
+                    <pre>
+                      <code>{file.content}</code>
+                    </pre>
+                  </article>
+                )
+              })}
 
               {selectedKey && (
                 <>
@@ -549,26 +671,32 @@ function ConnectionContent() {
                         className="btn btn-secondary"
                         onClick={() => void copyTerminal('powershell')}
                       >
-                        {copiedCmd === 'powershell'
-                          ? isZh
-                            ? '已复制 PowerShell 命令'
-                            : 'Copied PowerShell'
-                          : isZh
-                            ? '复制 Windows PowerShell 一键配置'
-                            : 'Copy PowerShell Setup'}
+                        {copiedCmd === 'powershell' ? <Check size={14} className="pearl-pop-check" /> : null}
+                        <span>
+                          {copiedCmd === 'powershell'
+                            ? isZh
+                              ? '已复制 PowerShell 命令'
+                              : 'Copied PowerShell'
+                            : isZh
+                              ? '复制 Windows PowerShell 一键配置'
+                              : 'Copy PowerShell Setup'}
+                        </span>
                       </button>
                       <button
                         type="button"
                         className="btn btn-secondary"
                         onClick={() => void copyTerminal('bash')}
                       >
-                        {copiedCmd === 'bash'
-                          ? isZh
-                            ? '已复制 Bash 命令'
-                            : 'Copied Bash'
-                          : isZh
-                            ? '复制 macOS / Linux 一键配置'
-                            : 'Copy Bash Setup'}
+                        {copiedCmd === 'bash' ? <Check size={14} className="pearl-pop-check" /> : null}
+                        <span>
+                          {copiedCmd === 'bash'
+                            ? isZh
+                              ? '已复制 Bash 命令'
+                              : 'Copied Bash'
+                            : isZh
+                              ? '复制 macOS / Linux 一键配置'
+                              : 'Copy Bash Setup'}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -581,7 +709,8 @@ function ConnectionContent() {
                         data-test="check-catalog"
                         onClick={() => void handleCheckCatalog()}
                       >
-                        {t(checking ? 'connection.checking' : 'connection.check')}
+                        {checking ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+                        <span>{t(checking ? 'connection.checking' : 'connection.check')}</span>
                       </button>
                       <button
                         type="button"
@@ -590,45 +719,79 @@ function ConnectionContent() {
                         data-test="run-smoke-test"
                         onClick={() => void handleSmokeTest()}
                       >
-                        {smokeLoading
-                          ? isZh
-                            ? '真实对话测试中...'
-                            : 'Testing Chat...'
-                          : isZh
-                            ? '发送 1 条真实测试对话'
-                            : 'Run Live Chat Test'}
+                        {smokeLoading ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+                        <span>
+                          {smokeLoading
+                            ? isZh
+                              ? '真实对话测试中...'
+                              : 'Testing Chat...'
+                            : isZh
+                              ? '发送 1 条真实测试对话'
+                              : 'Run Live Chat Test'}
+                        </span>
                       </button>
                     </div>
                     {(smokeResult || smokeError) && (
-                      <div className="connection-result" role="status" data-test="smoke-result">
+                      <div
+                        className="connection-result"
+                        data-tone={smokeResult ? (smokeResult.ok ? 'success' : 'danger') : 'danger'}
+                        role="status"
+                        data-test="smoke-result"
+                      >
                         {smokeResult ? (
                           <>
-                            <strong>
-                              {smokeResult.ok
-                                ? isZh
-                                  ? `✅ 真实对话测试通过（耗时 ${smokeResult.latencyMs} ms）`
-                                  : `✅ Chat OK (${smokeResult.latencyMs} ms)`
-                                : isZh
-                                  ? `⚠️ 测试未通过（HTTP ${smokeResult.status} · ${smokeResult.latencyMs} ms）`
-                                  : `⚠️ Failed (HTTP ${smokeResult.status})`}
+                            <strong className="connection-result-head">
+                              {smokeResult.ok ? (
+                                <CheckCircle2 size={15} aria-hidden="true" style={{ color: 'var(--success)' }} />
+                              ) : (
+                                <AlertTriangle size={15} aria-hidden="true" style={{ color: 'var(--danger)' }} />
+                              )}
+                              <span>
+                                {smokeResult.ok
+                                  ? isZh
+                                    ? `真实对话测试通过（耗时 ${smokeResult.latencyMs} ms）`
+                                    : `Chat OK (${smokeResult.latencyMs} ms)`
+                                  : isZh
+                                    ? `测试未通过（HTTP ${smokeResult.status} · ${smokeResult.latencyMs} ms）`
+                                    : `Failed (HTTP ${smokeResult.status})`}
+                              </span>
                             </strong>
-                            <p>{isZh ? smokeResult.hintZh : smokeResult.hintEn}</p>
-                            {!smokeResult.ok && smokeResult.detail && <p>{smokeResult.detail}</p>}
+                            <p style={{ margin: 0 }}>{isZh ? smokeResult.hintZh : smokeResult.hintEn}</p>
+                            {!smokeResult.ok && smokeResult.detail && (
+                              <p style={{ margin: 0 }}>{smokeResult.detail}</p>
+                            )}
                           </>
                         ) : (
-                          <p>{smokeError}</p>
+                          <div className="connection-result-head">
+                            <AlertTriangle size={15} aria-hidden="true" style={{ color: 'var(--danger)' }} />
+                            <span>{smokeError}</span>
+                          </div>
                         )}
                       </div>
                     )}
                     {(catalog || checkError) && (
-                      <div className="connection-result" role="status">
+                      <div
+                        className="connection-result"
+                        data-tone={catalog ? (catalog.listed ? 'success' : 'warning') : 'danger'}
+                        role="status"
+                      >
                         {catalog ? (
-                          <strong>
-                            {t(catalog.listed ? 'connection.listed' : 'connection.unlisted')} (
-                            {catalog.count})
+                          <strong className="connection-result-head">
+                            {catalog.listed ? (
+                              <CheckCircle2 size={15} aria-hidden="true" style={{ color: 'var(--success)' }} />
+                            ) : (
+                              <AlertTriangle size={15} aria-hidden="true" style={{ color: 'var(--warning)' }} />
+                            )}
+                            <span>
+                              {t(catalog.listed ? 'connection.listed' : 'connection.unlisted')} (
+                              {catalog.count})
+                            </span>
                           </strong>
                         ) : (
-                          <p>{checkError}</p>
+                          <div className="connection-result-head">
+                            <AlertTriangle size={15} aria-hidden="true" style={{ color: 'var(--danger)' }} />
+                            <span>{checkError}</span>
+                          </div>
                         )}
                       </div>
                     )}

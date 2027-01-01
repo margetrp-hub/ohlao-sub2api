@@ -42,11 +42,11 @@
 .rebate-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted)}
 .rebate-summary b,.rebate-summary strong{margin-left:5px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:550}
 .rebate-summary strong{font-size:17px;color:var(--accent)}
-.rebate-filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;padding:12px 18px}
+.rebate-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px}
 .rebate-filters label{display:grid;gap:5px;min-width:0;flex:0 1 165px;font-size:12px;color:var(--muted)}
 .rebate-filters input{width:100%;height:34px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:0 9px;font-size:12px}
 .rebate-state{display:flex;align-items:center;justify-content:center;gap:12px;padding:35px 18px;font-size:12px;color:var(--muted)}
-.rebate-amount{font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.rebate-amount{font-weight:600;color:var(--success);font-variant-numeric:tabular-nums}
 
 /* Embedded Game / Custom iframe shell */
 .game-frame,.custom-embed-shell{position:relative;min-height:calc(100vh - 120px);border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);overflow:hidden}
@@ -71,7 +71,7 @@
 .b3-modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--border)}
 .b3-table-wrap{overflow-x:auto}
 .b3-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
-.b3-table th{padding:11px 14px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
+.b3-table th{position:sticky;top:0;z-index:2;background:var(--surface);padding:11px 14px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--border);box-shadow:inset 0 -1px 0 var(--border);white-space:nowrap}
 .b3-table td{padding:12px 14px;border-bottom:1px solid var(--pearl-divider,var(--border));vertical-align:middle}
 .b3-table tr:last-child td{border-bottom:0}
 .b3-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:border-color 150ms,background 150ms,color 150ms}
@@ -111,11 +111,11 @@ html:is(.dark,[data-theme='dark']) .ui-viz-grid{stroke-opacity:.26}
 .quickbar-endpoint{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .quickbar-label{font-size:12px;color:var(--muted);white-space:nowrap}
 .quickbar-endpoint code{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;line-height:1.4;color:var(--text);padding:3px 10px;border-radius:var(--radius-control,7px);background:var(--ui-btn-bg,var(--surface));border:1px solid var(--ui-btn-border,var(--border));overflow-wrap:anywhere}
-.quickbar-copy{display:inline-flex;min-width:calc(3em + 39px);justify-content:center;align-items:center;gap:5px;padding:4px 10px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--border));border-radius:var(--radius-control,7px);background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;transition:background .2s ease,transform .24s var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
-.quickbar-copy:hover{background:color-mix(in srgb,var(--accent) 20%,var(--surface));transform:translateY(-1px)}
+.quickbar-copy{display:inline-flex;min-width:calc(3em + 39px);justify-content:center;align-items:center;gap:5px;padding:4px 10px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--border));border-radius:var(--radius-control,7px);background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;transition:background .2s ease,border-color .2s ease,color .2s ease}
+.quickbar-copy:hover{background:color-mix(in srgb,var(--accent) 20%,var(--surface))}
 .quickbar-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.quickbar-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--ui-btn-border,var(--border));border-radius:var(--radius-control,8px);background:var(--ui-btn-bg,var(--surface));box-shadow:var(--ui-btn-shadow,none);color:var(--text);font-size:12px;font-weight:500;text-decoration:none;transition:border-color .2s ease,background-color .2s ease,box-shadow .2s ease,color .2s ease,transform .24s var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
-.quickbar-chip:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:var(--ui-btn-bg-hover,var(--surface));box-shadow:var(--ui-btn-shadow-hover,none);color:var(--accent);transform:translateY(-1px)}
+.quickbar-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--ui-btn-border,var(--border));border-radius:var(--radius-control,8px);background:var(--ui-btn-bg,var(--surface));box-shadow:var(--ui-btn-shadow,none);color:var(--text);font-size:12px;font-weight:500;text-decoration:none;transition:border-color .2s ease,background-color .2s ease,box-shadow .2s ease,color .2s ease}
+.quickbar-chip:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:var(--ui-btn-bg-hover,var(--surface));box-shadow:var(--ui-btn-shadow-hover,none);color:var(--accent)}
 .quickbar-copy.is-copied{background:var(--success-soft,color-mix(in srgb,var(--success) 10%,transparent));color:var(--success);border-color:color-mix(in srgb,var(--success) 32%,var(--border))}
 .workspace-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow);overflow:hidden;margin:0}
 .workspace-metrics>div{display:flex;flex-direction:column;min-width:0;padding:15px 18px}
@@ -571,7 +571,17 @@ html:is(.dark,[data-theme='dark']) .ui-viz-grid{stroke-opacity:.26}
 
 /* ==================== Global Live-Review Polish (Toast, Dialogs, Glass Overlays, Keys, Mobile Dock) ==================== */
 
-/* 1. Top-center toast viewport (never occluded by bottom-right watermark or mobile dock) */
+/* 1. Top-center toast viewport & portal stacking escape (always paints ABOVE UiDialog / UiDrawer / UiCommand) */
+.ui-portal:has(> .ui-toast-viewport),
+.ui-portal:has(.ui-toast-viewport) {
+  z-index: 10090 !important;
+}
+.ui-portal:has(.pearl-select-popover, .pearl-calendar-popover, .pearl-group-menu) {
+  z-index: 2260 !important;
+}
+.ui-portal:has(.pearl-usage-popover, .pearl-hint-pop) {
+  z-index: 2205 !important;
+}
 .ui-toast-viewport {
   top: 18px !important;
   bottom: auto !important;
@@ -579,19 +589,134 @@ html:is(.dark,[data-theme='dark']) .ui-viz-grid{stroke-opacity:.26}
   right: auto !important;
   transform: translateX(-50%) !important;
   align-items: center !important;
-  z-index: 10080 !important;
+  z-index: 10090 !important;
 }
 
-/* 2. Force centered fixed positioning on UiDialog even under data-ui-design="glass" (black-gold) */
+/* 2. Unified UiDialog / UiCommand / UiDrawer positioning (preserves entrance motion, scrollable dialog body & mobile keyboard safety) */
 .ui-dialog:not([data-placement='right']):not([data-placement='bottom']) {
-  position: fixed !important;
-  left: 50% !important;
-  top: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  max-height: calc(100dvh - 48px) !important;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 32px));
   max-width: min(580px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
-  z-index: 10040 !important;
+  overscroll-behavior: contain;
+  z-index: 2220;
+}
+.ui-dialog > .ui-dialog-heading,
+.ui-dialog > .ui-dialog-header,
+.ui-dialog > .ui-dialog-footer {
+  flex: none;
+}
+/* Top-anchored dynamic-height form dialogs (no vertical jump when async content expands) */
+@keyframes pearl-dialog-top-enter {
+  from { opacity: 0; transform: translate3d(-50%, -10px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+.ui-dialog.pearl-dialog-top:not([data-placement='right']):not([data-placement='bottom']) {
+  top: clamp(48px, 12vh, 108px);
+  transform: translateX(-50%);
+  max-height: calc(100dvh - clamp(76px, 16vh, 140px));
+  animation: pearl-dialog-top-enter 180ms var(--ui-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+/* Wide image lightbox (centered, up to 960px) */
+.ui-dialog.pearl-dialog-lightbox:not([data-placement='right']):not([data-placement='bottom']) {
+  width: auto;
+  max-width: min(92vw, 960px);
+}
+/* Command palette (Cmd+K): top-anchored on both desktop and mobile (keyboard safe) */
+.ui-dialog:has(.ui-command-list):not([data-placement='right']):not([data-placement='bottom']) {
+  top: clamp(56px, 12vh, 112px);
+  transform: translateX(-50%);
+  width: min(600px, calc(100vw - 24px));
+  max-width: min(600px, calc(100vw - 24px));
+  max-height: min(68dvh, 520px);
+  animation: pearl-dialog-top-enter 160ms var(--ui-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+@media (max-width: 640px) {
+  .ui-dialog:has(.ui-command-list):not([data-placement='right']):not([data-placement='bottom']) {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    max-height: min(64dvh, 460px);
+  }
+  .ui-dialog.pearl-dialog-top:not([data-placement='right']):not([data-placement='bottom']) {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    max-height: calc(100dvh - max(32px, env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)));
+  }
+}
+/* Right drawer flush edge & 390px header title protection */
+.ui-dialog[data-placement='right'] {
+  z-index: 2220;
+  border-radius: var(--radius-panel, 20px) 0 0 var(--radius-panel, 20px);
+  border-right: 0;
+}
+@media (max-width: 520px) {
+  .ui-dialog[data-placement='right'] {
+    border-radius: 0;
+  }
+}
+.ui-dialog[data-placement='right'] .ui-dialog-header > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ui-dialog[data-placement='right'] .ui-dialog-title {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 480px) {
+  .ui-drawer-pager {
+    gap: 2px;
+  }
+  .ui-drawer-pager button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+/* Dropdown menus never clip past viewport bottom */
+.ui-menu {
+  max-height: min(320px, calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Accessible wrapper for PearlDateRangePicker trigger + sibling clear button */
+.pearl-date-trigger-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.pearl-date-trigger-wrap .pearl-date-trigger.has-clear {
+  padding-right: 28px;
+}
+.pearl-date-trigger-wrap > .pearl-date-clear-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pearl-date-trigger-wrap > .pearl-date-clear-btn:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-dialog,
+  .pearl-calendar-popover {
+    animation: none !important;
+  }
 }
 
 /* 3. Keys table fit + inline clickable group switcher + portaled menu/group popover */
@@ -1369,13 +1494,22 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   margin-inline: auto;
   backdrop-filter: blur(12px);
 }
-@media (max-width: 1580px) {
+@media (max-width: 767px) {
+  .keys-floating-bulk-bar,
+  .ui-bulk-bar[data-sticky='true'] {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: calc(var(--ui-z-header, 60) + 6) !important;
+  }
+}
+@media (max-width: 1280px) {
   .keys-conc-col {
     display: none;
   }
   .keys-quota-compact {
     display: block;
   }
+}
+@media (max-width: 1580px) {
   .keys-table th,
   .keys-table td {
     padding: 9px 6px;
@@ -1762,9 +1896,9 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   font-weight: 600;
 }
 .pearl-affiliate-transfer-btn:disabled {
-  background: rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.72);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.26);
   opacity: 1;
 }
 .pearl-affiliate-empty-hint {
@@ -2239,13 +2373,16 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
     ),
     radial-gradient(ellipse 52% 90% at 92% -16%, color-mix(in srgb, var(--member-accent) 22%, transparent), transparent 60%),
     radial-gradient(ellipse 46% 72% at 6% 112%, var(--member-glint), transparent 64%),
-    linear-gradient(
-      138deg,
-      rgba(16, 28, 48, 0.96) 0%,
-      rgba(11, 20, 36, 0.97) 52%,
-      rgba(20, 34, 58, 0.95) 100%
+    var(
+      --wallet-surface,
+      linear-gradient(
+        138deg,
+        rgba(16, 28, 48, 0.96) 0%,
+        rgba(11, 20, 36, 0.97) 52%,
+        rgba(20, 34, 58, 0.95) 100%
+      )
     );
-  color: #f4f8ff;
+  color: var(--wallet-text, #f4f8ff);
   --wallet-text: #f4f8ff;
   --wallet-muted: rgba(214, 228, 252, 0.72);
   --wallet-border: rgba(255, 255, 255, 0.1);
@@ -2603,9 +2740,9 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   transition: border-color 180ms ease, background-color 180ms ease;
 }
 .pmc-tier-track > li[data-reached='false'] {
-  opacity: 0.6;
+  opacity: 0.82;
   border-style: dashed;
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 .pmc-tier-track > li[data-reached='true']:not([data-current='true']) {
   background: rgba(255, 255, 255, 0.055);
@@ -2873,4 +3010,155 @@ html:is(.dark, [data-theme='dark']) .pearl-member-pill[data-tier='team'],
     margin: 8px 6px;
     padding: 12px;
   }
+}
+
+/* ==================== Cluster C UI/UX Polish (Profile, Activities, Tickets, Studio Portals) ==================== */
+.ui-portal:has(.ui-popconfirm, .ui-popover) {
+  z-index: 2270 !important;
+}
+
+/* Profile: crisp scannable TOTP QR container + single-row scrollable quicknav on narrow viewports */
+.pearl-totp-qr-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+.pearl-totp-qr-frame img {
+  display: block;
+  border-radius: 6px;
+}
+.pearl-member-card .pearl-hint-trigger {
+  color: var(--wallet-muted, rgba(214, 228, 252, 0.8));
+}
+.pearl-member-card .pearl-hint-trigger:hover,
+.pearl-member-card .pearl-hint-trigger[aria-expanded='true'] {
+  color: var(--member-accent-2, #ffffff);
+  background: rgba(255, 255, 255, 0.14);
+}
+.pearl-profile-settings .pearl-profile-quicknav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.pearl-profile-settings .pearl-profile-quicknav::-webkit-scrollbar {
+  display: none;
+}
+.pearl-profile-settings .pearl-profile-quicknav button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Activities: stack redeem items vertically on compact phones */
+@media (max-width: 420px) {
+  .points-redeem-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .points-redeem-item > button,
+  .points-redeem-item > span {
+    width: 100%;
+  }
+  .points-redeem-item > span > button {
+    width: 100%;
+  }
+}
+
+/* Tickets: interactive list rows, multi-line reply bar & mobile back trigger */
+.tickets-list-item {
+  width: 100%;
+  text-align: left;
+  padding: 13px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.tickets-list-item:hover {
+  background: color-mix(in srgb, var(--surface-soft) 78%, transparent);
+}
+.tickets-list-item.is-active {
+  background: var(--accent-soft);
+}
+.tickets-reply-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.tickets-reply-textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 54px;
+  max-height: 132px;
+  resize: none;
+  line-height: 1.5;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.tickets-mobile-back {
+  display: none;
+}
+@media (max-width: 900px) {
+  .tickets-mobile-back {
+    display: inline-flex;
+  }
+}
+
+/* Native Studio host: lift stacking context when Studio modals/dialogs open & style inline two-step confirms */
+.ohlao-studio-host:has(.studioModalOverlay, .iasUiDialogOverlay, .compareOverlayBackdrop, .settingsOverlay, .regenerateDialogBackdrop) {
+  z-index: 2100;
+}
+.ohlao-studio-host .studioModalOverlay {
+  z-index: 1020 !important;
+}
+.ohlao-studio-host .iasUiDialogOverlay {
+  z-index: 1020 !important;
+}
+.ohlao-studio-host .iasUiDialogContent {
+  z-index: 1021 !important;
+}
+.ohlao-studio-host .studioInlineConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.ohlao-studio-host .studioInlineConfirm button {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ohlao-studio-host .studioInlineConfirmDanger {
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 45%, transparent) !important;
+  background: var(--danger, #dc2626) !important;
+  color: #ffffff !important;
+}
+.ohlao-studio-host .studioInlineConfirmCancel {
+  border: 1px solid var(--studio-border, var(--border)) !important;
+  background: var(--studio-surface-soft, var(--surface-soft)) !important;
+  color: var(--studio-text, var(--text)) !important;
+}
+.ohlao-studio-host .studioRailConfirm {
+  padding-right: 4px;
 }

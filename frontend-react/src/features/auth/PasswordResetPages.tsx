@@ -95,9 +95,9 @@ export function ForgotPasswordPage() {
                 />
               </div>
             </div>
-            <button type="submit" className="pearl-auth-button" disabled={loading}>
+            <button type="submit" className="pearl-auth-button" data-variant="primary" disabled={loading}>
               <span>{loading ? t('auth.sendingResetLink') : t('auth.sendResetLink')}</span>
-              <ArrowRight size={16} />
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </form>
         )}
@@ -107,7 +107,8 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
   const toast = useToast()
   const [searchParams] = useSearchParams()
   const email = searchParams.get('email') || ''
@@ -186,7 +187,7 @@ export function ResetPasswordPage() {
                 <p>{t('auth.passwordResetSuccessHint')}</p>
               </div>
             </div>
-            <PlaneLink to="/login" className="pearl-auth-button">
+            <PlaneLink to="/login" className="pearl-auth-button" data-variant="primary">
               {t('auth.signIn')}
             </PlaneLink>
           </div>
@@ -199,9 +200,21 @@ export function ResetPasswordPage() {
             )}
             <div className="pearl-auth-field">
               <div className="pearl-auth-label-row">
-                <label>{t('auth.emailLabel')}</label>
+                <label htmlFor="reset-email">{t('auth.emailLabel')}</label>
               </div>
-              <input type="email" className="pearl-auth-input" value={email} readOnly disabled />
+              <div className="pearl-auth-input-wrap">
+                <span className="pearl-auth-field-icon">
+                  <Mail size={17} aria-hidden="true" />
+                </span>
+                <input
+                  id="reset-email"
+                  type="email"
+                  className="pearl-auth-input pearl-auth-input-with-icon"
+                  value={email}
+                  readOnly
+                  disabled
+                />
+              </div>
             </div>
             <div className="pearl-auth-field">
               <div className="pearl-auth-label-row">
@@ -209,13 +222,14 @@ export function ResetPasswordPage() {
               </div>
               <div className="pearl-auth-input-wrap">
                 <span className="pearl-auth-field-icon">
-                  <LockKeyhole size={17} />
+                  <LockKeyhole size={17} aria-hidden="true" />
                 </span>
                 <input
                   id="reset-pwd"
                   type={showPwd ? 'text' : 'password'}
                   required
                   minLength={6}
+                  autoComplete="new-password"
                   className="pearl-auth-input pearl-auth-input-with-icon pearl-auth-input-with-trailing"
                   placeholder={t('auth.newPasswordPlaceholder')}
                   value={password}
@@ -224,9 +238,18 @@ export function ResetPasswordPage() {
                 <button
                   type="button"
                   className="pearl-auth-visibility"
+                  aria-label={
+                    showPwd
+                      ? isZh
+                        ? '隐藏密码'
+                        : 'Hide password'
+                      : isZh
+                        ? '显示密码'
+                        : 'Show password'
+                  }
                   onClick={() => setShowPwd((v) => !v)}
                 >
-                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPwd ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                 </button>
               </div>
             </div>
@@ -234,19 +257,25 @@ export function ResetPasswordPage() {
               <div className="pearl-auth-label-row">
                 <label htmlFor="reset-confirm">{t('auth.confirmPassword')}</label>
               </div>
-              <input
-                id="reset-confirm"
-                type={showPwd ? 'text' : 'password'}
-                required
-                className="pearl-auth-input"
-                placeholder={t('auth.confirmPasswordPlaceholder')}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
+              <div className="pearl-auth-input-wrap">
+                <span className="pearl-auth-field-icon">
+                  <LockKeyhole size={17} aria-hidden="true" />
+                </span>
+                <input
+                  id="reset-confirm"
+                  type={showPwd ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  className="pearl-auth-input pearl-auth-input-with-icon"
+                  placeholder={t('auth.confirmPasswordPlaceholder')}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
             </div>
-            <button type="submit" className="pearl-auth-button" disabled={loading}>
+            <button type="submit" className="pearl-auth-button" data-variant="primary" disabled={loading}>
               <span>{loading ? t('auth.resettingPassword') : t('auth.resetPassword')}</span>
-              <ArrowRight size={16} />
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </form>
         )}

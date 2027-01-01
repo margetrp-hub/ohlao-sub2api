@@ -17,7 +17,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto !important;
   overflow: hidden !important;
   border: 1px solid color-mix(in srgb, var(--studio-border) 68%, transparent) !important;
-  border-radius: 24px !important;
+  border-radius: var(--studio-radius-panel, 14px) !important;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--studio-surface-strong) 96%, transparent), color-mix(in srgb, var(--studio-surface-soft) 92%, transparent)) !important;
   box-shadow:
@@ -147,11 +147,27 @@
   padding: 0 12px !important;
 }
 
-.regenerateDialogSegment button.active,
-.regenerateDialogFoot .primary {
+.regenerateDialogSegment button.active {
   border-color: color-mix(in srgb, var(--studio-primary) 42%, var(--studio-border)) !important;
   background: color-mix(in srgb, var(--studio-primary) 12%, var(--studio-surface-strong)) !important;
   color: var(--studio-primary) !important;
+}
+
+.regenerateDialogFoot .primary {
+  border-color: var(--studio-cta-bg, var(--studio-primary)) !important;
+  border-radius: 14px !important;
+  background: var(--studio-cta-bg, var(--studio-primary)) !important;
+  color: var(--studio-cta-fg, var(--studio-on-primary, #ffffff)) !important;
+  font-weight: 600 !important;
+}
+
+.regenerateDialogFoot .primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.regenerateDialogFoot .primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .regenerateDialogFoot .secondary,

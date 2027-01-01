@@ -30,6 +30,7 @@ export interface ModelComparisonEntry {
 
 export function PearlModelComparison({
   entries,
+  inDrawer = false,
   refreshing,
   error,
   onRemove,
@@ -38,6 +39,7 @@ export function PearlModelComparison({
   onRetry,
 }: {
   entries: ModelComparisonEntry[]
+  inDrawer?: boolean
   refreshing?: boolean
   error?: boolean
   onRemove: (key: string) => void
@@ -99,22 +101,32 @@ export function PearlModelComparison({
 
   return (
     <aside
-      id="pearl-model-comparison"
-      className="pearl-model-comparison"
+      id={inDrawer ? 'pearl-model-comparison-drawer' : 'pearl-model-comparison'}
+      className={`pearl-model-comparison${inDrawer ? ' pearl-model-comparison--drawer' : ''}`}
       tabIndex={-1}
       aria-label={isZh ? '模型分组比价' : 'Model group comparison'}
     >
       <header className="comparison-heading">
         <div>
-          <Layers3 size={15} />
-          <h2>{isZh ? '比价列表' : 'Comparison'}</h2>
-          <span
-            className="comparison-count"
-            role="status"
-            aria-label={isZh ? '已加入比价数量' : 'Compared items count'}
-          >
-            {entries.length}
-          </span>
+          {!inDrawer ? (
+            <>
+              <Layers3 size={15} aria-hidden="true" />
+              <h2>{isZh ? '比价列表' : 'Comparison'}</h2>
+            </>
+          ) : (
+            <span className="comparison-drawer-summary">
+              {isZh ? `共 ${entries.length} 项报价` : `${entries.length} offers`}
+            </span>
+          )}
+          {!inDrawer ? (
+            <span
+              className="comparison-count"
+              role="status"
+              aria-label={isZh ? '已加入比价数量' : 'Compared items count'}
+            >
+              {entries.length}
+            </span>
+          ) : null}
         </div>
         <button
           type="button"
@@ -122,7 +134,7 @@ export function PearlModelComparison({
           aria-label={isZh ? '清空比价列表' : 'Clear comparison'}
           onClick={onClear}
         >
-          <Trash2 size={13} />
+          <Trash2 size={13} aria-hidden="true" />
           {isZh ? '清空' : 'Clear'}
         </button>
       </header>

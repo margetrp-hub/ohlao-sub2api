@@ -144,7 +144,7 @@ html:is(.dark,[data-theme=dark]) .sh-landing[data-home-theme=flagship] .sh-stage
 .oh-site.is-subsite-shell .sh-cta-row .btn-primary {
   background: var(--sh-accent) !important;
   border-color: var(--sh-accent) !important;
-  color: #ffffff !important;
+  color: var(--sh-on-accent, #ffffff) !important;
   box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--sh-accent) 55%, transparent);
 }
 .oh-site.is-subsite-shell .sh-cta-row .btn-secondary {
@@ -158,7 +158,7 @@ html:is(.dark,[data-theme=dark]) .sh-landing[data-home-theme=flagship] .sh-stage
 }
 .sh-landing[data-home-theme=classic] .sh-intro h1{font-family:var(--ui-font-heading,var(--ui-font-sans,system-ui,sans-serif));font-weight:680;letter-spacing:-.03em}
 .sh-landing[data-home-theme=classic] .sh-kicker{text-transform:uppercase;font-size:12.5px;letter-spacing:.12em;padding:4px 10px;border-radius:999px;width:fit-content;background:var(--sh-accent-soft);border:1px solid color-mix(in srgb,var(--sh-accent) 24%,transparent)}
-.sh-landing[data-home-theme=classic] .oh-site-button{background:var(--sh-accent);color:#ffffff !important;border-radius:var(--sh-radius-control,8px)}
+.sh-landing[data-home-theme=classic] .oh-site-button{background:var(--sh-accent);color:var(--sh-on-accent,#ffffff) !important;border-radius:var(--sh-radius-control,8px)}
 .sh-landing[data-home-theme=terminal] .sh-stage{background-image:linear-gradient(to right,color-mix(in srgb,var(--sh-accent) 7%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--sh-accent) 7%,transparent) 1px,transparent 1px);background-size:32px 32px}
 .sh-landing[data-home-theme=terminal] .sh-kicker{font-family:var(--ql-mono);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase}
 .sh-landing[data-home-theme=terminal] .sh-kicker::before{content:'>_';font-weight:700;opacity:.85}
@@ -1371,5 +1371,64 @@ html:is(.dark, [data-theme='dark']) .gw-constellation {
   .scroll-reenter-btn:hover {
     border-color: var(--site-red);
     color: var(--site-red);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oh-site .main-landing .home-lead .sh-kicker,
+  .oh-site .main-landing .home-lead h1 > span,
+  .oh-site .main-landing .home-lead .sh-lead,
+  .oh-site .main-landing .home-ink svg,
+  .oh-site .main-landing .home-lead h1 em::after,
+  .oh-site .main-landing .home-lead h1:hover .home-ink svg,
+  .oh-site .main-landing .home-next svg,
+  .oh-site .main-landing .provider-group,
+  .oh-site .main-landing .stream-demo .cursor::after,
+  .oh-site .main-landing .gw-orbit-dash,
+  .oh-site .main-landing .sh-settings-swap,
+  .oh-site .main-landing .scroll-plate[data-plate='01'][data-reveal='in'] .home-ink svg {
+    animation: none !important;
+  }
+  .oh-site .main-landing .home-lead h1 em::after,
+  .oh-site .main-landing .gw-spoke-pulse-dot {
+    display: none;
+  }
+  .oh-site .main-landing .scroll-plate .plate-anim-item,
+  .oh-site .main-landing .scroll-plate :is(.sh-kicker, .chapter-label, .sh-lead, .chapter-head > p, .chapter-head-copy, .about-story > div > p, .sh-cta-row),
+  .oh-site .main-landing .scroll-plate .ink-display-lines > span,
+  .oh-site .main-landing .scroll-plate .ink-display-lines em::after,
+  .oh-site .main-landing .scroll-plate .chapter-no::after,
+  .oh-site .main-landing .scroll-plate[data-plate='01'] .home-lead h1 > span,
+  .oh-site .main-landing .scroll-plate :is(.gateway-links > a, .gateway-counts > span, .chapter-pair > *, .freedom-copy > div),
+  .oh-site .main-landing .gw-node,
+  .oh-site .main-landing .home-chapter a :is(img, video, svg),
+  .oh-site .main-landing .gateway-links svg:last-child,
+  .oh-site .main-landing .sh-cta-row a svg,
+  .oh-site .main-landing .sh-cta-row .oh-site-button,
+  .oh-site .main-landing .demo-tabs button,
+  .oh-site .main-landing.is-scroll-painting .brocade-chapter-btn,
+  .oh-site .main-landing.is-scroll-painting .brocade-seal {
+    transition: none !important;
+    transition-delay: 0ms !important;
+  }
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] .plate-anim-item,
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] .ink-display-lines > span,
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] :is(.sh-kicker, .chapter-label, .sh-lead, .chapter-head > p, .chapter-head-copy, .about-story > div > p, .sh-cta-row),
+  .oh-site .main-landing .scroll-plate[data-plate='01'][data-reveal='out'] .home-lead h1 > span,
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] :is(.gateway-links > a, .gateway-counts > span, .chapter-pair > *, .freedom-copy > div) {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] .gw-node {
+    opacity: 1 !important;
+    transform: translate(-50%, -50%) !important;
+  }
+  .oh-site .main-landing .scroll-plate[data-plate='01'][data-reveal='out'] .home-ink svg {
+    clip-path: none !important;
+  }
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] .chapter-no::after,
+  .oh-site .main-landing .scroll-plate[data-reveal='out'] .ink-display-lines em::after {
+    transform: scaleX(1) !important;
   }
 }

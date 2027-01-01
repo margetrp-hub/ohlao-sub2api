@@ -66,7 +66,13 @@ const BUNDLE_EN_LABELS: Record<string, string> = {
   ink: 'Minimal Ink',
 }
 
-export function PearlAppearance({ compact = false }: { compact?: boolean }) {
+export function PearlAppearance({
+  compact = false,
+  hideWorkspaceLayout = false,
+}: {
+  compact?: boolean
+  hideWorkspaceLayout?: boolean
+}) {
   const { locale } = useLocale()
   const isEn = locale === 'en'
   const uiLocale: UiLocale = isEn ? 'en-US' : 'zh-CN'
@@ -196,6 +202,7 @@ export function PearlAppearance({ compact = false }: { compact?: boolean }) {
                 onDensityChange={setDensity}
               />
 
+              {!hideWorkspaceLayout ? (
               <div className="pearl-ap-extension">
                 {forceGlass ? (
                   <div className="ui-ap-section pearl-ap-backdrop-section">
@@ -294,14 +301,17 @@ export function PearlAppearance({ compact = false }: { compact?: boolean }) {
                   </div>
                 </div>
               </div>
+              ) : null}
             </div>
 
             <div className="ui-ap-foot">
               <span>
                 {activeThemeLabel}
-                <span className="pearl-ap-foot-sb">
-                  {' '}· {isEn ? activeSidebarOption.en : activeSidebarOption.zh}
-                </span>
+                {!hideWorkspaceLayout ? (
+                  <span className="pearl-ap-foot-sb">
+                    {' '}· {isEn ? activeSidebarOption.en : activeSidebarOption.zh}
+                  </span>
+                ) : null}
                 {' '}· {pickerFontPx}px
               </span>
               <button

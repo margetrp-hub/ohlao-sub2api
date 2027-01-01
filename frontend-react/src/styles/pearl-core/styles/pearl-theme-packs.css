@@ -417,7 +417,14 @@
   .pearl-sb-glance-btn:not(.is-primary),
   .pearl-sidebar-cmd,
   .pearl-account-trigger,
-  .pearl-mode-segment
+  .pearl-mode-segment,
+  .back-button,
+  .platform-search,
+  .global-chart-switch,
+  .global-chart-btn,
+  .speed-probe-btn,
+  .pearl-date-trigger,
+  .pearl-weather-pill
 ) {
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.24);
@@ -433,7 +440,12 @@
   .pearl-select-trigger,
   .pearl-sb-glance-btn:not(.is-primary),
   .pearl-sidebar-cmd,
-  .pearl-account-trigger
+  .pearl-account-trigger,
+  .back-button,
+  .global-chart-btn,
+  .speed-probe-btn,
+  .pearl-date-trigger,
+  .pearl-weather-pill
 ):hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.22);
   border-color: rgba(255, 255, 255, 0.36);
@@ -662,7 +674,7 @@
 /* Apple HIG Materials: Floating chrome uses clear optical SVG Liquid Glass lensing,
    while main content cards keep luminous frosted acrylic (12px kernel cuts GPU blur
    taps ~44% vs 16px with identical visual softness + layout/style containment). */
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid section, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .workspace-quickbar, .workspace-metrics, .workspace-intent-banner, .workspace-models, .keys-surface, .pearl-user-charts, .pearl-recent-usage, .channel-card, .platform-card, .platform-description, .plaza-inline-notice, .pearl-model-comparison, .quick-match-section, .quick-match-card, .usage-stats-grid, .instrument-filter-panel, .pearl-ann-card, .monitor-overview-ribbon, .pearl-telemetry-panel, .pearl-detail-panel, .pearl-backup-panel, .pearl-shell-card, .pearl-shell-chart, .pearl-kpi-card, .po-surface, .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section, .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card, .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card, .ui-skel-card, .pearl-finance-support:not(.pearl-finance-card-inner), .pearl-finance-pie-card:not(.pearl-finance-card-inner), .pearl-checkout-entry, .pearl-checkout-cashier, .pearl-checkout-empty, .pearl-checkout-loading, .pearl-checkout-error, .pearl-purchase-active, .pearl-purchase-plan, .pearl-payment-receipt, .connection-route, .connection-section) {
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid section, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .workspace-quickbar, .workspace-metrics, .workspace-intent-banner, .workspace-models, .keys-surface, .pearl-user-charts, .pearl-recent-usage, .channel-card, .platform-card, .platform-description, .plaza-inline-notice, .pearl-model-comparison, .quick-match-section, .quick-match-card, .usage-stats-grid, .instrument-filter-panel, .pearl-ann-card, .monitor-overview-ribbon, .pearl-telemetry-panel, .pearl-detail-panel, .pearl-backup-panel, .pearl-shell-card, .pearl-shell-chart, .pearl-kpi-card, .po-surface, .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section, .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card, .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card, .ui-skel-card, .pearl-finance-support:not(.pearl-finance-card-inner), .pearl-finance-pie-card:not(.pearl-finance-card-inner), .pearl-checkout-entry, .pearl-checkout-cashier, .pearl-checkout-empty, .pearl-checkout-loading, .pearl-checkout-error, .pearl-purchase-active, .pearl-purchase-plan, .pearl-payment-receipt, .connection-route, .connection-section, .pearl-hub-tabs, .plaza-filter-card, .plaza-compare-table-wrap, .plaza-model-card, .pearl-service-shell, .ku-card, .ku-status-pill) {
   background-image: var(--ios-content-sheen, none);
   background-color: var(--ios-content-surface);
   -webkit-backdrop-filter: blur(var(--ios-content-blur, 12px)) saturate(1.18);
@@ -690,8 +702,14 @@
   background: var(--ios-glass-well);
   border: 1px solid var(--ios-hairline);
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.resource-data-surface tbody, .pearl-table-surface tbody, .resource-data-surface table, .pearl-table-surface table, .pearl-table-scroll, .pearl-table-body td, .pearl-mobile-table, .pearl-table-heading, .pearl-pagination) {
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.resource-data-surface tbody, .pearl-table-surface tbody, .resource-data-surface table, .pearl-table-surface table, .pearl-table-scroll, .pearl-table-body td, .pearl-mobile-table, .pearl-table-heading, .pearl-pagination, .plaza-compare-row > th, .plaza-compare-row > td) {
   background: transparent;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main .plaza-compare-table thead th {
+  background: var(--ios-glass-well);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main .plaza-compare-row > td.cell-paid {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.resource-data-surface th, .pearl-table-surface th, .pearl-table-filters) {
   background: transparent;
@@ -736,6 +754,19 @@
     inset 0 -1px 0 rgba(15, 23, 42, 0.06),
     0 28px 64px -16px rgba(15, 23, 42, 0.22),
     0 2px 10px rgba(15, 23, 42, 0.06);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ui-dialog[data-placement='right'] {
+  border-radius: var(--radius-panel, 20px) 0 0 var(--radius-panel, 20px);
+  border-right: 0;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ui-dialog[data-placement='bottom'] {
+  border-radius: var(--radius-panel, 20px) var(--radius-panel, 20px) 0 0;
+  border-bottom: 0;
+}
+@media (max-width: 520px) {
+  :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .ui-dialog[data-placement='right'] {
+    border-radius: 0;
+  }
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] :is(.pearl-popover:not(.pearl-appearance-popover), .pearl-dialog, .pearl-select-panel, .pearl-select-popover, .pearl-calendar-popover, .pearl-range-panel, .pearl-cmd-dialog, .pearl-account-popover, .pearl-profile-menu, .pearl-ann-popover, .pearl-weather-popover, .pearl-group-menu, .pearl-usage-popover, .usage-chart-tooltip, .pearl-toast-card, .pearl-hint-pop, .pearl-version-panel, .ui-dialog, .ui-command, .ui-menu, .b3-modal, .b3-dropdown, .b3-group-popover) {
   background-image:

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLocale } from '@/app/useLocale'
+import { PearlSelect } from '@/components/PearlSelect'
 
 const PAGE_SIZES = [10, 20, 50, 100] as const
 
@@ -38,21 +39,18 @@ export function PearlPagination({
       </span>
       <div className="pearl-pagination-controls">
         {onPageSizeChange ? (
-          <label className="pearl-pagination-size">
+          <div className="pearl-pagination-size">
             <span>{isZh ? '每页' : 'Per page'}</span>
-            <select
-              className="input"
-              value={pageSize}
-              aria-label={isZh ? '每页条数' : 'Items per page'}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            >
-              {PAGE_SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+            <PearlSelect
+              size="sm"
+              align="end"
+              value={String(pageSize)}
+              ariaLabel={isZh ? '每页条数' : 'Items per page'}
+              options={PAGE_SIZES.map((s) => ({ value: String(s), label: String(s) }))}
+              onChange={(val) => onPageSizeChange(Number(val))}
+              style={{ width: 68, minWidth: 64 }}
+            />
+          </div>
         ) : null}
         <div className="pearl-pagination-pages" role="navigation" aria-label={isZh ? '分页导航' : 'Pagination'}>
           <button

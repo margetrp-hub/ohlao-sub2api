@@ -158,6 +158,9 @@ export function PearlDateRangePicker({
     }
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         setOpen(false)
         setMonthPicker(false)
         setDraftStart(null)
@@ -175,13 +178,13 @@ export function PearlDateRangePicker({
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', onMove, { passive: true })
     window.addEventListener('scroll', onMove, { capture: true, passive: true })
     return () => {
       cancelAnimationFrame(raf)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, true)
     }
@@ -248,42 +251,43 @@ export function PearlDateRangePicker({
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        id={id}
-        type="button"
-        disabled={disabled}
-        aria-label={ariaLabel || (isZh ? '选择日期范围' : 'Select date range')}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? dialogId : undefined}
-        data-size={size}
-        data-open={open ? 'true' : undefined}
-        className={`pearl-date-trigger${className ? ` ${className}` : ''}`}
-        onClick={() => {
-          if (disabled) return
-          if (open) {
-            setOpen(false)
-            setMonthPicker(false)
-            setDraftStart(null)
-            setHoverIso(null)
-          } else {
-            const base = parseIso(startDate) ?? parseIso(endDate) ?? new Date()
-            setView({ year: base.getFullYear(), month: base.getMonth() })
-            setMonthPicker(false)
-            updatePos()
-            setOpen(true)
-          }
-        }}
-      >
-        <Calendar size={14} className="pearl-date-icon" aria-hidden="true" />
-        <span className={`pearl-date-summary${!hasValue ? ' is-placeholder' : ''}`}>
-          {summaryLabel}
-        </span>
+      <div className="pearl-date-trigger-wrap">
+        <button
+          ref={triggerRef}
+          id={id}
+          type="button"
+          disabled={disabled}
+          aria-label={ariaLabel || (isZh ? '选择日期范围' : 'Select date range')}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? dialogId : undefined}
+          data-size={size}
+          data-open={open ? 'true' : undefined}
+          className={`pearl-date-trigger${allowClear && hasValue ? ' has-clear' : ''}${className ? ` ${className}` : ''}`}
+          onClick={() => {
+            if (disabled) return
+            if (open) {
+              setOpen(false)
+              setMonthPicker(false)
+              setDraftStart(null)
+              setHoverIso(null)
+            } else {
+              const base = parseIso(startDate) ?? parseIso(endDate) ?? new Date()
+              setView({ year: base.getFullYear(), month: base.getMonth() })
+              setMonthPicker(false)
+              updatePos()
+              setOpen(true)
+            }
+          }}
+        >
+          <Calendar size={14} className="pearl-date-icon" aria-hidden="true" />
+          <span className={`pearl-date-summary${!hasValue ? ' is-placeholder' : ''}`}>
+            {summaryLabel}
+          </span>
+        </button>
         {allowClear && hasValue ? (
-          <span
-            role="button"
-            tabIndex={-1}
+          <button
+            type="button"
             className="pearl-date-clear-btn"
             aria-label={isZh ? '清除日期' : 'Clear dates'}
             onClick={(e) => {
@@ -291,10 +295,10 @@ export function PearlDateRangePicker({
               onChange('', '')
             }}
           >
-            <X size={12} />
-          </span>
+            <X size={12} aria-hidden="true" />
+          </button>
         ) : null}
-      </button>
+      </div>
 
       {open &&
         typeof document !== 'undefined' &&

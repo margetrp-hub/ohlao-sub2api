@@ -1,6 +1,7 @@
 /**
  * /image & /video — 1:1 mirror of Vue PublicImagePage.vue, PublicVideoPage.vue, PublicMediaShowcase.vue.
  */
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -12,7 +13,6 @@ import {
   Layers3,
   WandSparkles,
 } from 'lucide-react'
-import { Link } from 'react-router'
 import { PublicSiteLayout } from '@/app/PublicSiteLayout'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -27,6 +27,30 @@ export function MediaShowcasePage({ kind }: { kind: 'image' | 'video' }) {
   const isZh = locale === 'zh'
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const isImage = kind === 'image'
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => {
+      setPrefersReducedMotion(mq.matches)
+      if (mq.matches) {
+        try {
+          videoRef.current?.pause()
+        } catch {
+          // ignore
+        }
+      }
+    }
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
 
   const startHref = isAuthenticated ? (isImage ? '/studio' : '/studio?mode=video') : '/register'
   const docsHref = isImage ? '/docs/image-generation' : '/docs/video-generation'
@@ -99,9 +123,10 @@ export function MediaShowcasePage({ kind }: { kind: 'image' | 'video' }) {
           {!isImage && (
             <div className="oh-media-frame">
               <video
+                ref={videoRef}
                 src={VIDEO_SAMPLE_SRC}
                 poster={VIDEO_POSTER_SRC}
-                autoPlay
+                autoPlay={!prefersReducedMotion}
                 controls
                 aria-label={isZh ? '山间湖面短片示例' : 'Mountain lake video example'}
                 muted
@@ -149,7 +174,7 @@ export function MediaShowcasePage({ kind }: { kind: 'image' | 'video' }) {
             )}
             <div className="oh-media-actions">
               {isAuthenticated ? (
-                <Link className="oh-media-btn-primary" to={startHref}>
+                <PlaneLink className="oh-media-btn-primary" to={startHref}>
                   {isImage
                     ? isZh
                       ? '开始生成'
@@ -158,7 +183,7 @@ export function MediaShowcasePage({ kind }: { kind: 'image' | 'video' }) {
                       ? '开始生成视频'
                       : 'Generate Video'}
                   <ArrowUpRight size={16} />
-                </Link>
+                </PlaneLink>
               ) : (
                 <PlaneLink className="oh-media-btn-primary" to={startHref}>
                   {isImage

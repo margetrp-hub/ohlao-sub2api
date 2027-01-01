@@ -78,9 +78,12 @@ export const DialogClose = DialogPrimitive.Close;
 export const DialogTitle = DialogPrimitive.Title;
 export const DialogDescription = DialogPrimitive.Description;
 
-export const DialogContent = forwardRef(function DialogContent({ className = '', children, ...props }, ref) {
+export const DialogContent = forwardRef(function DialogContent({ className = '', portalContainer, children, ...props }, ref) {
+  const resolvedContainer = portalContainer !== undefined
+    ? portalContainer
+    : (typeof document !== 'undefined' ? document.querySelector('.ohlao-studio-host') || undefined : undefined);
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={resolvedContainer}>
       <DialogPrimitive.Overlay className="iasUiDialogOverlay" />
       <DialogPrimitive.Content ref={ref} className={cx('iasUiDialogContent', className)} {...props}>
         {children}

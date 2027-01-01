@@ -29,6 +29,28 @@ export function PublicStreamDemo({
   const [selected, setSelected] = useState(0)
   const [paused, setPaused] = useState(false)
   const [elapsed, setElapsed] = useState(1)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  )
+  const [pageHidden, setPageHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onMotion = () => setPrefersReducedMotion(mq.matches)
+    onMotion()
+    mq.addEventListener?.('change', onMotion)
+    const onVisibility = () => setPageHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      mq.removeEventListener?.('change', onMotion)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
 
   const current = DEMOS[selected]
   const lang = zh ? 0 : 1
@@ -48,10 +70,11 @@ export function PublicStreamDemo({
   const output = current.id === 'code' ? code : answer
   const typingTime = Math.min(1750, prompt.length * (zh ? 58 : 24))
   const responseTime = isMedia ? 3000 : 4350
-  const progress = Math.max(0, Math.min(1, (elapsed - typingTime - 220) / responseTime))
+  const effectiveElapsed = prefersReducedMotion ? typingTime + 220 + responseTime : elapsed
+  const progress = Math.max(0, Math.min(1, (effectiveElapsed - typingTime - 220) / responseTime))
   const done = progress === 1
-  const typing = elapsed < typingTime
-  const typed = prompt.slice(0, Math.ceil((prompt.length * Math.min(elapsed, typingTime)) / Math.max(1, typingTime)))
+  const typing = effectiveElapsed < typingTime
+  const typed = prompt.slice(0, Math.ceil((prompt.length * Math.min(effectiveElapsed, typingTime)) / Math.max(1, typingTime)))
   const streamed = output.slice(0, Math.floor(progress * output.length))
   const codeLines = useMemo(
     () =>
@@ -62,12 +85,12 @@ export function PublicStreamDemo({
   )
 
   useEffect(() => {
-    if (paused || done) return
+    if (paused || done || pageHidden || prefersReducedMotion) return
     const timer = window.setInterval(() => {
       setElapsed((v) => v + 60)
     }, 60)
     return () => window.clearInterval(timer)
-  }, [done, paused])
+  }, [done, pageHidden, paused, prefersReducedMotion])
 
   function selectDemo(idx: number) {
     setSelected(idx)

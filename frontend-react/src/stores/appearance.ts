@@ -593,6 +593,19 @@ export function rehydrateAppearanceFromStorage(): void {
   syncRoot(useAppearanceStore.getState())
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (
+      e.key === null ||
+      e.key === 'theme' ||
+      e.key === DEFAULT_THEME_REV_KEY ||
+      e.key.startsWith('ohlao:pearl:')
+    ) {
+      rehydrateAppearanceFromStorage()
+    }
+  })
+}
+
 if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
   try {
     const mql = window.matchMedia('(prefers-color-scheme: dark)')

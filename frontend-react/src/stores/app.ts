@@ -215,3 +215,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setMobileOpen: (mobileOpen) => set({ mobileOpen }),
 }))
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === SIDEBAR_COLLAPSED_KEY || e.key === null) {
+      useAppStore.setState({ sidebarCollapsed: readSidebarCollapsed() })
+    }
+  })
+}

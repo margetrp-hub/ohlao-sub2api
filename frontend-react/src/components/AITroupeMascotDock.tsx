@@ -56,7 +56,12 @@ const isPublicReadingPage = (path: string) =>
   isAuthPage(path) ||
   /^\/(?:home|docs|catalog|model-plaza|image|video)?\/?$/.test(path)
 const isStudioOrGamePage = (path: string) =>
-  path === '/studio' || path === '/activities/game' || path === '/activities/haolema'
+  path === '/studio' ||
+  path === '/activities/game' ||
+  path === '/activities/haolema' ||
+  path.startsWith('/payment/') ||
+  path === '/payment' ||
+  path.startsWith('/oauth/mcp/authorize')
 
 function loadSavedCollapsed(): boolean {
   try {
@@ -662,12 +667,23 @@ export function AITroupeMascotDock() {
                 <div className="ai-troupe-cloud-inner">
                   <p
                     className="ai-troupe-cloud-text"
+                    role="button"
+                    tabIndex={0}
                     onClick={(e) => {
                       e.stopPropagation()
                       if (dragRef.current.moved) return
                       setCustomBubble(null)
                       setLineIndex((n) => n + 1)
                       triggerBubblePop()
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setCustomBubble(null)
+                        setLineIndex((n) => n + 1)
+                        triggerBubblePop()
+                      }
                     }}
                   >
                     {currentBubblePayload.text}
@@ -694,9 +710,18 @@ export function AITroupeMascotDock() {
 
             <div
               className="ai-troupe-stage"
+              role="button"
+              tabIndex={0}
+              aria-label={currentPersona.name}
               style={{ '--persona-accent': currentPersona.accent } as React.CSSProperties}
               onPointerDown={startDrag}
               onClick={handleCharacterClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleCharacterClick()
+                }
+              }}
             >
               {isCurrentOverclock ? <span className="ai-troupe-overclock-ring" aria-hidden="true" /> : null}
               <div className={`ai-troupe-avatar-orb${clickBounce ? ' is-bouncing' : ''}`}>
@@ -865,6 +890,7 @@ export function AITroupeMascotDock() {
       {theaterMember ? (
         <div
           className="ai-troupe-theater-backdrop"
+          style={{ zIndex: 2225 }}
           role="dialog"
           aria-modal="true"
           aria-label={theaterMember.secretTitle}

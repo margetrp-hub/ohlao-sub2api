@@ -3,7 +3,8 @@
  */
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Gift } from 'lucide-react'
+import { CheckCircle2, Gift, LoaderCircle } from 'lucide-react'
+import { UiSkeleton, useToast } from '@ai-design-system/react/primitives'
 import { UiSuccessCheck } from '@ai-design-system/react/kinetic'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
@@ -19,6 +20,7 @@ import { formatDateTime } from '@/lib/format'
 export function RedeemPanel() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
+  const toast = useToast()
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const refreshUser = useAuthStore((s) => s.refreshUser)
@@ -28,6 +30,9 @@ export function RedeemPanel() {
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<RedeemResult | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
+  const [rulesOpen, setRulesOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth > 768,
+  )
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -52,17 +57,23 @@ export function RedeemPanel() {
       const res = await redeemDomain.redeem(trimmed)
       setResult(res)
       setCode('')
+      toast.notify({
+        title: t('redeem.redeemSuccess'),
+        description: res.message || undefined,
+        tone: 'success',
+      })
       await Promise.all([
         refreshUser().catch(() => null),
         queryClient.invalidateQueries({ queryKey: ['redeem-history'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-bonus-wallets'] }),
       ])
     } catch (err) {
-      setErrorMsg(
+      const msg =
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: unknown }).message)
-          : t('redeem.redeemFailed'),
-      )
+          : t('redeem.redeemFailed')
+      setErrorMsg(msg)
+      toast.notify({ title: msg, tone: 'danger' })
     } finally {
       setSubmitting(false)
     }
@@ -122,7 +133,10 @@ export function RedeemPanel() {
                       type="text"
                       required
                       value={code}
-                      onChange={(e) => setCode(e.target.value)}
+                      onChange={(e) => {
+                        setCode(e.target.value)
+                        if (errorMsg) setErrorMsg('')
+                      }}
                       placeholder={t('redeem.redeemCodePlaceholder')}
                       disabled={submitting}
                       className="input"
@@ -137,26 +151,16 @@ export function RedeemPanel() {
                   className="btn btn-primary"
                   style={{ width: '100%', justifyContent: 'center' }}
                 >
-                  <CheckCircle2 size={16} />
+                  {submitting ? (
+                    <LoaderCircle size={16} className="pearl-payment-spinner" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                  )}
                   <span>{submitting ? t('redeem.redeeming') : t('redeem.redeemButton')}</span>
                 </button>
               </form>
             </div>
           </div>
-
-          <details open className="pearl-redeem-rules" aria-label={t('redeem.aboutCodes')}>
-            <summary>{t('redeem.aboutCodes')}</summary>
-            <div>
-              <ul style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 6 }}>
-                <li>{t('redeem.codeRule1')}</li>
-                <li>{t('redeem.codeRule2')}</li>
-                <li>
-                  {t('redeem.codeRule3')} {contactInfo && <span>{contactInfo}</span>}
-                </li>
-                <li>{t('redeem.codeRule4')}</li>
-              </ul>
-            </div>
-          </details>
 
           {result && (
             <div className="pearl-account-surface b3-pad" role="status">
@@ -184,11 +188,30 @@ export function RedeemPanel() {
           )}
 
           {errorMsg && (
-            <div className="pearl-account-surface b3-pad" role="alert" style={{ color: 'var(--danger)' }}>
+            <div className="pearl-callout pearl-callout--danger" role="alert" style={{ padding: '12px 14px' }}>
               <strong>{t('redeem.redeemFailed')}</strong>
               <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-body)' }}>{errorMsg}</p>
             </div>
           )}
+
+          <details
+            open={rulesOpen}
+            onToggle={(e) => setRulesOpen(e.currentTarget.open)}
+            className="pearl-redeem-rules"
+            aria-label={t('redeem.aboutCodes')}
+          >
+            <summary>{t('redeem.aboutCodes')}</summary>
+            <div>
+              <ul style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 6 }}>
+                <li>{t('redeem.codeRule1')}</li>
+                <li>{t('redeem.codeRule2')}</li>
+                <li>
+                  {t('redeem.codeRule3')} {contactInfo && <span>{contactInfo}</span>}
+                </li>
+                <li>{t('redeem.codeRule4')}</li>
+              </ul>
+            </div>
+          </details>
         </div>
 
         <section className="pearl-account-surface pearl-redeem-history">
@@ -202,9 +225,9 @@ export function RedeemPanel() {
           </div>
           <div className="pearl-redeem-history-body">
             {historyQuery.isLoading ? (
-              <p style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-                {t('common.loading')}
-              </p>
+              <div style={{ padding: 18 }}>
+                <UiSkeleton variant="lines" lines={5} label={t('common.loading')} />
+              </div>
             ) : historyQuery.isError ? (
               <div className="b3-stack" style={{ padding: 24, alignItems: 'center' }} role="alert">
                 <p style={{ margin: 0, fontSize: 'var(--fs-body)' }}>{t('redeem.historyLoadFailed')}</p>
@@ -233,10 +256,13 @@ export function RedeemPanel() {
                         {formatDateTime(item.used_at || item.created_at)}
                       </div>
                     </div>
-                    <strong className="font-mono" style={{ color: 'var(--accent)' }}>
+                    <strong
+                      className="font-mono"
+                      style={{ color: item.value >= 0 ? 'var(--success)' : 'var(--danger)' }}
+                    >
                       {item.type.includes('concurrency')
-                        ? `+${item.value}`
-                        : `${item.value >= 0 ? '+' : ''}$${item.value.toFixed(2)}`}
+                        ? `${item.value >= 0 ? '+' : ''}${item.value}`
+                        : `${item.value >= 0 ? '+' : '-'}$${Math.abs(item.value).toFixed(2)}`}
                     </strong>
                   </div>
                 ))}

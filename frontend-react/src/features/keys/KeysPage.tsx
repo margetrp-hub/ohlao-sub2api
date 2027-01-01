@@ -4,7 +4,7 @@
  * Subsite:   [接入向导] [编辑] [···] (禁用·启用 / 查看用量 / Magpie / CC Switch / 删除)
  * Never includes the bulky inline CLI 配置 button.
  */
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -12,7 +12,6 @@ import {
   Check,
   ChevronDown,
   Compass,
-  Copy,
   GitBranch,
   KeyRound,
   LoaderCircle,
@@ -35,6 +34,7 @@ import {
 import { UiBulkActionBar } from '@ai-design-system/react/domain'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { useLocale } from '@/app/useLocale'
+import { CopyActionButton } from '@/components/CopyActionButton'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { PearlGroupBadge } from '@/components/PearlGroupBadge'
 import { PearlPagination } from '@/components/PearlPagination'
@@ -43,6 +43,7 @@ import { channelsDomain } from '@/api/domains/channels'
 import { keysDomain } from '@/api/domains/keys'
 import type { ApiKey, CreateApiKeyRequest, UpdateApiKeyRequest } from '@/api/contracts/keys'
 import { useAppStore } from '@/stores/app'
+import { readSavedPageSize, savePageSize } from '@/lib/persistence'
 import { formatDateTime } from '@/lib/format'
 import { KeyGroupMenu, canUseAsFallbackGroup } from './KeyGroupMenu'
 
@@ -79,11 +80,25 @@ function KeysContent() {
   const siteName = useAppStore((s) => s.siteName)
 
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [groupFilter, setGroupFilter] = useState('')
-  const [copiedId, setCopiedId] = useState<number | null>(null)
+  const [pageSize, setPageSize] = useState(() => readSavedPageSize(20))
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('q') || '')
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '')
+  const [groupFilter, setGroupFilter] = useState(() => searchParams.get('group') || '')
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (debouncedSearch.trim()) next.set('q', debouncedSearch.trim())
+    else next.delete('q')
+    if (statusFilter) next.set('status', statusFilter)
+    else next.delete('status')
+    if (groupFilter) next.set('group', groupFilter)
+    else next.delete('group')
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true })
+    }
+  }, [debouncedSearch, groupFilter, searchParams, setSearchParams, statusFilter])
+  const selectAllRef = useRef<HTMLInputElement | null>(null)
   const [groupPicker, setGroupPicker] = useState<{
     row: ApiKey
     anchorEl: HTMLElement
@@ -95,8 +110,9 @@ function KeysContent() {
   const [autoFallbackIds, setAutoFallbackIds] = useState<number[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
-  // Modals
+  // Modals / Drawers
   const [showCreate, setShowCreate] = useState(false)
+  const [createdKey, setCreatedKey] = useState<ApiKey | null>(null)
   const [editTarget, setEditTarget] = useState<ApiKey | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ApiKey | null>(null)
   const [usageTarget, setUsageTarget] = useState<ApiKey | null>(null)
@@ -115,7 +131,18 @@ function KeysContent() {
   const [batchStatus, setBatchStatus] = useState<'' | 'active' | 'inactive'>('')
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch((prev) => {
+        if (prev !== search) setPage(1)
+        return search
+      })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
     if (searchParams.get('action') === 'create') {
+      setCreatedKey(null)
       setShowCreate(true)
       const next = new URLSearchParams(searchParams)
       next.delete('action')
@@ -147,13 +174,13 @@ function KeysContent() {
   })
 
   const keysQuery = useQuery({
-    queryKey: ['user-api-keys', page, pageSize, search, statusFilter, groupFilter],
+    queryKey: ['user-api-keys', page, pageSize, debouncedSearch, statusFilter, groupFilter],
     queryFn: ({ signal }) =>
       keysDomain.list(
         page,
         pageSize,
         {
-          search: search.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
           status: statusFilter || undefined,
           group_id: groupFilter ? Number(groupFilter) : undefined,
         },
@@ -163,6 +190,13 @@ function KeysContent() {
 
   const items = keysQuery.data?.items ?? []
   const keyIds = useMemo(() => items.map((k) => k.id), [items])
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate =
+        selectedIds.length > 0 && selectedIds.length < items.length
+    }
+  }, [items.length, selectedIds.length])
 
   const usageStatsQuery = useQuery({
     queryKey: ['user-api-keys-batch-usage', keyIds.join(',')],
@@ -199,6 +233,7 @@ function KeysContent() {
   }, [items, keysQuery.data?.total, usageMap])
 
   function openCreateDialog() {
+    setCreatedKey(null)
     setFormName('')
     setFormGroupId(groups[0] ? String(groups[0].id) : '')
     setFormQuota('')
@@ -218,23 +253,19 @@ function KeysContent() {
     setFormIpWhitelist((row.ip_whitelist ?? []).join('\n'))
   }
 
-  async function copyKey(row: ApiKey) {
-    try {
-      await navigator.clipboard.writeText(row.key)
-      setCopiedId(row.id)
-      toast.notify({ title: t('keys.copied'), tone: 'success' })
-      window.setTimeout(() => setCopiedId((prev) => (prev === row.id ? null : prev)), 1800)
-    } catch {
-      toast.notify({ title: t('common.copyFailed'), tone: 'danger' })
-    }
-  }
-
   function launchOneClickConnect(row: ApiKey) {
     const params = new URLSearchParams({
       key: row.key,
       name: row.name,
       endpoint: `${gatewayEndpoint}/v1`,
       platform: row.group?.platform || 'openai',
+    })
+    toast.notify({
+      tone: 'info',
+      title: isZh ? '正在唤起 OHLao 桌面端一键接入…' : 'Launching OHLao desktop connect…',
+      description: isZh
+        ? '如未自动弹窗，请确认已安装桌面客户端，或使用接入向导手动配置。'
+        : 'If nothing opened, verify the desktop app is installed or use the Connection Guide.',
     })
     window.location.href = `ohlao://connect?${params.toString()}`
   }
@@ -244,6 +275,13 @@ function KeysContent() {
       name: row.name,
       key: row.key,
       base_url: `${gatewayEndpoint}/v1`,
+    })
+    toast.notify({
+      tone: 'info',
+      title: isZh ? '正在唤起 Magpie 导入密钥…' : 'Launching Magpie import…',
+      description: isZh
+        ? '如未自动打开，请确认本机已安装 Magpie。'
+        : 'If nothing opened, verify Magpie is installed locally.',
     })
     window.location.href = `magpie://import?${params.toString()}`
   }
@@ -255,6 +293,13 @@ function KeysContent() {
       name: `${siteName}-${row.name}`,
       endpoint: gatewayEndpoint,
       apiKey: row.key,
+    })
+    toast.notify({
+      tone: 'info',
+      title: isZh ? '正在唤起 CC Switch 导入配置…' : 'Launching CC Switch import…',
+      description: isZh
+        ? '如未自动打开，请确认本机已安装 CC Switch。'
+        : 'If nothing opened, verify CC Switch is installed locally.',
     })
     window.location.href = `ccswitch://v1/import?${params.toString()}`
   }
@@ -293,9 +338,11 @@ function KeysContent() {
     setAutoFallbackIds(Array.isArray(row.fallback_group_ids) ? [...row.fallback_group_ids] : [])
   }
 
+  const fallbackInvalid = autoFallbackEnabled && autoFallbackIds.length === 0
+
   async function handleSaveAutoFallback(e: FormEvent) {
     e.preventDefault()
-    if (!autoFallbackTarget || submitting) return
+    if (!autoFallbackTarget || submitting || fallbackInvalid) return
     setSubmitting(true)
     try {
       await keysDomain.update(autoFallbackTarget.id, {
@@ -337,8 +384,8 @@ function KeysContent() {
         .filter(Boolean)
       if (ips.length > 0) payload.ip_whitelist = ips
 
-      await keysDomain.create(payload)
-      setShowCreate(false)
+      const created = await keysDomain.create(payload)
+      setCreatedKey(created)
       toast.notify({ title: t('keys.keyCreatedSuccess'), tone: 'success' })
       await queryClient.invalidateQueries({ queryKey: ['user-api-keys'] })
     } catch (err) {
@@ -430,8 +477,8 @@ function KeysContent() {
   }, [autoFallbackTarget, groups])
 
   const keysQueryKey = useMemo(
-    () => ['user-api-keys', page, pageSize, search, statusFilter, groupFilter] as const,
-    [groupFilter, page, pageSize, search, statusFilter],
+    () => ['user-api-keys', page, pageSize, debouncedSearch, statusFilter, groupFilter] as const,
+    [debouncedSearch, groupFilter, page, pageSize, statusFilter],
   )
 
   function applyOptimisticKeyStatus(keyId: number, status: 'active' | 'inactive') {
@@ -526,12 +573,24 @@ function KeysContent() {
         tone: res.failures.length ? 'warning' : 'success',
       })
       setShowBatchEdit(false)
+      setBatchGroupId('')
+      setBatchStatus('')
       setSelectedIds([])
       await queryClient.invalidateQueries({ queryKey: ['user-api-keys'] })
+    } catch (err) {
+      toast.notify({
+        title:
+          err && typeof err === 'object' && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : t('keys.failedToSave'),
+        tone: 'danger',
+      })
     } finally {
       setSubmitting(false)
     }
   }
+
+  const hasActiveFilters = Boolean(search.trim() || statusFilter || groupFilter)
 
   const headerActions = useMemo(
     () => (
@@ -542,7 +601,11 @@ function KeysContent() {
           disabled={keysQuery.isFetching}
           onClick={() => void keysQuery.refetch()}
         >
-          <RefreshCw size={15} />
+          <RefreshCw
+            size={15}
+            className={keysQuery.isFetching ? 'animate-spin' : undefined}
+            aria-hidden="true"
+          />
           <span>{t('common.refresh')}</span>
         </button>
         <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
@@ -621,7 +684,6 @@ function KeysContent() {
                 placeholder={t('keys.searchPlaceholder')}
                 onChange={(e) => {
                   setSearch(e.target.value)
-                  setPage(1)
                 }}
               />
             </div>
@@ -659,14 +721,50 @@ function KeysContent() {
             <div style={{ padding: 18 }}>
               <UiSkeleton variant="table" rows={6} columns={6} label={t('common.loading')} />
             </div>
+          ) : keysQuery.isError ? (
+            <div className="workspace-error" role="alert" style={{ margin: 16 }}>
+              <span>
+                {(keysQuery.error as { message?: string })?.message || t('workspace.loadFailed')}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={keysQuery.isFetching}
+                onClick={() => void keysQuery.refetch()}
+              >
+                {t('workspace.retry')}
+              </button>
+            </div>
           ) : items.length === 0 ? (
             <div className="pearl-empty-cta" style={{ padding: 48 }}>
               <KeyRound size={28} style={{ color: 'var(--muted)' }} />
-              <p style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }}>{t('keys.noKeysYet')}</p>
-              <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
-                <Plus size={15} />
-                {t('keys.createKey')}
-              </button>
+              <p style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }}>
+                {hasActiveFilters
+                  ? isZh
+                    ? '当前筛选条件下没有匹配的密钥'
+                    : 'No API keys match your filters'
+                  : t('keys.noKeysYet')}
+              </p>
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setDebouncedSearch('')
+                    setStatusFilter('')
+                    setGroupFilter('')
+                    setPage(1)
+                  }}
+                >
+                  {isZh ? '清空筛选' : 'Clear filters'}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
+                  <Plus size={15} />
+                  {t('keys.createKey')}
+                </button>
+              )}
             </div>
           ) : (
             <div className="b3-table-wrap">
@@ -675,6 +773,7 @@ function KeysContent() {
                   <tr>
                     <th style={{ width: 36 }}>
                       <input
+                        ref={selectAllRef}
                         type="checkbox"
                         aria-label={isZh ? '全选' : 'Select all'}
                         checked={items.length > 0 && selectedIds.length === items.length}
@@ -723,15 +822,21 @@ function KeysContent() {
                             <code className="font-mono keys-secret-code">
                               {maskApiKey(row.key)}
                             </code>
-                            <button
-                              type="button"
+                            <CopyActionButton
+                              text={row.key}
+                              iconOnly
+                              iconSize={13}
                               className="keys-copy-mini"
-                              aria-label={t('common.copy')}
+                              ariaLabel={t('common.copy')}
                               title={t('common.copy')}
-                              onClick={() => void copyKey(row)}
-                            >
-                              {copiedId === row.id ? <Check size={12} /> : <Copy size={12} />}
-                            </button>
+                              toastMessage={t('keys.copied')}
+                              style={{
+                                width: 28,
+                                height: 28,
+                                minWidth: 28,
+                                minHeight: 28,
+                              }}
+                            />
                           </div>
                           {row.expires_at ? (
                             <div className="keys-name-meta">
@@ -868,11 +973,21 @@ function KeysContent() {
                           <div style={{ color: 'var(--muted)' }}>
                             {isZh ? '近30天 ' : '30d '}${(st?.total_actual_cost ?? 0).toFixed(4)}
                           </div>
-                          {(row.quota ?? 0) > 0 ? (
-                            <div className="keys-quota-caption keys-quota-compact">
-                              {t('keys.quota')} ${(row.quota_used ?? 0).toFixed(2)} / ${row.quota!.toFixed(2)}
-                            </div>
-                          ) : null}
+                          <div className="keys-quota-caption keys-quota-compact">
+                            <span>
+                              {isZh ? '并发 ' : 'Conc '}
+                              <strong style={curConc > 0 ? { color: 'var(--success)' } : undefined}>
+                                {curConc}
+                                {maxConc > 0 ? `/${maxConc}` : `/${isZh ? '不限' : '∞'}`}
+                              </strong>
+                            </span>
+                            {(row.quota ?? 0) > 0 ? (
+                              <span>
+                                {' · '}
+                                {t('keys.quota')} ${(row.quota_used ?? 0).toFixed(2)} / ${row.quota!.toFixed(2)}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="keys-nowrap" data-cell="status" data-label={t('common.status')}>
                           <UiBadge variant="dot" tone={isActive ? 'success' : 'neutral'}>
@@ -974,6 +1089,7 @@ function KeysContent() {
               onPageChange={setPage}
               onPageSizeChange={(s) => {
                 setPageSize(s)
+                savePageSize(s)
                 setPage(1)
               }}
             />
@@ -992,7 +1108,11 @@ function KeysContent() {
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => setShowBatchEdit(true)}
+              onClick={() => {
+                setBatchGroupId('')
+                setBatchStatus('')
+                setShowBatchEdit(true)
+              }}
             >
               {isZh ? '批量编辑' : 'Batch Edit'}
             </button>
@@ -1009,6 +1129,8 @@ function KeysContent() {
         automatic={Boolean(groupPicker?.row.group_fallback_enabled)}
         busy={switchingKeyId !== null}
         loading={groupsQuery.isLoading}
+        error={groupsQuery.isError}
+        onRetry={() => void groupsQuery.refetch()}
         onClose={() => setGroupPicker(null)}
         onSelect={(groupId) => {
           if (groupPicker) void handleQuickSwitchGroup(groupPicker.row, groupId)
@@ -1021,11 +1143,36 @@ function KeysContent() {
       {/* Automatic Group Fallback Dialog */}
       <UiDialog
         open={Boolean(autoFallbackTarget)}
-        onOpenChange={(open) => !open && setAutoFallbackTarget(null)}
+        onOpenChange={(open) => {
+          if (!open && !submitting) setAutoFallbackTarget(null)
+        }}
+        preventClose={submitting}
+        className="pearl-dialog-top"
         title={isZh ? '自动分组 / 故障转移' : 'Automatic Group Fallback'}
+        footer={
+          <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={submitting}
+              onClick={() => setAutoFallbackTarget(null)}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="keys-fallback-form"
+              className="btn btn-primary"
+              disabled={submitting || fallbackInvalid}
+            >
+              {submitting ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+              <span>{submitting ? t('common.saving') : t('common.save')}</span>
+            </button>
+          </div>
+        }
       >
         {autoFallbackTarget ? (
-          <form onSubmit={(e) => void handleSaveAutoFallback(e)} className="b3-stack">
+          <form id="keys-fallback-form" onSubmit={(e) => void handleSaveAutoFallback(e)} className="b3-stack">
             <label className="keys-fallback-toggle">
               <input
                 type="checkbox"
@@ -1078,138 +1225,272 @@ function KeysContent() {
                     })}
                   </div>
                 )}
+                {fallbackInvalid ? (
+                  <p
+                    className="pearl-callout pearl-callout--warning"
+                    role="alert"
+                    style={{ padding: '8px 12px', fontSize: 'var(--fs-sm)', margin: '8px 0 0' }}
+                  >
+                    {isZh
+                      ? '开启自动故障转移时，请至少选择 1 个备用分组。'
+                      : 'Select at least 1 fallback group when automatic fallback is enabled.'}
+                  </p>
+                ) : null}
               </div>
             ) : null}
-
-            <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setAutoFallbackTarget(null)}
-              >
-                {t('common.cancel')}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? t('common.saving') : t('common.save')}
-              </button>
-            </div>
           </form>
         ) : null}
       </UiDialog>
 
-      {/* Create Key Dialog */}
-      <UiDialog
+      {/* Create Key Drawer */}
+      <UiDrawer
         open={showCreate}
-        onOpenChange={setShowCreate}
-        title={t('keys.createKey')}
+        side="right"
+        preventClose={submitting}
+        onOpenChange={(open) => {
+          if (!open && !submitting) {
+            setShowCreate(false)
+            setCreatedKey(null)
+          }
+        }}
+        title={
+          createdKey
+            ? isZh
+              ? '密钥已创建'
+              : 'API Key Created'
+            : t('keys.createKey')
+        }
+        footer={
+          createdKey ? (
+            <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setShowCreate(false)
+                  setCreatedKey(null)
+                }}
+              >
+                {isZh ? '完成' : 'Done'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const target = createdKey
+                  setShowCreate(false)
+                  setCreatedKey(null)
+                  goToConnectGuide(target)
+                }}
+              >
+                <Compass size={14} aria-hidden="true" />
+                <span>{isZh ? '去接入' : 'Connect Now'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={submitting}
+                onClick={() => setShowCreate(false)}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                form="keys-create-form"
+                className="btn btn-primary"
+                disabled={submitting || !formName.trim()}
+              >
+                {submitting ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+                <span>{submitting ? t('common.saving') : t('common.create')}</span>
+              </button>
+            </div>
+          )
+        }
       >
-        <form onSubmit={(e) => void handleCreateSubmit(e)} className="b3-stack">
-          <div className="b3-field">
-            <label>{t('keys.nameLabel')} *</label>
-            <input
-              type="text"
-              required
-              className="input"
-              value={formName}
-              onChange={(e) => setFormName(e.target.value)}
-              placeholder={t('keys.namePlaceholder')}
-            />
-          </div>
-          <div className="b3-field">
-            <label>{t('keys.groupLabel')}</label>
-            <PearlSelect
-              value={formGroupId}
-              ariaLabel={t('keys.groupLabel')}
-              style={{ width: '100%' }}
-              options={[
-                { value: '', label: isZh ? '不绑定分组' : 'No group' },
-                ...groups.map((g) => ({
-                  value: String(g.id),
-                  label: g.name,
-                  badge: `${g.rate_multiplier ?? 1}×`,
-                })),
-              ]}
-              onChange={(val) => setFormGroupId(val)}
-            />
-          </div>
-          <div className="b3-grid-2">
-            <div className="b3-field">
-              <label>{isZh ? '额度上限 (USD, 0=不限)' : 'Quota USD (0=unlimited)'}</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                className="input"
-                value={formQuota}
-                onChange={(e) => setFormQuota(e.target.value)}
-              />
-            </div>
-            <div className="b3-field">
-              <label>{isZh ? '有效期 (天, 留空永久)' : 'Expires in days'}</label>
-              <input
-                type="number"
-                min="1"
-                className="input"
-                value={formExpiresDays}
-                onChange={(e) => setFormExpiresDays(e.target.value)}
-              />
+        {createdKey ? (
+          <div className="b3-stack">
+            <div className="pearl-callout pearl-callout--success b3-stack" role="status" style={{ padding: 14, gap: 10 }}>
+              <div className="b3-row" style={{ gap: 8 }}>
+                <Check size={16} aria-hidden="true" />
+                <strong>
+                  {isZh ? `密钥「${createdKey.name}」创建成功` : `Key "${createdKey.name}" created`}
+                </strong>
+              </div>
+              <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--text)' }}>
+                {isZh
+                  ? '请立即复制完整 API 密钥并妥善保管，随后可点击下方「去接入」完成客户端配置。'
+                  : 'Copy your API key now and store it safely, then use Connect Now to configure your client.'}
+              </p>
+              <div
+                className="b3-between"
+                style={{
+                  gap: 8,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-control, 8px)',
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <code
+                  className="font-mono"
+                  style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', overflowWrap: 'anywhere' }}
+                >
+                  {createdKey.key}
+                </code>
+                <CopyActionButton
+                  text={createdKey.key}
+                  label={t('common.copy')}
+                  copiedLabel={t('keys.copied')}
+                  className="btn btn-secondary btn-sm"
+                  iconSize={13}
+                />
+              </div>
             </div>
           </div>
-          <div className="b3-grid-2">
+        ) : (
+          <form id="keys-create-form" onSubmit={(e) => void handleCreateSubmit(e)} className="b3-stack">
             <div className="b3-field">
-              <label>{isZh ? '单 Key 并发上限' : 'Max concurrency'}</label>
+              <label htmlFor="keys-create-name">{t('keys.nameLabel')} *</label>
               <input
-                type="number"
-                min="0"
-                className="input"
-                value={formMaxConc}
-                onChange={(e) => setFormMaxConc(e.target.value)}
-              />
-            </div>
-            <div className="b3-field">
-              <label>{isZh ? '自定义密钥 (可选)' : 'Custom key (optional)'}</label>
-              <input
+                id="keys-create-name"
                 type="text"
-                className="input font-mono"
-                value={formCustomKey}
-                onChange={(e) => setFormCustomKey(e.target.value)}
+                required
+                className="input"
+                value={formName}
+                disabled={submitting}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder={t('keys.namePlaceholder')}
               />
             </div>
-          </div>
-          <div className="b3-field">
-            <label>{isZh ? 'IP 白名单 (每行一个)' : 'IP Whitelist (one per line)'}</label>
-            <textarea
-              rows={2}
-              className="input"
-              value={formIpWhitelist}
-              onChange={(e) => setFormIpWhitelist(e.target.value)}
-            />
-          </div>
+            <div className="b3-field">
+              <label>{t('keys.groupLabel')}</label>
+              <PearlSelect
+                value={formGroupId}
+                ariaLabel={t('keys.groupLabel')}
+                disabled={submitting}
+                style={{ width: '100%' }}
+                options={[
+                  { value: '', label: isZh ? '不绑定分组' : 'No group' },
+                  ...groups.map((g) => ({
+                    value: String(g.id),
+                    label: g.name,
+                    badge: `${g.rate_multiplier ?? 1}×`,
+                  })),
+                ]}
+                onChange={(val) => setFormGroupId(val)}
+              />
+            </div>
+            <div className="b3-grid-2">
+              <div className="b3-field">
+                <label htmlFor="keys-create-quota">{isZh ? '额度上限 (USD, 0=不限)' : 'Quota USD (0=unlimited)'}</label>
+                <input
+                  id="keys-create-quota"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  value={formQuota}
+                  disabled={submitting}
+                  onChange={(e) => setFormQuota(e.target.value)}
+                />
+              </div>
+              <div className="b3-field">
+                <label htmlFor="keys-create-expires">{isZh ? '有效期 (天, 留空永久)' : 'Expires in days'}</label>
+                <input
+                  id="keys-create-expires"
+                  type="number"
+                  min="1"
+                  className="input"
+                  value={formExpiresDays}
+                  disabled={submitting}
+                  onChange={(e) => setFormExpiresDays(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="b3-grid-2">
+              <div className="b3-field">
+                <label htmlFor="keys-create-conc">{isZh ? '单 Key 并发上限' : 'Max concurrency'}</label>
+                <input
+                  id="keys-create-conc"
+                  type="number"
+                  min="0"
+                  className="input"
+                  value={formMaxConc}
+                  disabled={submitting}
+                  onChange={(e) => setFormMaxConc(e.target.value)}
+                />
+              </div>
+              <div className="b3-field">
+                <label htmlFor="keys-create-custom">{isZh ? '自定义密钥 (可选)' : 'Custom key (optional)'}</label>
+                <input
+                  id="keys-create-custom"
+                  type="text"
+                  className="input font-mono"
+                  value={formCustomKey}
+                  disabled={submitting}
+                  onChange={(e) => setFormCustomKey(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="b3-field">
+              <label htmlFor="keys-create-ip">{isZh ? 'IP 白名单 (每行一个)' : 'IP Whitelist (one per line)'}</label>
+              <textarea
+                id="keys-create-ip"
+                rows={2}
+                className="input"
+                value={formIpWhitelist}
+                disabled={submitting}
+                onChange={(e) => setFormIpWhitelist(e.target.value)}
+              />
+            </div>
+          </form>
+        )}
+      </UiDrawer>
+
+      {/* Edit Key Drawer */}
+      <UiDrawer
+        open={Boolean(editTarget)}
+        side="right"
+        preventClose={submitting}
+        onOpenChange={(open) => {
+          if (!open && !submitting) setEditTarget(null)
+        }}
+        title={t('keys.editKey')}
+        footer={
           <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={submitting}
+              onClick={() => setEditTarget(null)}
+            >
               {t('common.cancel')}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? t('common.saving') : t('common.create')}
+            <button
+              type="submit"
+              form="keys-edit-form"
+              className="btn btn-primary"
+              disabled={submitting || !formName.trim()}
+            >
+              {submitting ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+              <span>{submitting ? t('common.saving') : t('common.save')}</span>
             </button>
           </div>
-        </form>
-      </UiDialog>
-
-      {/* Edit Key Dialog */}
-      <UiDialog
-        open={Boolean(editTarget)}
-        onOpenChange={(open) => !open && setEditTarget(null)}
-        title={t('keys.editKey')}
+        }
       >
-        <form onSubmit={(e) => void handleEditSubmit(e)} className="b3-stack">
+        <form id="keys-edit-form" onSubmit={(e) => void handleEditSubmit(e)} className="b3-stack">
           <div className="b3-field">
-            <label>{t('keys.nameLabel')} *</label>
+            <label htmlFor="keys-edit-name">{t('keys.nameLabel')} *</label>
             <input
+              id="keys-edit-name"
               type="text"
               required
               className="input"
               value={formName}
+              disabled={submitting}
               onChange={(e) => setFormName(e.target.value)}
             />
           </div>
@@ -1218,6 +1499,7 @@ function KeysContent() {
             <PearlSelect
               value={formGroupId}
               ariaLabel={t('keys.groupLabel')}
+              disabled={submitting}
               style={{ width: '100%' }}
               options={[
                 { value: '', label: isZh ? '不绑定分组' : 'No group' },
@@ -1232,59 +1514,91 @@ function KeysContent() {
           </div>
           <div className="b3-grid-2">
             <div className="b3-field">
-              <label>{isZh ? '额度上限 (USD)' : 'Quota USD'}</label>
+              <label htmlFor="keys-edit-quota">{isZh ? '额度上限 (USD)' : 'Quota USD'}</label>
               <input
+                id="keys-edit-quota"
                 type="number"
                 step="0.01"
                 min="0"
                 className="input"
                 value={formQuota}
+                disabled={submitting}
                 onChange={(e) => setFormQuota(e.target.value)}
               />
             </div>
             <div className="b3-field">
-              <label>{isZh ? '单 Key 并发上限' : 'Max concurrency'}</label>
+              <label htmlFor="keys-edit-conc">{isZh ? '单 Key 并发上限' : 'Max concurrency'}</label>
               <input
+                id="keys-edit-conc"
                 type="number"
                 min="0"
                 className="input"
                 value={formMaxConc}
+                disabled={submitting}
                 onChange={(e) => setFormMaxConc(e.target.value)}
               />
             </div>
           </div>
           <div className="b3-field">
-            <label>{isZh ? 'IP 白名单 (每行一个)' : 'IP Whitelist'}</label>
+            <label htmlFor="keys-edit-ip">{isZh ? 'IP 白名单 (每行一个)' : 'IP Whitelist'}</label>
             <textarea
+              id="keys-edit-ip"
               rows={2}
               className="input"
               value={formIpWhitelist}
+              disabled={submitting}
               onChange={(e) => setFormIpWhitelist(e.target.value)}
             />
           </div>
-          <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setEditTarget(null)}>
-              {t('common.cancel')}
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? t('common.saving') : t('common.save')}
-            </button>
-          </div>
         </form>
-      </UiDialog>
+      </UiDrawer>
 
       {/* Batch Edit Dialog */}
       <UiDialog
         open={showBatchEdit}
-        onOpenChange={setShowBatchEdit}
+        preventClose={submitting}
+        className="pearl-dialog-top"
+        onOpenChange={(open) => {
+          if (!open && !submitting) {
+            setShowBatchEdit(false)
+            setBatchGroupId('')
+            setBatchStatus('')
+          }
+        }}
         title={isZh ? `批量编辑 ${selectedIds.length} 个密钥` : `Batch edit ${selectedIds.length} keys`}
+        footer={
+          <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={submitting}
+              onClick={() => {
+                setShowBatchEdit(false)
+                setBatchGroupId('')
+                setBatchStatus('')
+              }}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="keys-batch-edit-form"
+              className="btn btn-primary"
+              disabled={submitting || (!batchGroupId && !batchStatus)}
+            >
+              {submitting ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+              <span>{submitting ? t('common.saving') : t('common.save')}</span>
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={(e) => void handleBatchUpdate(e)} className="b3-stack">
+        <form id="keys-batch-edit-form" onSubmit={(e) => void handleBatchUpdate(e)} className="b3-stack">
           <div className="b3-field">
             <label>{isZh ? '统一修改分组 (留空不变)' : 'Change group (optional)'}</label>
             <PearlSelect
               value={batchGroupId}
               ariaLabel={isZh ? '统一修改分组' : 'Change group'}
+              disabled={submitting}
               style={{ width: '100%' }}
               options={[
                 { value: '', label: isZh ? '保持原分组' : 'Keep current' },
@@ -1298,6 +1612,7 @@ function KeysContent() {
             <PearlSelect
               value={batchStatus}
               ariaLabel={isZh ? '统一修改状态' : 'Change status'}
+              disabled={submitting}
               style={{ width: '100%' }}
               options={[
                 { value: '', label: isZh ? '保持原状态' : 'Keep current' },
@@ -1307,41 +1622,44 @@ function KeysContent() {
               onChange={(val) => setBatchStatus(val as '' | 'active' | 'inactive')}
             />
           </div>
-          <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setShowBatchEdit(false)}>
-              {t('common.cancel')}
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {t('common.save')}
-            </button>
-          </div>
         </form>
       </UiDialog>
 
       {/* Delete Confirm Dialog */}
       <UiDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        preventClose={submitting}
+        onOpenChange={(open) => {
+          if (!open && !submitting) setDeleteTarget(null)
+        }}
         title={t('keys.deleteKey')}
+        footer={
+          <div className="b3-row" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={submitting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={submitting}
+              onClick={() => void handleDeleteConfirm()}
+            >
+              {submitting ? <LoaderCircle size={14} className="pearl-payment-spinner" /> : null}
+              <span>{submitting ? t('common.processing') : t('common.delete')}</span>
+            </button>
+          </div>
+        }
       >
-        <p style={{ fontSize: 'var(--fs-body)' }}>
+        <p style={{ fontSize: 'var(--fs-body)', margin: 0 }}>
           {isZh
             ? `确定要删除密钥「${deleteTarget?.name || ''}」吗？此操作不可撤销。`
             : `Delete key "${deleteTarget?.name || ''}"? This cannot be undone.`}
         </p>
-        <div className="b3-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
-          <button type="button" className="btn btn-secondary" onClick={() => setDeleteTarget(null)}>
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            disabled={submitting}
-            onClick={() => void handleDeleteConfirm()}
-          >
-            {t('common.delete')}
-          </button>
-        </div>
       </UiDialog>
 
       {/* Daily Usage Drawer with [ / ] record stepping */}
@@ -1350,6 +1668,18 @@ function KeysContent() {
         side="right"
         onOpenChange={(open) => !open && setUsageTarget(null)}
         title={`${usageTarget?.name || ''} · ${isZh ? '近30天每日用量' : '30-Day Daily Usage'}`}
+        headerActions={
+          usageTarget ? (
+            <CopyActionButton
+              text={usageTarget.key}
+              label={t('common.copy')}
+              copiedLabel={t('keys.copied')}
+              ariaLabel={isZh ? '复制 API 密钥' : 'Copy API key'}
+              className="btn btn-ghost btn-sm"
+              iconSize={13}
+            />
+          ) : undefined
+        }
         pager={
           usageTargetIndex >= 0
             ? {
@@ -1379,6 +1709,18 @@ function KeysContent() {
             </div>
             {dailyUsageQuery.isLoading ? (
               <UiSkeleton variant="table" rows={6} columns={4} label={t('common.loading')} />
+            ) : dailyUsageQuery.isError ? (
+              <div className="workspace-error" role="alert">
+                <span>{t('workspace.loadFailed')}</span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={dailyUsageQuery.isFetching}
+                  onClick={() => void dailyUsageQuery.refetch()}
+                >
+                  {t('workspace.retry')}
+                </button>
+              </div>
             ) : (dailyUsageQuery.data?.items ?? []).length === 0 ? (
               <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
                 {isZh ? '近30天暂无用量记录' : 'No usage in the last 30 days'}
@@ -1397,10 +1739,18 @@ function KeysContent() {
                   <tbody>
                     {(dailyUsageQuery.data?.items ?? []).map((pt) => (
                       <tr key={pt.date}>
-                        <td className="font-mono">{pt.date}</td>
-                        <td className="font-mono">{pt.requests.toLocaleString()}</td>
-                        <td className="font-mono">{pt.total_tokens.toLocaleString()}</td>
-                        <td className="font-mono">${pt.actual_cost.toFixed(4)}</td>
+                        <td className="font-mono" data-cell="primary" data-label={isZh ? '日期' : 'Date'}>
+                          {pt.date}
+                        </td>
+                        <td className="font-mono" data-label={isZh ? '请求数' : 'Reqs'}>
+                          {pt.requests.toLocaleString()}
+                        </td>
+                        <td className="font-mono" data-label="Tokens">
+                          {pt.total_tokens.toLocaleString()}
+                        </td>
+                        <td className="font-mono" data-label={isZh ? '实扣' : 'Cost'}>
+                          ${pt.actual_cost.toFixed(4)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

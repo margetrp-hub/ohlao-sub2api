@@ -25,6 +25,7 @@ import {
   GitBranch,
   Layers,
   LoaderCircle,
+  Search,
   Sparkles,
 } from 'lucide-react'
 import { useUiPortalThemeProps } from '@ai-design-system/react/primitives'
@@ -120,7 +121,7 @@ function buildAvailablePlatforms(groups: readonly UserGroupItem[], isZh: boolean
     list.unshift({
       key: ACTIVITY_PLATFORM_KEY,
       label: isZh ? '活动分组' : 'Featured',
-      color: '#d97706',
+      color: 'var(--warning)',
       iconPlatform: 'openai',
       count: activityCount,
     })
@@ -129,7 +130,7 @@ function buildAvailablePlatforms(groups: readonly UserGroupItem[], isZh: boolean
     list.push({
       key: DOMESTIC_PLATFORM_KEY,
       label: isZh ? '国产模型' : 'CN Models',
-      color: '#c0545a',
+      color: 'var(--danger)',
       iconPlatform: 'deepseek',
       count: domesticCount,
     })
@@ -191,6 +192,8 @@ export interface KeyGroupMenuProps {
   automatic?: boolean
   busy?: boolean
   loading?: boolean
+  error?: boolean
+  onRetry?: () => void
   onClose: () => void
   onSelect: (groupId: number | null) => void
   onOpenAutomatic: () => void
@@ -204,6 +207,8 @@ export function KeyGroupMenu({
   automatic = false,
   busy = false,
   loading = false,
+  error = false,
+  onRetry,
   onClose,
   onSelect,
   onOpenAutomatic,
@@ -214,11 +219,13 @@ export function KeyGroupMenu({
 
   const menuRef = useRef<HTMLDivElement | null>(null)
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
   const [posStyle, setPosStyle] = useState<CSSProperties>(() => computeMenuPosition(anchorEl))
 
   useEffect(() => {
     if (open) {
       setSelectedPlatform(null)
+      setSearchQuery('')
       setPosStyle(computeMenuPosition(anchorEl))
     }
   }, [open, anchorEl])
@@ -242,6 +249,8 @@ export function KeyGroupMenu({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         onClose()
       }
     }
@@ -259,13 +268,13 @@ export function KeyGroupMenu({
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('resize', onViewportMove, { passive: true })
     window.addEventListener('scroll', onViewportMove, { capture: true, passive: true })
     return () => {
       cancelAnimationFrame(raf)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('resize', onViewportMove)
       window.removeEventListener('scroll', onViewportMove, { capture: true })
     }
@@ -276,10 +285,22 @@ export function KeyGroupMenu({
     () => platforms.find((p) => p.key === selectedPlatform) ?? null,
     [platforms, selectedPlatform],
   )
-  const visibleOptions = useMemo(
-    () => filterGroupsForPlatform(groups, selectedPlatform),
-    [groups, selectedPlatform],
-  )
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const showSearch = groups.length >= 8 && !loading && !error
+  const visibleOptions = useMemo(() => {
+    const base = selectedPlatform ? filterGroupsForPlatform(groups, selectedPlatform) : groups
+    if (!normalizedQuery) return selectedPlatform ? base : []
+    return base.filter((g) => {
+      const name = String(g.name || '').toLowerCase()
+      const platform = String(g.platform || '').toLowerCase()
+      const desc = String(g.description || '').toLowerCase()
+      return (
+        name.includes(normalizedQuery) ||
+        platform.includes(normalizedQuery) ||
+        desc.includes(normalizedQuery)
+      )
+    })
+  }, [groups, normalizedQuery, selectedPlatform])
 
   if (!open || typeof document === 'undefined') return null
 
@@ -333,12 +354,38 @@ export function KeyGroupMenu({
           </button>
         </header>
 
+        {showSearch ? (
+          <div className="pearl-group-menu-search">
+            <Search size={13} aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              placeholder={isZh ? '搜索分组名称…' : 'Search groups…'}
+              aria-label={isZh ? '搜索分组' : 'Search groups'}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        ) : null}
+
         {loading ? (
           <div className="pearl-group-menu-msg" role="status">
             <LoaderCircle size={15} className="pearl-payment-spinner" />
             <span>{isZh ? '正在加载分组…' : 'Loading groups…'}</span>
           </div>
-        ) : !selectedPlatform ? (
+        ) : error ? (
+          <div className="pearl-group-menu-msg" role="alert" style={{ flexDirection: 'column', gap: 8 }}>
+            <span>{isZh ? '加载分组失败' : 'Failed to load groups'}</span>
+            {onRetry ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onRetry()}
+              >
+                {t('common.retry')}
+              </button>
+            ) : null}
+          </div>
+        ) : !selectedPlatform && !normalizedQuery ? (
           <div className="pearl-group-menu-list pearl-group-platform-list">
             {platforms.map((p) => (
               <button

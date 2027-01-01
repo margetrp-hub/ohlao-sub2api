@@ -470,6 +470,22 @@ export function useDeskViewModels({
   useEffect(() => {
     const onGlobalKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        const hostEl = typeof document !== 'undefined' ? document.querySelector('.ohlao-studio-host') : null;
+        if (hostEl) {
+          const targetEl = event.target instanceof Element ? event.target : null;
+          const activeEl = document.activeElement instanceof Element ? document.activeElement : null;
+          const focusedInsideStudio = Boolean(
+            (targetEl && hostEl.contains(targetEl)) || (activeEl && hostEl.contains(activeEl))
+          );
+          if (!focusedInsideStudio && !event.shiftKey) {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          event.stopImmediatePropagation?.();
+          setCommandPaletteOpen((open) => !open);
+          return;
+        }
         event.preventDefault();
         setCommandPaletteOpen((open) => !open);
         return;
@@ -491,8 +507,8 @@ export function useDeskViewModels({
         }
       }
     };
-    window.addEventListener('keydown', onGlobalKeyDown);
-    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+    window.addEventListener('keydown', onGlobalKeyDown, true);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown, true);
   }, [workspaceFlowMode, setCommandPaletteOpen]);
 
   const panelProps = buildDeskPanelProps({

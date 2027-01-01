@@ -202,13 +202,13 @@
 
 /* 8. Command palette & header shortcut button */
 
-/* 9. Instant row focus-reveal actions & modal fade-in (no per-row transitions on large tables) */
+/* 9. Instant row focus-reveal actions (scoped to subtle ghost/icon buttons so badges & triggers stay crisp) */
 @media (hover: hover) and (pointer: fine) {
-  :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr :is(.btn-ghost, .btn-icon, button[title]) {
-    opacity: .74;
+  :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr :is(.btn-ghost, .btn-icon) {
+    opacity: .78;
   }
-  :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:hover :is(.btn-ghost, .btn-icon, button[title]),
-:root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:focus-within :is(.btn-ghost, .btn-icon, button[title]) {
+  :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:hover :is(.btn-ghost, .btn-icon),
+  :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:focus-within :is(.btn-ghost, .btn-icon) {
     opacity: 1;
   }
 }

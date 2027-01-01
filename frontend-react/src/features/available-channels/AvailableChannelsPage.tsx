@@ -2,19 +2,19 @@
  * /available-channels — 1:1 visual & interactive port of Vue
  * frontend/src/views/user/AvailableChannelsView.vue + PearlAvailableChannels.vue.
  */
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Activity,
+  Check,
   Clock,
   Globe,
   KeyRound,
-  LayoutGrid,
-  ListFilter,
   RefreshCw,
   Search,
   Shield,
+  X,
 } from 'lucide-react'
+import { UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -31,15 +31,73 @@ import { formatGroupRateDelta, formatGroupRateValue } from '@/lib/groupRateSigna
 
 const MODEL_COLLAPSE_LIMIT = 6
 
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return Boolean(target.closest('[contenteditable="true"], [role="textbox"], [role="combobox"]'))
+}
+
 export function AvailableChannelsPage() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
+  const toast = useToast()
   const serverUtcOffset = useAppStore((s) => s.serverUtcOffset)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedPlatform, setSelectedPlatform] = useState('')
   const [compareMode, setCompareMode] = useState(false)
   const [expandedCards, setExpandedCards] = useState<Set<string>>(() => new Set())
+  const [copiedModel, setCopiedModel] = useState<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      if (event.key !== '/' || isEditableElement(event.target)) return
+      const input = searchInputRef.current
+      if (!input || input.disabled) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const copyModelName = useCallback(
+    async (name: string) => {
+      if (!name) return
+      try {
+        await navigator.clipboard.writeText(name)
+        setCopiedModel(name)
+        if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = window.setTimeout(() => {
+          setCopiedModel((cur) => (cur === name ? null : cur))
+          copyTimerRef.current = null
+        }, 1500)
+        toast.notify({
+          tone: 'success',
+          title: isZh ? `已复制模型名：${name}` : `Copied model: ${name}`,
+        })
+      } catch {
+        toast.notify({
+          tone: 'danger',
+          title: isZh ? '复制失败，请手动复制' : 'Copy failed — please copy manually',
+        })
+      }
+    },
+    [isZh, toast],
+  )
 
   const channelsQuery = useQuery({
     queryKey: ['user', 'available-channels'],
@@ -169,14 +227,24 @@ export function AvailableChannelsPage() {
               ) : (
                 <Globe size={12} aria-label={t('availableChannels.publicTooltip')} />
               )}
-              <PearlGroupBadge
-                name={group.name}
-                platform={group.platform}
-                subscriptionType={group.subscription_type}
-                rateMultiplier={group.rate_multiplier}
-                userRateMultiplier={userGroupRates[group.id] ?? null}
-                alwaysShowRate
-              />
+              <PlaneLink
+                to={`/model-plaza?platform=${encodeURIComponent(group.platform)}&q=${encodeURIComponent(group.name)}`}
+                className="channel-group-link"
+                title={
+                  isZh
+                    ? `在模型广场查看「${group.name}」`
+                    : `Inspect ${group.name} in Model Plaza`
+                }
+              >
+                <PearlGroupBadge
+                  name={group.name}
+                  platform={group.platform}
+                  subscriptionType={group.subscription_type}
+                  rateMultiplier={group.rate_multiplier}
+                  userRateMultiplier={userGroupRates[group.id] ?? null}
+                  alwaysShowRate
+                />
+              </PlaneLink>
               {group.is_new ? (
                 <span
                   className="workspace-group-signal workspace-group-signal--new"
@@ -223,30 +291,30 @@ export function AvailableChannelsPage() {
   )
 
   const isLoading = channelsQuery.isPending
-  const isRefreshing = channelsQuery.isFetching
+  const isRefreshing = channelsQuery.isFetching || ratesQuery.isFetching
   const loadError = channelsQuery.isError
+  const ratesError = ratesQuery.isError
+
+  const refetchAll = () => {
+    void channelsQuery.refetch()
+    void ratesQuery.refetch()
+  }
 
   const actions = (
     <>
-      <PlaneLink to="/monitor" className="btn btn-secondary">
-        <Activity size={14} />
-        {isZh ? '渠道监控' : 'Status'}
-      </PlaneLink>
       <PlaneLink to="/keys" className="btn btn-primary">
-        <KeyRound size={14} />
+        <KeyRound size={14} aria-hidden="true" />
         {isZh ? '去创建 Key' : 'Create Key'}
       </PlaneLink>
       <button
         type="button"
-        className="btn btn-secondary"
+        className="btn btn-secondary btn-icon"
         disabled={isRefreshing}
         aria-label={t('common.refresh')}
-        onClick={() => {
-          void channelsQuery.refetch()
-          void ratesQuery.refetch()
-        }}
+        title={t('common.refresh')}
+        onClick={refetchAll}
       >
-        <RefreshCw size={14} />
+        <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : undefined} aria-hidden="true" />
       </button>
     </>
   )
@@ -279,6 +347,7 @@ export function AvailableChannelsPage() {
             <div className="channel-search-wrap">
               <Search size={14} className="channel-search-icon" aria-hidden="true" />
               <input
+                ref={searchInputRef}
                 type="search"
                 value={searchQuery}
                 placeholder={t('availableChannels.searchPlaceholder')}
@@ -286,6 +355,19 @@ export function AvailableChannelsPage() {
                 className="input"
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  className="channel-search-clear"
+                  aria-label={isZh ? '清除搜索' : 'Clear search'}
+                  onClick={() => {
+                    setSearchQuery('')
+                    searchInputRef.current?.focus()
+                  }}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
 
             <div className="platform-tabs" role="group" aria-label={t('availableChannels.columns.platform')}>
@@ -312,20 +394,39 @@ export function AvailableChannelsPage() {
             <div className="channel-toolbar-right">
               <span className="channel-count-text">
                 {isZh
-                  ? `${filteredChannels.length} / ${channels.length} 个渠道`
-                  : `${filteredChannels.length} / ${channels.length}`}
+                  ? `${selectedRows.length} / ${channels.length} 个渠道`
+                  : `${selectedRows.length} / ${channels.length}`}
+              </span>
+              <UiSegmentedControl
+                size="sm"
+                value={compareMode ? 'table' : 'cards'}
+                label={isZh ? '切换展示方式' : 'Switch view mode'}
+                options={[
+                  { value: 'cards', label: isZh ? '卡片' : 'Cards' },
+                  { value: 'table', label: isZh ? '表格' : 'Table' },
+                ]}
+                onValueChange={(val) => setCompareMode(val === 'table')}
+              />
+            </div>
+          </div>
+
+          {ratesError && !loadError ? (
+            <div className="pearl-account-error-state" role="alert">
+              <span>
+                {isZh
+                  ? '专属分组倍率加载失败，当前仅显示默认倍率。'
+                  : 'Failed to load custom group rates; showing default multipliers.'}
               </span>
               <button
                 type="button"
-                className="view-toggle"
-                aria-pressed={compareMode}
-                onClick={() => setCompareMode((v) => !v)}
+                className="btn btn-secondary btn-sm"
+                disabled={isRefreshing}
+                onClick={() => void ratesQuery.refetch()}
               >
-                {compareMode ? <ListFilter size={14} /> : <LayoutGrid size={14} />}
-                {t(compareMode ? 'workspace.allChannels' : 'workspace.compare')}
+                {t('workspace.retry')}
               </button>
             </div>
-          </div>
+          ) : null}
 
           {isLoading && channels.length === 0 ? (
             <div className="channel-grid" role="status" aria-label={t('common.loading')}>
@@ -354,7 +455,7 @@ export function AvailableChannelsPage() {
                   className="btn btn-secondary btn-sm"
                   disabled={isRefreshing}
                   onClick={() => {
-                    if (loadError) void channelsQuery.refetch()
+                    if (loadError) refetchAll()
                     else setSearchQuery('')
                   }}
                 >
@@ -375,34 +476,68 @@ export function AvailableChannelsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sections.map((item, idx) => (
-                    <tr key={`${item.name}-${item.section.platform}-${idx}`}>
-                      <td style={{ fontWeight: 600 }}>{item.name}</td>
-                      <td style={{ color: 'var(--muted)' }}>{item.description || '—'}</td>
-                      <td>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          <PlatformIcon platform={item.section.platform} size="sm" />
-                          {platformMeta(item.section.platform).label}
-                        </span>
-                      </td>
-                      <td>{renderGroupList(item.section.groups)}</td>
-                      <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                          {item.section.supported_models.length ? (
-                            item.section.supported_models.map((m) => (
-                              <span key={m.name} className="channel-model-chip">
-                                {m.name}
+                  {sections.map((item, idx) => {
+                    const rowKey = `tbl-${item.name}-${item.section.platform}-${idx}`
+                    const models = item.section.supported_models
+                    const expanded = expandedCards.has(rowKey)
+                    const visible =
+                      expanded || models.length <= MODEL_COLLAPSE_LIMIT
+                        ? models
+                        : models.slice(0, MODEL_COLLAPSE_LIMIT)
+                    return (
+                      <tr key={rowKey}>
+                        <td style={{ fontWeight: 600 }}>{item.name}</td>
+                        <td style={{ color: 'var(--muted)' }}>{item.description || '—'}</td>
+                        <td>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <PlatformIcon platform={item.section.platform} size="sm" />
+                            {platformMeta(item.section.platform).label}
+                          </span>
+                        </td>
+                        <td>{renderGroupList(item.section.groups)}</td>
+                        <td>
+                          <div className="channel-table-models">
+                            {models.length ? (
+                              <>
+                                {visible.map((m) => (
+                                  <button
+                                    key={m.name}
+                                    type="button"
+                                    className={`channel-model-chip${copiedModel === m.name ? ' is-copied' : ''}`}
+                                    title={isZh ? `点击复制 ${m.name}` : `Copy ${m.name}`}
+                                    onClick={() => void copyModelName(m.name)}
+                                  >
+                                    {copiedModel === m.name ? (
+                                      <Check size={11} className="pearl-pop-check" aria-hidden="true" />
+                                    ) : null}
+                                    <span>{m.name}</span>
+                                  </button>
+                                ))}
+                                {models.length > MODEL_COLLAPSE_LIMIT ? (
+                                  <button
+                                    type="button"
+                                    className="channel-models-toggle"
+                                    aria-expanded={expanded}
+                                    onClick={() => toggleExpand(rowKey)}
+                                  >
+                                    {expanded
+                                      ? isZh
+                                        ? '收起'
+                                        : 'Less'
+                                      : `+${models.length - MODEL_COLLAPSE_LIMIT} ${isZh ? '更多' : 'more'}`}
+                                  </button>
+                                ) : null}
+                              </>
+                            ) : (
+                              <span style={{ color: 'var(--muted)' }}>
+                                {t('availableChannels.noModels')}
                               </span>
-                            ))
-                          ) : (
-                            <span style={{ color: 'var(--muted)' }}>
-                              {t('availableChannels.noModels')}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -437,18 +572,29 @@ export function AvailableChannelsPage() {
                     {renderGroupList(item.section.groups)}
                     <div className="channel-models">
                       {visible.map((model) => (
-                        <span key={model.name} className="channel-model-chip">
-                          <PlatformIcon
-                            platform={model.platform || item.section.platform}
-                            size="xs"
-                          />
-                          {model.name}
-                        </span>
+                        <button
+                          key={model.name}
+                          type="button"
+                          className={`channel-model-chip${copiedModel === model.name ? ' is-copied' : ''}`}
+                          title={isZh ? `点击复制 ${model.name}` : `Copy ${model.name}`}
+                          onClick={() => void copyModelName(model.name)}
+                        >
+                          {copiedModel === model.name ? (
+                            <Check size={12} className="pearl-pop-check" aria-hidden="true" />
+                          ) : (
+                            <PlatformIcon
+                              platform={model.platform || item.section.platform}
+                              size="xs"
+                            />
+                          )}
+                          <span>{model.name}</span>
+                        </button>
                       ))}
                       {models.length > MODEL_COLLAPSE_LIMIT ? (
                         <button
                           type="button"
                           className="channel-models-toggle"
+                          aria-expanded={expanded}
                           onClick={() => toggleExpand(key)}
                         >
                           {expanded

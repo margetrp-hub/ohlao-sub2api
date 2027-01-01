@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Award, Check, Crown, Gem, Info, Medal, RefreshCw, Shield, Sparkles } from 'lucide-react'
+import { Award, Check, Crown, Gem, Medal, RefreshCw, Shield, Sparkles } from 'lucide-react'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
+import { PearlHint } from '@/components/PearlHint'
 import { useAppStore } from '@/stores/app'
 import { membershipDomain, type MembershipTier } from '@/api/domains/membership'
 
@@ -128,16 +129,14 @@ export function PearlMembershipSummary({
           <span className="pmc-label">
             {text('累计消费', 'Total consumption')}
             {member && !member.history_complete ? (
-              <span className="pmc-history-note" tabIndex={0}>
-                <Info size={13} aria-hidden="true" />
-                <span role="tooltip">
-                  {text(
-                    '按现存记录及后续实际扣费累计；已清理的历史尚未计入。记录起于 ',
-                    'Retained history plus subsequent charges; deleted history is not included. Records from ',
-                  )}
-                  {new Date(member.history_from).toLocaleDateString()}
-                </span>
-              </span>
+              <PearlHint
+                align="left"
+                label={text('累计消费统计说明', 'Total consumption note')}
+                text={`${text(
+                  '按现存记录及后续实际扣费累计；已清理的历史尚未计入。记录起于 ',
+                  'Retained history plus subsequent charges; deleted history is not included. Records from ',
+                )}${new Date(member.history_from).toLocaleDateString()}`}
+              />
             ) : null}
           </span>
           {member ? (

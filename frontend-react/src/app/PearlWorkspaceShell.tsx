@@ -14,6 +14,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -51,8 +52,11 @@ import {
 import {
   UiBottomNav,
   UiCommand,
+  UiDialog,
   UiLocaleSwitcher,
   UiPopover,
+  useToast,
+  useUiPortalThemeProps,
   type BottomNavItem,
   type BottomNavVariant,
   type LocaleOption,
@@ -64,6 +68,7 @@ import { PearlAppearance } from '@/components/PearlAppearance'
 import { PearlHairlineScroll, PearlViewportHairline } from '@/components/PearlHairlineScroll'
 import { PearlLiquidBackdrop } from '@/components/PearlLiquidBackdrop'
 import { PearlLiquidLens } from '@/components/PearlLiquidLens'
+import { PearlSelect } from '@/components/PearlSelect'
 import { PearlWeatherBadge } from '@/components/PearlWeatherBadge'
 import { AI_TROUPE_PERSONAS, type AITroupeMemberId } from '@/constants/aiTroupePersonas'
 import { setLocale } from '@/i18n'
@@ -76,6 +81,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppearanceStore } from '@/stores/appearance'
 import { usePearlCraftEffects } from '@/hooks/usePearlCraftEffects'
 import { sanitizeUrl } from '@/lib/url'
+import { readStorageJson, writeStorageJson } from '@/lib/persistence'
 import { resolveSidebarCustomMenuItems } from '@/lib/workspaceNav'
 import { dashboardDomain } from '@/api/domains/dashboard'
 import { keysDomain } from '@/api/domains/keys'
@@ -87,6 +93,21 @@ import {
   WorkspaceHeaderContext,
   type WorkspaceHeaderContextValue,
 } from './workspaceShellContext'
+
+const CMD_RECENT_STORAGE_KEY = 'ohlao:cmd:recent'
+const CMD_RECENT_MAX = 5
+
+function isStringArray(raw: unknown): raw is string[] {
+  return Array.isArray(raw) && raw.every((item) => typeof item === 'string' && item.startsWith('/'))
+}
+
+function isEditableShortcutTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return Boolean(target.closest('[contenteditable="true"], [role="textbox"], [role="combobox"]'))
+}
 
 export function useWorkspaceHeader(title: string, actions?: ReactNode) {
   const ctx = useContext(WorkspaceHeaderContext)
@@ -211,8 +232,24 @@ function PearlWorkspaceShellChrome({
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const uiLocale: UiLocale = isZh ? 'zh-CN' : 'en-US'
+  const toast = useToast()
+  const portalProps = useUiPortalThemeProps()
   const location = useLocation()
   const navigate = useNavigate()
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 768px)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(max-width: 768px)')
+    const onChange = () => setIsMobileViewport(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   const siteName = useAppStore((s) => s.siteName)
   const siteLogo = useAppStore((s) => s.siteLogo)
@@ -225,6 +262,23 @@ function PearlWorkspaceShellChrome({
   const mobileOpen = useAppStore((s) => s.mobileOpen)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const setMobileOpen = useAppStore((s) => s.setMobileOpen)
+
+  useEffect(() => {
+    if (!mobileOpen || typeof document === 'undefined') return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setMobileOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [mobileOpen, setMobileOpen])
 
   const user = useAuthStore((s) => s.user)
   const isAdmin = useAuthStore((s) => s.isAdmin)
@@ -341,6 +395,21 @@ function PearlWorkspaceShellChrome({
   const [headerTitle, setHeaderTitle] = useState('')
   const [headerActions, setHeaderActions] = useState<ReactNode>(null)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [recentPaths, setRecentPaths] = useState<string[]>(() =>
+    readStorageJson('local', CMD_RECENT_STORAGE_KEY, [], isStringArray),
+  )
+
+  useEffect(() => {
+    const cleanPath = location.pathname.replace(/\/+$/, '') || '/'
+    if (!cleanPath.startsWith('/') || cleanPath === '/' || cleanPath === '/login') return
+    setRecentPaths((prev) => {
+      if (prev[0] === cleanPath) return prev
+      const next = [cleanPath, ...prev.filter((p) => p !== cleanPath)].slice(0, CMD_RECENT_MAX)
+      writeStorageJson('local', CMD_RECENT_STORAGE_KEY, next)
+      return next
+    })
+  }, [location.pathname])
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     'models-menu': true,
     'billing-menu': false,
@@ -527,6 +596,13 @@ function PearlWorkspaceShellChrome({
   const goToPath = useCallback(
     (path: string) => {
       setMobileOpen(false)
+      if (path.startsWith('/')) {
+        setRecentPaths((prev) => {
+          const next = [path, ...prev.filter((p) => p !== path)].slice(0, CMD_RECENT_MAX)
+          writeStorageJson('local', CMD_RECENT_STORAGE_KEY, next)
+          return next
+        })
+      }
       if (isTargetOnReactPlane(path)) {
         void navigate(path)
       } else {
@@ -541,7 +617,20 @@ function PearlWorkspaceShellChrome({
       if (e.isComposing || e.keyCode === 229) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setShortcutsOpen(false)
         setCommandOpen((v) => !v)
+        return
+      }
+      if (
+        e.key === '?' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !isEditableShortcutTarget(e.target) &&
+        !document.querySelector('.ui-dialog[data-open="true"], .ui-dialog')
+      ) {
+        e.preventDefault()
+        setShortcutsOpen((v) => !v)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -773,7 +862,21 @@ function PearlWorkspaceShellChrome({
     if (subscriptionEnabled && !isSubsite) {
       pushUnique('/subscriptions', t('userSubscriptions.title'))
     }
-    return entries.map((item) => ({
+    const labelByPath = new Map(entries.map((item) => [item.path, item.label] as const))
+    const recentEntries = recentPaths
+      .filter((p) => p !== location.pathname && labelByPath.has(p))
+      .slice(0, CMD_RECENT_MAX)
+      .map((p) => ({
+        id: `recent:${p}`,
+        label: labelByPath.get(p)!,
+        hint: p,
+        group: isZh ? '最近访问' : 'Recent',
+        onSelect: () => {
+          setCommandOpen(false)
+          goToPath(p)
+        },
+      }))
+    const navCommandEntries = entries.map((item) => ({
       id: item.path,
       label: item.label,
       hint: item.path,
@@ -783,7 +886,20 @@ function PearlWorkspaceShellChrome({
         goToPath(item.path)
       },
     }))
-  }, [allNavItems, goToPath, isSubsite, isZh, paymentEnabled, publicSettings, subscriptionEnabled, t])
+    const utilityEntries = [
+      {
+        id: '__shortcuts__',
+        label: isZh ? '查看键盘快捷键 (?)' : 'Keyboard shortcuts (?)',
+        hint: '?',
+        group: isZh ? '快捷操作' : 'Actions',
+        onSelect: () => {
+          setCommandOpen(false)
+          setShortcutsOpen(true)
+        },
+      },
+    ]
+    return [...recentEntries, ...navCommandEntries, ...utilityEntries]
+  }, [allNavItems, goToPath, isSubsite, isZh, location.pathname, paymentEnabled, publicSettings, recentPaths, subscriptionEnabled, t])
 
   const mobileNavItems: ReadonlyArray<BottomNavItem> = useMemo(
     () => [
@@ -1177,19 +1293,19 @@ function PearlWorkspaceShellChrome({
                 <div className="pearl-profile-locale" data-testid="profile-mascot-pin-row">
                   <Pin size={15} aria-hidden="true" />
                   <span className="pearl-profile-locale-label">{isZh ? '固定角色' : 'Pin'}</span>
-                  <select
+                  <PearlSelect
+                    size="sm"
+                    align="end"
                     className="pearl-mascot-select"
-                    aria-label={isZh ? '固定看板娘角色' : 'Pin mascot character'}
+                    ariaLabel={isZh ? '固定看板娘角色' : 'Pin mascot character'}
                     value={pinnedMemberId}
-                    onChange={(e) => setMascotPinned(e.target.value as AITroupeMemberId | '')}
-                  >
-                    <option value="">{isZh ? '随心切换' : 'Auto'}</option>
-                    {AI_TROUPE_PERSONAS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setMascotPinned(val as AITroupeMemberId | '')}
+                    options={[
+                      { value: '', label: isZh ? '随心切换' : 'Auto' },
+                      ...AI_TROUPE_PERSONAS.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                    style={{ width: 118, minWidth: 108 }}
+                  />
                 </div>
               ) : null}
             </>
@@ -1770,7 +1886,9 @@ function PearlWorkspaceShellChrome({
               ) : null}
             </div>
 
-            <div className="pearl-header-page-actions">{headerActions}</div>
+            {!isMobileViewport ? (
+              <div className="pearl-header-page-actions">{headerActions}</div>
+            ) : null}
 
             <div className="pearl-header-tools">
               <button
@@ -1810,10 +1928,21 @@ function PearlWorkspaceShellChrome({
                           aria-label={isZh ? '刷新账户概览' : 'Refresh'}
                           onClick={() => {
                             setBalanceRefreshing(true)
-                            void refreshUser().finally(() => setBalanceRefreshing(false))
+                            void refreshUser()
+                              .then(() => {
+                                toast.notify({ title: isZh ? '余额已刷新' : 'Balance refreshed', tone: 'success' })
+                              })
+                              .catch(() => {
+                                toast.notify({ title: isZh ? '刷新失败，请稍后重试' : 'Refresh failed', tone: 'danger' })
+                              })
+                              .finally(() => setBalanceRefreshing(false))
                           }}
                         >
-                          <RefreshCw size={14} />
+                          <RefreshCw
+                            size={14}
+                            className={balanceRefreshing ? 'animate-spin' : undefined}
+                            aria-hidden="true"
+                          />
                         </button>
                       </div>
                       <div className="pearl-account-wallet-detail">
@@ -1856,7 +1985,7 @@ function PearlWorkspaceShellChrome({
           </header>
 
           <main id="main-content" ref={mainRef} className="pearl-main">
-            {headerActions ? (
+            {isMobileViewport && headerActions ? (
               <div className="pearl-page-command-bar">{headerActions}</div>
             ) : null}
             {children}
@@ -1870,25 +1999,135 @@ function PearlWorkspaceShellChrome({
           placeholder={isZh ? '输入页面名称或快捷指令…' : 'Jump to a page or command…'}
         />
 
-        {mobileOpen ? (
-          <>
-            <div className="pearl-mobile-drawer-overlay" onClick={() => setMobileOpen(false)} />
-            <div className="pearl-mobile-drawer" role="dialog" aria-modal="true" aria-label={siteName}>
-              <div className="pearl-mobile-drawer-title">
-                <span>{siteName}</span>
-                <button
-                  type="button"
-                  className="pearl-icon-button"
-                  aria-label={isZh ? '关闭导航' : 'Close navigation'}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-              {renderNavTree()}
+        <UiDialog
+          open={shortcutsOpen}
+          onOpenChange={setShortcutsOpen}
+          title={isZh ? '键盘快捷键' : 'Keyboard Shortcuts'}
+          className="pearl-dialog-top"
+        >
+          <div className="pearl-shortcuts-list">
+            <div className="pearl-shortcut-row">
+              <span>{isZh ? '打开全局快捷命令 / 跳转页面' : 'Open command palette'}</span>
+              <span className="pearl-shortcut-keys">
+                <kbd>{cmdShortcut}</kbd>
+              </span>
             </div>
-          </>
-        ) : null}
+            <div className="pearl-shortcut-row">
+              <span>{isZh ? '聚焦当前页搜索框（广场 / 渠道 / 文档）' : 'Focus search input (Plaza / Channels / Docs)'}</span>
+              <span className="pearl-shortcut-keys">
+                <kbd>/</kbd>
+              </span>
+            </div>
+            <div className="pearl-shortcut-row">
+              <span>{isZh ? '逐层关闭顶部弹层 / 抽屉 / 下拉菜单' : 'Dismiss topmost dialog, drawer, or popover'}</span>
+              <span className="pearl-shortcut-keys">
+                <kbd>Esc</kbd>
+              </span>
+            </div>
+            <div className="pearl-shortcut-row">
+              <span>{isZh ? '打开或关闭本快捷键速查' : 'Toggle this shortcuts guide'}</span>
+              <span className="pearl-shortcut-keys">
+                <kbd>?</kbd>
+              </span>
+            </div>
+          </div>
+        </UiDialog>
+
+        {mobileOpen && typeof document !== 'undefined'
+          ? createPortal(
+              <div {...portalProps}>
+                <div className="pearl-mobile-drawer-overlay" onClick={() => setMobileOpen(false)} />
+                <div className="pearl-mobile-drawer" role="dialog" aria-modal="true" aria-label={siteName}>
+                  <div className="pearl-mobile-drawer-title">
+                    <span>{siteName}</span>
+                    <button
+                      type="button"
+                      className="pearl-icon-button"
+                      aria-label={isZh ? '关闭导航' : 'Close navigation'}
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                  {renderNavTree()}
+                  <div className="pearl-mobile-drawer-footer">
+                    {user ? (
+                      <PlaneLink
+                        to="/profile"
+                        className="pearl-mobile-drawer-user"
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <span className="pearl-avatar pearl-avatar-sm">
+                          {user.avatar_url ? (
+                            <img src={user.avatar_url} alt={profileName} />
+                          ) : (
+                            <span>{avatarInitial}</span>
+                          )}
+                        </span>
+                        <span className="pearl-mobile-drawer-user-meta">
+                          <strong>{profileName}</strong>
+                          <span>
+                            {memberBadge.label} · {formatMoney(balance)}
+                          </span>
+                        </span>
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </PlaneLink>
+                    ) : null}
+                    <div className="pearl-mobile-drawer-quickrow">
+                      <PlaneLink
+                        to={docUrl || '/docs'}
+                        className="pearl-mobile-drawer-quickbtn"
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <BookOpen size={13} aria-hidden="true" />
+                        <span>{t('nav.docs')}</span>
+                      </PlaneLink>
+                      <button
+                        type="button"
+                        className="pearl-mobile-drawer-quickbtn"
+                        onClick={() => setLocale(isZh ? 'en' : 'zh')}
+                      >
+                        <Languages size={13} aria-hidden="true" />
+                        <span>{isZh ? 'EN' : '中文'}</span>
+                      </button>
+                    </div>
+                    {!isSubsite ? (
+                      <button
+                        type="button"
+                        className="pearl-mobile-drawer-quickbtn"
+                        onClick={() => setMascotEnabled(!mascotEnabled)}
+                      >
+                        <Sparkles size={13} aria-hidden="true" />
+                        <span>
+                          {mascotEnabled
+                            ? isZh
+                              ? '隐藏看板娘'
+                              : 'Hide Mascot'
+                            : isZh
+                              ? '显示看板娘'
+                              : 'Show Mascot'}
+                        </span>
+                      </button>
+                    ) : null}
+                    {user ? (
+                      <button
+                        type="button"
+                        className="pearl-mobile-drawer-quickbtn is-danger"
+                        onClick={() => {
+                          setMobileOpen(false)
+                          void logout().then(() => window.location.assign('/login'))
+                        }}
+                      >
+                        <LogOut size={13} aria-hidden="true" />
+                        <span>{t('nav.logout')}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>,
+              document.body,
+            )
+          : null}
 
         <div className="pearl-mobile-dock">
           <div className="ui-bottom-nav-scrim" aria-hidden="true" />

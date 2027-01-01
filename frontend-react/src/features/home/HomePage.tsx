@@ -174,6 +174,10 @@ function HomeFilm({
     const video = videoRef.current
     if (!video) return
     let timer: number | undefined
+    const reducedMq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null
 
     const clearTimer = () => {
       if (timer !== undefined) {
@@ -197,14 +201,14 @@ function HomeFilm({
       }
     }
     const sync = () => {
-      if (!active || !visibleRef.current || document.hidden) {
+      if (!active || !visibleRef.current || document.hidden || reducedMq?.matches) {
         release()
         return
       }
       clearTimer()
       timer = window.setTimeout(() => {
         timer = undefined
-        if (!active || !visibleRef.current || document.hidden) return
+        if (!active || !visibleRef.current || document.hidden || reducedMq?.matches) return
         if (!video.hasAttribute('src')) video.src = src
         try {
           const playPromise = video.play?.()
@@ -235,9 +239,11 @@ function HomeFilm({
     }
 
     document.addEventListener('visibilitychange', sync)
+    reducedMq?.addEventListener?.('change', sync)
     return () => {
       observer?.disconnect()
       document.removeEventListener('visibilitychange', sync)
+      reducedMq?.removeEventListener?.('change', sync)
       release()
     }
   }, [active, src])
@@ -286,6 +292,14 @@ export function HomePage() {
   const [isDesktopViewport, setIsDesktopViewport] = useState(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
     return window.matchMedia('(min-width: 1024px)').matches
+  })
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  })
+  const [isCoarsePointer, setIsCoarsePointer] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(pointer: coarse)').matches
   })
   const [activeChapter, setActiveChapter] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
@@ -348,10 +362,22 @@ export function HomePage() {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const mq = window.matchMedia('(min-width: 1024px)')
+    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const pointerMq = window.matchMedia('(pointer: coarse)')
     const update = () => setIsDesktopViewport(mq.matches)
+    const updateMotion = () => setPrefersReducedMotion(motionMq.matches)
+    const updatePointer = () => setIsCoarsePointer(pointerMq.matches)
     update()
+    updateMotion()
+    updatePointer()
     mq.addEventListener?.('change', update)
-    return () => mq.removeEventListener?.('change', update)
+    motionMq.addEventListener?.('change', updateMotion)
+    pointerMq.addEventListener?.('change', updatePointer)
+    return () => {
+      mq.removeEventListener?.('change', update)
+      motionMq.removeEventListener?.('change', updateMotion)
+      pointerMq.removeEventListener?.('change', updatePointer)
+    }
   }, [])
 
   const telemetryQuery = useQuery({
@@ -413,6 +439,10 @@ export function HomePage() {
       for (let i = 0; i < SCROLL_CHAPTERS.length; i++) {
         const plate = plateRefs.current[i]
         if (!plate) continue
+        if (prefersReducedMotion) {
+          plate.dataset.reveal = 'in'
+          continue
+        }
         const dist = Math.abs(i * pageW - posX)
         const cur = plate.dataset.reveal
         if (!cur) {
@@ -430,7 +460,7 @@ export function HomePage() {
         setActiveChapter(idx)
       }
     }
-  }, [])
+  }, [prefersReducedMotion])
 
   const clearSettleTimer = useCallback(() => {
     const p = physicsRef.current
@@ -500,7 +530,7 @@ export function HomePage() {
           const targetTop = Math.max(0, window.scrollY + plate.getBoundingClientRect().top - headerH)
           const startY = window.scrollY
           const deltaY = targetTop - startY
-          if (Math.abs(deltaY) < 2) {
+          if (prefersReducedMotion || Math.abs(deltaY) < 2) {
             window.scrollTo({ top: targetTop, behavior: 'instant' })
           } else {
             const dur = Math.min(1480, Math.max(1150, 1080 + Math.abs(deltaY) * 0.24))
@@ -532,12 +562,19 @@ export function HomePage() {
       g.committedUntil = performance.now() + 920
 
       p.target = Math.min(maxScroll, clamped * pageW)
+      if (prefersReducedMotion) {
+        stopPhysicsLoop()
+        p.x = p.target
+        p.v = 0
+        applyFrameToDom(p.x, maxScroll, pageW)
+        return
+      }
       // Calm, unhurried museum handscroll glide (never frantic!)
       p.omega = customOmega ?? 2.05
       p.maxSpeed = 860
       ensurePhysicsLoop()
     },
-    [clearSettleTimer, ensurePhysicsLoop, scrollPaintingActive],
+    [applyFrameToDom, clearSettleTimer, ensurePhysicsLoop, prefersReducedMotion, scrollPaintingActive, stopPhysicsLoop],
   )
 
   useEffect(() => {
@@ -686,17 +723,22 @@ export function HomePage() {
     }
 
     snapToCurrent()
-    window.addEventListener('wheel', onWheel, { passive: false })
+    const skipWheelHijack = prefersReducedMotion || isCoarsePointer
+    if (!skipWheelHijack) {
+      window.addEventListener('wheel', onWheel, { passive: false })
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('resize', snapToCurrent)
 
     return () => {
       stopPhysicsLoop()
-      window.removeEventListener('wheel', onWheel)
+      if (!skipWheelHijack) {
+        window.removeEventListener('wheel', onWheel)
+      }
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('resize', snapToCurrent)
     }
-  }, [applyFrameToDom, clearSettleTimer, downloadOpen, ensurePhysicsLoop, rollToChapter, scrollPaintingActive, stopPhysicsLoop])
+  }, [applyFrameToDom, clearSettleTimer, downloadOpen, ensurePhysicsLoop, isCoarsePointer, prefersReducedMotion, rollToChapter, scrollPaintingActive, stopPhysicsLoop])
 
   // Vertical mode: smooth chapter-by-chapter wheel & keyboard paging (1:1 port of Vue useHomePaging, always active on Windows!)
   useEffect(() => {
@@ -721,10 +763,8 @@ export function HomePage() {
         if (!plate) continue
         const rect = plate.getBoundingClientRect()
         const cur = plate.dataset.reveal
-        // Trigger calligraphic typography ONLY when chapter enters upper-middle reading focus (< 44% viewport top)
-        // so the user watches every line unfurl cleanly as the chapter arrives — NOT hidden down at the bottom margin!
-        const inView = rect.top < vh * 0.44 && rect.bottom > vh * 0.32
-        const farOut = rect.bottom < -20 || rect.top > vh - 16
+        const inView = prefersReducedMotion || (rect.top < vh * 0.88 && rect.bottom > vh * 0.08)
+        const farOut = !prefersReducedMotion && (rect.bottom < -20 || rect.top > vh + 24)
         if (resetAll || !cur) {
           plate.dataset.reveal = inView ? 'in' : 'out'
         } else if (cur !== 'in' && inView) {
@@ -883,20 +923,25 @@ export function HomePage() {
     const onScrollVertical = () => syncVerticalReveals(false)
     syncVerticalReveals(true)
 
+    const skipWheelHijack = prefersReducedMotion || isCoarsePointer
     window.addEventListener('scroll', onScrollVertical, { passive: true })
-    window.addEventListener('wheel', onWheelVertical, { passive: false })
-    window.addEventListener('keydown', onKeyVertical)
-    window.addEventListener('pointerdown', cancel, true)
-    window.addEventListener('resize', cancel)
+    if (!skipWheelHijack) {
+      window.addEventListener('wheel', onWheelVertical, { passive: false })
+      window.addEventListener('keydown', onKeyVertical)
+      window.addEventListener('pointerdown', cancel, true)
+      window.addEventListener('resize', cancel)
+    }
     return () => {
       cancel()
       window.removeEventListener('scroll', onScrollVertical)
-      window.removeEventListener('wheel', onWheelVertical)
-      window.removeEventListener('keydown', onKeyVertical)
-      window.removeEventListener('pointerdown', cancel, true)
-      window.removeEventListener('resize', cancel)
+      if (!skipWheelHijack) {
+        window.removeEventListener('wheel', onWheelVertical)
+        window.removeEventListener('keydown', onKeyVertical)
+        window.removeEventListener('pointerdown', cancel, true)
+        window.removeEventListener('resize', cancel)
+      }
     }
-  }, [downloadOpen, isSubsite, scrollPaintingActive])
+  }, [downloadOpen, isCoarsePointer, isSubsite, prefersReducedMotion, scrollPaintingActive])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!scrollPaintingActive || e.button !== 0) return
@@ -1778,8 +1823,9 @@ export function HomePage() {
         open={downloadOpen}
         onOpenChange={setDownloadOpen}
         title={zh ? '选择系统版本' : 'Choose your platform'}
+        className="pearl-dialog-top home-download-dialog"
       >
-        <div className="b3-stack">
+        <div className="b3-stack home-download-list">
           {assistantDownloads
             .filter((item) => item.filename.endsWith('.zip'))
             .map((dl) => (
@@ -1787,14 +1833,13 @@ export function HomePage() {
                 key={dl.href}
                 href={dl.href}
                 download={dl.filename}
-                className="b3-between b3-soft-box"
-                style={{ textDecoration: 'none', color: 'inherit' }}
+                className="b3-between b3-soft-box home-download-item"
               >
                 <span>
                   <strong>{dl.label}</strong>
-                  <small style={{ display: 'block', color: 'var(--muted)', fontSize: 12 }}>{dl.meta}</small>
+                  <small className="home-download-meta">{dl.meta}</small>
                 </span>
-                <Download size={16} />
+                <Download size={16} aria-hidden="true" />
               </a>
             ))}
         </div>

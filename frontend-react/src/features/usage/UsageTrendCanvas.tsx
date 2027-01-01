@@ -115,6 +115,20 @@ export function UsageTrendCanvas({
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const [touchPinned, setTouchPinned] = useState(false)
+
+  useEffect(() => {
+    if (!touchPinned || typeof document === 'undefined') return
+    const onDocDown = (e: PointerEvent) => {
+      const target = e.target as Node | null
+      if (target && !wrapRef.current?.contains(target)) {
+        setTouchPinned(false)
+        setHoverIdx(null)
+      }
+    }
+    document.addEventListener('pointerdown', onDocDown)
+    return () => document.removeEventListener('pointerdown', onDocDown)
+  }, [touchPinned])
 
   useEffect(() => {
     const el = wrapRef.current
@@ -256,21 +270,41 @@ export function UsageTrendCanvas({
     return Math.round((read / denom) * 100)
   })()
 
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const resolveIndexFromPointer = (e: React.PointerEvent<SVGSVGElement>): number => {
     const rect = e.currentTarget.getBoundingClientRect()
     const scaleX = renderWidth / Math.max(1, rect.width)
     const relX = (e.clientX - rect.left) * scaleX
-    if (data.length === 1) {
-      setHoverIdx(0)
-      return
-    }
+    if (data.length === 1) return 0
     const ratio = (relX - padL) / Math.max(1, plotW)
-    const idx = Math.max(0, Math.min(data.length - 1, Math.round(ratio * (data.length - 1))))
-    setHoverIdx(idx)
+    return Math.max(0, Math.min(data.length - 1, Math.round(ratio * (data.length - 1))))
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'mouse' && !touchPinned) return
+    setHoverIdx(resolveIndexFromPointer(e))
+  }
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    const idx = resolveIndexFromPointer(e)
+    if (e.pointerType !== 'mouse') {
+      if (touchPinned && hoverIdx === idx) {
+        setTouchPinned(false)
+        setHoverIdx(null)
+      } else {
+        setTouchPinned(true)
+        setHoverIdx(idx)
+      }
+    } else {
+      setHoverIdx(idx)
+    }
   }
 
   const yGridLevels = [0, 0.5, 1]
-  const tooltipOnLeft = activeX > renderWidth * 0.6
+  const tooltipW = Math.min(196, Math.max(120, renderWidth - 16))
+  const tooltipOnLeft = activeX > renderWidth * 0.52
+  const tooltipLeft = tooltipOnLeft
+    ? Math.max(8, Math.min(renderWidth - tooltipW - 8, activeX - tooltipW - 12))
+    : Math.max(8, Math.min(renderWidth - tooltipW - 8, activeX + 12))
 
   return (
     <div ref={wrapRef} className="usage-interactive-chart">
@@ -297,11 +331,11 @@ export function UsageTrendCanvas({
         ) : kind === 'tokens' ? (
           <>
             <span className="legend-chip">
-              <i style={{ background: '#0ea5e9' }} />
+              <i style={{ background: 'var(--info, var(--accent))' }} />
               {isZh ? '缓存命中' : 'Cache Hit'}
             </span>
             <span className="legend-chip">
-              <i style={{ background: 'var(--ui-success, #10b981)' }} />
+              <i style={{ background: 'var(--success)' }} />
               {isZh ? '输入' : 'Input'}
             </span>
             <span className="legend-chip">
@@ -332,8 +366,11 @@ export function UsageTrendCanvas({
           viewBox={`0 0 ${renderWidth} ${height}`}
           role="img"
           aria-label={kind === 'charge' ? (isZh ? '费用趋势图' : 'Cost trend') : isZh ? 'Token 趋势图' : 'Token trend'}
+          onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerLeave={() => setHoverIdx(null)}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse' && !touchPinned) setHoverIdx(null)
+          }}
         >
           <defs>
             <linearGradient id={`grad-main-${uid}`} x1="0" y1="0" x2="0" y2="1">
@@ -341,12 +378,12 @@ export function UsageTrendCanvas({
               <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.01" />
             </linearGradient>
             <linearGradient id={`grad-cache-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.05" />
+              <stop offset="0%" stopColor="var(--info, var(--accent))" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="var(--info, var(--accent))" stopOpacity="0.05" />
             </linearGradient>
             <linearGradient id={`grad-input-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--ui-success, #10b981)" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="var(--ui-success, #10b981)" stopOpacity="0.08" />
+              <stop offset="0%" stopColor="var(--success)" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="var(--success)" stopOpacity="0.08" />
             </linearGradient>
             <linearGradient id={`grad-output-${uid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.34" />
@@ -448,7 +485,7 @@ export function UsageTrendCanvas({
               <path
                 d={buildSmoothPath(prepared.layer1Top, padT, baseY)}
                 fill="none"
-                stroke="#0ea5e9"
+                stroke="var(--info, var(--accent))"
                 strokeWidth={1.6}
               />
               <path
@@ -458,7 +495,7 @@ export function UsageTrendCanvas({
               <path
                 d={buildSmoothPath(prepared.layer2Top, padT, baseY)}
                 fill="none"
-                stroke="var(--ui-success, #10b981)"
+                stroke="var(--success)"
                 strokeWidth={1.6}
               />
               <path
@@ -480,7 +517,7 @@ export function UsageTrendCanvas({
                 <>
                   <path
                     d={buildAreaBetween(prepared.stdCostPts, prepared.primaryPts, padT, baseY)}
-                    fill="color-mix(in srgb, #10b981 12%, transparent)"
+                    fill="color-mix(in srgb, var(--success) 12%, transparent)"
                   />
                   <path
                     d={buildSmoothPath(prepared.stdCostPts, padT, baseY)}
@@ -566,10 +603,9 @@ export function UsageTrendCanvas({
           <div
             className={`usage-chart-tooltip${tooltipOnLeft ? ' is-left' : ''}`}
             style={{
-              left: tooltipOnLeft
-                ? Math.max(8, activeX - 208)
-                : Math.min(renderWidth - 210, activeX + 14),
+              left: tooltipLeft,
               top: 8,
+              maxWidth: 'min(196px, calc(100% - 16px))',
             }}
           >
             <div className="usage-tt-head">
@@ -585,7 +621,7 @@ export function UsageTrendCanvas({
             {(Number(activeRow.cost) || 0) > (Number(activeRow.actual_cost) || 0) * 1.01 && (
               <div className="usage-tt-row">
                 <span>{isZh ? '较原价节省' : 'Saved'}</span>
-                <b style={{ color: '#10b981' }}>
+                <b style={{ color: 'var(--success)' }}>
                   -{moneyDetail((Number(activeRow.cost) || 0) - (Number(activeRow.actual_cost) || 0))}
                 </b>
               </div>
@@ -601,7 +637,7 @@ export function UsageTrendCanvas({
             {(Number(activeRow.cache_read_tokens ?? activeRow.cache_tokens) || 0) > 0 && (
               <div className="usage-tt-row">
                 <span>{isZh ? '缓存命中' : 'Cache Hit'}</span>
-                <b style={{ color: '#0ea5e9' }}>
+                <b style={{ color: 'var(--info, var(--accent))' }}>
                   {compactNum(Number(activeRow.cache_read_tokens ?? activeRow.cache_tokens) || 0)}
                   {activeCachePct != null ? ` (${activeCachePct}%)` : ''}
                 </b>

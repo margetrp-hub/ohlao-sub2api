@@ -4,20 +4,33 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plug } from 'lucide-react'
+import { UiLocaleSwitcher, type LocaleOption, type UiLocale } from '@ai-design-system/react/primitives'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
+import { PearlAppearance } from '@/components/PearlAppearance'
 import { PearlSelect } from '@/components/PearlSelect'
 import { mcpDomain, type MCPAccessScope, type MCPAuthorization, type MCPConsent } from '@/api/domains/mcp'
-import { sanitizeOAuthRedirectUrl } from '@/lib/url'
+import { setLocale } from '@/i18n'
+import { sanitizeOAuthRedirectUrl, sanitizeUrl } from '@/lib/url'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+
+const LOCALE_OPTIONS: ReadonlyArray<LocaleOption> = [
+  { code: 'zh-CN', label: 'Chinese', nativeLabel: '中', shortLabel: '中', dir: 'ltr' },
+  { code: 'en-US', label: 'English', nativeLabel: 'EN', shortLabel: 'EN', dir: 'ltr' },
+]
 
 export function McpAuthorizePage() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
+  const uiLocale: UiLocale = isZh ? 'zh-CN' : 'en-US'
   const [searchParams] = useSearchParams()
+  const siteName = useAppStore((s) => s.siteName)
+  const siteLogo = useAppStore((s) => s.siteLogo)
   const user = useAuthStore((s) => s.user)
   const isAdmin = useAuthStore((s) => s.isAdmin)
 
+  const [logoFailed, setLogoFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [previewError, setPreviewError] = useState('')
@@ -26,6 +39,8 @@ export function McpAuthorizePage() {
   const [authorization, setAuthorization] = useState<MCPAuthorization | null>(null)
   const [scope, setScope] = useState<MCPAccessScope>('user')
   const [readOnly, setReadOnly] = useState(true)
+
+  const logoSrc = sanitizeUrl(siteLogo || '', { allowRelative: true, allowDataUrl: true })
 
   useEffect(() => {
     let active = true
@@ -104,7 +119,29 @@ export function McpAuthorizePage() {
   }
 
   return (
-    <main style={{ minHeight: '100dvh', padding: '40px 16px', background: 'var(--canvas)' }}>
+    <div className="pearl-ui pearl-mcp-auth-page">
+      <header className="pearl-mcp-auth-header">
+        <PlaneLink to="/" className="pearl-mcp-auth-brand" title={siteName}>
+          {logoSrc && !logoFailed ? (
+            <img src={logoSrc} alt="" width={26} height={26} onError={() => setLogoFailed(true)} />
+          ) : (
+            <span className="pearl-mcp-auth-brand-mark" aria-hidden="true">
+              {(siteName || 'A').slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          <span>{siteName}</span>
+        </PlaneLink>
+        <div className="pearl-auth-preferences">
+          <PearlAppearance compact />
+          <UiLocaleSwitcher
+            value={uiLocale}
+            locales={LOCALE_OPTIONS}
+            variant="segmented"
+            onValueChange={(next) => setLocale(next === 'zh-CN' ? 'zh' : 'en')}
+          />
+        </div>
+      </header>
+      <main className="pearl-mcp-auth-main">
       <section
         className="pearl-account-surface b3-pad b3-stack"
         style={{ maxWidth: 640, margin: '0 auto' }}
@@ -162,8 +199,9 @@ export function McpAuthorizePage() {
             )}
 
             <div className="b3-field">
-              <label>{t('mcp.scope')}</label>
+              <label htmlFor="mcp-auth-scope">{t('mcp.scope')}</label>
               <PearlSelect
+                id="mcp-auth-scope"
                 value={scope}
                 ariaLabel={t('mcp.scope')}
                 disabled={submitting}
@@ -177,8 +215,9 @@ export function McpAuthorizePage() {
             </div>
 
             <div className="b3-field">
-              <label>{t('mcp.permissions')}</label>
+              <label htmlFor="mcp-auth-permissions">{t('mcp.permissions')}</label>
               <PearlSelect
+                id="mcp-auth-permissions"
                 value={String(readOnly)}
                 ariaLabel={t('mcp.permissions')}
                 disabled={submitting}
@@ -219,6 +258,7 @@ export function McpAuthorizePage() {
           </form>
         ) : null}
       </section>
-    </main>
+      </main>
+    </div>
   )
 }

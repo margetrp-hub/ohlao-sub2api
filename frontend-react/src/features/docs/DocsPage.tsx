@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { PublicSiteLayout } from '@/app/PublicSiteLayout'
 import { PlaneLink } from '@/app/PlaneLink'
+import { PearlSelect } from '@/components/PearlSelect'
 import { PublicCopy } from '@/components/PublicCopy'
 import { DocCodeBlock } from '@/components/DocCodeBlock'
 import { ModelIcon } from '@/components/ModelIcon'
@@ -32,6 +33,7 @@ import { docsDomain, docSearchText, type DocPage } from '@/api/domains/docs'
 import { resolveApiBase } from '@/api/domains/siteConfig'
 import { resolveBrandName, resolveRuntimeOrigin } from '@/config/brand'
 import { useLocale } from '@/app/useLocale'
+import { readStorageString, writeStorageString } from '@/lib/persistence'
 import { useAppStore } from '@/stores/app'
 
 type DocTabKey = 'start' | 'clients' | 'agent' | 'workflow' | 'api' | 'account'
@@ -57,6 +59,20 @@ const SHORT_TITLES: Record<string, string> = {
   concepts: '常用术语',
   vision: '图片理解',
   embeddings: '向量与知识库',
+}
+
+const SHORT_TITLES_EN: Record<string, string> = {
+  'agent-setup': 'Agent Quickstart',
+  codex: 'Codex',
+  'claude-code': 'Claude Code',
+  'gemini-cli': 'Gemini CLI',
+  opencode: 'OpenCode / OpenClaw',
+  'ohlao-assistant': 'OHLAO Assistant',
+  'mobile-clients': 'Mobile Chat Apps',
+  'sdk-tools': 'SDKs & Debugging',
+  concepts: 'Concepts',
+  vision: 'Vision',
+  embeddings: 'Embeddings & RAG',
 }
 
 const DOC_ICONS: Record<string, string> = {
@@ -123,7 +139,13 @@ export function DocsPage() {
   const isSubsite = useAppStore((s) => s.isSubsite)
 
   const [query, setQuery] = useState('')
-  const [clientMode, setClientMode] = useState<'desktop' | 'cli'>('desktop')
+  const [clientMode, setClientMode] = useState<'desktop' | 'cli'>(() =>
+    readStorageString('local', 'ohlao:pref:docs-client-mode', 'desktop') === 'cli' ? 'cli' : 'desktop',
+  )
+
+  useEffect(() => {
+    writeStorageString('local', 'ohlao:pref:docs-client-mode', clientMode)
+  }, [clientMode])
   const [menuOpen, setMenuOpen] = useState(false)
   const [sectionId, setSectionId] = useState('')
 
@@ -261,7 +283,10 @@ export function DocsPage() {
     pages: group.ids.flatMap((id) => {
       const item = catalog.byId.get(id)
       if (!item) return []
-      return !term || SHORT_TITLES[id]?.toLowerCase().includes(term) || docSearchText(item).includes(term)
+      return !term ||
+        SHORT_TITLES[id]?.toLowerCase().includes(term) ||
+        SHORT_TITLES_EN[id]?.toLowerCase().includes(term) ||
+        docSearchText(item).includes(term)
         ? [item]
         : []
     }),
@@ -333,19 +358,18 @@ export function DocsPage() {
         >
           {menuOpen ? (isZh ? '收起文档目录' : 'Hide menu') : isZh ? '文档目录' : 'Contents'}
         </button>
-        <select
-          aria-label={isZh ? '选择文档' : 'Select doc'}
+        <PearlSelect
+          className="oh-doc-mobile-select"
+          ariaLabel={isZh ? '选择文档' : 'Select doc'}
           value={requested}
-          onChange={(e) => {
-            void navigate(`/docs/${e.target.value}`)
+          options={orderedPages.map((p) => ({
+            value: p.id,
+            label: (isZh ? SHORT_TITLES[p.id] : SHORT_TITLES_EN[p.id]) || p.title,
+          }))}
+          onChange={(nextSlug) => {
+            void navigate(`/docs/${nextSlug}`)
           }}
-        >
-          {orderedPages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       <div className="oh-doc-layout">
@@ -406,7 +430,8 @@ export function DocsPage() {
                   <div
                     id={`docs-group-${group.key}`}
                     className="oh-doc-disclosure"
-                    style={!group.open ? { display: 'none' } : undefined}
+                    data-open={group.open ? 'true' : 'false'}
+                    inert={!group.open}
                   >
                     <div className="oh-doc-items">
                       {group.pages.map((p) => (
@@ -424,7 +449,7 @@ export function DocsPage() {
                           }}
                         >
                           {DOC_ICONS[p.id] ? <ModelIcon model={DOC_ICONS[p.id]} size="16px" /> : null}
-                          {SHORT_TITLES[p.id] || p.title}
+                          {(isZh ? SHORT_TITLES[p.id] : SHORT_TITLES_EN[p.id]) || p.title}
                         </PlaneLink>
                       ))}
                     </div>
@@ -457,7 +482,7 @@ export function DocsPage() {
                   {isZh ? '开发文档' : 'Docs'} <ChevronRight size={13} />{' '}
                   {isZh ? activeGroup?.zh : activeGroup?.en}
                 </p>
-                <PublicCopy value={documentText} label="本页" />
+                <PublicCopy value={documentText} label={isZh ? '本页' : 'page'} />
               </div>
               <h1 ref={titleRef} tabIndex={-1}>
                 {page.title}
@@ -465,7 +490,7 @@ export function DocsPage() {
               <p className="oh-doc-lead">{page.description}</p>
 
               {page.id === 'codex' ? (
-                <div className="oh-doc-platform" role="group" aria-label="Codex 客户端">
+                <div className="oh-doc-platform" role="group" aria-label={isZh ? 'Codex 客户端' : 'Codex client'}>
                   <button
                     type="button"
                     aria-pressed={clientMode === 'desktop'}
@@ -556,8 +581,21 @@ export function DocsPage() {
                                   section.id === 'gateway' &&
                                   cellIndex === 1 &&
                                   ['Base URL', '环境变量'].includes(row[0] || '')
+                                const isExamplePathCell =
+                                  (page.id === 'mobile-clients' && section.id === 'overview' && cellIndex === 2) ||
+                                  section.table!.headers[cellIndex] === '最终路径示例'
+                                const codexCopyLabel =
+                                  row[0] === '环境变量'
+                                    ? isZh
+                                      ? '环境变量'
+                                      : 'Environment variable'
+                                    : row[0] || 'Value'
                                 return (
-                                  <td key={cellIndex} data-label={section.table!.headers[cellIndex]}>
+                                  <td
+                                    key={cellIndex}
+                                    data-label={section.table!.headers[cellIndex]}
+                                    data-col-role={isExamplePathCell ? 'example-path' : undefined}
+                                  >
                                     {section.id === 'desktop-matrix' &&
                                     cellIndex === 0 &&
                                     section.links?.[rowIndex] ? (
@@ -573,7 +611,7 @@ export function DocsPage() {
                                           <PublicCopy
                                             compact
                                             value={cell.replace(/`/g, '')}
-                                            label={row[0] || 'Value'}
+                                            label={codexCopyLabel}
                                           />
                                         ) : null}
                                       </>
@@ -589,8 +627,10 @@ export function DocsPage() {
                   ) : null}
                   {page.id === 'codex' && section.id === 'gateway' ? (
                     <p className="oh-doc-note">
-                      <Info size={15} />
-                      环境变量栏只填变量名，请勿粘贴密钥原文。
+                      <Info size={15} aria-hidden="true" />
+                      {isZh
+                        ? '环境变量栏只填变量名，请勿粘贴密钥原文。'
+                        : 'Enter only the environment variable name here, not the raw API key.'}
                     </p>
                   ) : null}
                   {section.code?.length ? <DocCodeBlock examples={section.code} /> : null}

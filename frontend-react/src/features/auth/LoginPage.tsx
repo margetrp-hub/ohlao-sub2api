@@ -125,11 +125,12 @@ export function LoginPage() {
 
   async function handle2FASubmit(e: FormEvent) {
     e.preventDefault()
-    if (!totpTempToken || !totpCode.trim() || totpBusy) return
+    if (!totpTempToken || totpCode.trim().length < 6 || totpBusy) return
     setTotpBusy(true)
     try {
       await authDomain.login2FA({ temp_token: totpTempToken, totp_code: totpCode.trim() })
       setTotpTempToken('')
+      setTotpCode('')
       finishSignIn()
     } catch (err) {
       toast.notify({
@@ -251,10 +252,18 @@ export function LoginPage() {
               <button
                 type="button"
                 className="pearl-auth-visibility"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={
+                  showPassword
+                    ? isZh
+                      ? '隐藏密码'
+                      : 'Hide password'
+                    : isZh
+                      ? '显示密码'
+                      : 'Show password'
+                }
                 onClick={() => setShowPassword((v) => !v)}
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </div>
           </div>
@@ -285,6 +294,7 @@ export function LoginPage() {
           <button
             type="submit"
             className="pearl-auth-button"
+            data-variant="primary"
             data-auth-entrance-step="4"
             disabled={loading || agreementBlocked}
           >
@@ -331,10 +341,41 @@ export function LoginPage() {
 
       <UiDialog
         open={Boolean(totpTempToken)}
-        onOpenChange={(o) => !o && setTotpTempToken('')}
+        onOpenChange={(o) => {
+          if (!o) {
+            setTotpTempToken('')
+            setTotpCode('')
+          }
+        }}
         title={isZh ? '两步验证 (2FA)' : 'Two-Factor Authentication'}
+        className="pearl-dialog-top"
+        footer={
+          <div className="b3-row" style={{ justifyContent: 'flex-end', width: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={totpBusy}
+              onClick={() => {
+                setTotpTempToken('')
+                setTotpCode('')
+              }}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="login-2fa-form"
+              className="pearl-auth-button"
+              data-variant="primary"
+              style={{ width: 'auto', minWidth: 112 }}
+              disabled={totpBusy || totpCode.trim().length < 6}
+            >
+              {totpBusy ? t('common.processing') : t('auth.signIn')}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={(e) => void handle2FASubmit(e)} className="b3-stack">
+        <form id="login-2fa-form" onSubmit={(e) => void handle2FASubmit(e)} className="b3-stack">
           <p style={{ margin: 0, fontSize: 'var(--fs-body)', color: 'var(--muted)' }}>
             {isZh
               ? `请输入 ${totpEmailMasked} 绑定的 6 位动态验证码`
@@ -343,16 +384,16 @@ export function LoginPage() {
           <input
             type="text"
             inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
             maxLength={6}
             required
+            aria-label={isZh ? '6 位动态验证码' : '6-digit verification code'}
             className="pearl-auth-input font-mono"
             placeholder="000000"
             value={totpCode}
             onChange={(e) => setTotpCode(e.target.value)}
           />
-          <button type="submit" className="pearl-auth-button" disabled={totpBusy || totpCode.length < 6}>
-            {totpBusy ? t('common.processing') : t('auth.signIn')}
-          </button>
         </form>
       </UiDialog>
     </PearlAuthLayout>

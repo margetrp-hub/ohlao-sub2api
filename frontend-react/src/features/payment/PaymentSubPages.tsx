@@ -19,8 +19,8 @@ import {
   LoaderCircle,
   RefreshCw,
 } from 'lucide-react'
-import { UiBadge, useToast } from '@ai-design-system/react/primitives'
-import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
+import { UiBadge, UiPopconfirm, useToast } from '@ai-design-system/react/primitives'
+import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
 import { useLocale } from '@/app/useLocale'
 import {
   clearPaymentRecoverySnapshot,
@@ -106,6 +106,9 @@ function PaymentQrCodeContent() {
   const payCurrency = normalizePaymentCurrency(searchParams.get('currency') || undefined)
   const safePayUrl = sanitizeUrl(payUrlRaw)
 
+  const pageTitle = qrRaw ? t('payment.qr.scanToPay') : t('payment.qr.payInNewWindow')
+  useWorkspaceHeader(pageTitle)
+
   const isDirectImageQr = Boolean(
     qrRaw &&
       (qrRaw.startsWith('data:image/') || /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(qrRaw)),
@@ -141,6 +144,7 @@ function PaymentQrCodeContent() {
   })
   const [expired, setExpired] = useState(remaining <= 0)
   const [cancelling, setCancelling] = useState(false)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
 
   useEffect(() => {
     if (expired) return
@@ -185,17 +189,19 @@ function PaymentQrCodeContent() {
     setCancelling(true)
     try {
       await paymentDomain.cancelOrder(orderId)
+      toast.notify({ title: t('payment.qr.cancelled'), tone: 'success' })
       void navigate('/purchase', { replace: true })
     } catch {
       toast.notify({ title: t('common.error'), tone: 'danger' })
     } finally {
       setCancelling(false)
+      setCancelConfirmOpen(false)
     }
   }
 
   return (
     <PaymentDocument
-      title={qrRaw ? t('payment.qr.scanToPay') : t('payment.qr.payInNewWindow')}
+      title={pageTitle}
       meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
       actions={
         <>
@@ -212,14 +218,32 @@ function PaymentQrCodeContent() {
                 </a>
               )}
               {orderId > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
+                <UiPopconfirm
+                  open={cancelConfirmOpen}
+                  onOpenChange={(next) => {
+                    if (!cancelling) setCancelConfirmOpen(next)
+                  }}
+                  tone="danger"
+                  title={t('payment.qr.cancelOrder')}
+                  description={t('payment.confirmCancel')}
+                  confirmLabel={t('payment.qr.cancelOrder')}
+                  cancelLabel={t('common.cancel')}
+                  loading={cancelling}
                   disabled={cancelling}
-                  onClick={() => void handleCancel()}
-                >
-                  {cancelling ? t('common.processing') : t('payment.qr.cancelOrder')}
-                </button>
+                  onConfirm={() => void handleCancel()}
+                  trigger={
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={cancelling}
+                    >
+                      {cancelling ? (
+                        <LoaderCircle size={14} className="pearl-payment-spinner" aria-hidden="true" />
+                      ) : null}
+                      <span>{cancelling ? t('common.processing') : t('payment.qr.cancelOrder')}</span>
+                    </button>
+                  }
+                />
               )}
             </>
           )}
@@ -248,12 +272,6 @@ function PaymentQrCodeContent() {
                   </code>
                 )}
               </div>
-              {safePayUrl && (
-                <a href={safePayUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
-                  {t('payment.qr.openPayWindow')}
-                  <ArrowUpRight size={14} />
-                </a>
-              )}
             </div>
           ) : (
             <PaymentState
@@ -336,14 +354,19 @@ export function PaymentResultPage() {
   const normalizedStatus = String(order?.status || '').toUpperCase()
   const isSuccess = normalizedStatus === 'COMPLETED'
   const isTerminal = TERMINAL.has(normalizedStatus)
+  const localizedStatus = (() => {
+    const key = `payment.status.${(normalizedStatus || 'PENDING').toLowerCase()}`
+    const translated = t(key)
+    return translated === key ? normalizedStatus || 'PENDING' : translated
+  })()
 
   useEffect(() => {
-    if (loading || isTerminal) return
+    if (loading || isTerminal || !order) return
     const timer = window.setInterval(() => {
       void fetchOrder()
     }, 2500)
     return () => window.clearInterval(timer)
-  }, [fetchOrder, isTerminal, loading])
+  }, [fetchOrder, isTerminal, loading, order])
 
   const detailOrder = order && 'pay_amount' in order ? order : null
   const currency = normalizePaymentCurrency(detailOrder?.currency)
@@ -358,7 +381,7 @@ export function PaymentResultPage() {
             {!isTerminal && (
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-secondary"
                 data-testid="result-refresh-status"
                 disabled={refreshing}
                 onClick={() => {
@@ -400,6 +423,12 @@ export function PaymentResultPage() {
     >
       {loading ? (
         <PaymentState state="loading" title={t('common.loading')} />
+      ) : !order ? (
+        <PaymentState
+          state="error"
+          title={t('payment.result.statusUnavailable')}
+          description={statusError || undefined}
+        />
       ) : (
         <>
           <PaymentState
@@ -409,42 +438,40 @@ export function PaymentResultPage() {
                 ? t('payment.result.success')
                 : !isTerminal
                   ? t('payment.result.processing')
-                  : normalizedStatus || t('payment.result.failed')
+                  : localizedStatus || t('payment.result.failed')
             }
             description={statusError || (!isTerminal ? t('payment.result.processingHint') : undefined)}
           />
-          {order && (
-            <div className="pearl-payment-document-details">
-              <dl className="pearl-checkout-lines">
-                {detailOrder && (
-                  <div>
-                    <dt>{t('payment.orders.orderId')}</dt>
-                    <dd>#{detailOrder.id}</dd>
-                  </div>
-                )}
-                {order.out_trade_no && (
-                  <div>
-                    <dt>{t('payment.orders.orderNo')}</dt>
-                    <dd className="font-mono">{order.out_trade_no}</dd>
-                  </div>
-                )}
-                {detailOrder && (
-                  <div className="pearl-checkout-credited">
-                    <dt>{t('payment.orders.payAmount')}</dt>
-                    <dd>{formatPaymentAmount(detailOrder.pay_amount, currency)}</dd>
-                  </div>
-                )}
+          <div className="pearl-payment-document-details">
+            <dl className="pearl-checkout-lines">
+              {detailOrder && (
                 <div>
-                  <dt>{t('payment.orders.status')}</dt>
-                  <dd>
-                    <UiBadge variant="dot" tone={isSuccess ? 'success' : isTerminal ? 'danger' : 'warning'}>
-                      {normalizedStatus || 'PENDING'}
-                    </UiBadge>
-                  </dd>
+                  <dt>{t('payment.orders.orderId')}</dt>
+                  <dd>#{detailOrder.id}</dd>
                 </div>
-              </dl>
-            </div>
-          )}
+              )}
+              {order.out_trade_no && (
+                <div>
+                  <dt>{t('payment.orders.orderNo')}</dt>
+                  <dd className="font-mono">{order.out_trade_no}</dd>
+                </div>
+              )}
+              {detailOrder && (
+                <div className="pearl-checkout-credited">
+                  <dt>{t('payment.orders.payAmount')}</dt>
+                  <dd>{formatPaymentAmount(detailOrder.pay_amount, currency)}</dd>
+                </div>
+              )}
+              <div>
+                <dt>{t('payment.orders.status')}</dt>
+                <dd>
+                  <UiBadge variant="dot" tone={isSuccess ? 'success' : isTerminal ? 'danger' : 'warning'}>
+                    {localizedStatus}
+                  </UiBadge>
+                </dd>
+              </div>
+            </dl>
+          </div>
         </>
       )}
     </PaymentDocument>
@@ -452,7 +479,7 @@ export function PaymentResultPage() {
 }
 
 /* ==================== /payment/stripe ==================== */
-export function StripePaymentPage() {
+function StripePaymentContent() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const navigate = useNavigate()
@@ -460,55 +487,70 @@ export function StripePaymentPage() {
   const orderId = Number(searchParams.get('order_id') || 0)
   const snap = readPaymentRecoverySnapshot()
   const hasSecret = Boolean(orderId && snap?.orderId === orderId && snap.clientSecret)
+  const safePayUrl = sanitizeUrl(snap?.payUrl || '')
+
+  useWorkspaceHeader(t('payment.stripePay'))
 
   return (
-    <PearlWorkspaceShell>
-      <PaymentDocument
-        title={t('payment.stripePay')}
-        meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
-        actions={
-          <>
-            <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
-              <ArrowLeft size={15} />
-              {t('payment.result.backToRecharge')}
+    <PaymentDocument
+      title={t('payment.stripePay')}
+      meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
+      actions={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
+            <ArrowLeft size={15} />
+            {t('payment.result.backToRecharge')}
+          </button>
+          {safePayUrl && (
+            <a href={safePayUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+              {isZh ? '打开支付页面' : 'Open Payment Page'}
+              <ArrowUpRight size={15} />
+            </a>
+          )}
+          {orderId > 0 && (
+            <button
+              type="button"
+              className={`btn ${safePayUrl ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={() => void navigate(`/payment/result?order_id=${orderId}`)}
+            >
+              {isZh ? '查看支付结果' : 'Check Payment Status'}
+              <ArrowUpRight size={15} />
             </button>
-            {orderId > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => void navigate(`/payment/result?order_id=${orderId}`)}
-              >
-                {t('payment.result.viewOrders')}
-                <ArrowUpRight size={15} />
-              </button>
-            )}
-          </>
-        }
-      >
-        {!hasSecret ? (
-          <PaymentState state="error" title={t('payment.stripeLoadFailed')} description={t('payment.stripeMissingParams')} />
-        ) : (
-          <PaymentState
-            state="pending"
-            title={isZh ? 'Stripe 收银台已就绪' : 'Stripe Checkout Ready'}
-            description={
-              snap?.payUrl
-                ? isZh
-                  ? '请在新窗口完成 Stripe 支付，支付完成后系统会自动核销到账。'
-                  : 'Complete payment in the Stripe window; your balance will update automatically.'
-                : isZh
-                  ? '请返回充值页或点击下方核对订单状态。'
-                  : 'Verify order status below or return to checkout.'
-            }
-          />
-        )}
-      </PaymentDocument>
+          )}
+        </>
+      }
+    >
+      {!hasSecret ? (
+        <PaymentState state="error" title={t('payment.stripeLoadFailed')} description={t('payment.stripeMissingParams')} />
+      ) : (
+        <PaymentState
+          state="pending"
+          title={isZh ? 'Stripe 收银台已就绪' : 'Stripe Checkout Ready'}
+          description={
+            safePayUrl
+              ? isZh
+                ? '请在新窗口完成 Stripe 支付，支付完成后系统会自动核销到账。'
+                : 'Complete payment in the Stripe window; your balance will update automatically.'
+              : isZh
+                ? '请返回充值页或点击下方核对订单状态。'
+                : 'Verify order status below or return to checkout.'
+          }
+        />
+      )}
+    </PaymentDocument>
+  )
+}
+
+export function StripePaymentPage() {
+  return (
+    <PearlWorkspaceShell>
+      <StripePaymentContent />
     </PearlWorkspaceShell>
   )
 }
 
 /* ==================== /payment/airwallex ==================== */
-export function AirwallexPaymentPage() {
+function AirwallexPaymentContent() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const navigate = useNavigate()
@@ -516,45 +558,60 @@ export function AirwallexPaymentPage() {
   const orderId = Number(searchParams.get('order_id') || 0)
   const snap = readPaymentRecoverySnapshot()
   const valid = Boolean(snap && snap.paymentType === 'airwallex' && snap.intentId && snap.clientSecret)
+  const safePayUrl = sanitizeUrl(snap?.payUrl || '')
+
+  useWorkspaceHeader(t('payment.airwallexPay'))
 
   return (
-    <PearlWorkspaceShell>
-      <PaymentDocument
-        title={t('payment.airwallexPay')}
-        meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
-        actions={
-          <>
-            <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
-              <ArrowLeft size={15} />
-              {t('payment.result.backToRecharge')}
+    <PaymentDocument
+      title={t('payment.airwallexPay')}
+      meta={orderId ? `${t('payment.orders.orderId')} #${orderId}` : undefined}
+      actions={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={() => void navigate('/purchase')}>
+            <ArrowLeft size={15} />
+            {t('payment.result.backToRecharge')}
+          </button>
+          {safePayUrl && (
+            <a href={safePayUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+              {isZh ? '打开支付页面' : 'Open Payment Page'}
+              <ArrowUpRight size={15} />
+            </a>
+          )}
+          {orderId > 0 && (
+            <button
+              type="button"
+              className={`btn ${safePayUrl ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={() => void navigate(`/payment/result?order_id=${orderId}`)}
+            >
+              {isZh ? '查看支付结果' : 'Check Payment Status'}
+              <ArrowUpRight size={15} />
             </button>
-            {orderId > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => void navigate(`/payment/result?order_id=${orderId}`)}
-              >
-                {t('payment.result.viewOrders')}
-                <ArrowUpRight size={15} />
-              </button>
-            )}
-          </>
-        }
-      >
-        {!valid ? (
-          <PaymentState
-            state="error"
-            title={t('payment.airwallexLoadFailed')}
-            description={t('payment.airwallexMissingParams')}
-          />
-        ) : (
-          <PaymentState
-            state="pending"
-            title={isZh ? 'Airwallex 支付处理中' : 'Airwallex Payment In Progress'}
-            description={t('payment.qr.payInNewWindowHint')}
-          />
-        )}
-      </PaymentDocument>
+          )}
+        </>
+      }
+    >
+      {!valid ? (
+        <PaymentState
+          state="error"
+          title={t('payment.airwallexLoadFailed')}
+          description={t('payment.airwallexMissingParams')}
+        />
+      ) : (
+        <PaymentState
+          state="pending"
+          title={isZh ? 'Airwallex 支付处理中' : 'Airwallex Payment In Progress'}
+          description={t('payment.qr.payInNewWindowHint')}
+        />
+      )}
+    </PaymentDocument>
+  )
+}
+
+export function AirwallexPaymentPage() {
+  return (
+    <PearlWorkspaceShell>
+      <AirwallexPaymentContent />
     </PearlWorkspaceShell>
   )
 }
@@ -564,8 +621,14 @@ export function StripePopupPage() {
   const { t } = useLocale()
   const [searchParams] = useSearchParams()
   const amount = searchParams.get('amount') || ''
+  const currencyParam = normalizePaymentCurrency(searchParams.get('currency') || undefined)
   const orderId = searchParams.get('order_id') || ''
   const [error, setError] = useState('')
+  const numericAmount = Number(amount)
+  const formattedAmount =
+    amount && Number.isFinite(numericAmount) && numericAmount > 0
+      ? formatPaymentAmount(numericAmount, currencyParam)
+      : amount
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.opener) {
@@ -588,9 +651,9 @@ export function StripePopupPage() {
         </button>
       }
     >
-      {amount && (
+      {formattedAmount && (
         <div className="pearl-payment-document-amount">
-          <strong>¥{amount}</strong>
+          <strong>{formattedAmount}</strong>
         </div>
       )}
       {error ? (

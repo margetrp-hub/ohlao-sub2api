@@ -3,10 +3,12 @@
  * frontend/src/views/user/UsageView.vue + PearlUsageMetrics + PearlUsageCharts + PearlUsageTable.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowDown,
   BarChart3,
+  ChevronRight,
   Download,
   Layers,
   Minus,
@@ -24,12 +26,15 @@ import {
   useToast,
 } from '@ai-design-system/react/primitives'
 import { UiKineticRing } from '@ai-design-system/react/charts'
+import { CopyActionButton } from '@/components/CopyActionButton'
+import { readSavedPageSize, readStorageJson, savePageSize, writeStorageJson } from '@/lib/persistence'
 import { UsageTrendCanvas, type TrendChartVariant } from './UsageTrendCanvas'
 import {
   PearlUsageTable,
   UsageColumnSettingsMenu,
   UsageIpGeoToolbar,
   USAGE_ALWAYS_VISIBLE_COLUMNS,
+  USAGE_DEFAULT_HIDDEN_COLUMNS,
   getAllUsageColumns,
   loadSavedHiddenUsageColumns,
   saveHiddenUsageColumns,
@@ -266,34 +271,121 @@ function escapeCsvCell(value: unknown): string {
   return str
 }
 
+const USAGE_VIEW_PREF_KEY = 'ohlao:pref:usage-view'
+const VALID_DATE_PRESETS = new Set<DatePreset>(['24h', 'today', '7d', '30d', 'custom'])
+
+interface UsageViewPref {
+  preset: DatePreset
+  granularity: 'day' | 'hour'
+  chartMode: TrendChartVariant
+  distKind: DistributionKind
+  distMetric: DistributionMetric
+}
+
+const DEFAULT_USAGE_VIEW_PREF: UsageViewPref = {
+  preset: '24h',
+  granularity: 'hour',
+  chartMode: 'stacked',
+  distKind: 'model',
+  distMetric: 'actual_cost',
+}
+
+function isUsageViewPref(raw: unknown): raw is UsageViewPref {
+  if (!raw || typeof raw !== 'object') return false
+  const obj = raw as Record<string, unknown>
+  return (
+    VALID_DATE_PRESETS.has(obj.preset as DatePreset) &&
+    (obj.granularity === 'day' || obj.granularity === 'hour') &&
+    (obj.chartMode === 'stacked' || obj.chartMode === 'combo') &&
+    (obj.distKind === 'model' || obj.distKind === 'group' || obj.distKind === 'endpoint') &&
+    (obj.distMetric === 'actual_cost' || obj.distMetric === 'tokens')
+  )
+}
+
 export function UsagePage() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
   const subscriptionEnabled = useAppStore((s) => s.subscriptionEnabled)
   const recordsRef = useRef<HTMLDivElement | null>(null)
 
-  const [preset, setPreset] = useState<DatePreset>('24h')
+  const savedViewPref = useMemo(
+    () => readStorageJson('local', USAGE_VIEW_PREF_KEY, DEFAULT_USAGE_VIEW_PREF, isUsageViewPref),
+    [],
+  )
+  const urlPreset = searchParams.get('preset') as DatePreset | null
+  const initialPreset =
+    urlPreset && VALID_DATE_PRESETS.has(urlPreset)
+      ? urlPreset
+      : savedViewPref.preset === 'custom'
+        ? '24h'
+        : savedViewPref.preset
+
+  const [preset, setPreset] = useState<DatePreset>(initialPreset)
   const [customStart, setCustomStart] = useState(() => formatDateLocalInput(new Date()))
   const [customEnd, setCustomEnd] = useState(() => formatDateLocalInput(new Date()))
-  const [granularity, setGranularity] = useState<'day' | 'hour'>('hour')
+  const [granularity, setGranularity] = useState<'day' | 'hour'>(() =>
+    urlPreset
+      ? urlPreset === '24h' || urlPreset === 'today'
+        ? 'hour'
+        : 'day'
+      : savedViewPref.granularity,
+  )
 
-  const [activeTab, setActiveTab] = useState<'usage' | 'errors'>('usage')
+  const [activeTab, setActiveTab] = useState<'usage' | 'errors'>(() =>
+    searchParams.get('tab') === 'errors' ? 'errors' : 'usage',
+  )
   const [trendKind, setTrendKind] = useState<'charge' | 'tokens'>('charge')
-  const [chartMode, setChartMode] = useState<TrendChartVariant>('stacked')
-  const [distKind, setDistKind] = useState<DistributionKind>('model')
-  const [distMetric, setDistMetric] = useState<DistributionMetric>('actual_cost')
+  const [chartMode, setChartMode] = useState<TrendChartVariant>(savedViewPref.chartMode)
+  const [distKind, setDistKind] = useState<DistributionKind>(savedViewPref.distKind)
+  const [distMetric, setDistMetric] = useState<DistributionMetric>(savedViewPref.distMetric)
 
-  const [requestIdInput, setRequestIdInput] = useState('')
-  const [requestIdFilter, setRequestIdFilter] = useState('')
-  const [apiKeyId, setApiKeyId] = useState<number | null>(null)
-  const [modelFilter, setModelFilter] = useState('')
-  const [groupId, setGroupId] = useState<number | null>(null)
+  const [requestIdInput, setRequestIdInput] = useState(() => searchParams.get('request_id') || '')
+  const [requestIdFilter, setRequestIdFilter] = useState(() => searchParams.get('request_id') || '')
+  const [apiKeyId, setApiKeyId] = useState<number | null>(() => {
+    const raw = Number(searchParams.get('key_id'))
+    return Number.isInteger(raw) && raw > 0 ? raw : null
+  })
+  const [modelFilter, setModelFilter] = useState(() => searchParams.get('model') || '')
+  const [groupId, setGroupId] = useState<number | null>(() => {
+    const raw = Number(searchParams.get('group_id'))
+    return Number.isInteger(raw) && raw > 0 ? raw : null
+  })
   const [requestType, setRequestType] = useState('')
   const [compactionOnly, setCompactionOnly] = useState<boolean | null>(null)
   const [billingType, setBillingType] = useState<number | null>(null)
   const [billingMode, setBillingMode] = useState('')
   const [showMoreFilters, setShowMoreFilters] = useState(false)
+
+  useEffect(() => {
+    writeStorageJson<UsageViewPref>('local', USAGE_VIEW_PREF_KEY, {
+      preset,
+      granularity,
+      chartMode,
+      distKind,
+      distMetric,
+    })
+  }, [chartMode, distKind, distMetric, granularity, preset])
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (activeTab === 'errors') next.set('tab', 'errors')
+    else next.delete('tab')
+    if (preset && preset !== '24h') next.set('preset', preset)
+    else next.delete('preset')
+    if (modelFilter) next.set('model', modelFilter)
+    else next.delete('model')
+    if (apiKeyId !== null) next.set('key_id', String(apiKeyId))
+    else next.delete('key_id')
+    if (groupId !== null) next.set('group_id', String(groupId))
+    else next.delete('group_id')
+    if (requestIdFilter.trim()) next.set('request_id', requestIdFilter.trim())
+    else next.delete('request_id')
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true })
+    }
+  }, [activeTab, apiKeyId, groupId, modelFilter, preset, requestIdFilter, searchParams, setSearchParams])
 
   useEffect(() => {
     const trimmed = requestIdInput.trim()
@@ -306,17 +398,28 @@ export function UsagePage() {
   }, [requestIdFilter, requestIdInput])
 
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(() => readSavedPageSize(20))
   const [sortBy, setSortBy] = useState('created_at')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const [exporting, setExporting] = useState(false)
 
   const [errPage, setErrPage] = useState(1)
-  const [errPageSize, setErrPageSize] = useState(20)
+  const [errPageSize, setErrPageSize] = useState(() => readSavedPageSize(20))
   const [errCategory, setErrCategory] = useState('')
   const [errStatusCode, setErrStatusCode] = useState<number | null>(null)
+  const [errModelInput, setErrModelInput] = useState('')
   const [errModel, setErrModel] = useState('')
   const [selectedError, setSelectedError] = useState<UserErrorRequest | null>(null)
+
+  useEffect(() => {
+    const trimmed = errModelInput.trim()
+    if (trimmed === errModel) return
+    const timer = window.setTimeout(() => {
+      setErrModel(trimmed)
+      setErrPage(1)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [errModel, errModelInput])
 
   const [hiddenColumns, setHiddenColumns] = useState<Set<UsageColumnKey>>(() =>
     loadSavedHiddenUsageColumns(),
@@ -339,6 +442,12 @@ export function UsagePage() {
       saveHiddenUsageColumns(next)
       return next
     })
+  }
+
+  const resetUsageColumns = () => {
+    const defaults = new Set<UsageColumnKey>(USAGE_DEFAULT_HIDDEN_COLUMNS)
+    setHiddenColumns(defaults)
+    saveHiddenUsageColumns(defaults)
   }
 
   const range = useMemo(
@@ -483,6 +592,14 @@ export function UsagePage() {
     retry: false,
   })
 
+  const errorDetailQuery = useQuery({
+    queryKey: ['user', 'usage', 'error-detail', selectedError?.id ?? null],
+    queryFn: ({ signal }) => usageDomain.getMyErrorDetail(selectedError!.id, signal),
+    enabled: selectedError !== null,
+    staleTime: 60_000,
+    retry: false,
+  })
+
   const stats = statsQuery.data ?? null
   const prevStats = prevStatsQuery.data ?? null
   const trendData = snapshotQuery.data?.trend ?? []
@@ -490,20 +607,25 @@ export function UsagePage() {
   const groupStats = snapshotQuery.data?.groups ?? []
   const endpointStats = stats?.endpoints ?? []
   const rawLogs = logsQuery.data?.items ?? []
-  const logs = useMemo(() => {
-    const q = requestIdFilter.trim()
-    if (!q) return rawLogs
+
+  const matchesRequestIdFilter = (row: UsageLog, rawFilter: string): boolean => {
+    const q = rawFilter.trim()
+    if (!q) return true
     const exact = q.startsWith('=')
     const needle = (exact ? q.slice(1) : q).trim().toLowerCase()
-    if (!needle) return rawLogs
-    return rawLogs.filter((row) => {
-      const candidates = [row.request_id, row.client_request_id, row.session_id, row.message_id]
-        .filter((v): v is string => Boolean(v))
-        .map((v) => v.toLowerCase())
-      return exact ? candidates.some((v) => v === needle) : candidates.some((v) => v.includes(needle))
-    })
+    if (!needle) return true
+    const candidates = [row.request_id, row.client_request_id, row.session_id, row.message_id]
+      .filter((v): v is string => Boolean(v))
+      .map((v) => v.toLowerCase())
+    return exact ? candidates.some((v) => v === needle) : candidates.some((v) => v.includes(needle))
+  }
+
+  const logs = useMemo(() => {
+    if (!requestIdFilter.trim()) return rawLogs
+    return rawLogs.filter((row) => matchesRequestIdFilter(row, requestIdFilter))
   }, [rawLogs, requestIdFilter])
-  const totalLogs = requestIdFilter.trim() ? logs.length : (logsQuery.data?.total ?? 0)
+  const serverTotalLogs = logsQuery.data?.total ?? 0
+  const totalLogs = serverTotalLogs
 
   const cacheHitPct = useMemo(() => {
     if (!stats) return null
@@ -595,6 +717,7 @@ export function UsagePage() {
     setBillingMode('')
     setErrCategory('')
     setErrStatusCode(null)
+    setErrModelInput('')
     setErrModel('')
     setPage(1)
     setErrPage(1)
@@ -611,14 +734,14 @@ export function UsagePage() {
   }
 
   const exportCsv = async () => {
-    if (totalLogs === 0) {
+    if (serverTotalLogs === 0) {
       toast.notify({ tone: 'warning', title: t('usage.noDataToExport') })
       return
     }
     setExporting(true)
     try {
       const all: UsageLog[] = []
-      const pages = Math.ceil(totalLogs / 1000)
+      const pages = Math.ceil(serverTotalLogs / 1000)
       for (let p = 1; p <= pages; p++) {
         const res = await usageDomain.query({
           ...baseParams,
@@ -627,7 +750,15 @@ export function UsagePage() {
           sort_by: sortBy,
           sort_order: sortOrder,
         })
-        all.push(...res.items)
+        all.push(
+          ...(requestIdFilter.trim()
+            ? res.items.filter((row) => matchesRequestIdFilter(row, requestIdFilter))
+            : res.items),
+        )
+      }
+      if (all.length === 0) {
+        toast.notify({ tone: 'warning', title: t('usage.noDataToExport') })
+        return
       }
       const headers = [
         'Time',
@@ -841,11 +972,19 @@ export function UsagePage() {
           setErrStatusCode(v)
           setErrPage(1)
         }}
-        errModel={errModel}
-        setErrModel={(v) => {
-          setErrModel(v)
+        errModelInput={errModelInput}
+        setErrModelInput={setErrModelInput}
+        commitErrModel={(val) => {
+          setErrModelInput(val)
+          setErrModel(val.trim())
           setErrPage(1)
         }}
+        isRefreshing={
+          logsQuery.isFetching ||
+          statsQuery.isFetching ||
+          snapshotQuery.isFetching ||
+          (activeTab === 'errors' && errorsQuery.isFetching)
+        }
         refreshAll={refreshAll}
         resetFilters={resetFilters}
         exporting={exporting}
@@ -854,13 +993,14 @@ export function UsagePage() {
         logsLoading={logsQuery.isPending}
         logsError={logsQuery.isError}
         totalLogs={totalLogs}
-        rawTotalLogs={logsQuery.data?.total ?? 0}
+        rawTotalLogs={serverTotalLogs}
         hasClientSearch={Boolean(requestIdFilter.trim())}
         page={page}
         pageSize={pageSize}
         setPage={setPage}
         setPageSize={(s) => {
           setPageSize(s)
+          savePageSize(s)
           setPage(1)
         }}
         sortBy={sortBy}
@@ -870,6 +1010,7 @@ export function UsagePage() {
         visibleUsageColumns={visibleUsageColumns}
         hiddenColumns={hiddenColumns}
         onToggleColumn={toggleUsageColumn}
+        onResetColumns={resetUsageColumns}
         onIpGeoBatchFailed={() =>
           toast.notify({ tone: 'danger', title: t('usage.ipGeo.batchFailed') })
         }
@@ -884,6 +1025,7 @@ export function UsagePage() {
           setErrPage(1)
         }}
         selectedError={selectedError}
+        selectedErrorDetail={errorDetailQuery.data ?? null}
         setSelectedError={setSelectedError}
       />
     </PearlWorkspaceShell>
@@ -943,8 +1085,10 @@ function UsageContent(props: {
   setErrCategory: (v: string) => void
   errStatusCode: number | null
   setErrStatusCode: (v: number | null) => void
-  errModel: string
-  setErrModel: (v: string) => void
+  errModelInput: string
+  setErrModelInput: (v: string) => void
+  commitErrModel: (v: string) => void
+  isRefreshing: boolean
   refreshAll: () => void
   resetFilters: () => void
   exporting: boolean
@@ -966,6 +1110,7 @@ function UsageContent(props: {
   visibleUsageColumns: import('./PearlUsageTable').UsageColumnDef[]
   hiddenColumns: Set<UsageColumnKey>
   onToggleColumn: (key: UsageColumnKey) => void
+  onResetColumns: () => void
   onIpGeoBatchFailed: () => void
   errorRows: UserErrorRequest[]
   errorTotal: number
@@ -975,6 +1120,7 @@ function UsageContent(props: {
   setErrPage: (p: number) => void
   setErrPageSize: (s: number) => void
   selectedError: UserErrorRequest | null
+  selectedErrorDetail: import('@/api/contracts/usage').UserErrorRequestDetail | null
   setSelectedError: (row: UserErrorRequest | null) => void
 }) {
   const { t, isZh, stats, prevStats, compareLabel } = props
@@ -1002,7 +1148,10 @@ function UsageContent(props: {
   return (
     <div className="pearl-usage-surface">
       <section className="pearl-usage-analytics" aria-label={t('usage.summaryTitle')}>
-        <div className="pearl-usage-metrics">
+        <div
+          className={`pearl-usage-metrics${props.statsLoading ? ' is-loading' : ''}`}
+          aria-busy={props.statsLoading}
+        >
           <div className="analytics-totals">
             <div className="metric metric-requests">
               <span className="metric-label">{t('usage.totalRequests')}</span>
@@ -1295,13 +1444,31 @@ function UsageContent(props: {
               </>
             ) : (
               <>
-                <input
-                  type="search"
-                  className="input"
-                  value={props.errModel}
-                  placeholder={t('usage.errors.model')}
-                  onChange={(e) => props.setErrModel(e.target.value)}
-                />
+                <div className="usage-reqid-search usage-err-model-search">
+                  <Search size={13} className="usage-reqid-icon" aria-hidden="true" />
+                  <input
+                    type="search"
+                    className="usage-reqid-input"
+                    value={props.errModelInput}
+                    aria-label={t('usage.errors.model')}
+                    placeholder={t('usage.errors.model')}
+                    onChange={(e) => props.setErrModelInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') props.commitErrModel(props.errModelInput)
+                      if (e.key === 'Escape' && props.errModelInput) props.commitErrModel('')
+                    }}
+                  />
+                  {props.errModelInput ? (
+                    <button
+                      type="button"
+                      className="usage-reqid-clear"
+                      aria-label={isZh ? '清空模型筛选' : 'Clear model filter'}
+                      onClick={() => props.commitErrModel('')}
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
                 <PearlSelect
                   value={props.errCategory}
                   ariaLabel={t('usage.errors.category')}
@@ -1340,8 +1507,8 @@ function UsageContent(props: {
               {props.activeTab === 'usage'
                 ? props.hasClientSearch
                   ? isZh
-                    ? `匹配 ${props.logs.length} / ${props.rawTotalLogs}`
-                    : `${props.logs.length} / ${props.rawTotalLogs} matched`
+                    ? `本页筛选命中 ${props.logs.length} 条 · 共 ${props.rawTotalLogs} 条`
+                    : `${props.logs.length} matched on page · ${props.rawTotalLogs} total`
                   : isZh
                     ? `${props.logs.length} / ${props.rawTotalLogs} 条`
                     : `${props.logs.length} / ${props.rawTotalLogs}`
@@ -1352,9 +1519,14 @@ function UsageContent(props: {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
+              disabled={props.isRefreshing}
               onClick={props.refreshAll}
             >
-              <RefreshCw size={13} />
+              <RefreshCw
+                size={13}
+                className={props.isRefreshing ? 'animate-spin' : undefined}
+                aria-hidden="true"
+              />
               {t('common.refresh')}
             </button>
             <button
@@ -1362,7 +1534,7 @@ function UsageContent(props: {
               className="btn btn-secondary btn-sm"
               onClick={props.resetFilters}
             >
-              <RotateCcw size={13} />
+              <RotateCcw size={13} aria-hidden="true" />
               {t('common.reset')}
             </button>
             {props.activeTab === 'usage' ? (
@@ -1370,6 +1542,7 @@ function UsageContent(props: {
                 columns={props.allUsageColumns}
                 hiddenColumns={props.hiddenColumns}
                 onToggleColumn={props.onToggleColumn}
+                onResetColumns={props.onResetColumns}
               />
             ) : null}
             {props.activeTab === 'usage' ? (
@@ -1483,18 +1656,19 @@ function UsageContent(props: {
                     <th>{t('usage.errors.category')}</th>
                     <th>{t('usage.errors.status')}</th>
                     <th>{t('usage.time')}</th>
+                    <th className="usage-error-chevron-col" aria-label={isZh ? '查看详情' : 'Details'} />
                   </tr>
                 </thead>
                 <tbody>
                   {props.errorLoading && props.errorRows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} style={{ padding: '14px 16px' }}>
+                      <td colSpan={6} style={{ padding: '14px 16px' }}>
                         <UiSkeleton variant="table" rows={5} columns={5} label={t('common.loading')} />
                       </td>
                     </tr>
                   ) : props.errorRows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
+                      <td colSpan={6} style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
                         {t('common.noData')}
                       </td>
                     </tr>
@@ -1502,8 +1676,21 @@ function UsageContent(props: {
                     props.errorRows.map((row) => (
                       <tr
                         key={row.id}
-                        style={{ cursor: 'pointer' }}
+                        className="usage-error-row"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={
+                          isZh
+                            ? `查看错误详情：${row.model || row.category || row.id}`
+                            : `View error details: ${row.model || row.category || row.id}`
+                        }
                         onClick={() => props.setSelectedError(row)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            props.setSelectedError(row)
+                          }
+                        }}
                       >
                         <td data-label={t('usage.errors.keyName')}>{row.api_key_name || '—'}</td>
                         <td data-cell="primary" data-label={t('usage.errors.model')} style={{ fontFamily: 'var(--font-mono)' }}>{row.model || '—'}</td>
@@ -1515,6 +1702,9 @@ function UsageContent(props: {
                         </td>
                         <td data-label={t('usage.time')} style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                           {new Date(row.created_at).toLocaleString()}
+                        </td>
+                        <td data-cell="actions" className="usage-error-chevron-cell">
+                          <ChevronRight size={14} className="usage-error-chevron" aria-hidden="true" />
                         </td>
                       </tr>
                     ))
@@ -1564,34 +1754,80 @@ function UsageContent(props: {
         }}
       >
         {props.selectedError ? (
-          <div className="order-refund-summary">
-            <div>
-              <span>{t('usage.errors.keyName')}</span>
-              <strong>{props.selectedError.api_key_name || '—'}</strong>
-            </div>
-            <div>
-              <span>Model</span>
-              <strong style={{ fontFamily: 'var(--font-mono)' }}>{props.selectedError.model || '—'}</strong>
-            </div>
-            <div>
-              <span>Status</span>
-              <strong>{props.selectedError.status_code ?? '—'}</strong>
-            </div>
-            <div>
-              <span>Category</span>
-              <strong>{props.selectedError.category || '—'}</strong>
-            </div>
-            <div>
-              <span>{t('usage.time')}</span>
-              <strong>{new Date(props.selectedError.created_at).toLocaleString()}</strong>
-            </div>
-            <div style={{ flexDirection: 'column', gap: 4 }}>
-              <span>Message</span>
-              <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', wordBreak: 'break-word' }}>
-                {props.selectedError.error_message || '—'}
-              </strong>
-            </div>
-          </div>
+          (() => {
+            const detail = props.selectedErrorDetail
+            const errRequestId =
+              (detail && detail.id === props.selectedError.id ? detail.request_id : undefined) ||
+              undefined
+            const errEndpoint =
+              (detail && detail.id === props.selectedError.id ? detail.inbound_endpoint : undefined) ||
+              undefined
+            const errMsg =
+              (detail && detail.id === props.selectedError.id ? detail.error_message : undefined) ||
+              props.selectedError.error_message ||
+              ''
+            return (
+              <div className="usage-error-detail-card">
+                <div className="usage-error-detail-row">
+                  <span>{t('usage.errors.keyName')}</span>
+                  <strong>{props.selectedError.api_key_name || '—'}</strong>
+                </div>
+                <div className="usage-error-detail-row">
+                  <span>{isZh ? '模型' : 'Model'}</span>
+                  <strong className="is-mono">{props.selectedError.model || '—'}</strong>
+                </div>
+                <div className="usage-error-detail-row">
+                  <span>{isZh ? '状态码' : 'Status'}</span>
+                  <strong>{props.selectedError.status_code ?? '—'}</strong>
+                </div>
+                <div className="usage-error-detail-row">
+                  <span>{isZh ? '错误分类' : 'Category'}</span>
+                  <strong>{props.selectedError.category || '—'}</strong>
+                </div>
+                {errRequestId ? (
+                  <div className="usage-error-detail-row">
+                    <span>{isZh ? '请求 ID' : 'Request ID'}</span>
+                    <div className="usage-error-detail-copyable">
+                      <strong className="is-mono">{errRequestId}</strong>
+                      <CopyActionButton
+                        text={errRequestId}
+                        iconOnly
+                        iconSize={12}
+                        className="usage-id-copy"
+                        ariaLabel={isZh ? '复制请求 ID' : 'Copy Request ID'}
+                        toastMessage={isZh ? '已复制请求 ID' : 'Copied Request ID'}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                {errEndpoint ? (
+                  <div className="usage-error-detail-row">
+                    <span>{isZh ? '入站端点' : 'Endpoint'}</span>
+                    <strong className="is-mono">{errEndpoint}</strong>
+                  </div>
+                ) : null}
+                <div className="usage-error-detail-row">
+                  <span>{t('usage.time')}</span>
+                  <strong>{new Date(props.selectedError.created_at).toLocaleString()}</strong>
+                </div>
+                <div className="usage-error-detail-message">
+                  <div className="usage-error-detail-message-head">
+                    <span>{isZh ? '错误信息' : 'Message'}</span>
+                    {errMsg ? (
+                      <CopyActionButton
+                        text={errMsg}
+                        iconSize={12}
+                        className="btn btn-ghost btn-xs"
+                        label={isZh ? '复制错误' : 'Copy'}
+                        toastMessage={isZh ? '已复制错误信息' : 'Copied error message'}
+                      />
+                    ) : null}
+                  </div>
+                  <pre className="usage-error-detail-pre">{errMsg || '—'}</pre>
+                </div>
+              </div>
+            )
+          })()
         ) : null}
       </UiDrawer>
     </div>

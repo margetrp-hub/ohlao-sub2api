@@ -318,7 +318,7 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
   justify-content: flex-start;
   gap: 6px;
 }
-.pearl-page-command-bar :is(.btn-primary, .connect-action) {
+.pearl-page-command-bar :is(.keys-page-actions, .pearl-admin-command-group, .po-actions) > :is(.btn-primary, .connect-action) {
   margin-left: auto;
 }
 @container pearl-content (max-width: 1320px) {

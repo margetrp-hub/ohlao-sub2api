@@ -103,3 +103,20 @@ export const useAITroupeStore = create<AITroupeState>((set, get) => ({
     )
   },
 }))
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (
+      e.key === null ||
+      e.key === STORAGE_AI_TROUPE_ENABLED_KEY ||
+      e.key === STORAGE_AI_TROUPE_PINNED_KEY ||
+      e.key === STORAGE_AI_TROUPE_MEMBER_KEY
+    ) {
+      useAITroupeStore.setState({
+        mascotEnabled: readSavedEnabled(),
+        pinnedMemberId: readSavedPinned(),
+        selectedMemberId: readSavedMember(),
+      })
+    }
+  })
+}

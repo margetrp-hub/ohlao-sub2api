@@ -159,6 +159,8 @@ export function SettingsPanel({
   const [activePresetId, setActivePresetId] = useState('');
   const [showExternalProviders, setShowExternalProviders] = useState(false);
   const [connectionTestState, setConnectionTestState] = useState({ status: 'idle', latencyMs: 0, modelCount: 0, error: '' });
+  const [confirmDeleteProfileId, setConfirmDeleteProfileId] = useState('');
+  const [confirmUnbindConnectionId, setConfirmUnbindConnectionId] = useState('');
 
   const singleGatewayMode = isSingleGatewayProxyMode(providerProfiles, providerSettings);
   const directGatewayView = Boolean(singleGatewayMode && !showExternalProviders && !editing);
@@ -231,6 +233,8 @@ export function SettingsPanel({
     setActivePresetId('');
     setShowExternalProviders(false);
     setConnectionTestState({ status: 'idle', latencyMs: 0, modelCount: 0, error: '' });
+    setConfirmDeleteProfileId('');
+    setConfirmUnbindConnectionId('');
   }, [open]);
 
   if (!open) return null;
@@ -364,7 +368,7 @@ export function SettingsPanel({
   };
 
   const handleRemoveBoundConnection = async (connection) => {
-    if (!window.confirm(t('settings.deleteProviderConnectionConfirm', '解除这个账号绑定？'))) return;
+    setConfirmUnbindConnectionId('');
     try {
       await onDeleteProviderConnection?.(connection.id);
       if (draft.providerProfileId === connection.id) {
@@ -435,9 +439,10 @@ export function SettingsPanel({
   const handleDelete = (profile) => {
     if (providerProfiles.length <= 1) {
       setFeedback(t('settings.providerKeepOne', '至少保留一个供应商。'));
+      setConfirmDeleteProfileId('');
       return;
     }
-    if (!window.confirm(t('settings.deleteProviderConfirm', '确定删除“{name}”？', { name: profile.name }))) return;
+    setConfirmDeleteProfileId('');
     onDeleteProvider?.(profile.id);
     setSelectedProfileId('');
     setDraft(blankProviderSettings());
@@ -649,9 +654,44 @@ export function SettingsPanel({
                     {active ? <span className="providerLibraryActive"><Check size={13} />{t('settings.activeProvider', '使用中')}</span> : null}
                   </button>
                   <div className="providerLibraryItemActions">
-                    {!active ? <button type="button" onClick={() => handleActivate(profile)} aria-label={t('settings.useProvider', '使用供应商')} title={t('settings.useProvider', '使用供应商')}><Check size={14} /></button> : null}
-                    <button type="button" onClick={() => selectProfileForEditing(profile)} aria-label={t('settings.editProvider', '编辑供应商')} title={t('settings.editProvider', '编辑供应商')}><Pencil size={14} /></button>
-                    <button type="button" className="danger" onClick={() => handleDelete(profile)} aria-label={t('settings.deleteProvider', '删除供应商')} title={t('settings.deleteProvider', '删除供应商')}><Trash2 size={14} /></button>
+                    {confirmDeleteProfileId === profile.id ? (
+                      <span className="studioInlineConfirm" role="group" aria-label={t('settings.deleteProvider', '删除供应商')}>
+                        <button
+                          type="button"
+                          className="studioInlineConfirmDanger"
+                          onClick={() => handleDelete(profile)}
+                        >
+                          {t('settings.confirmDelete', '确认删除')}
+                        </button>
+                        <button
+                          type="button"
+                          className="studioInlineConfirmCancel"
+                          onClick={() => setConfirmDeleteProfileId('')}
+                        >
+                          {t('settings.cancel', '取消')}
+                        </button>
+                      </span>
+                    ) : (
+                      <>
+                        {!active ? <button type="button" onClick={() => handleActivate(profile)} aria-label={t('settings.useProvider', '使用供应商')} title={t('settings.useProvider', '使用供应商')}><Check size={14} /></button> : null}
+                        <button type="button" onClick={() => selectProfileForEditing(profile)} aria-label={t('settings.editProvider', '编辑供应商')} title={t('settings.editProvider', '编辑供应商')}><Pencil size={14} /></button>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => {
+                            if (providerProfiles.length <= 1) {
+                              setFeedback(t('settings.providerKeepOne', '至少保留一个供应商。'));
+                              return;
+                            }
+                            setConfirmDeleteProfileId(profile.id);
+                          }}
+                          aria-label={t('settings.deleteProvider', '删除供应商')}
+                          title={t('settings.deleteProvider', '删除供应商')}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </article>
               );
@@ -744,8 +784,29 @@ export function SettingsPanel({
                       <small>{providerConnectionTypeLabel(connection.providerType)} · {connection.baseUrl}</small>
                     </button>
                     <div className="providerConnectionActions">
-                      <button type="button" onClick={() => handleTestBoundConnection(connection)} aria-label={t('settings.testProviderConnection', '测试连接')} title={t('settings.testProviderConnection', '测试连接')}><RefreshCw size={13} /></button>
-                      <button type="button" className="danger" onClick={() => handleRemoveBoundConnection(connection)} aria-label={t('settings.deleteProviderConnection', '解除绑定')} title={t('settings.deleteProviderConnection', '解除绑定')}><Trash2 size={13} /></button>
+                      {confirmUnbindConnectionId === connection.id ? (
+                        <span className="studioInlineConfirm" role="group" aria-label={t('settings.deleteProviderConnection', '解除绑定')}>
+                          <button
+                            type="button"
+                            className="studioInlineConfirmDanger"
+                            onClick={() => void handleRemoveBoundConnection(connection)}
+                          >
+                            {t('settings.confirmUnbind', '确认解绑')}
+                          </button>
+                          <button
+                            type="button"
+                            className="studioInlineConfirmCancel"
+                            onClick={() => setConfirmUnbindConnectionId('')}
+                          >
+                            {t('settings.cancel', '取消')}
+                          </button>
+                        </span>
+                      ) : (
+                        <>
+                          <button type="button" onClick={() => handleTestBoundConnection(connection)} aria-label={t('settings.testProviderConnection', '测试连接')} title={t('settings.testProviderConnection', '测试连接')}><RefreshCw size={13} /></button>
+                          <button type="button" className="danger" onClick={() => setConfirmUnbindConnectionId(connection.id)} aria-label={t('settings.deleteProviderConnection', '解除绑定')} title={t('settings.deleteProviderConnection', '解除绑定')}><Trash2 size={13} /></button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}

@@ -13,8 +13,19 @@ import './styles/pearl.css'
 document.documentElement.setAttribute('lang', getLocale())
 useAppearanceStore.getState().applyToRoot()
 
-// Stale-chunk recovery, parity with Vue main.ts vite:preloadError handling.
-window.addEventListener('vite:preloadError', () => {
+// Stale-chunk recovery with 15s circuit breaker so real offline/CDN outages never loop-reload.
+const CHUNK_RELOAD_GUARD_KEY = 'ohlao:chunk-reload-ts'
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const lastTs = Number(sessionStorage.getItem(CHUNK_RELOAD_GUARD_KEY) || 0)
+    if (Date.now() - lastTs < 15_000) {
+      return
+    }
+    sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, String(Date.now()))
+  } catch {
+    // ignore storage errors
+  }
+  event.preventDefault()
   window.location.reload()
 })
 

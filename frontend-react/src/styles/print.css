@@ -1,0 +1,89 @@
+/* Clean print / Save-as-PDF layout for receipts, orders, subscriptions, and usage logs. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .pearl-sidebar,
+  .pearl-header,
+  .pearl-mobile-dock,
+  .pearl-mobile-drawer,
+  .pearl-mobile-drawer-overlay,
+  .pearl-page-command-bar,
+  .pearl-hub-tabs-bar,
+  .pearl-liquid-backdrop,
+  .pearl-liquid-lens,
+  .pearl-hairline-scroll,
+  .pearl-viewport-hairline,
+  .ai-troupe-dock,
+  .pearl-network-banner,
+  .pearl-skip-link,
+  .plaza-compare-fab,
+  .ui-toast-viewport,
+  .ui-bulk-bar,
+  .pearl-pagination,
+  .pearl-payment-actions,
+  .pearl-orders-filters,
+  .b3-toolbar,
+  .keys-toolbar,
+  .public-site-header,
+  .public-site-footer {
+    display: none !important;
+  }
+
+  html,
+  body,
+  .pearl-shell,
+  .pearl-content,
+  .pearl-main {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: Canvas !important;
+    color: CanvasText !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  * {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .pearl-account-surface,
+  .pearl-table-surface,
+  .pearl-payment-receipt,
+  .pearl-payment-document,
+  .card,
+  .stat-card {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1px solid ButtonBorder !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a[href]::after {
+    content: none !important;
+  }
+}

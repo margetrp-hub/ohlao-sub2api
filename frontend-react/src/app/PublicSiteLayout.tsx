@@ -193,7 +193,7 @@ export function PublicSiteLayout({
 
   const renderSwitches = () => (
     <>
-      <div className="ql-theme-switch theme-switch" aria-label={isZh ? '页面主题' : 'Page theme'}>
+      <div className="ql-theme-switch theme-switch" role="group" aria-label={isZh ? '页面主题' : 'Page theme'}>
         <button
           type="button"
           className={modePreference === 'light' ? 'is-active' : undefined}
@@ -222,7 +222,7 @@ export function PublicSiteLayout({
           <Monitor size={13} />
         </button>
       </div>
-      <div className="ql-lang-switch language-switch" aria-label={isZh ? '语言切换' : 'Language'}>
+      <div className="ql-lang-switch language-switch" role="group" aria-label={isZh ? '语言切换' : 'Language'}>
         <button
           type="button"
           className={isZh ? 'is-active' : undefined}

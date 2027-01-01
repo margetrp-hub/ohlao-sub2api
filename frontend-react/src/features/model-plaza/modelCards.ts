@@ -65,7 +65,7 @@ export function modelRate(group: ModelPlazaGroup, model: PlazaModel): number {
 export function aggregateModelCards(groups: ModelPlazaGroup[]): ModelCard[] {
   const cards = new Map<string, ModelCard>()
   for (const group of groups) {
-    for (const model of group.models) {
+    for (const model of group.models ?? []) {
       let card = cards.get(model.name)
       if (!card) {
         card = { name: model.name, platforms: [], offers: [] }
@@ -111,7 +111,7 @@ export function modelPlatformGroups(
   const platforms = new Map<string, PlatformGroupBucket>()
   const search = query.trim().toLowerCase()
   for (const group of response?.groups ?? []) {
-    for (const model of group.models) {
+    for (const model of group.models ?? []) {
       const platform = platformMeta(model.platform || group.platform)
       if (
         search &&

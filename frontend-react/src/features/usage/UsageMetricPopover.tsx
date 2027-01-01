@@ -38,7 +38,7 @@ function computePopoverStyle(anchor: HTMLElement | null): CSSProperties {
   const width = Math.min(340, window.innerWidth - margin * 2)
   const spaceBelow = window.innerHeight - rect.bottom - margin
   const spaceAbove = rect.top - margin
-  const openUp = spaceBelow < 220 && spaceAbove > spaceBelow
+  const openUp = spaceBelow < 340 && spaceAbove > spaceBelow
 
   const rawLeft = rect.right - width
   const left = Math.max(margin, Math.min(window.innerWidth - width - margin, rawLeft))
@@ -179,6 +179,8 @@ export function UsageMetricPopover({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         close(ownsFocus())
       }
     }
@@ -187,18 +189,26 @@ export function UsageMetricPopover({
       if (!raf) {
         raf = requestAnimationFrame(() => {
           raf = 0
+          const anchor = triggerRef.current
+          if (anchor) {
+            const rect = anchor.getBoundingClientRect()
+            if (rect.bottom < 56 || rect.top > window.innerHeight) {
+              close(false)
+              return
+            }
+          }
           updatePos()
         })
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('resize', onMove, { passive: true })
     window.addEventListener('scroll', onMove, { capture: true, passive: true })
     return () => {
       cancelAnimationFrame(raf)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, { capture: true })
     }

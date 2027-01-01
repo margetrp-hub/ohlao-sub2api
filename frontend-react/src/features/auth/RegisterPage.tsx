@@ -55,6 +55,8 @@ export function RegisterPage() {
     if (publicSettings?.github_oauth_enabled) list.push({ id: 'github', label: 'GitHub' })
     if (publicSettings?.google_oauth_enabled) list.push({ id: 'google', label: 'Google' })
     if (publicSettings?.linuxdo_oauth_enabled) list.push({ id: 'linuxdo', label: 'LinuxDo' })
+    if (publicSettings?.dingtalk_oauth_enabled)
+      list.push({ id: 'dingtalk', label: isZh ? '钉钉' : 'DingTalk' })
     if (
       publicSettings?.wechat_oauth_enabled ||
       publicSettings?.wechat_oauth_open_enabled ||
@@ -191,9 +193,18 @@ export function RegisterPage() {
                 <button
                   type="button"
                   className="pearl-auth-visibility"
+                  aria-label={
+                    showPwd
+                      ? isZh
+                        ? '隐藏密码'
+                        : 'Hide password'
+                      : isZh
+                        ? '显示密码'
+                        : 'Show password'
+                  }
                   onClick={() => setShowPwd((v) => !v)}
                 >
-                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPwd ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                 </button>
               </div>
             </div>
@@ -314,6 +325,7 @@ export function RegisterPage() {
             <button
               type="submit"
               className="pearl-auth-button"
+              data-variant="primary"
               data-auth-entrance-step="7"
               disabled={loading || agreementBlocked}
             >
@@ -344,6 +356,12 @@ export function RegisterPage() {
                     const params: Record<string, string> = {}
                     if (affCode.trim()) params.aff_code = affCode.trim()
                     if (promoCode.trim()) params.promo_code = promoCode.trim()
+                    if (btn.id === 'wechat') {
+                      params.mode =
+                        typeof navigator !== 'undefined' && /MicroMessenger/i.test(navigator.userAgent)
+                          ? 'mp'
+                          : 'open'
+                    }
                     window.location.href = authDomain.buildOAuthLoginStartURL(btn.id, params)
                   }}
                 >

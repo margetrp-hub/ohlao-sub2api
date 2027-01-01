@@ -60,6 +60,19 @@ export function subscribeLocale(fn: () => void): () => void {
   return () => listeners.delete(fn)
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LOCALE_KEY && e.key !== null) return
+    const next = initialLocale()
+    if (next === currentLocale) return
+    currentLocale = next
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('lang', next)
+    }
+    listeners.forEach((fn) => fn())
+  })
+}
+
 function lookup(tree: MessageNode, key: string): string | undefined {
   let node: MessageNode | undefined = tree
   for (const part of key.split('.')) {

@@ -3,12 +3,15 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Check, Copy } from 'lucide-react';
 import '../../styles/studio.modal.css';
 
-export function StudioModal({ open, onClose, title, className = '', overlayClassName = '', onKeyDown, children }) {
+export function StudioModal({ open, onClose, title, className = '', overlayClassName = '', onKeyDown, portalContainer, children }) {
   const returnFocus = useRef(null);
   const panelRef = useRef(null);
+  const resolvedContainer = portalContainer !== undefined
+    ? portalContainer
+    : (typeof document !== 'undefined' ? document.querySelector('.ohlao-studio-host') || undefined : undefined);
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <Dialog.Portal>
+      <Dialog.Portal container={resolvedContainer}>
         <Dialog.Overlay className={`studioModalOverlay ${overlayClassName}`}>
           <Dialog.Content
             ref={panelRef}

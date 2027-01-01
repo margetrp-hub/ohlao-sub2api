@@ -38,6 +38,7 @@ export function RouteProgressFallback() {
       }}
     >
       <div
+        className="pearl-route-bar-inner"
         style={{
           width: '42%',
           height: '100%',
@@ -46,7 +47,7 @@ export function RouteProgressFallback() {
           animation: 'pearl-route-bar 1.1s cubic-bezier(.4,0,.2,1) infinite',
         }}
       />
-      <style>{`@keyframes pearl-route-bar{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}`}</style>
+      <style>{`@keyframes pearl-route-bar{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}@media(prefers-reduced-motion:reduce){.pearl-route-bar-inner{animation:none!important;width:100%!important;opacity:.45}}`}</style>
     </div>
   )
 }

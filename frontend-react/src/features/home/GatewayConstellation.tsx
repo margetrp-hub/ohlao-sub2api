@@ -3,7 +3,7 @@
  * Replaces the old stretched-oval video box with a crisp geometric circular instrument
  * backed by live /api/v1/model-plaza group & pricing data (zero hardcoded rates/models).
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUpRight } from 'lucide-react'
 import { PlaneLink } from '@/app/PlaneLink'
@@ -73,6 +73,48 @@ export function GatewayConstellation({
 }) {
   const [protocol, setProtocol] = useState<ProtocolId>('all')
   const [focusedId, setFocusedId] = useState<string>('anthropic')
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  )
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const svgRef = useRef<SVGSVGElement | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setPrefersReducedMotion(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    try {
+      if (prefersReducedMotion) {
+        svg.pauseAnimations?.()
+      } else {
+        svg.unpauseAnimations?.()
+      }
+    } catch {
+      // Ignore environments without SVG SMIL control methods
+    }
+  }, [prefersReducedMotion])
+
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx = -1
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % PROTOCOL_TABS.length
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + PROTOCOL_TABS.length) % PROTOCOL_TABS.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = PROTOCOL_TABS.length - 1
+    if (nextIdx < 0) return
+    e.preventDefault()
+    setProtocol(PROTOCOL_TABS[nextIdx].id)
+    tabRefs.current[nextIdx]?.focus()
+  }
 
   const plazaQuery = useQuery({
     queryKey: ['public-home-constellation-plaza'],
@@ -131,12 +173,17 @@ export function GatewayConstellation({
     <div className="gw-constellation" aria-label={zh ? '多模型统一路由星盘' : 'Multi-model routing constellation'}>
       <header className="gw-constellation-head">
         <div className="gw-proto-tabs" role="tablist" aria-label={zh ? '兼容协议筛选' : 'Protocols'}>
-          {PROTOCOL_TABS.map((tab) => (
+          {PROTOCOL_TABS.map((tab, idx) => (
             <button
               key={tab.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el
+              }}
               type="button"
               role="tab"
               aria-selected={protocol === tab.id}
+              tabIndex={protocol === tab.id ? 0 : -1}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
               onClick={() => setProtocol(tab.id)}
             >
               {zh ? tab.labelZh : tab.label}
@@ -152,7 +199,7 @@ export function GatewayConstellation({
       <div className="gw-astrolabe-stage">
         <div className="gw-astrolabe-circle">
           {/* Precision Engraved Architectural Armillary Rings + Radial Spoke */}
-          <svg className="gw-astrolabe-svg" viewBox="0 0 400 400" aria-hidden="true">
+          <svg ref={svgRef} className="gw-astrolabe-svg" viewBox="0 0 400 400" aria-hidden="true">
             <defs>
               <radialGradient id="gw-core-glow" cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="var(--gw-glow-center)" stopOpacity="0.26" />
@@ -213,7 +260,7 @@ export function GatewayConstellation({
                     strokeDasharray={isFocus ? undefined : '2 5'}
                     className={isFocus ? 'gw-spoke-draw' : undefined}
                   />
-                  {isFocus && (
+                  {isFocus && !prefersReducedMotion && (
                     <circle r="3.2" fill="var(--gw-spoke-active)" className="gw-spoke-pulse-dot">
                       <animate attributeName="cx" from={x1} to={x2} dur="1.9s" repeatCount="indefinite" />
                       <animate attributeName="cy" from={y1} to={y2} dur="1.9s" repeatCount="indefinite" />

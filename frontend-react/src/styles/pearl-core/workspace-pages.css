@@ -96,9 +96,9 @@ html[data-ui-theme='pearl'] :is(.input,.input-ring){box-shadow:inset 0 1px 1px #
 .pearl-kpi-card>strong{font-family:var(--font-display);font-size:22px;font-weight:600;letter-spacing:-.03em;line-height:1.22;font-variant-numeric:tabular-nums lining-nums;color:var(--text)}
 .pearl-kpi-card>small{font-size:11.5px;color:var(--muted);line-height:1.45}
 .pearl-kpi-card.is-accent>strong{color:var(--accent)}
-.pearl-kpi-card.is-success>strong{color:var(--theme-success,#16a34a)}
-.pearl-kpi-card.is-warning>strong{color:var(--theme-warning,#d97706)}
-.pearl-kpi-card.is-danger>strong{color:var(--theme-danger,#dc2626)}
+.pearl-kpi-card.is-success>strong{color:var(--success,#16a34a)}
+.pearl-kpi-card.is-warning>strong{color:var(--warning,#d97706)}
+.pearl-kpi-card.is-danger>strong{color:var(--danger,#dc2626)}
 .pearl-empty-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:42px 20px;text-align:center}
 .pearl-empty-cta-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:6px}
 .pearl-split-desk{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;min-width:0;align-items:stretch}
