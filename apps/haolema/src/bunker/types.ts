@@ -658,6 +658,7 @@ export type StarshipDeckId =
   | "hydroponics"
   | "hangar";
 
+export type StarshipSystemId = "thruster_tuning" | "bridge_matrix" | "cargo_expansion";
 export type StarshipRouteId = "moon_relay" | "mars_corridor" | "nebula_frontier";
 
 export interface StarshipDeckDef {
@@ -683,6 +684,24 @@ export interface StarshipDeckState extends StarshipDeckDef {
   level: number;
   nextUpgradeCost: number | null;
   effectiveYield: number;
+}
+
+export interface StarshipSystemDef {
+  id: StarshipSystemId;
+  name: string;
+  nameEn: string;
+  desc: string;
+  descEn: string;
+  maxLevel: number;
+  baseCost: number;
+  costMult: number;
+  effectTag: string;
+  effectEn: string;
+}
+
+export interface StarshipSystemState extends StarshipSystemDef {
+  level: number;
+  nextCost: number | null;
 }
 
 export interface StarshipSeatDef {
@@ -713,6 +732,7 @@ export interface StarshipRouteDef {
   subtitle: string;
   subtitleEn: string;
   durationSec: number;
+  baseStarDust: number;
   basePoints: number;
   ticketChance: number;
   shardChance: number;
@@ -723,6 +743,7 @@ export interface StarshipRouteDef {
 
 export interface StarshipRouteState extends StarshipRouteDef {
   effectiveDurationSec: number;
+  effectiveStarDust: number;
   effectivePoints: number;
   unlocked: boolean;
   lockReason?: string;
@@ -743,10 +764,14 @@ export interface StarshipState {
   launched: boolean;
   canLaunch: boolean;
   launchCost: number;
+  starterStarDust?: number;
   reqUnderground: number;
   curUnderground: number;
   unlockHint: string;
+  starDust: number;
+  totalStarDustEarned?: number;
   decks: StarshipDeckState[];
+  systems: StarshipSystemState[];
   unlockedDeckCount: number;
   totalDecks: number;
   totalDeckLevel: number;
@@ -754,6 +779,7 @@ export interface StarshipState {
   seatedCount: number;
   fullCrewSynergyActive: boolean;
   bunkerSynergyBonusPct: number;
+  stationSynergyBonusPct?: number;
   baseHourlyYield: number;
   hourlyYield: number;
   bonusPct: number;
@@ -763,6 +789,255 @@ export interface StarshipState {
   activeVoyage: StarshipActiveVoyage | null;
   voyagesCompleted: number;
   totalStarshipPoints: number;
+}
+
+export type StationModuleId =
+  | "docking_port"
+  | "solar_ring"
+  | "quantum_relay"
+  | "wafer_foundry"
+  | "trade_exchange"
+  | "command_ring";
+
+export type StationOrderId = "refine_compute" | "extract_stardust" | "starport_supply" | "core_purify";
+export type StationResearchId = "orbital_battery" | "cross_resonance" | "logistics_ai" | "colony_survey";
+
+export interface StationModuleDef {
+  id: StationModuleId;
+  code: string;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  section: "upper" | "lower";
+  bayIndex: number;
+  artFile: string;
+  unlockCost: number;
+  baseUpgrade: number;
+  yieldPerLevel: number;
+  maxLevel: number;
+  effectTag: string;
+  effectTagEn: string;
+}
+
+export interface StationModuleState extends StationModuleDef {
+  unlocked: boolean;
+  level: number;
+  nextUpgradeCost: number | null;
+  effectiveYield: number;
+}
+
+export interface StationOrderDef {
+  id: StationOrderId;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  costPoints?: number;
+  costStarDust?: number;
+  costOrbitAlloy?: number;
+  rewardOrbitAlloy?: number;
+  rewardTickets?: number;
+  rewardShards?: number;
+  rewardStarCores?: number;
+  limitPeriod: "daily" | "weekly";
+  maxRuns: number;
+  requiredModuleId: StationModuleId;
+}
+
+export interface StationOrderState extends StationOrderDef {
+  effectiveRewardOrbitAlloy: number;
+  runsUsed: number;
+  remainingRuns: number;
+  unlocked: boolean;
+  canRun: boolean;
+  lockReason?: string;
+}
+
+export interface StationResearchDef {
+  id: StationResearchId;
+  name: string;
+  nameEn: string;
+  desc: string;
+  descEn: string;
+  maxLevel: number;
+  baseCost: number;
+  costMult: number;
+  effectTag: string;
+  effectEn: string;
+}
+
+export interface StationResearchState extends StationResearchDef {
+  level: number;
+  nextCost: number | null;
+}
+
+export interface StationState {
+  launched: boolean;
+  canLaunch: boolean;
+  launchPointsCost: number;
+  launchStarDustCost: number;
+  reqStarshipTotalLevel: number;
+  reqStarshipUnlocked: number;
+  curStarshipTotalLevel: number;
+  curStarshipUnlocked: number;
+  unlockHint: string;
+  orbitAlloy: number;
+  totalOrbitAlloyEarned: number;
+  modules: StationModuleState[];
+  unlockedModuleCount: number;
+  totalModules: number;
+  totalModuleLevel: number;
+  orders: StationOrderState[];
+  ordersCompleted: number;
+  research: StationResearchState[];
+  fleetDockingBonusPct: number;
+  bunkerSynergyBonusPct: number;
+  starshipSynergyPct: number;
+  offlineBonusHours: number;
+  colonyReadinessPct: number;
+  baseHourlyYield: number;
+  hourlyYield: number;
+  bonusPct: number;
+  offlineCapHours: number;
+  pendingCollect: number;
+}
+
+export type ColonyOutpostId =
+  | "helium_extractor"
+  | "bio_dome"
+  | "geo_reactor"
+  | "atmo_tower"
+  | "xenolab"
+  | "space_elevator";
+
+export type ColonyDirectiveId = "magnetosphere" | "cryo_pipeline" | "deep_biosphere" | "gaia_archive";
+export type ColonyShipmentId = "orbital_alloy_drop" | "helium_dividend" | "gaia_singularity";
+
+export interface ColonyStageDef {
+  stage: number;
+  minPct: number;
+  name: string;
+  nameEn: string;
+  globalYieldPct: number;
+  globalOfflineHours: number;
+  artFile: string;
+}
+
+export interface ColonyOutpostDef {
+  id: ColonyOutpostId;
+  code: string;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  section: "upper" | "lower";
+  bayIndex: number;
+  artFile: string;
+  unlockCost: number;
+  baseUpgrade: number;
+  yieldPerLevel: number;
+  maxLevel: number;
+  effectTag: string;
+  effectTagEn: string;
+}
+
+export interface ColonyOutpostState extends ColonyOutpostDef {
+  unlocked: boolean;
+  level: number;
+  nextUpgradeCost: number | null;
+  effectiveYield: number;
+}
+
+export interface ColonyDirectiveDef {
+  id: ColonyDirectiveId;
+  name: string;
+  nameEn: string;
+  desc: string;
+  descEn: string;
+  maxLevel: number;
+  baseCost: number;
+  costMult: number;
+  effectTag: string;
+  effectEn: string;
+}
+
+export interface ColonyDirectiveState extends ColonyDirectiveDef {
+  level: number;
+  nextCost: number | null;
+}
+
+export interface ColonyShipmentDef {
+  id: ColonyShipmentId;
+  name: string;
+  nameEn: string;
+  subtitle: string;
+  subtitleEn: string;
+  costOrbitAlloy?: number;
+  costHelium3?: number;
+  rewardHelium3?: number;
+  rewardPoints?: number;
+  rewardStarDust?: number;
+  rewardTickets?: number;
+  rewardShards?: number;
+  rewardStarCores?: number;
+  limitPeriod: "daily" | "weekly";
+  maxRuns: number;
+  requiredOutpostId: ColonyOutpostId;
+}
+
+export interface ColonyShipmentState extends ColonyShipmentDef {
+  effectiveRewardHelium3: number;
+  effectiveRewardPoints: number;
+  effectiveRewardStarDust: number;
+  runsUsed: number;
+  remainingRuns: number;
+  unlocked: boolean;
+  canRun: boolean;
+  lockReason?: string;
+}
+
+export interface ColonyState {
+  launched: boolean;
+  canLaunch: boolean;
+  launchStarDustCost: number;
+  launchOrbitAlloyCost: number;
+  reqStationTotalLevel: number;
+  reqStationUnlocked: number;
+  reqColonySurveyLevel: number;
+  curStationTotalLevel: number;
+  curStationUnlocked: number;
+  curColonySurveyLevel: number;
+  unlockHint: string;
+  helium3: number;
+  totalHelium3Earned: number;
+  terraformingPct: number;
+  ecoStage: number;
+  ecoStageName: string;
+  ecoStageNameEn: string;
+  ecoStageArtFile: string;
+  ecoGlobalYieldPct: number;
+  ecoGlobalOfflineHours: number;
+  nextStagePct: number | null;
+  nextStageName?: string;
+  nextStageNameEn?: string;
+  outposts: ColonyOutpostState[];
+  unlockedOutpostCount: number;
+  totalOutposts: number;
+  totalOutpostLevel: number;
+  directives: ColonyDirectiveState[];
+  shipments: ColonyShipmentState[];
+  shipmentsCompleted: number;
+  stationSupplyBonusPct: number;
+  bunkerSynergyPct: number;
+  starshipSynergyPct: number;
+  stationSynergyPct: number;
+  offlineBonusHours: number;
+  baseHourlyYield: number;
+  hourlyYield: number;
+  bonusPct: number;
+  offlineCapHours: number;
+  pendingCollect: number;
 }
 
 export interface BunkerAppData {
@@ -784,4 +1059,6 @@ export interface BunkerAppData {
   maxDailyEvents: number;
   bunker: BunkerOverview;
   starship?: StarshipState;
+  station?: StationState;
+  colony?: ColonyState;
 }

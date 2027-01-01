@@ -182,6 +182,45 @@ func (s *gameBunkerStub) StarshipStartVoyage(_ context.Context, actor service.Bu
 func (s *gameBunkerStub) StarshipClaimVoyage(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
 	return s.record(actor, "starship_voyage_claim"), nil
 }
+func (s *gameBunkerStub) StarshipUpgradeSystem(_ context.Context, actor service.BunkerActor, systemID string) (map[string]any, error) {
+	return s.record(actor, "starship_system_upgrade:"+systemID), nil
+}
+func (s *gameBunkerStub) StationLaunch(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "station_launch"), nil
+}
+func (s *gameBunkerStub) StationUnlockModule(_ context.Context, actor service.BunkerActor, moduleID string) (map[string]any, error) {
+	return s.record(actor, "station_module_unlock:"+moduleID), nil
+}
+func (s *gameBunkerStub) StationUpgradeModule(_ context.Context, actor service.BunkerActor, moduleID string) (map[string]any, error) {
+	return s.record(actor, "station_module_upgrade:"+moduleID), nil
+}
+func (s *gameBunkerStub) StationCollectYield(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "station_collect"), nil
+}
+func (s *gameBunkerStub) StationRunOrder(_ context.Context, actor service.BunkerActor, orderID string) (map[string]any, error) {
+	return s.record(actor, "station_order_run:"+orderID), nil
+}
+func (s *gameBunkerStub) StationUpgradeResearch(_ context.Context, actor service.BunkerActor, researchID string) (map[string]any, error) {
+	return s.record(actor, "station_research_upgrade:"+researchID), nil
+}
+func (s *gameBunkerStub) ColonyLaunch(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "colony_launch"), nil
+}
+func (s *gameBunkerStub) ColonyUnlockOutpost(_ context.Context, actor service.BunkerActor, outpostID string) (map[string]any, error) {
+	return s.record(actor, "colony_outpost_unlock:"+outpostID), nil
+}
+func (s *gameBunkerStub) ColonyUpgradeOutpost(_ context.Context, actor service.BunkerActor, outpostID string) (map[string]any, error) {
+	return s.record(actor, "colony_outpost_upgrade:"+outpostID), nil
+}
+func (s *gameBunkerStub) ColonyCollectYield(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "colony_collect"), nil
+}
+func (s *gameBunkerStub) ColonyRunShipment(_ context.Context, actor service.BunkerActor, shipmentID string) (map[string]any, error) {
+	return s.record(actor, "colony_shipment_run:"+shipmentID), nil
+}
+func (s *gameBunkerStub) ColonyUpgradeDirective(_ context.Context, actor service.BunkerActor, directiveID string) (map[string]any, error) {
+	return s.record(actor, "colony_directive_upgrade:"+directiveID), nil
+}
 
 type gameWeeklySnapshotStub struct {
 	gameSnapshotStub
@@ -253,10 +292,23 @@ func bunkerTestRouter(h *GameHandler, authenticated bool) *gin.Engine {
 	r.POST("/starship/launch", h.StarshipLaunch)
 	r.POST("/starship/deck/unlock", h.StarshipDeckUnlock)
 	r.POST("/starship/deck/upgrade", h.StarshipDeckUpgrade)
+	r.POST("/starship/system/upgrade", h.StarshipSystemUpgrade)
 	r.POST("/starship/seat/assign", h.StarshipSeatAssign)
 	r.POST("/starship/collect", h.StarshipCollect)
 	r.POST("/starship/voyage/start", h.StarshipVoyageStart)
 	r.POST("/starship/voyage/claim", h.StarshipVoyageClaim)
+	r.POST("/station/launch", h.StationLaunch)
+	r.POST("/station/module/unlock", h.StationModuleUnlock)
+	r.POST("/station/module/upgrade", h.StationModuleUpgrade)
+	r.POST("/station/collect", h.StationCollect)
+	r.POST("/station/order/run", h.StationOrderRun)
+	r.POST("/station/research/upgrade", h.StationResearchUpgrade)
+	r.POST("/colony/launch", h.ColonyLaunch)
+	r.POST("/colony/outpost/unlock", h.ColonyOutpostUnlock)
+	r.POST("/colony/outpost/upgrade", h.ColonyOutpostUpgrade)
+	r.POST("/colony/collect", h.ColonyCollect)
+	r.POST("/colony/shipment/run", h.ColonyShipmentRun)
+	r.POST("/colony/directive/upgrade", h.ColonyDirectiveUpgrade)
 	return r
 }
 
@@ -382,10 +434,23 @@ func TestBunkerCapabilitiesAuthAndAuthoritativeTokens(t *testing.T) {
 		{"/starship/launch", `{}`},
 		{"/starship/deck/unlock", `{"deckId":"observatory"}`},
 		{"/starship/deck/upgrade", `{"deckId":"bridge"}`},
+		{"/starship/system/upgrade", `{"systemId":"thruster_tuning"}`},
 		{"/starship/seat/assign", `{"seatIndex":0,"vipId":"hajimi"}`},
 		{"/starship/collect", `{}`},
 		{"/starship/voyage/start", `{"routeId":"moon_relay"}`},
 		{"/starship/voyage/claim", `{}`},
+		{"/station/launch", `{}`},
+		{"/station/module/unlock", `{"moduleId":"quantum_relay"}`},
+		{"/station/module/upgrade", `{"moduleId":"docking_port"}`},
+		{"/station/collect", `{}`},
+		{"/station/order/run", `{"orderId":"refine_compute"}`},
+		{"/station/research/upgrade", `{"researchId":"orbital_battery"}`},
+		{"/colony/launch", `{}`},
+		{"/colony/outpost/unlock", `{"outpostId":"geo_reactor"}`},
+		{"/colony/outpost/upgrade", `{"outpostId":"helium_extractor"}`},
+		{"/colony/collect", `{}`},
+		{"/colony/shipment/run", `{"shipmentId":"orbital_alloy_drop"}`},
+		{"/colony/directive/upgrade", `{"directiveId":"magnetosphere"}`},
 	}
 	for _, rt := range routes {
 		res := bunkerCall(rAuth, "POST", rt.path, rt.body, "http://example.com", "")

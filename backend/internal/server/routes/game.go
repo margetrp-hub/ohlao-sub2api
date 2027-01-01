@@ -85,11 +85,28 @@ func RegisterGameRoutes(
 		opt.POST("/starship/launch", h.Game.StarshipLaunch)
 		opt.POST("/starship/deck/unlock", h.Game.StarshipDeckUnlock)
 		opt.POST("/starship/deck/upgrade", h.Game.StarshipDeckUpgrade)
+		opt.POST("/starship/system/upgrade", h.Game.StarshipSystemUpgrade)
 		opt.POST("/starship/seat/assign", h.Game.StarshipSeatAssign)
 		opt.POST("/starship/seat", h.Game.StarshipSeatAssign)
 		opt.POST("/starship/collect", h.Game.StarshipCollect)
 		opt.POST("/starship/voyage/start", h.Game.StarshipVoyageStart)
 		opt.POST("/starship/voyage/claim", h.Game.StarshipVoyageClaim)
+
+		// Independent Orbital Space Station Realm (parallel multi-base endpoints)
+		opt.POST("/station/launch", h.Game.StationLaunch)
+		opt.POST("/station/module/unlock", h.Game.StationModuleUnlock)
+		opt.POST("/station/module/upgrade", h.Game.StationModuleUpgrade)
+		opt.POST("/station/collect", h.Game.StationCollect)
+		opt.POST("/station/order/run", h.Game.StationOrderRun)
+		opt.POST("/station/research/upgrade", h.Game.StationResearchUpgrade)
+
+		// Independent Planetary Colony Realm (Helium-3 + Terraforming Evolution endpoints)
+		opt.POST("/colony/launch", h.Game.ColonyLaunch)
+		opt.POST("/colony/outpost/unlock", h.Game.ColonyOutpostUnlock)
+		opt.POST("/colony/outpost/upgrade", h.Game.ColonyOutpostUpgrade)
+		opt.POST("/colony/collect", h.Game.ColonyCollect)
+		opt.POST("/colony/shipment/run", h.Game.ColonyShipmentRun)
+		opt.POST("/colony/directive/upgrade", h.Game.ColonyDirectiveUpgrade)
 	}
 
 	// Strictly JWT-authenticated routes: site points ledger, balance/pass redemption, lottery, legacy engagement view.

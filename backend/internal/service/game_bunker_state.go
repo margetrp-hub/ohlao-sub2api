@@ -200,6 +200,8 @@ type BunkerUserBlob struct {
 	EquippedDecor map[string]string           `json:"equippedDecor"`
 	Bunker        *BunkerCoreState            `json:"bunker"`
 	Starship      *StarshipCoreState          `json:"starship,omitempty"`
+	Station       *StationCoreState           `json:"station,omitempty"`
+	Colony        *ColonyCoreState            `json:"colony,omitempty"`
 }
 
 type BunkerUserRecord struct {
@@ -678,6 +680,8 @@ type BunkerView struct {
 	Decor               BunkerDecorView     `json:"decor"`
 	Bunker              BunkerMetricsView   `json:"bunker"`
 	Starship            StarshipView        `json:"starship"`
+	Station             StationView         `json:"station"`
+	Colony              ColonyView          `json:"colony"`
 }
 
 type NeighborBunkerView struct {
@@ -707,8 +711,12 @@ type bunkerExtraCtx struct {
 	MyWonderContributed    int64
 	PersonalWeeklyTokens   int64
 	PersonalLifetimeTokens int64
-	ActiveModels           []BunkerActiveModel
-	StarshipBunkerBonusPct int
+	ActiveModels             []BunkerActiveModel
+	StarshipBunkerBonusPct   int
+	StationBunkerBonusPct    int
+	StationOfflineBonusHours float64
+	ColonyBunkerBonusPct     int
+	ColonyOfflineBonusHours  float64
 }
 
 func bunkerDefaultEquippedDecor() map[string]string {
@@ -1048,6 +1056,8 @@ func normalizeBunkerUserBlob(raw *BunkerUserBlob, nowMs int64) *BunkerUserBlob {
 	raw.EquippedDecor = eq
 	raw.Bunker = normalizeBunkerCoreState(raw.Bunker, nowMs)
 	raw.Starship = normalizeStarshipCoreState(raw.Starship, nowMs)
+	raw.Station = normalizeStationCoreState(raw.Station, time.UnixMilli(nowMs))
+	raw.Colony = normalizeColonyCoreState(raw.Colony, time.UnixMilli(nowMs))
 	return raw
 }
 
@@ -1679,7 +1689,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 	preOverclockHourlyYield := int64(0)
 	hourlyYield := int64(0)
 	deepestCode := "B1"
-	globalRawBonusPct := globalChipPct + techCompoundPct + permanentBonusPct + activeVIPBuffPct + activeAlchemyBuffPct + advisorYieldPct + wonderYieldPct + nightOwlPct + extra.StarshipBunkerBonusPct
+	globalRawBonusPct := globalChipPct + techCompoundPct + permanentBonusPct + activeVIPBuffPct + activeAlchemyBuffPct + advisorYieldPct + wonderYieldPct + nightOwlPct + extra.StarshipBunkerBonusPct + extra.StationBunkerBonusPct + extra.ColonyBunkerBonusPct
 	globalEffectiveBonusPct := bunkerSoftCapYieldBonusPct(globalRawBonusPct)
 
 	floors := make([]BunkerFloorView, 0, len(BunkerFloorCatalog))
@@ -1812,7 +1822,7 @@ func computeBunkerMetrics(raw *BunkerCoreState, now time.Time, weekKey string, e
 		techSum += t.Level
 	}
 	prosperity := unlockedCount*40 + totalLevel*35 + starSum*25 + chipsCollected*20 + vipsMet*30 + techSum*20 + overdriveProsperity
-	offlineCapHours := math.Min(48.0, math.Round((8.0+offlineHoursBonus+techOfflineHours)*10.0)/10.0)
+	offlineCapHours := math.Min(48.0, math.Round((8.0+offlineHoursBonus+techOfflineHours+extra.StationOfflineBonusHours+extra.ColonyOfflineBonusHours)*10.0)/10.0)
 	elapsedHours := math.Max(0, math.Min(offlineCapHours, float64(nowMs-bunker.LastCollectAt)/3600000.0))
 	pendingCollect := bunkerMax64(int64(0), int64(math.Floor(elapsedHours*float64(hourlyYield))))
 
@@ -2588,19 +2598,25 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 	if err != nil {
 		return nil, err
 	}
+	stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
+	colonyCross := computeColonyCrossBonuses(rec.Blob.Colony, now)
 	extra := bunkerExtraCtx{
-		StressTestsToday:       daily.StressTestCount,
-		AlchemyToday:           daily.AlchemyCount,
-		VIPGiftsToday:          daily.VIPGiftCount,
-		WonderContribsToday:    daily.WonderContribCount,
-		AirdropClaimsToday:     daily.AirdropClaimsToday,
-		HelpedTargetsToday:     daily.NeighborHelps,
-		WonderProgress:         ww.TotalContributed + bunkerComputeWonderTokenBoost(tokens.StationWeeklyTokens),
-		MyWonderContributed:    ww.Contributors[rec.ActorKey],
-		PersonalWeeklyTokens:   tokens.PersonalWeeklyTokens,
-		PersonalLifetimeTokens: tokens.PersonalLifetimeTokens,
-		ActiveModels:           tokens.ActiveModels,
-		StarshipBunkerBonusPct: starshipBunkerBonusPct(rec.Blob.Starship, rec.Blob.Bunker),
+		StressTestsToday:         daily.StressTestCount,
+		AlchemyToday:             daily.AlchemyCount,
+		VIPGiftsToday:            daily.VIPGiftCount,
+		WonderContribsToday:      daily.WonderContribCount,
+		AirdropClaimsToday:       daily.AirdropClaimsToday,
+		HelpedTargetsToday:       daily.NeighborHelps,
+		WonderProgress:           ww.TotalContributed + bunkerComputeWonderTokenBoost(tokens.StationWeeklyTokens),
+		MyWonderContributed:      ww.Contributors[rec.ActorKey],
+		PersonalWeeklyTokens:     tokens.PersonalWeeklyTokens,
+		PersonalLifetimeTokens:   tokens.PersonalLifetimeTokens,
+		ActiveModels:             tokens.ActiveModels,
+		StarshipBunkerBonusPct:   starshipBunkerBonusPct(rec.Blob.Starship, rec.Blob.Bunker),
+		StationBunkerBonusPct:    stationCross.BunkerYieldPct,
+		StationOfflineBonusHours: stationCross.OfflineBonusHours,
+		ColonyBunkerBonusPct:     colonyCross.BunkerYieldPct,
+		ColonyOfflineBonusHours:  colonyCross.OfflineBonusHours,
 	}
 	metrics, _ := computeBunkerMetrics(rec.Blob.Bunker, now, weekKey, extra)
 	lb, err := readBunkerLeaderboardTx(ctx, db, rec.ActorKey)
@@ -2713,8 +2729,15 @@ func buildBunkerViewTx(ctx context.Context, db *dbent.Client, rec *BunkerUserRec
 			Unlocked: unlockedDecor,
 			Equipped: equippedDecor,
 		},
-		Bunker:   metrics,
-		Starship: computeStarshipView(rec.Blob.Starship, rec.Blob.Bunker, metrics, rec.GamePoints, now),
+		Bunker: metrics,
+		Starship: computeStarshipView(rec.Blob.Starship, rec.Blob.Bunker, metrics, rec.GamePoints, now, stationCrossBonuses{
+			BunkerYieldPct:    stationCross.BunkerYieldPct + colonyCross.BunkerYieldPct,
+			StarshipYieldPct:  stationCross.StarshipYieldPct + colonyCross.StarshipYieldPct,
+			StarshipVoyagePct: stationCross.StarshipVoyagePct,
+			OfflineBonusHours: stationCross.OfflineBonusHours + colonyCross.OfflineBonusHours,
+		}),
+		Station: computeStationView(rec.Blob.Station, rec.Blob.Starship, metrics, rec.GamePoints, now, colonyCross),
+		Colony:  computeColonyView(rec.Blob.Colony, rec.Blob.Station, rec.Blob.Starship, metrics, now),
 	}, nil
 }
 

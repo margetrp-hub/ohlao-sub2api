@@ -57,10 +57,23 @@ type gameBunker interface {
 	StarshipLaunch(context.Context, service.BunkerActor) (map[string]any, error)
 	StarshipUnlockDeck(context.Context, service.BunkerActor, string) (map[string]any, error)
 	StarshipUpgradeDeck(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StarshipUpgradeSystem(context.Context, service.BunkerActor, string) (map[string]any, error)
 	StarshipAssignSeat(context.Context, service.BunkerActor, int, string) (map[string]any, error)
 	StarshipCollectYield(context.Context, service.BunkerActor) (map[string]any, error)
 	StarshipStartVoyage(context.Context, service.BunkerActor, string) (map[string]any, error)
 	StarshipClaimVoyage(context.Context, service.BunkerActor) (map[string]any, error)
+	StationLaunch(context.Context, service.BunkerActor) (map[string]any, error)
+	StationUnlockModule(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StationUpgradeModule(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StationCollectYield(context.Context, service.BunkerActor) (map[string]any, error)
+	StationRunOrder(context.Context, service.BunkerActor, string) (map[string]any, error)
+	StationUpgradeResearch(context.Context, service.BunkerActor, string) (map[string]any, error)
+	ColonyLaunch(context.Context, service.BunkerActor) (map[string]any, error)
+	ColonyUnlockOutpost(context.Context, service.BunkerActor, string) (map[string]any, error)
+	ColonyUpgradeOutpost(context.Context, service.BunkerActor, string) (map[string]any, error)
+	ColonyCollectYield(context.Context, service.BunkerActor) (map[string]any, error)
+	ColonyRunShipment(context.Context, service.BunkerActor, string) (map[string]any, error)
+	ColonyUpgradeDirective(context.Context, service.BunkerActor, string) (map[string]any, error)
 }
 
 type gameWeeklyTokenProvider interface {
@@ -908,4 +921,184 @@ func (h *GameHandler) StarshipVoyageClaim(c *gin.Context) {
 	}
 	res, err := h.bunker.StarshipClaimVoyage(c.Request.Context(), actor)
 	writeBunkerResponse(c, res, err, "领取星际航线奖励失败")
+}
+
+func (h *GameHandler) StarshipSystemUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		SystemID string `json:"systemId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StarshipUpgradeSystem(c.Request.Context(), actor, req.SystemID)
+	writeBunkerResponse(c, res, err, "升级星舰改装失败")
+}
+
+func (h *GameHandler) StationLaunch(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.StationLaunch(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "太空站建成失败")
+}
+
+func (h *GameHandler) StationModuleUnlock(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ModuleID string `json:"moduleId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StationUnlockModule(c.Request.Context(), actor, req.ModuleID)
+	writeBunkerResponse(c, res, err, "开启太空站模块失败")
+}
+
+func (h *GameHandler) StationModuleUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ModuleID string `json:"moduleId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StationUpgradeModule(c.Request.Context(), actor, req.ModuleID)
+	writeBunkerResponse(c, res, err, "升级太空站模块失败")
+}
+
+func (h *GameHandler) StationCollect(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.StationCollectYield(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "收取太空站晶圆失败")
+}
+
+func (h *GameHandler) StationOrderRun(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		OrderID string `json:"orderId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StationRunOrder(c.Request.Context(), actor, req.OrderID)
+	writeBunkerResponse(c, res, err, "执行星港订单失败")
+}
+
+func (h *GameHandler) StationResearchUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ResearchID string `json:"researchId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.StationUpgradeResearch(c.Request.Context(), actor, req.ResearchID)
+	writeBunkerResponse(c, res, err, "研发轨道科研失败")
+}
+
+func (h *GameHandler) ColonyLaunch(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.ColonyLaunch(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "建立行星殖民地失败")
+}
+
+func (h *GameHandler) ColonyOutpostUnlock(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		OutpostID string `json:"outpostId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.ColonyUnlockOutpost(c.Request.Context(), actor, req.OutpostID)
+	writeBunkerResponse(c, res, err, "启用殖民地前哨失败")
+}
+
+func (h *GameHandler) ColonyOutpostUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		OutpostID string `json:"outpostId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.ColonyUpgradeOutpost(c.Request.Context(), actor, req.OutpostID)
+	writeBunkerResponse(c, res, err, "升级殖民地前哨失败")
+}
+
+func (h *GameHandler) ColonyCollect(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.ColonyCollectYield(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "收取殖民地氦-3 失败")
+}
+
+func (h *GameHandler) ColonyShipmentRun(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ShipmentID string `json:"shipmentId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.ColonyRunShipment(c.Request.Context(), actor, req.ShipmentID)
+	writeBunkerResponse(c, res, err, "执行天梯货运失败")
+}
+
+func (h *GameHandler) ColonyDirectiveUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		DirectiveID string `json:"directiveId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.ColonyUpgradeDirective(c.Request.Context(), actor, req.DirectiveID)
+	writeBunkerResponse(c, res, err, "推进生态改造法令失败")
 }

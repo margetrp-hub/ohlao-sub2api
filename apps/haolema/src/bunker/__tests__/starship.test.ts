@@ -120,9 +120,8 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(launched.routes.every((r) => r.unlocked)).toBe(true);
   });
 
-  it("supports demo end-to-end launch, deck unlock/upgrade, mutual-exclusive seats, collect, and voyage claim", async () => {
+  it("supports demo end-to-end launch (starter StarDust), deck unlock/upgrade, Hull Systems, seats, and voyage claim", async () => {
     const gw = new BunkerGatewayClient();
-    // Seed drydock state with enough depth & points
     const drydock = gw.seedDemoStarship({ launched: false });
     expect(drydock.starship?.launched).toBe(false);
     expect(drydock.starship?.canLaunch).toBe(true);
@@ -130,14 +129,26 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     const launchRes = await gw.launchStarship();
     expect(launchRes.ok).toBe(true);
     expect(launchRes.data.starship?.launched).toBe(true);
+    expect(launchRes.data.starship?.starDust).toBe(400);
 
+    // Unlock S2 Observatory using StarDust (320) -> 80 remaining
     const unlockObs = await gw.unlockStarshipDeck("observatory");
     expect(unlockObs.ok).toBe(true);
     expect(unlockObs.data.starship?.decks.find((d) => d.id === "observatory")?.unlocked).toBe(true);
+    expect(unlockObs.data.starship?.starDust).toBe(80);
 
+    // Seed launched Starship with StarDust for deck + Hull System upgrade
+    const seeded = gw.seedDemoStarship({ launched: true });
+    const beforeDust = seeded.starship!.starDust;
     const upWarp = await gw.upgradeStarshipDeck("warp_core");
     expect(upWarp.ok).toBe(true);
-    expect(upWarp.data.starship?.decks.find((d) => d.id === "warp_core")?.level).toBe(2);
+    expect(upWarp.data.starship?.decks.find((d) => d.id === "warp_core")?.level).toBe(6);
+    expect(upWarp.data.starship!.starDust).toBeLessThan(beforeDust);
+
+    const sysBefore = upWarp.data.starship!.systems.find((s) => s.id === "thruster_tuning")!.level;
+    const upSys = await gw.upgradeStarshipSystem("thruster_tuning");
+    expect(upSys.ok).toBe(true);
+    expect(upSys.data.starship!.systems.find((s) => s.id === "thruster_tuning")!.level).toBe(sysBefore + 1);
 
     // Seat mutual exclusion test across all 6 seats: assign hajimi to seat 0, move to seat 5 (Botanist)
     await gw.assignStarshipSeat(0, "hajimi");
@@ -147,11 +158,12 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(moved.data.starship?.seats[5].vipId).toBe("hajimi");
     expect(moved.data.starship?.bunkerSynergyBonusPct).toBeGreaterThanOrEqual(4);
 
-    // Start & claim ready voyage via seeded ready state
+    // Start & claim ready voyage via seeded ready state (rewards StarDust + Bonus Points)
     const readyData = gw.seedDemoStarship({ launched: true, warping: true, readyToClaim: true });
     expect(readyData.starship?.activeVoyage?.ready).toBe(true);
     const claimed = await gw.claimStarshipVoyage();
     expect(claimed.ok).toBe(true);
+    expect(claimed.starDust).toBeGreaterThan(0);
     expect(claimed.points).toBeGreaterThan(0);
     expect(claimed.data.starship?.activeVoyage).toBeNull();
     expect(claimed.data.starship?.voyagesCompleted).toBeGreaterThanOrEqual(3);

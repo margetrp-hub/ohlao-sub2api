@@ -302,11 +302,28 @@ select:focus-visible {
 }
 
 .bunker-viewport[data-bunker-theme="light"] .floor-inspector .action-btn.is-cyan,
-.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-cyan {
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-cyan,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .action-btn.is-cyan {
   background: linear-gradient(180deg, rgba(103, 226, 247, 0.18) 0%, rgba(62, 168, 196, 0.10) 100%);
   border-color: rgba(103, 226, 247, 0.40);
   color: #ccf8ff;
   box-shadow: inset 0 1px 0 rgba(224, 252, 255, 0.18);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-emerald,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .action-btn.is-emerald {
+  background: linear-gradient(180deg, rgba(110, 231, 183, 0.22) 0%, rgba(34, 154, 118, 0.12) 100%);
+  border-color: rgba(110, 231, 183, 0.46);
+  color: #cffce9;
+  box-shadow: inset 0 1px 0 rgba(224, 255, 240, 0.18);
+}
+
+.bunker-viewport[data-bunker-theme="light"] .starship-console .action-btn.is-colony,
+.bunker-viewport[data-bunker-theme="light"] .starship-drydock-card .action-btn.is-colony {
+  background: linear-gradient(180deg, rgba(255, 181, 107, 0.24) 0%, rgba(196, 104, 42, 0.14) 100%);
+  border-color: rgba(255, 181, 107, 0.50);
+  color: #ffe7c9;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 218, 0.18);
 }
 
 .bunker-viewport[data-bunker-theme="light"] .floor-inspector .action-btn:disabled,
@@ -4505,6 +4522,7 @@ select:focus-visible {
   bottom: auto;
   left: 50%;
   transform: translateX(-50%);
+  transition: top 180ms ease;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -5234,6 +5252,10 @@ select:focus-visible {
   top: clamp(14px, 2vh, 22px);
 }
 
+.bunker-viewport:not(.has-modal):has(.fx-evo-ribbon) .toast-banner {
+  top: 158px;
+}
+
 .dock-badge.is-gold {
   background: linear-gradient(180deg, #f1d494 0%, #c89441 100%);
   color: #1a1106;
@@ -5464,6 +5486,16 @@ select:focus-visible {
   border-color: rgba(103, 232, 249, 0.62);
 }
 
+.bunker-viewport.is-realm-station .realm-spring-thumb {
+  background: linear-gradient(180deg, rgba(110, 231, 183, 0.22) 0%, rgba(28, 146, 112, 0.14) 100%);
+  border-color: rgba(110, 231, 183, 0.62);
+}
+
+.bunker-viewport.is-realm-colony .realm-spring-thumb {
+  background: linear-gradient(180deg, rgba(255, 181, 107, 0.24) 0%, rgba(196, 104, 42, 0.14) 100%);
+  border-color: rgba(255, 181, 107, 0.64);
+}
+
 .realm-btn {
   position: relative;
   z-index: 2;
@@ -5498,6 +5530,16 @@ select:focus-visible {
   background: transparent;
 }
 
+.realm-btn[data-realm-btn="station"].is-active {
+  color: #6ee7b7;
+  background: transparent;
+}
+
+.realm-btn[data-realm-btn="colony"].is-active {
+  color: #ffc482;
+  background: transparent;
+}
+
 .realm-btn.is-soon {
   opacity: 0.64;
   padding: 0 10px;
@@ -5510,6 +5552,16 @@ select:focus-visible {
   background: rgba(103, 232, 249, 0.16);
   color: var(--ui-accent-cyan);
   font-variant-numeric: tabular-nums;
+}
+
+.realm-sub.is-emerald {
+  background: rgba(110, 231, 183, 0.18);
+  color: #6ee7b7;
+}
+
+.realm-sub.is-colony {
+  background: rgba(255, 181, 107, 0.18);
+  color: #ffc482;
 }
 
 .realm-soon-tag {
@@ -5537,6 +5589,32 @@ select:focus-visible {
 .realm-dot.is-cyan {
   background: var(--ui-accent-cyan);
   box-shadow: 0 0 8px rgba(103, 232, 249, 0.95);
+}
+
+.realm-dot.is-emerald {
+  background: #6ee7b7;
+  box-shadow: 0 0 8px rgba(110, 231, 183, 0.95);
+}
+
+.realm-dot.is-colony {
+  background: #ffb56b;
+  box-shadow: 0 0 8px rgba(255, 181, 107, 0.95);
+}
+
+.gauge-num.is-emerald {
+  color: #6ee7b7;
+}
+
+.gauge-num.is-colony {
+  color: #ffc482;
+}
+
+.gauge-cell.is-static-gauge {
+  cursor: default;
+}
+
+.gauge-cell.is-static-gauge:hover {
+  background: transparent;
 }
 
 /* Ascension card update: 6-Era surface rail + Starship parallel base callout */
@@ -5649,7 +5727,7 @@ select:focus-visible {
   transform: translateX(-50%);
   z-index: 16;
   width: min(1080px, calc(100% - 28px));
-  max-height: min(45dvh, 344px);
+  max-height: min(49dvh, 412px);
   padding: 10px 14px;
   border-radius: 18px;
   display: flex;
@@ -5661,7 +5739,45 @@ select:focus-visible {
 
 .starship-console.is-collapsed {
   max-height: none;
-  width: min(860px, calc(100% - 28px));
+  width: min(980px, calc(100% - 28px));
+  padding: 8px 12px;
+  border-radius: 16px;
+}
+
+.console-quick-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.console-qtab {
+  height: 25px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.console-qtab:hover {
+  color: var(--ui-text-primary);
+  background: var(--ui-surface-hover);
+  border-color: var(--ui-border-subtle);
+}
+
+.console-qtab.is-ready {
+  color: var(--ui-accent-gold-strong);
+  border-color: rgba(243, 215, 155, 0.42);
+  background: rgba(243, 215, 155, 0.12);
 }
 
 .starship-console-bar {
@@ -5701,6 +5817,16 @@ select:focus-visible {
   background: rgba(103, 232, 249, 0.10);
 }
 
+.starship-metric-pill.is-emerald-glow {
+  border-color: rgba(110, 231, 183, 0.46);
+  background: rgba(110, 231, 183, 0.11);
+}
+
+.starship-metric-pill.is-colony-glow {
+  border-color: rgba(255, 181, 107, 0.48);
+  background: rgba(255, 181, 107, 0.12);
+}
+
 .starship-metric-pill.is-ok {
   border-color: rgba(93, 216, 153, 0.42);
   background: rgba(93, 216, 153, 0.09);
@@ -5718,6 +5844,215 @@ select:focus-visible {
 
 .starship-metric-val.is-cyan {
   color: var(--ui-accent-cyan);
+}
+
+.starship-metric-val.is-emerald {
+  color: #6ee7b7;
+}
+
+.starship-metric-val.is-colony {
+  color: #ffc482;
+}
+
+.starship-kicker.is-emerald {
+  color: #6ee7b7;
+}
+
+.starship-kicker.is-colony {
+  color: #ffc482;
+}
+
+.floor-code.is-emerald {
+  border-color: rgba(110, 231, 183, 0.42);
+  background: rgba(110, 231, 183, 0.12);
+  color: #6ee7b7;
+}
+
+.floor-code.is-colony {
+  border-color: rgba(255, 181, 107, 0.46);
+  background: rgba(255, 181, 107, 0.13);
+  color: #ffc482;
+}
+
+.action-btn.is-emerald {
+  background: linear-gradient(180deg, rgba(110, 231, 183, 0.22) 0%, rgba(28, 146, 112, 0.14) 100%);
+  border-color: rgba(110, 231, 183, 0.50);
+  color: #d1fae5;
+  box-shadow: inset 0 1px 0 rgba(224, 255, 242, 0.22);
+}
+
+.action-btn.is-emerald:hover:not(:disabled) {
+  border-color: rgba(110, 231, 183, 0.76);
+  background: linear-gradient(180deg, rgba(110, 231, 183, 0.30) 0%, rgba(28, 146, 112, 0.20) 100%);
+}
+
+.action-btn.is-colony {
+  background: linear-gradient(180deg, rgba(255, 181, 107, 0.24) 0%, rgba(196, 104, 42, 0.14) 100%);
+  border-color: rgba(255, 181, 107, 0.52);
+  color: #ffebd2;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 218, 0.22);
+}
+
+.action-btn.is-colony:hover:not(:disabled) {
+  border-color: rgba(255, 181, 107, 0.78);
+  background: linear-gradient(180deg, rgba(255, 181, 107, 0.32) 0%, rgba(196, 104, 42, 0.22) 100%);
+}
+
+.hairline-fill.is-emerald {
+  background: linear-gradient(90deg, #34d399 0%, #6ee7b7 100%);
+}
+
+.hairline-fill.is-colony {
+  background: linear-gradient(90deg, #f59e0b 0%, #ffb56b 55%, #6ee7b7 100%);
+}
+
+.starship-route-loot.is-cyan {
+  color: var(--ui-accent-cyan);
+}
+
+.starship-route-loot.is-emerald {
+  color: #6ee7b7;
+}
+
+.starship-route-loot.is-colony {
+  color: #ffc482;
+}
+
+.station-order-reward.is-colony {
+  color: #ffc482;
+}
+
+.colony-outpost-card.is-selected {
+  border-color: rgba(255, 181, 107, 0.72);
+  background: rgba(255, 181, 107, 0.10);
+}
+
+.colony-eco-rail-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 181, 107, 0.34);
+  background: rgba(255, 181, 107, 0.08);
+}
+
+.colony-eco-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #ffebd2;
+}
+
+.colony-eco-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.colony-stage-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+}
+
+.colony-stage-chip.is-reached {
+  border-color: rgba(110, 231, 183, 0.42);
+  background: rgba(110, 231, 183, 0.10);
+  color: #a7f3d0;
+}
+
+.colony-stage-chip.is-current {
+  border-color: rgba(255, 181, 107, 0.70);
+  background: rgba(255, 181, 107, 0.18);
+  color: #ffebd2;
+}
+
+.starship-system-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.station-gate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.station-mod-card.is-selected {
+  border-color: rgba(110, 231, 183, 0.68);
+  background: rgba(110, 231, 183, 0.09);
+}
+
+.station-orders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.station-order-card {
+  padding: 7px 10px;
+  gap: 5px;
+}
+
+.station-order-flow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--ui-border-subtle);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.station-order-cost {
+  color: var(--ui-text-secondary);
+}
+
+.station-order-arrow {
+  color: var(--ui-accent-gold);
+}
+
+.station-order-reward {
+  color: #6ee7b7;
+}
+
+.station-research-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.station-colony-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 231, 183, 0.30);
+  background: rgba(110, 231, 183, 0.07);
+}
+
+.station-colony-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #a7f3d0;
 }
 
 .starship-console-right {
@@ -5777,9 +6112,9 @@ select:focus-visible {
 
 .starship-deck-card {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding: 7px 9px;
   border-radius: 11px;
   border: 1px solid var(--ui-border-subtle);
@@ -5802,8 +6137,8 @@ select:focus-visible {
 }
 
 .starship-deck-thumb {
-  width: 56px;
-  height: 40px;
+  width: 50px;
+  height: 38px;
   border-radius: 7px;
   object-fit: cover;
   border: 1px solid rgba(218, 178, 108, 0.28);
@@ -5831,6 +6166,12 @@ select:focus-visible {
   margin-left: auto;
   font-size: 10.5px;
   color: var(--ui-accent-gold-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.starship-deck-lv-inline {
+  color: var(--ui-accent-gold-strong);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6154,7 +6495,9 @@ select:focus-visible {
 @media (max-width: 960px) {
   .starship-deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .starship-seats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .starship-route-grid { grid-template-columns: 1fr; }
+  .starship-route-grid,
+  .starship-system-grid { grid-template-columns: 1fr; }
+  .station-gate-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
@@ -6162,6 +6505,9 @@ select:focus-visible {
     top: calc(122px + env(safe-area-inset-top, 0px));
     padding: 7px 12px;
     font-size: 11.5px;
+  }
+  .bunker-viewport:not(.has-modal):has(.fx-evo-ribbon) .toast-banner {
+    top: calc(174px + env(safe-area-inset-top, 0px));
   }
   .realm-switcher {
     padding: 3px;
@@ -6174,9 +6520,9 @@ select:focus-visible {
   .realm-hide-xs { display: none; }
   .realm-btn {
     height: 28px;
-    padding: 0 11px;
-    font-size: 11.5px;
-    gap: 4px;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 3px;
     flex-shrink: 0;
   }
   .realm-btn .ui-ico { display: none; }
@@ -6228,6 +6574,19 @@ select:focus-visible {
   .starship-cap-hint { display: none; }
   .starship-deck-grid { grid-template-columns: 1fr; gap: 6px; }
   .starship-seats-grid { grid-template-columns: 1fr; gap: 6px; }
+  .station-orders-grid { grid-template-columns: 1fr; gap: 6px; }
+  .console-quick-tabs {
+    width: 100%;
+    justify-content: space-between;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .console-quick-tabs::-webkit-scrollbar { display: none; }
+  .console-qtab {
+    flex: 1 0 auto;
+    padding: 0 8px;
+    font-size: 11px;
+  }
   .starship-vip-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .civ-starship-link { flex-direction: column; align-items: stretch; }
 }

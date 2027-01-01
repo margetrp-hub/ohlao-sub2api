@@ -141,15 +141,26 @@ export function BunkerHud({
   const tourCls = (sel: string) => (tourTarget === sel ? " is-tour-highlight" : "");
 
   const isStarship = activeRealm === "starship";
+  const isStation = activeRealm === "station";
+  const isColony = activeRealm === "colony";
+  const isSpaceRealm = isStarship || isStation || isColony;
   const st = appData?.starship;
-  const bunkerDotReady = isStarship && pending > 0;
+  const station = appData?.station;
+  const colony = appData?.colony;
+  const bunkerDotReady = isSpaceRealm && pending > 0;
   const starshipDotReady =
     !isStarship &&
     Boolean(st && (st.canLaunch || st.pendingCollect > 0 || st.activeVoyage?.ready));
+  const stationDotReady =
+    !isStation &&
+    Boolean(station && (station.canLaunch || station.pendingCollect > 0));
+  const colonyDotReady =
+    !isColony &&
+    Boolean(colony && (colony.canLaunch || colony.pendingCollect > 0));
 
   // Attention Budget = 1: at most ONE top CTA pulses at any time
-  const collectPulse = !isStarship && pending > 0;
-  const airdropPulse = !isStarship && !collectPulse && airdropReady;
+  const collectPulse = !isSpaceRealm && pending > 0;
+  const airdropPulse = !isSpaceRealm && !collectPulse && airdropReady;
 
   const realmNavRef = useRef<HTMLElement | null>(null);
   const realmThumbRef = useRef<HTMLDivElement | null>(null);
@@ -178,7 +189,7 @@ export function BunkerHud({
       window.removeEventListener("resize", sync);
       ro?.disconnect();
     };
-  }, [activeRealm, hideRealmSwitcher, st?.launched, st?.seatedCount, locale]);
+  }, [activeRealm, hideRealmSwitcher, st?.launched, st?.seatedCount, station?.launched, station?.unlockedModuleCount, colony?.launched, colony?.unlockedOutpostCount, locale]);
 
   return (
     <>
@@ -229,25 +240,66 @@ export function BunkerHud({
                 {unitLabel}
               </span>
             </button>
-            <button
-              type="button"
-              className="gauge-cell"
-              data-open="build"
-              title={t("地堡深度与繁荣度 (快捷键 1)", "Depth & Prosperity (Hotkey 1)")}
-              onClick={() => onOpenPanel("build")}
-            >
-              <BunkerIcon name="layers" size={15} />
-              <span className="gauge-num" data-hud-depth>
-                {b?.deepestCode ?? "B1"}
-              </span>
-              <span className="gauge-label">
-                <span className="hud-unit-hide-sm">{t("繁荣", "Prosp")} </span>
+            {isStarship ? (
+              <div
+                className="gauge-cell is-static-gauge"
+                title={t("星舰专属货币：曲率星尘（舱室扩建、舰体改装与建太空站）", "Native Starship currency: StarDust")}
+              >
+                <BunkerIcon name="spark" size={15} />
                 <RollingNumber
-                  value={String(b?.prosperity ?? 0)}
-                  dataAttrs={{ "data-hud-prosperity": "" }}
+                  value={(st?.starDust ?? 0).toLocaleString()}
+                  className="gauge-num is-cyan"
+                  dataAttrs={{ "data-hud-stardust": "" }}
                 />
-              </span>
-            </button>
+                <span className="gauge-label hud-unit-hide-sm">{t("星尘", "Dust")}</span>
+              </div>
+            ) : isStation ? (
+              <div
+                className="gauge-cell is-static-gauge"
+                title={t("太空站专属货币：轨道晶圆（模块扩建、轨道科研与星港提纯）", "Native Station currency: Orbit Alloy")}
+              >
+                <BunkerIcon name="spark" size={15} />
+                <RollingNumber
+                  value={(station?.orbitAlloy ?? 0).toLocaleString()}
+                  className="gauge-num is-emerald"
+                  dataAttrs={{ "data-hud-alloy": "" }}
+                />
+                <span className="gauge-label hud-unit-hide-sm">{t("晶圆", "Alloy")}</span>
+              </div>
+            ) : isColony ? (
+              <div
+                className="gauge-cell is-static-gauge"
+                title={t("星际殖民地专属货币：氦-3（前哨扩建、生态演化与天梯货运）", "Native Colony currency: Helium-3")}
+              >
+                <BunkerIcon name="spark" size={15} />
+                <RollingNumber
+                  value={(colony?.helium3 ?? 0).toLocaleString()}
+                  className="gauge-num is-colony"
+                  dataAttrs={{ "data-hud-helium3": "" }}
+                />
+                <span className="gauge-label hud-unit-hide-sm">{t("氦-3", "He-3")}</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="gauge-cell"
+                data-open="build"
+                title={t("地堡深度与繁荣度 (快捷键 1)", "Depth & Prosperity (Hotkey 1)")}
+                onClick={() => onOpenPanel("build")}
+              >
+                <BunkerIcon name="layers" size={15} />
+                <span className="gauge-num" data-hud-depth>
+                  {b?.deepestCode ?? "B1"}
+                </span>
+                <span className="gauge-label">
+                  <span className="hud-unit-hide-sm">{t("繁荣", "Prosp")} </span>
+                  <RollingNumber
+                    value={String(b?.prosperity ?? 0)}
+                    dataAttrs={{ "data-hud-prosperity": "" }}
+                  />
+                </span>
+              </button>
+            )}
             <button
               type="button"
               className="gauge-cell"
@@ -267,7 +319,7 @@ export function BunkerHud({
         </div>
 
         <div className="hud-group hud-actions-group">
-          {!isStarship && (
+          {!isSpaceRealm && (
             <button
               type="button"
               className={`brass-panel craft-surface airdrop-hud-btn${airdropReady ? " is-ready" : ""}${airdropPulse ? " is-primary-pulse" : ""}`}
@@ -279,7 +331,7 @@ export function BunkerHud({
               <span data-airdrop-label>{airdropText}</span>
             </button>
           )}
-          {!isStarship && (
+          {!isSpaceRealm && (
             <button
               type="button"
               className={`brass-panel craft-surface fever-hud-btn${fv?.active ? " is-fever" : ""}`}
@@ -298,10 +350,10 @@ export function BunkerHud({
           )}
           <button
             type="button"
-            className={`collect-btn${isStarship ? " is-secondary-realm" : pending > 0 ? " is-ready" : ""}${collectPulse ? " is-primary-pulse" : ""}${tourCls("[data-collect-idle]")}`}
+            className={`collect-btn${isSpaceRealm ? " is-secondary-realm" : pending > 0 ? " is-ready" : ""}${collectPulse ? " is-primary-pulse" : ""}${tourCls("[data-collect-idle]")}`}
             data-collect-idle
             title={
-              isStarship
+              isSpaceRealm
                 ? t("收取地下地堡放置产出", "Collect Underground Bunker yield")
                 : t("收取离线放置产出 (快捷键 Space)", "Collect offline yield (Space)")
             }
@@ -311,7 +363,7 @@ export function BunkerHud({
             <BunkerIcon name="crate" size={15} />
             <span data-collect-label>
               {pending > 0
-                ? isStarship
+                ? isSpaceRealm
                   ? isEn
                     ? `Bunker +${pendingCompact}`
                     : `地堡 +${pendingCompact}`
@@ -401,29 +453,37 @@ export function BunkerHud({
           </button>
           <button
             type="button"
-            className="realm-btn is-soon"
+            className={`realm-btn${activeRealm === "station" ? " is-active" : ""}${station?.launched ? " is-live" : ""}`}
             data-realm-btn="station"
-            title={t("独立太空站与星际殖民基地筹备中", "Orbital Station & Planetary Colony coming soon")}
+            title={t("独立近地轨道太空站（轨道晶圆 · 星港订单 · 轨道科研）", "Independent Orbital Space Station (Orbit Alloy · Orders · Research)")}
             onClick={() => onSelectRealm("station")}
           >
+            <BunkerIcon name="bolt" size={12} />
             <span>{t("太空站", "Station")}</span>
-            <span className="realm-soon-tag">{t("筹备", "Soon")}</span>
+            {station?.launched && (
+              <span className="realm-sub is-emerald">{station.unlockedModuleCount}/6</span>
+            )}
+            {stationDotReady && <i className="realm-dot is-emerald" aria-hidden="true" />}
           </button>
           <button
             type="button"
-            className="realm-btn is-soon realm-hide-xs"
+            className={`realm-btn${activeRealm === "colony" ? " is-active" : ""}${colony?.launched ? " is-live" : ""}`}
             data-realm-btn="colony"
-            title={t("独立星际殖民基地筹备中", "Planetary Colony base coming soon")}
+            title={t("独立星际殖民地（氦-3 · 6 处地貌前哨 · 4 阶段行星生态演化）", "Independent Planetary Colony (Helium-3 · 6 Outposts · 4-Stage Terraforming)")}
             onClick={() => onSelectRealm("colony")}
           >
+            <BunkerIcon name="star" size={12} />
             <span>{t("殖民", "Colony")}</span>
-            <span className="realm-soon-tag">{t("筹备", "Soon")}</span>
+            {colony?.launched && (
+              <span className="realm-sub is-colony">{colony.unlockedOutpostCount}/6</span>
+            )}
+            {colonyDotReady && <i className="realm-dot is-colony" aria-hidden="true" />}
           </button>
         </nav>
       )}
       </div>
 
-      {!isStarship && appData && !hideNextGoal && (() => {
+      {!isSpaceRealm && appData && !hideNextGoal && (() => {
         const goal = computeNextGoal(appData);
         if (!goal) return null;
         return (
@@ -446,7 +506,7 @@ export function BunkerHud({
           </button>
         );
       })()}
-      {!isStarship && (
+      {!isSpaceRealm && (
       <footer className="hud-bottom">
         <div className="hud-bottom-left">
           <button

@@ -494,5 +494,144 @@ func TestStarshipIndependentRealmMetricsAndCrossBaseSynergy(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rawBytes, &restored))
 	require.NotNil(t, restored.Starship)
 	require.True(t, restored.Starship.Launched)
+	require.True(t, restored.Starship.StarDustSeeded)
+	require.GreaterOrEqual(t, restored.Starship.StarDust, int64(500))
 	require.Equal(t, [6]string{"hajimi", "cmei", "gmei", "doubao", "dafeiyu", "luna-lab"}, restored.Starship.Seats)
+}
+
+func TestStationMultiCurrencyAndCrossBaseSynergy(t *testing.T) {
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+	bunker := defaultBunkerCoreState(nowMs)
+
+	// 1. Starship not launched -> Station cannot launch
+	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	stLocked := computeStationView(nil, nil, metrics, 5000, now)
+	require.False(t, stLocked.Launched)
+	require.False(t, stLocked.CanLaunch)
+
+	// 2. Starship launched with total deck Lv >= 12 and sufficient Points + StarDust -> Station ready
+	ship := normalizeStarshipCoreState(&StarshipCoreState{
+		Launched:       true,
+		LaunchedAt:     nowMs - 2*3600*1000,
+		LastCollectAt:  nowMs - 3600*1000,
+		StarDust:       2000,
+		StarDustSeeded: true,
+		Systems:        map[string]int{"thruster_tuning": 2, "bridge_matrix": 2, "cargo_expansion": 1},
+	}, nowMs)
+	ship.Decks["warp_core"] = &StarshipDeckSave{Unlocked: true, Level: 6}
+	ship.Decks["bridge"] = &StarshipDeckSave{Unlocked: true, Level: 4}
+	ship.Decks["observatory"] = &StarshipDeckSave{Unlocked: true, Level: 3}
+	stReady := computeStationView(nil, ship, metrics, StationLaunchPointsCost, now)
+	require.True(t, stReady.CanLaunch)
+	require.Equal(t, 13, stReady.CurStarshipTotalLevel)
+
+	// 3. Active Space Station exports cross-base yield & offline cap into BOTH Bunker and Starship
+	station := normalizeStationCoreState(&StationCoreState{
+		Launched:      true,
+		LaunchedAt:    nowMs - 4*3600*1000,
+		LastCollectAt: nowMs - 2*3600*1000,
+		OrbitAlloy:    1200,
+		Research:      map[string]int{"orbital_battery": 3, "cross_resonance": 2, "logistics_ai": 2, "colony_survey": 2},
+	}, now)
+	station.Modules["command_ring"] = &StationModuleSave{Unlocked: true, Level: 2}
+	station.Modules["trade_exchange"] = &StationModuleSave{Unlocked: true, Level: 1}
+	station.Modules["wafer_foundry"] = &StationModuleSave{Unlocked: true, Level: 2}
+
+	cross := computeStationCrossBonuses(station, now)
+	require.Equal(t, 10, cross.BunkerYieldPct)   // cmd Lv2*2 + cross_resonance Lv2*3
+	require.Equal(t, 14, cross.StarshipYieldPct) // cmd Lv2*3 + cross_resonance Lv2*4
+	require.Equal(t, 4, cross.StarshipVoyagePct) // logistics_ai Lv2*2
+	require.Equal(t, 3.0, cross.OfflineBonusHours)
+
+	mWithStation, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+		StationBunkerBonusPct:    cross.BunkerYieldPct,
+		StationOfflineBonusHours: cross.OfflineBonusHours,
+	})
+	require.Equal(t, 11.0, mWithStation.OfflineCapHours) // 8.0 base + 3.0 orbital_battery
+	require.Greater(t, mWithStation.RawBonusPct, metrics.RawBonusPct)
+
+	shipWithStation := computeStarshipView(ship, bunker, mWithStation, 3000, now, cross)
+	require.Equal(t, 14, shipWithStation.StationSynergyBonusPct)
+	require.Equal(t, 12.5, shipWithStation.OfflineCapHours) // 8 base + 1.5 cargo_expansion Lv1 + 3.0 orbital_battery
+
+	sv := computeStationView(station, ship, mWithStation, 3000, now)
+	require.True(t, sv.Launched)
+	require.Equal(t, 26, sv.FleetDockingBonusPct) // 13 ship levels * 2%
+	require.Equal(t, sv.HourlyYield*2, sv.PendingCollect)
+	require.Equal(t, 24, sv.ColonyReadinessPct) // survey 2*10 + cmd 2*2
+	require.Len(t, sv.Orders, 4)
+	require.True(t, sv.Orders[0].CanRun) // refine_compute
+	require.True(t, sv.Orders[2].CanRun) // starport_supply (O5 unlocked, 1200 >= 380)
+	require.True(t, sv.Orders[3].CanRun) // core_purify (O5 unlocked, 1200 >= 900 & 2000 >= 600)
+}
+
+func TestColonyMultiCurrencyEcoEvolutionAndQuadBaseSynergy(t *testing.T) {
+	now := time.Date(2027, 1, 1, 14, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+	bunker := defaultBunkerCoreState(nowMs)
+	metrics, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+
+	// 1. Space Station not launched -> Colony locked
+	colLocked := computeColonyView(nil, nil, nil, metrics, now)
+	require.False(t, colLocked.Launched)
+	require.False(t, colLocked.CanLaunch)
+	require.Equal(t, 0, colLocked.EcoStage)
+	require.Equal(t, 0, colLocked.TerraformingPct)
+
+	// 2. Station launched (survey Lv.3) + enough StarDust & OrbitAlloy -> Colony ready
+	ship := normalizeStarshipCoreState(&StarshipCoreState{
+		Launched: true, StarDust: 2400, StarDustSeeded: true,
+	}, nowMs)
+	station := normalizeStationCoreState(&StationCoreState{
+		Launched: true, OrbitAlloy: 1500,
+		Research: map[string]int{"colony_survey": 3},
+	}, now)
+	station.Modules["docking_port"] = &StationModuleSave{Unlocked: true, Level: 4}
+	station.Modules["solar_ring"] = &StationModuleSave{Unlocked: true, Level: 4}
+	station.Modules["quantum_relay"] = &StationModuleSave{Unlocked: true, Level: 3}
+	station.Modules["wafer_foundry"] = &StationModuleSave{Unlocked: true, Level: 3}
+
+	colReady := computeColonyView(nil, station, ship, metrics, now)
+	require.True(t, colReady.CanLaunch)
+	require.Equal(t, 14, colReady.CurStationTotalLevel)
+
+	// 3. Launched Colony reaching Eco Stage 2 (Azure Oasis, >= 55%) exports Quad-Base yield & offline cap!
+	colony := normalizeColonyCoreState(&ColonyCoreState{
+		Launched:      true,
+		LaunchedAt:    nowMs - 5*3600*1000,
+		LastCollectAt: nowMs - 2*3600*1000,
+		Helium3:       1600,
+		Directives:    map[string]int{"magnetosphere": 3, "cryo_pipeline": 2, "deep_biosphere": 2, "gaia_archive": 2},
+	}, now)
+	colony.Outposts["helium_extractor"] = &ColonyOutpostSave{Unlocked: true, Level: 4}
+	colony.Outposts["bio_dome"] = &ColonyOutpostSave{Unlocked: true, Level: 6}     // +24%
+	colony.Outposts["atmo_tower"] = &ColonyOutpostSave{Unlocked: true, Level: 5}   // +25%
+	colony.Outposts["xenolab"] = &ColonyOutpostSave{Unlocked: true, Level: 2}      // +4%
+	colony.Outposts["space_elevator"] = &ColonyOutpostSave{Unlocked: true, Level: 2} // +6%
+	// TerraformingPct = 6*4 + 5*5 + (3+2)*2 + 5*2 = 24 + 25 + 10 + 10 = 69% -> Stage 2 (Azure Oasis: +14% global, +2h offline)
+
+	cross := computeColonyCrossBonuses(colony, now)
+	// shared = 14 (Stage 2) + 4 (xeno) + 6 (elev) + 6 (mag) = 30
+	require.Equal(t, 36, cross.BunkerYieldPct)   // 30 + deep_biosphere 2*3
+	require.Equal(t, 38, cross.StarshipYieldPct) // 30 + deep_biosphere 2*4
+	require.Equal(t, 40, cross.StationYieldPct)  // 30 + cryo_pipeline 2*5
+	require.Equal(t, 4.0, cross.OfflineBonusHours) // 2.0 (Stage 2) + 2.0 (gaia_archive Lv2)
+
+	stationBuffed := computeStationView(station, ship, metrics, 3000, now, cross)
+	stationBase := computeStationView(station, ship, metrics, 3000, now)
+	require.Greater(t, stationBuffed.HourlyYield, stationBase.HourlyYield)
+	require.Equal(t, stationBase.OfflineCapHours+4.0, stationBuffed.OfflineCapHours)
+
+	cv := computeColonyView(colony, station, ship, metrics, now)
+	require.True(t, cv.Launched)
+	require.Equal(t, 69, cv.TerraformingPct)
+	require.Equal(t, 2, cv.EcoStage)
+	require.Equal(t, "蓝海绿洲", cv.EcoStageName)
+	require.Equal(t, 28, cv.StationSupplyBonusPct) // 14 station lv * 2%
+	require.Equal(t, cv.HourlyYield*2, cv.PendingCollect)
+	require.Len(t, cv.Shipments, 3)
+	require.True(t, cv.Shipments[0].CanRun) // orbital_alloy_drop (1500 >= 450)
+	require.True(t, cv.Shipments[1].CanRun) // helium_dividend (C5 unlocked, 1600 >= 420)
+	require.True(t, cv.Shipments[2].CanRun) // gaia_singularity (C5 unlocked, 1600 >= 1100 & 1500 >= 500)
 }

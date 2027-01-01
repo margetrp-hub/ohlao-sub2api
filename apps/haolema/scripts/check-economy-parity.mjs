@@ -37,6 +37,16 @@ const beStarship = readFileSync(
   path.join(repoRoot, "backend", "internal", "service", "game_starship.go"),
   "utf8",
 );
+const feStation = readFileSync(path.join(here, "..", "src", "bunker", "stationCatalog.ts"), "utf8");
+const beStation = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "game_station.go"),
+  "utf8",
+);
+const feColony = readFileSync(path.join(here, "..", "src", "bunker", "colonyCatalog.ts"), "utf8");
+const beColony = readFileSync(
+  path.join(repoRoot, "backend", "internal", "service", "game_colony.go"),
+  "utf8",
+);
 
 const problems = [];
 let compared = 0;
@@ -400,27 +410,199 @@ formulaCheck(
   check("doubao socialMult copy vs settlement", feCopy, beCheckin);
 }
 
-// ---- starship parity (launch gate, deck costs & yields) ----
+// ---- starship parity (launch gate, starter StarDust, decks, systems, routes) ----
 {
   for (const [feName, beName] of [
     ["STARSHIP_LAUNCH_COST", "StarshipLaunchCost"],
+    ["STARSHIP_STARTER_STARDUST", "StarshipStarterStarDust"],
     ["STARSHIP_UNLOCK_MIN_UNDERGROUND", "StarshipUnlockMinUnderground"],
+    ["STARSHIP_MAX_DECK_LEVEL", "StarshipMaxDeckLevel"],
+    ["STARSHIP_MAX_SYSTEM_LEVEL", "StarshipMaxSystemLevel"],
     ["STARSHIP_SEAT_COUNT", "StarshipSeatCount"],
   ]) {
     const fe = feStarship.match(new RegExp(`export const ${feName} = ([^;]+);`));
     const be = beStarship.match(new RegExp(`\\b${beName}\\s*=\\s*([^\\n/]+)`));
     check(`starship ${feName}`, mustFind(`${feName} (fe)`, fe && num(fe[1])), mustFind(`${beName} (be)`, be && num(be[1])));
   }
-  const feBlock = sliceTable(feStarship, /export const STARSHIP_DECK_CATALOG\b/, [/\nexport const STARSHIP_SEAT_CATALOG/]);
-  const beBlock = sliceTable(beStarship, /var StarshipDeckCatalog\b/, [/\nvar StarshipSeatCatalog/]);
-  const feRows = parseRows(feBlock, "id", false);
-  const beRows = parseRows(beBlock, "id", true);
-  check("STARSHIP_DECK_CATALOG ids", [...feRows.keys()].sort(), [...beRows.keys()].sort());
-  for (const [id, feSeg] of feRows) {
-    const beSeg = beRows.get(id);
+  const feDeckBlock = sliceTable(feStarship, /export const STARSHIP_DECK_CATALOG\b/, [/\nexport const STARSHIP_SYSTEM_CATALOG/]);
+  const beDeckBlock = sliceTable(beStarship, /var StarshipDeckCatalog\b/, [/\nvar StarshipSystemCatalog/]);
+  const feDeckRows = parseRows(feDeckBlock, "id", false);
+  const beDeckRows = parseRows(beDeckBlock, "id", true);
+  check("STARSHIP_DECK_CATALOG ids", [...feDeckRows.keys()].sort(), [...beDeckRows.keys()].sort());
+  for (const [id, feSeg] of feDeckRows) {
+    const beSeg = beDeckRows.get(id);
     if (!beSeg) continue;
     for (const [f, b] of [["unlockCost", "UnlockCost"], ["baseUpgrade", "BaseUpgrade"], ["yieldPerLevel", "YieldPerLevel"]]) {
       check(`STARSHIP_DECK_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feSysBlock = sliceTable(feStarship, /export const STARSHIP_SYSTEM_CATALOG\b/, [/\nexport const STARSHIP_SEAT_CATALOG/]);
+  const beSysBlock = sliceTable(beStarship, /var StarshipSystemCatalog\b/, [/\nvar StarshipSeatCatalog/]);
+  const feSysRows = parseRows(feSysBlock, "id", false);
+  const beSysRows = parseRows(beSysBlock, "id", true);
+  check("STARSHIP_SYSTEM_CATALOG ids", [...feSysRows.keys()].sort(), [...beSysRows.keys()].sort());
+  for (const [id, feSeg] of feSysRows) {
+    const beSeg = beSysRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [["baseCost", "BaseCost"], ["costMult", "CostMult"]]) {
+      check(`STARSHIP_SYSTEM_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feRouteBlock = sliceTable(feStarship, /export const STARSHIP_ROUTE_CATALOG\b/, [/\nexport interface /]);
+  const beRouteBlock = sliceTable(beStarship, /var StarshipRouteCatalog\b/, [/\n\/\/ Persisted/, /\ntype /]);
+  const feRouteRows = parseRows(feRouteBlock, "id", false);
+  const beRouteRows = parseRows(beRouteBlock, "id", true);
+  check("STARSHIP_ROUTE_CATALOG ids", [...feRouteRows.keys()].sort(), [...beRouteRows.keys()].sort());
+  for (const [id, feSeg] of feRouteRows) {
+    const beSeg = beRouteRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["durationSec", "DurationSec"],
+      ["baseStarDust", "BaseStarDust"],
+      ["basePoints", "BasePoints"],
+      ["ticketChance", "TicketChance"],
+      ["shardChance", "ShardChance"],
+      ["starCoreChance", "StarCoreChance"],
+    ]) {
+      check(`STARSHIP_ROUTE_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+}
+
+// ---- orbital space station parity (multi-currency, modules, orders, research) ----
+{
+  for (const [feName, beName] of [
+    ["STATION_LAUNCH_POINTS_COST", "StationLaunchPointsCost"],
+    ["STATION_LAUNCH_STARDUST_COST", "StationLaunchStarDustCost"],
+    ["STATION_REQ_STARSHIP_TOTAL_LEVEL", "StationReqStarshipTotalLevel"],
+    ["STATION_REQ_STARSHIP_UNLOCKED", "StationReqStarshipUnlocked"],
+    ["STATION_STARTER_ORBIT_ALLOY", "StationStarterOrbitAlloy"],
+    ["STATION_MAX_MODULE_LEVEL", "StationMaxModuleLevel"],
+    ["STATION_MAX_RESEARCH_LEVEL", "StationMaxResearchLevel"],
+    ["STATION_MAX_FLEET_DOCKING_BONUS", "StationMaxFleetDockingBonus"],
+  ]) {
+    const fe = feStation.match(new RegExp(`export const ${feName} = ([^;]+);`));
+    const be = beStation.match(new RegExp(`\\b${beName}\\s*=\\s*([^\\n/]+)`));
+    check(`station ${feName}`, mustFind(`${feName} (fe)`, fe && num(fe[1])), mustFind(`${beName} (be)`, be && num(be[1])));
+  }
+
+  const feModBlock = sliceTable(feStation, /export const STATION_MODULE_CATALOG\b/, [/\nexport const STATION_ORDER_CATALOG/]);
+  const beModBlock = sliceTable(beStation, /var StationModuleCatalog\b/, [/\nvar StationOrderCatalog/]);
+  const feModRows = parseRows(feModBlock, "id", false);
+  const beModRows = parseRows(beModBlock, "id", true);
+  check("STATION_MODULE_CATALOG ids", [...feModRows.keys()].sort(), [...beModRows.keys()].sort());
+  for (const [id, feSeg] of feModRows) {
+    const beSeg = beModRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [["unlockCost", "UnlockCost"], ["baseUpgrade", "BaseUpgrade"], ["yieldPerLevel", "YieldPerLevel"]]) {
+      check(`STATION_MODULE_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feOrdBlock = sliceTable(feStation, /export const STATION_ORDER_CATALOG\b/, [/\nexport const STATION_RESEARCH_CATALOG/]);
+  const beOrdBlock = sliceTable(beStation, /var StationOrderCatalog\b/, [/\nvar StationResearchCatalog/]);
+  const feOrdRows = parseRows(feOrdBlock, "id", false);
+  const beOrdRows = parseRows(beOrdBlock, "id", true);
+  check("STATION_ORDER_CATALOG ids", [...feOrdRows.keys()].sort(), [...beOrdRows.keys()].sort());
+  for (const [id, feSeg] of feOrdRows) {
+    const beSeg = beOrdRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["costPoints", "CostPoints"],
+      ["costStarDust", "CostStarDust"],
+      ["costOrbitAlloy", "CostOrbitAlloy"],
+      ["rewardOrbitAlloy", "RewardOrbitAlloy"],
+      ["rewardTickets", "RewardTickets"],
+      ["rewardShards", "RewardShards"],
+      ["rewardStarCores", "RewardStarCores"],
+      ["maxRuns", "MaxRuns"],
+    ]) {
+      const feVal = fieldValue(feSeg, f, "n", false) ?? 0;
+      check(`STATION_ORDER_CATALOG[${id}].${f}`, feVal, fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feResBlock = sliceTable(feStation, /export const STATION_RESEARCH_CATALOG\b/, [/\nexport interface /]);
+  const beResBlock = sliceTable(beStation, /var StationResearchCatalog\b/, [/\n\/\/ Persisted/, /\ntype /]);
+  const feResRows = parseRows(feResBlock, "id", false);
+  const beResRows = parseRows(beResBlock, "id", true);
+  check("STATION_RESEARCH_CATALOG ids", [...feResRows.keys()].sort(), [...beResRows.keys()].sort());
+  for (const [id, feSeg] of feResRows) {
+    const beSeg = beResRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [["baseCost", "BaseCost"], ["costMult", "CostMult"]]) {
+      check(`STATION_RESEARCH_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+}
+
+// ---- planetary colony parity (Helium-3, outposts, directives, shipments, eco stages) ----
+{
+  for (const [feName, beName] of [
+    ["COLONY_LAUNCH_STARDUST_COST", "ColonyLaunchStarDustCost"],
+    ["COLONY_LAUNCH_ORBIT_ALLOY_COST", "ColonyLaunchOrbitAlloyCost"],
+    ["COLONY_REQ_STATION_TOTAL_LEVEL", "ColonyReqStationTotalLevel"],
+    ["COLONY_REQ_STATION_UNLOCKED", "ColonyReqStationUnlocked"],
+    ["COLONY_REQ_COLONY_SURVEY_LEVEL", "ColonyReqColonySurveyLevel"],
+    ["COLONY_STARTER_HELIUM3", "ColonyStarterHelium3"],
+    ["COLONY_MAX_OUTPOST_LEVEL", "ColonyMaxOutpostLevel"],
+    ["COLONY_MAX_DIRECTIVE_LEVEL", "ColonyMaxDirectiveLevel"],
+    ["COLONY_MAX_STATION_SUPPLY_BONUS", "ColonyMaxStationSupplyBonus"],
+  ]) {
+    const fe = feColony.match(new RegExp(`export const ${feName} = ([^;]+);`));
+    const be = beColony.match(new RegExp(`\\b${beName}\\s*=\\s*([^\\n/]+)`));
+    check(`colony ${feName}`, mustFind(`${feName} (fe)`, fe && num(fe[1])), mustFind(`${beName} (be)`, be && num(be[1])));
+  }
+
+  const feOutBlock = sliceTable(feColony, /export const COLONY_OUTPOST_CATALOG\b/, [/\nexport const COLONY_DIRECTIVE_CATALOG/]);
+  const beOutBlock = sliceTable(beColony, /var ColonyOutpostCatalog\b/, [/\nvar ColonyDirectiveCatalog/]);
+  const feOutRows = parseRows(feOutBlock, "id", false);
+  const beOutRows = parseRows(beOutBlock, "id", true);
+  check("COLONY_OUTPOST_CATALOG ids", [...feOutRows.keys()].sort(), [...beOutRows.keys()].sort());
+  for (const [id, feSeg] of feOutRows) {
+    const beSeg = beOutRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [["unlockCost", "UnlockCost"], ["baseUpgrade", "BaseUpgrade"], ["yieldPerLevel", "YieldPerLevel"]]) {
+      check(`COLONY_OUTPOST_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feDirBlock = sliceTable(feColony, /export const COLONY_DIRECTIVE_CATALOG\b/, [/\nexport const COLONY_SHIPMENT_CATALOG/]);
+  const beDirBlock = sliceTable(beColony, /var ColonyDirectiveCatalog\b/, [/\nvar ColonyShipmentCatalog/]);
+  const feDirRows = parseRows(feDirBlock, "id", false);
+  const beDirRows = parseRows(beDirBlock, "id", true);
+  check("COLONY_DIRECTIVE_CATALOG ids", [...feDirRows.keys()].sort(), [...beDirRows.keys()].sort());
+  for (const [id, feSeg] of feDirRows) {
+    const beSeg = beDirRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [["baseCost", "BaseCost"], ["costMult", "CostMult"]]) {
+      check(`COLONY_DIRECTIVE_CATALOG[${id}].${f}`, fieldValue(feSeg, f, "n", false), fieldValue(beSeg, b, "n", true));
+    }
+  }
+
+  const feShipBlock = sliceTable(feColony, /export const COLONY_SHIPMENT_CATALOG\b/, [/\nexport interface /]);
+  const beShipBlock = sliceTable(beColony, /var ColonyShipmentCatalog\b/, [/\n\/\/ Persisted/, /\ntype /]);
+  const feShipRows = parseRows(feShipBlock, "id", false);
+  const beShipRows = parseRows(beShipBlock, "id", true);
+  check("COLONY_SHIPMENT_CATALOG ids", [...feShipRows.keys()].sort(), [...beShipRows.keys()].sort());
+  for (const [id, feSeg] of feShipRows) {
+    const beSeg = beShipRows.get(id);
+    if (!beSeg) continue;
+    for (const [f, b] of [
+      ["costOrbitAlloy", "CostOrbitAlloy"],
+      ["costHelium3", "CostHelium3"],
+      ["rewardHelium3", "RewardHelium3"],
+      ["rewardPoints", "RewardPoints"],
+      ["rewardStarDust", "RewardStarDust"],
+      ["rewardTickets", "RewardTickets"],
+      ["rewardShards", "RewardShards"],
+      ["rewardStarCores", "RewardStarCores"],
+      ["maxRuns", "MaxRuns"],
+    ]) {
+      const feVal = fieldValue(feSeg, f, "n", false) ?? 0;
+      check(`COLONY_SHIPMENT_CATALOG[${id}].${f}`, feVal, fieldValue(beSeg, b, "n", true));
     }
   }
 }

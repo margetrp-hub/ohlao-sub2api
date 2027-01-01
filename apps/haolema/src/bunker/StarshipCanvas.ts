@@ -204,7 +204,7 @@ export class StarshipCanvas {
   private width = 1280;
   private height = 760;
   private dpr = 1;
-  private camX = WORLD_W * 0.51;
+  private camX = HULL_X + HULL_W * 0.49;
   private camY = WORLD_H * 0.5;
   private zoom = 1;
   private targetZoom = 1;
@@ -426,7 +426,7 @@ export class StarshipCanvas {
   }
 
   resetCamera(): void {
-    this.camX = WORLD_W * 0.51;
+    this.camX = HULL_X + HULL_W * 0.49;
     this.camY = WORLD_H * 0.5;
     this.targetZoom = 1;
   }
@@ -486,14 +486,15 @@ export class StarshipCanvas {
 
   private getTransform(): { scale: number; ox: number; oy: number } {
     const isMobile = this.width < 760;
-    const topSafe = isMobile ? 120 : 112;
-    const botSafe = isMobile ? Math.min(310, Math.round(this.height * 0.37)) : Math.min(296, Math.round(this.height * 0.33));
-    const availH = Math.max(220, this.height - topSafe - botSafe);
-    const shipWorldH = HULL_H + 30;
-    const shipWorldW = isMobile ? HULL_W + 140 : WORLD_W - 24;
-    const fitW = (this.width - (isMobile ? 10 : 28)) / shipWorldW;
+    const topSafe = isMobile ? 112 : 104;
+    // Console defaults to a sleek 1-line docked bar (~56px), so give the 3A hull dramatic edge-to-edge scale
+    const botSafe = isMobile ? 96 : 80;
+    const availH = Math.max(240, this.height - topSafe - botSafe);
+    const shipWorldH = HULL_H * 0.96;
+    const shipWorldW = isMobile ? HULL_W * 0.78 : HULL_W * 0.96;
+    const fitW = (this.width - (isMobile ? 8 : 16)) / shipWorldW;
     const fitH = availH / shipWorldH;
-    const baseScale = Math.max(0.28, Math.min(fitW, fitH));
+    const baseScale = Math.max(0.32, Math.min(fitW, fitH));
     const scale = baseScale * this.zoom;
     const centerScreenY = topSafe + availH * 0.5;
     const shipWorldCenterY = HULL_Y + HULL_H * 0.5;
@@ -986,7 +987,7 @@ export class StarshipCanvas {
         const lockText = !launched
           ? this.locale === "en" ? "Drydock" : "待启航启用"
           : deck
-            ? this.locale === "en" ? `Unlock ${deck.unlockCost}` : `启用 · ${deck.unlockCost}`
+            ? this.locale === "en" ? `Unlock ${deck.unlockCost} Dust` : `启用 · ${deck.unlockCost} 星尘`
             : "";
         if (lockText) {
           ctx.font = '600 10px "Inter", "PingFang SC", sans-serif';
@@ -1029,7 +1030,7 @@ export class StarshipCanvas {
         }
 
         if (isUnlocked && deck.effectiveYield > 0) {
-          const yText = `+${deck.effectiveYield}/${this.locale === "en" ? "h" : "时"}`;
+          const yText = `+${deck.effectiveYield}${this.locale === "en" ? " Dust/h" : " 尘/时"}`;
           const yw = ctx.measureText(yText).width + 10;
           ctx.fillStyle = "rgba(8, 20, 30, 0.84)";
           ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
