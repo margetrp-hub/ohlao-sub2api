@@ -2744,24 +2744,6 @@ func (s *OpenAIGatewayService) ObserveOpenAIAccountHealthFailure(ctx context.Con
 	return s.rateLimitService.ObserveOpenAIAPIKeyHealthFailure(ctx, account, observedErr)
 }
 
-// ObserveOpenAIAccountCircuitSuccess records a successful forward sample for
-// the platform-wide account error-rate circuit breaker.
-func (s *OpenAIGatewayService) ObserveOpenAIAccountCircuitSuccess(account *Account) {
-	if s == nil || s.rateLimitService == nil || account == nil {
-		return
-	}
-	s.rateLimitService.ObserveAccountCircuitSuccess(account)
-}
-
-// ObserveOpenAIAccountCircuitFailure records a failed forward sample for the
-// platform-wide account error-rate circuit breaker.
-func (s *OpenAIGatewayService) ObserveOpenAIAccountCircuitFailure(ctx context.Context, account *Account, observedErr error) bool {
-	if s == nil || s.rateLimitService == nil || account == nil || observedErr == nil {
-		return false
-	}
-	return s.rateLimitService.ObserveAccountCircuitFailure(ctx, account, observedErr)
-}
-
 func (s *OpenAIGatewayService) RecordOpenAIAccountSwitch() {
 	scheduler := s.getOpenAIAccountScheduler(context.Background())
 	if scheduler == nil {

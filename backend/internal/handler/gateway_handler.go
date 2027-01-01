@@ -1314,26 +1314,8 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
 							return
 						}
-						if fallbackGroup.ModelAllowlistEnabled() && !fallbackGroup.ModelAllowlist.Allows(reqModel) {
-							reqLog.Warn("gateway.fallback_group_model_not_allowed",
-								zap.Int64("fallback_group_id", fallbackGroup.ID),
-								zap.String("model", reqModel),
-							)
-							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
-							return
-						}
-						fallbackAPIKey := cloneAPIKeyWithGroup(apiKey, fallbackGroup)
-						groupAllowed := true
-						if h.apiKeyService != nil {
-							groupAllowed, _ = h.apiKeyService.ValidateAPIKeyGroupAllowedRuntime(c.Request.Context(), fallbackAPIKey)
-						} else if fallbackAPIKey.User != nil {
-							groupAllowed = fallbackAPIKey.User.CanBindGroup(fallbackGroup.ID, fallbackGroup.IsExclusive)
-						}
-						if !groupAllowed {
-							reqLog.Warn("gateway.fallback_group_not_allowed",
-								zap.Int64("fallback_group_id", fallbackGroup.ID),
-								zap.Int64("user_id", subject.UserID),
-							)
+						fallbackAPIKey, ok := h.validateFallbackGroupAccess(c.Request.Context(), reqLog, fallbackGroup, apiKey, subject.UserID, reqModel)
+						if !ok {
 							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
 							return
 						}
@@ -1348,31 +1330,8 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						// 兜底重试按"直接请求兜底分组"处理：清除强制平台与原分组的 composite 路由/池上下文，允许按兜底分组调度
 						ctx := service.WithoutCompositeRouteContext(context.WithValue(c.Request.Context(), ctxkey.ForcePlatform, ""))
 						c.Request = c.Request.WithContext(ctx)
-						if h.billingCacheService != nil && h.billingCacheService.InflightReservationEnabled() {
-							estReq := tokenInflightEstimate(reqModel, body)
-							existingHold := service.InflightReservationFromContext(c.Request.Context())
-							needReReserve := existingHold == nil
-							if !needReReserve && h.gatewayService != nil {
-								if newEst, ok := h.gatewayService.EstimateInflightReservation(c.Request.Context(), fallbackAPIKey, estReq); ok && newEst > existingHold.Amount() {
-									needReReserve = true
-								}
-							}
-							if needReReserve {
-								if inflightRelease != nil {
-									inflightRelease()
-									inflightRelease = nil
-								}
-								newRelease, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, fallbackAPIKey, nil, estReq)
-								if inflightErr != nil {
-									status, code, message, retryAfter := billingErrorDetails(inflightErr)
-									if retryAfter > 0 {
-										c.Header("Retry-After", strconv.Itoa(retryAfter))
-									}
-									h.handleStreamingAwareError(c, status, code, message, streamStarted)
-									return
-								}
-								inflightRelease = newRelease
-							}
+						if !h.ensureFallbackInflightReservation(c, fallbackAPIKey, reqModel, body, streamStarted, &inflightRelease) {
+							return
 						}
 						currentAPIKey = fallbackAPIKey
 						currentSubscription = nil
@@ -2350,10 +2309,7 @@ func (h *GatewayHandler) handleFailoverExhausted(c *gin.Context, failoverErr *se
 			// 确定响应消息
 			msg := service.ExtractUpstreamErrorMessage(responseBody)
 			if rule.PassthroughBody {
-				if service.IsSensitiveUpstreamFinancialOrCredentialError(statusCode, responseBody, msg) {
-					service.SetOpsUpstreamError(c, statusCode, msg, "")
-					status, errType, errMsg := h.mapUpstreamError(statusCode)
-					h.handleStreamingAwareError(c, status, errType, errMsg, streamStarted)
+				if h.handleGatewaySensitivePassthroughError(c, statusCode, responseBody, msg, streamStarted) {
 					return
 				}
 				msg = service.FormatSafeClientUpstreamMessage(msg)
@@ -2374,13 +2330,8 @@ func (h *GatewayHandler) handleFailoverExhausted(c *gin.Context, failoverErr *se
 	upstreamMsg := service.ExtractUpstreamErrorMessage(responseBody)
 	service.SetOpsUpstreamError(c, statusCode, upstreamMsg, "")
 
-	// 对于 400/404/422 非凭据非余额类请求侧上游拒绝，透传脱敏后的真实状态码与消息方便排障
-	if (statusCode == http.StatusBadRequest || statusCode == http.StatusNotFound || statusCode == http.StatusUnprocessableEntity) &&
-		!service.IsSensitiveUpstreamFinancialOrCredentialError(statusCode, responseBody, upstreamMsg) {
-		if safeMsg := service.FormatSafeClientUpstreamMessage(upstreamMsg); safeMsg != "" {
-			h.handleStreamingAwareError(c, statusCode, "invalid_request_error", safeMsg, streamStarted)
-			return
-		}
+	if h.tryWriteSafeClientUpstreamError(c, statusCode, responseBody, upstreamMsg, streamStarted) {
+		return
 	}
 
 	// 使用默认的错误映射
@@ -2980,14 +2931,8 @@ func billingErrorDetails(err error) (status int, code, message string, retryAfte
 		msg := pkgerrors.Message(err)
 		return http.StatusTooManyRequests, "rate_limit_exceeded", msg, 0
 	}
-	if errors.Is(err, service.ErrTeamMemberDailyQuotaExceeded) ||
-		errors.Is(err, service.ErrTeamMemberMonthlyQuotaExceeded) {
-		msg := pkgerrors.Message(err)
-		return http.StatusTooManyRequests, "rate_limit_exceeded", msg, 0
-	}
-	if errors.Is(err, service.ErrTeamMemberDisabled) {
-		msg := pkgerrors.Message(err)
-		return http.StatusForbidden, "team_member_disabled", msg, 0
+	if status, code, msg, retryAfter, ok := teamBillingErrorDetails(err); ok {
+		return status, code, msg, retryAfter
 	}
 	// 用户/分组 RPM 超限统一映射为 HTTP 429；保留与其它 rate_limit 一致的错误码便于客户端分类。
 	// 返回 Retry-After 秒数（当前分钟剩余秒数），让 SDK 自动退避。

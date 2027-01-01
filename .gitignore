@@ -132,8 +132,10 @@ scripts/*
 !scripts/build-embedded-apps.mjs
 !scripts/sync-embedded-apps.mjs
 !scripts/check-upstream-release.mjs
+!scripts/check-upstream-hotspots.mjs
 !scripts/__tests__/
 !scripts/__tests__/check-upstream-release.test.mjs
+!scripts/__tests__/check-upstream-hotspots.test.mjs
 !scripts/safe-restart-sub2api.sh
 !backend/scripts/
 !backend/scripts/resolve-version.sh

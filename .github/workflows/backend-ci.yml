@@ -126,6 +126,16 @@ jobs:
       - run: python -m pip install -r .github/release-tools/requirements-release.txt
       - run: python -m unittest discover -s .github/release-tools -p 'test_release_matrix.py'
       - run: bash -n .github/release-tools/release-images.sh
+      - name: Setup Node.js for upstream guard scripts
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Run upstream watch & hotspot guard checks
+        env:
+          HOTSPOT_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          node --test scripts/__tests__/check-upstream-release.test.mjs scripts/__tests__/check-upstream-hotspots.test.mjs
+          node scripts/check-upstream-hotspots.mjs
 
   haolema:
     runs-on: ubuntu-latest
