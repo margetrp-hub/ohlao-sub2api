@@ -74,17 +74,22 @@
 .b3-table th{position:sticky;top:0;z-index:2;background:var(--surface);padding:11px 14px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--border);box-shadow:inset 0 -1px 0 var(--border);white-space:nowrap}
 .b3-table td{padding:12px 14px;border-bottom:1px solid var(--pearl-divider,var(--border));vertical-align:middle}
 .b3-table tr:last-child td{border-bottom:0}
-.b3-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:border-color 150ms,background 150ms,color 150ms}
+.b3-table tbody tr td{transition:background-color 140ms ease}
+.b3-table tbody tr:hover td{background:color-mix(in srgb,var(--accent) 5%,var(--surface-soft))}
+.b3-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:border-color 150ms ease,background-color 150ms ease,color 150ms ease}
+.b3-pill:hover:not(.is-active){border-color:color-mix(in srgb,var(--accent) 40%,var(--border));background:color-mix(in srgb,var(--accent) 7%,var(--surface-soft));color:var(--text)}
 .b3-pill.is-active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .b3-key-actions{display:inline-flex;align-items:center;gap:6px;position:relative}
 .b3-dropdown{position:absolute;top:calc(100% + 6px);right:0;z-index:40;min-width:170px;padding:6px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 16px 36px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:2px}
-.b3-dropdown button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:12.5px;text-align:left;cursor:pointer}
-.b3-dropdown button:hover{background:var(--surface-soft)}
+.b3-dropdown button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);font-size:12.5px;text-align:left;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.b3-dropdown button:hover{background:color-mix(in srgb,var(--accent) 10%,var(--surface-soft));border-color:color-mix(in srgb,var(--accent) 24%,transparent);color:var(--accent)}
 .b3-dropdown button.is-danger{color:var(--danger,#dc2626)}
+.b3-dropdown button.is-danger:hover{background:color-mix(in srgb,var(--danger,#dc2626) 12%,transparent);border-color:color-mix(in srgb,var(--danger,#dc2626) 28%,transparent);color:var(--danger,#dc2626)}
 .b3-field{display:flex;flex-direction:column;gap:6px}
 .b3-field label{font-size:12px;font-weight:500;color:var(--muted)}
 .b3-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border)}
-.b3-tabs button{padding:7px 14px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer}
+.b3-tabs button{padding:7px 14px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;transition:background-color 150ms ease,color 150ms ease}
+.b3-tabs button:hover:not(.is-active){color:var(--text);background:color-mix(in srgb,var(--surface) 56%,transparent)}
 .b3-tabs button.is-active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .b3-chat-list{display:flex;flex-direction:column;gap:12px;max-height:420px;overflow-y:auto;padding:16px}
 .b3-chat-msg{padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft)}
@@ -1031,7 +1036,7 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   gap: 8px;
   width: 100%;
   padding: 7px 10px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-control-inner, 8px);
   background: transparent;
   color: var(--text);
@@ -1039,14 +1044,16 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .pearl-select-option[data-highlighted='true']:not(:disabled),
 .pearl-select-option:hover:not(:disabled) {
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .pearl-select-option[data-selected='true'] {
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   color: var(--accent);
   font-weight: 560;
 }
@@ -1657,14 +1664,20 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   place-items: center;
   width: 26px;
   height: 26px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
 }
 .pearl-group-menu-back:hover {
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  color: var(--accent);
+}
+.pearl-group-menu-back:active {
+  transform: scale(0.94);
 }
 .pearl-group-menu-title {
   color: var(--text);
@@ -1688,10 +1701,12 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   font-size: 12px;
   font-weight: 540;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .pearl-group-auto-entry:hover {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
 }
 .pearl-group-auto-entry[data-active='true'] {
   color: var(--accent);
@@ -1731,18 +1746,20 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
 }
 .pearl-group-unbind-btn,
 .pearl-group-platform-btn {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   padding: 8px 10px;
-  border: 0;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: transparent;
   color: var(--text);
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 180ms ease;
 }
 .pearl-group-unbind-btn {
   color: var(--muted);
@@ -1750,8 +1767,15 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
 }
 .pearl-group-unbind-btn:hover,
 .pearl-group-platform-btn:hover,
-.pearl-group-option-btn:hover {
-  background: var(--surface-soft);
+.pearl-group-platform-btn:focus-visible,
+.pearl-group-option-btn:hover,
+.pearl-group-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+.pearl-group-platform-btn:active,
+.pearl-group-option-btn:active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-soft));
 }
 .pearl-group-platform-mark {
   display: inline-grid;
@@ -1762,21 +1786,41 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   border-radius: 8px;
   background: var(--surface);
   flex: none;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 180ms var(--craft-spring-soft, ease);
+}
+.pearl-group-platform-btn:hover .pearl-group-platform-mark,
+.pearl-group-platform-btn:focus-visible .pearl-group-platform-mark {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  transform: scale(1.04);
 }
 .pearl-group-platform-name {
   font-weight: 520;
   color: var(--text);
+  transition: color 150ms ease;
 }
 .pearl-group-platform-count {
   margin-left: auto;
   color: var(--muted);
   font-size: 11.5px;
+  transition: color 150ms ease;
+}
+.pearl-group-platform-btn:hover .pearl-group-platform-count,
+.pearl-group-platform-btn:focus-visible .pearl-group-platform-count {
+  color: var(--text);
 }
 .pearl-group-platform-chevron {
   color: var(--muted);
   flex: none;
+  transition: transform 160ms var(--craft-spring-soft, ease), color 150ms ease;
+}
+.pearl-group-platform-btn:hover .pearl-group-platform-chevron,
+.pearl-group-platform-btn:focus-visible .pearl-group-platform-chevron {
+  color: var(--accent);
+  transform: translateX(3px);
 }
 .pearl-group-option-btn {
+  position: relative;
   display: grid;
   gap: 5px;
   width: 100%;
@@ -1787,10 +1831,11 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease;
 }
 .pearl-group-option-btn.is-selected {
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-soft));
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
 }
 .pearl-group-option-head {
   display: flex;
@@ -2780,6 +2825,7 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   list-style: none;
 }
 .pmc-tier-track > li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2789,7 +2835,11 @@ html:is(.dark, [data-theme='dark']) .keys-group-chevron {
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.035);
   color: var(--wallet-muted, rgba(206, 220, 245, 0.62));
-  transition: border-color 180ms ease, background-color 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 200ms ease;
+}
+.pmc-tier-track > li:hover {
+  border-color: color-mix(in srgb, var(--member-accent) 44%, rgba(255, 255, 255, 0.22));
+  background: color-mix(in srgb, var(--member-accent) 10%, rgba(255, 255, 255, 0.06));
 }
 .pmc-tier-track > li[data-reached='false'] {
   opacity: 0.82;

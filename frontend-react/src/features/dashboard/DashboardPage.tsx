@@ -325,7 +325,7 @@ function DashboardContent() {
         <UiGlowBorder
           className="workspace-quickbar-glow"
           frame="flush"
-          intensity="subtle"
+          intensity="standard"
           trigger="hover"
           color="var(--accent)"
           duration={7}

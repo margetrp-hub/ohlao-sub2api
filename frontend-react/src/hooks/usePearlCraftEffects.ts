@@ -38,7 +38,6 @@ const SPOTLIGHT_SELECTOR = [
   '.session-card',
   '.wallet-card',
   '.channel-card',
-  '.pearl-monitor-card',
   '.pearl-subscription-card',
   '.monitor-overview-ribbon',
   '.stat-card',
@@ -46,6 +45,19 @@ const SPOTLIGHT_SELECTOR = [
   '.overview-grid section',
   '.inventory-item',
   '.account-card',
+  '.pearl-checkout-amount-option',
+  '.pearl-checkout-method',
+  '.pearl-checkout-account',
+  '.pearl-redeem-balance',
+  '.pearl-affiliate-summary',
+  '.quick-match-card',
+  '.plaza-model-card',
+  '.points-panel',
+  '.points-redeem-item',
+  '.subsite-theme-card',
+  '.ku-card',
+  '.connection-route',
+  '.connection-section',
 ].join(', ')
 
 const NOISE_ANCESTOR_SELECTOR =

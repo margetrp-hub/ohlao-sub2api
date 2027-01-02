@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { UiDialog, useToast } from '@ai-design-system/react/primitives'
+import { UiGlowBorder } from '@ai-design-system/react/effects'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -982,8 +983,15 @@ function PurchaseContent() {
                     {plans.map((plan, idx) => {
                       const isFeatured = idx === 0 && plans.length > 1
                       return (
-                      <article
+                      <UiGlowBorder
                         key={plan.id}
+                        className="pearl-purchase-plan-glow"
+                        frame="flush"
+                        trigger="hover"
+                        intensity="standard"
+                        duration={7}
+                      >
+                      <article
                         className={`pearl-purchase-plan${isFeatured ? ' is-featured' : ''}`}
                       >
                         <div className="pearl-purchase-plan-heading">
@@ -1030,6 +1038,7 @@ function PurchaseContent() {
                           <ArrowUpRight size={14} />
                         </button>
                       </article>
+                      </UiGlowBorder>
                       )
                     })}
                   </div>

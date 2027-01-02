@@ -127,6 +127,278 @@
   pointer-events: none;
 }
 
+/* 3B. Plan 2 — Unified Craft UI rotating conic-gradient glow borders across selectable & interactive cards.
+   Reuses @property --ui-glow-angle + @keyframes ui-glow-turn from @ai-design-system/styles/effects.css.
+   Idle GPU stays 0% (opacity: 0 + paused) and auto-pauses on scroll, hidden tab, or reduced motion. */
+:root[data-ui-theme='pearl'][data-palette] :is(
+  .workspace-metrics > div,
+  .account-card,
+  .workspace-models .session-card,
+  .quick-ecosystem-card .ecosystem-link,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .workspace-intent-banner,
+  .pearl-checkout-amount-option,
+  .pearl-checkout-method,
+  .pearl-checkout-account,
+  .pearl-checkout-entry,
+  .pearl-checkout-cashier,
+  .pearl-purchase-active,
+  .pearl-redeem-balance,
+  .pearl-redeem-rules,
+  .pearl-affiliate-summary,
+  .pearl-profile-cards > section,
+  .pearl-profile-settings > section,
+  .pmc-tier-track > li,
+  .quick-match-card,
+  .plaza-model-card:not(.plaza-model-card--drawer),
+  .channel-card,
+  .platform-card,
+  .pearl-subscription-card,
+  .points-panel,
+  .points-redeem-item,
+  .monitor-overview-ribbon,
+  .stat-card,
+  .inventory-item,
+  .subsite-theme-card,
+  .ku-card,
+  .connection-route,
+  .connection-section,
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-ap-shell .ui-ap-card
+) {
+  --pearl-glow-w: 1.25px;
+  --pearl-glow-c: var(--platform-color, var(--accent));
+  --pearl-glow-dur: 5.5s;
+  position: relative;
+  isolation: isolate;
+}
+
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] :is(
+  .workspace-metrics > div,
+  .account-card,
+  .workspace-models .session-card,
+  .quick-ecosystem-card .ecosystem-link,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .workspace-intent-banner,
+  .pearl-checkout-amount-option,
+  .pearl-checkout-method,
+  .pearl-checkout-account,
+  .pearl-checkout-entry,
+  .pearl-checkout-cashier,
+  .pearl-purchase-active,
+  .pearl-redeem-balance,
+  .pearl-redeem-rules,
+  .pearl-affiliate-summary,
+  .pearl-profile-cards > section,
+  .pearl-profile-settings > section,
+  .pmc-tier-track > li,
+  .quick-match-card,
+  .plaza-model-card:not(.plaza-model-card--drawer),
+  .channel-card,
+  .platform-card,
+  .pearl-subscription-card,
+  .points-panel,
+  .points-redeem-item,
+  .monitor-overview-ribbon,
+  .stat-card,
+  .inventory-item,
+  .subsite-theme-card,
+  .ku-card,
+  .connection-route,
+  .connection-section,
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-ap-shell .ui-ap-card
+) {
+  --pearl-glow-w: 1.5px;
+}
+
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-group-platform-btn, .pearl-group-option-btn, .quick-ecosystem-card .ecosystem-link) {
+  --pearl-glow-w: 1px;
+}
+
+:root[data-ui-theme='pearl'][data-palette] .pmc-tier-track > li {
+  --pearl-glow-c: var(--member-accent, var(--accent));
+}
+
+:root[data-ui-theme='pearl'][data-palette] :is(
+  .workspace-metrics > div,
+  .account-card,
+  .workspace-models .session-card,
+  .quick-ecosystem-card .ecosystem-link,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .workspace-intent-banner,
+  .pearl-checkout-amount-option,
+  .pearl-checkout-method,
+  .pearl-checkout-account,
+  .pearl-checkout-entry,
+  .pearl-checkout-cashier,
+  .pearl-purchase-active,
+  .pearl-redeem-balance,
+  .pearl-redeem-rules,
+  .pearl-affiliate-summary,
+  .pearl-profile-cards > section,
+  .pearl-profile-settings > section,
+  .pmc-tier-track > li,
+  .quick-match-card,
+  .plaza-model-card:not(.plaza-model-card--drawer),
+  .channel-card,
+  .platform-card,
+  .pearl-subscription-card,
+  .points-panel,
+  .points-redeem-item,
+  .monitor-overview-ribbon,
+  .stat-card,
+  .inventory-item,
+  .subsite-theme-card,
+  .ku-card,
+  .connection-route,
+  .connection-section,
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-ap-shell .ui-ap-card
+)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: var(--pearl-glow-w, 1.25px);
+  border-radius: inherit;
+  contain: paint;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(
+    from var(--ui-glow-angle),
+    transparent 0 54%,
+    color-mix(in srgb, var(--pearl-glow-c) 56%, transparent) 65%,
+    var(--pearl-glow-c) 73%,
+    color-mix(in srgb, var(--ui-lg-specular, var(--on-accent)) 90%, var(--pearl-glow-c)) 79%,
+    transparent 86%
+  );
+  -webkit-mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+  mask-composite: exclude;
+  transition: opacity 220ms ease;
+  animation: ui-glow-turn var(--pearl-glow-dur, 5.5s) linear infinite;
+  animation-play-state: paused;
+}
+
+/* Preserve .pearl-monitor-card::before health stripe by rendering its rotating glow border on ::after */
+:root[data-ui-theme='pearl'][data-palette] .pearl-monitor-card {
+  --pearl-glow-w: 1.5px;
+  --pearl-glow-c: var(--platform-color, var(--accent));
+  isolation: isolate;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-monitor-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: var(--pearl-glow-w, 1.5px);
+  border-radius: inherit;
+  contain: paint;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(
+    from var(--ui-glow-angle),
+    transparent 0 54%,
+    color-mix(in srgb, var(--pearl-glow-c) 56%, transparent) 65%,
+    var(--pearl-glow-c) 73%,
+    color-mix(in srgb, var(--ui-lg-specular, var(--on-accent)) 90%, var(--pearl-glow-c)) 79%,
+    transparent 86%
+  );
+  -webkit-mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+  mask-composite: exclude;
+  transition: opacity 220ms ease;
+  animation: ui-glow-turn 6s linear infinite;
+  animation-play-state: paused;
+}
+
+/* Selected / active selectable options run a gentle luminous border beam */
+:root[data-ui-theme='pearl'][data-palette] :is(
+  .pearl-checkout-amount-option[aria-pressed='true'],
+  .pearl-checkout-method[aria-pressed='true'],
+  .pmc-tier-track > li[data-current='true'],
+  .subsite-theme-card.is-selected,
+  .plaza-model-card.plaza-model-selected,
+  .pearl-group-option-btn.is-selected,
+  .pearl-ap-shell .ui-ap-card[aria-pressed='true'],
+  .pearl-ap-shell .ui-ap-card[data-active='true']
+)::before {
+  opacity: 0.92;
+  animation-duration: 7.5s;
+  animation-play-state: running;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui-theme='pearl'][data-palette] :is(
+    .workspace-metrics > div,
+    .account-card,
+    .workspace-models .session-card,
+    .quick-ecosystem-card .ecosystem-link,
+    .pearl-user-charts,
+    .pearl-recent-usage,
+    .workspace-intent-banner,
+    .pearl-checkout-amount-option,
+    .pearl-checkout-method,
+    .pearl-checkout-account,
+    .pearl-checkout-entry,
+    .pearl-checkout-cashier,
+    .pearl-purchase-active,
+    .pearl-redeem-balance,
+    .pearl-redeem-rules,
+    .pearl-affiliate-summary,
+    .pearl-profile-cards > section,
+    .pearl-profile-settings > section,
+    .pmc-tier-track > li,
+    .quick-match-card,
+    .plaza-model-card:not(.plaza-model-card--drawer),
+    .channel-card,
+    .platform-card,
+    .pearl-subscription-card,
+    .points-panel,
+    .points-redeem-item,
+    .monitor-overview-ribbon,
+    .stat-card,
+    .inventory-item,
+    .subsite-theme-card,
+    .ku-card,
+    .connection-route,
+    .connection-section,
+    .pearl-group-platform-btn,
+    .pearl-group-option-btn,
+    .pearl-ap-shell .ui-ap-card
+  ):is(:hover, :focus-visible)::before {
+    opacity: 1;
+    animation-duration: 5.2s;
+    animation-play-state: running;
+  }
+
+  :root[data-ui-theme='pearl'][data-palette] .pearl-monitor-card:is(:hover, :focus-within)::after {
+    opacity: 1;
+    animation-play-state: running;
+  }
+}
+
+/* Liquid Glass dark popover row contrast so hovered menu items pop crisply over dark acrylic */
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-theme='dark'] :is(
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-group-unbind-btn,
+  .pearl-select-option,
+  .pearl-profile-menu .pearl-menu-item,
+  .b3-dropdown button
+):is(:hover, :focus-visible, [data-highlighted='true']) {
+  background: color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.08));
+}
+
 /* 4. Wallet card crisp border transition */
 :root[data-ui-theme='pearl'][data-palette] .wallet-card {
   transition: border-color 180ms ease;
@@ -231,7 +503,85 @@ html[data-ui-theme='pearl'] .select-dropdown {
 }
 
 :root[data-pearl-motion-paused='true'] .pearl-live-dot::after,
-:root[data-pearl-motion-paused='true'] .pearl-stagger > * {
+:root[data-pearl-motion-paused='true'] .pearl-stagger > *,
+:root[data-pearl-motion-paused='true'] :is(
+  .workspace-metrics > div,
+  .account-card,
+  .workspace-models .session-card,
+  .quick-ecosystem-card .ecosystem-link,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .workspace-intent-banner,
+  .pearl-checkout-amount-option,
+  .pearl-checkout-method,
+  .pearl-checkout-account,
+  .pearl-checkout-entry,
+  .pearl-checkout-cashier,
+  .pearl-purchase-active,
+  .pearl-redeem-balance,
+  .pearl-redeem-rules,
+  .pearl-affiliate-summary,
+  .pearl-profile-cards > section,
+  .pearl-profile-settings > section,
+  .pmc-tier-track > li,
+  .quick-match-card,
+  .plaza-model-card,
+  .channel-card,
+  .platform-card,
+  .pearl-subscription-card,
+  .points-panel,
+  .points-redeem-item,
+  .monitor-overview-ribbon,
+  .stat-card,
+  .inventory-item,
+  .subsite-theme-card,
+  .ku-card,
+  .connection-route,
+  .connection-section,
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-ap-shell .ui-ap-card
+)::before,
+:root[data-pearl-motion-paused='true'] .pearl-monitor-card::after,
+:root[data-ui-scrolling='true'] :is(
+  .workspace-metrics > div,
+  .account-card,
+  .workspace-models .session-card,
+  .quick-ecosystem-card .ecosystem-link,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .workspace-intent-banner,
+  .pearl-checkout-amount-option,
+  .pearl-checkout-method,
+  .pearl-checkout-account,
+  .pearl-checkout-entry,
+  .pearl-checkout-cashier,
+  .pearl-purchase-active,
+  .pearl-redeem-balance,
+  .pearl-redeem-rules,
+  .pearl-affiliate-summary,
+  .pearl-profile-cards > section,
+  .pearl-profile-settings > section,
+  .pmc-tier-track > li,
+  .quick-match-card,
+  .plaza-model-card,
+  .channel-card,
+  .platform-card,
+  .pearl-subscription-card,
+  .points-panel,
+  .points-redeem-item,
+  .monitor-overview-ribbon,
+  .stat-card,
+  .inventory-item,
+  .subsite-theme-card,
+  .ku-card,
+  .connection-route,
+  .connection-section,
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-ap-shell .ui-ap-card
+)::before,
+:root[data-ui-scrolling='true'] .pearl-monitor-card::after {
   animation-play-state: paused;
 }
 
@@ -242,6 +592,45 @@ html[data-ui-theme='pearl'] .select-dropdown {
 .pearl-live-dot::after,
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page']::before,
 :root[data-ui-theme='pearl'][data-palette] .pearl-stagger > *,
+:root[data-ui-theme='pearl'][data-palette] :is(
+  .workspace-metrics > div,
+  .account-card,
+  .workspace-models .session-card,
+  .quick-ecosystem-card .ecosystem-link,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .workspace-intent-banner,
+  .pearl-checkout-amount-option,
+  .pearl-checkout-method,
+  .pearl-checkout-account,
+  .pearl-checkout-entry,
+  .pearl-checkout-cashier,
+  .pearl-purchase-active,
+  .pearl-redeem-balance,
+  .pearl-redeem-rules,
+  .pearl-affiliate-summary,
+  .pearl-profile-cards > section,
+  .pearl-profile-settings > section,
+  .pmc-tier-track > li,
+  .quick-match-card,
+  .plaza-model-card,
+  .channel-card,
+  .platform-card,
+  .pearl-subscription-card,
+  .points-panel,
+  .points-redeem-item,
+  .monitor-overview-ribbon,
+  .stat-card,
+  .inventory-item,
+  .subsite-theme-card,
+  .ku-card,
+  .connection-route,
+  .connection-section,
+  .pearl-group-platform-btn,
+  .pearl-group-option-btn,
+  .pearl-ap-shell .ui-ap-card
+)::before,
+:root[data-ui-theme='pearl'][data-palette] .pearl-monitor-card::after,
 .pearl-pop-check {
     animation: none !important;
   }

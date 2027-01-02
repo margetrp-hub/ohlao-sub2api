@@ -594,7 +594,7 @@ html:is(.dark, [data-theme='dark']) .ui-popover:has(> .pearl-account-popover-bod
   width: 100%;
   min-height: 36px;
   padding: 7px 10px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-control-inner, 8px);
   background: transparent;
   color: var(--text);
@@ -603,17 +603,23 @@ html:is(.dark, [data-theme='dark']) .ui-popover:has(> .pearl-account-popover-bod
   text-decoration: none;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .pearl-profile-menu .pearl-menu-item > svg {
   color: var(--muted);
   flex: none;
+  transition: color 150ms ease, transform 160ms var(--craft-spring-soft, ease);
 }
-.pearl-profile-menu .pearl-menu-item:hover {
-  background: var(--accent-soft);
+.pearl-profile-menu .pearl-menu-item:hover,
+.pearl-profile-menu .pearl-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
   color: var(--accent);
 }
-.pearl-profile-menu .pearl-menu-item:hover > svg {
+.pearl-profile-menu .pearl-menu-item:hover > svg,
+.pearl-profile-menu .pearl-menu-item:focus-visible > svg {
   color: currentColor;
+  transform: translateX(1.5px);
 }
 .pearl-profile-locale {
   display: flex;

@@ -85,7 +85,7 @@ export function PearlMembershipSummary({
       className="member-card-glow"
       data-level={member?.tier.level}
       frame="flush"
-      intensity="subtle"
+      intensity="standard"
       trigger="hover"
       color="var(--member-accent, #f1cb72)"
       duration={8}
