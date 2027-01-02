@@ -30,6 +30,7 @@ import { ordersDomain } from '@/api/domains/orders'
 import type { PaymentOrder, UserRefundableSummary } from '@/api/contracts/orders'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
 import { readSavedPageSize, savePageSize } from '@/lib/persistence'
+import { useAuthStore } from '@/stores/auth'
 
 const ORDER_STATUSES = [
   'PENDING',
@@ -120,7 +121,12 @@ export function OrdersPage() {
   const { locale, t } = useLocale()
   const isZh = locale === 'zh'
   const toast = useToast()
+  const refreshUser = useAuthStore((s) => s.refreshUser)
   const [searchParams, setSearchParams] = useSearchParams()
+
+  useEffect(() => {
+    void refreshUser().catch(() => null)
+  }, [refreshUser])
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(() => readSavedPageSize(20))

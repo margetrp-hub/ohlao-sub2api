@@ -580,7 +580,7 @@
 }
 
 /* Canonical AI-Design-System v1.21 palettes forward bridge (non-legacy Pearl palettes) */
-:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"])) {
+:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="ios"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"])) {
   --material-canvas: var(--ui-canvas);
   --material-surface: var(--ui-surface);
   --material-soft: var(--ui-soft);
@@ -616,7 +616,7 @@
   --palette-pair: linear-gradient(125deg, var(--ui-canvas) 49%, var(--ui-accent) 51%);
 }
 
-:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"]))[data-theme="dark"] {
+:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="ios"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"]))[data-theme="dark"] {
   --overlay: rgba(8, 10, 18, .74);
   --shadow: 0 20px 44px -16px rgba(0, 0, 0, .66);
   --wallet-surface: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 32%, #111827), color-mix(in srgb, var(--ui-accent) 18%, #090c14));

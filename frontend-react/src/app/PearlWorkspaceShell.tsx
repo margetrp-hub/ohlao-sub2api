@@ -283,7 +283,29 @@ function PearlWorkspaceShellChrome({
   const user = useAuthStore((s) => s.user)
   const isAdmin = useAuthStore((s) => s.isAdmin)
   const refreshUser = useAuthStore((s) => s.refreshUser)
+  const refreshUserIfStale = useAuthStore((s) => s.refreshUserIfStale)
   const logout = useAuthStore((s) => s.logout)
+
+  // Keep sidebar & page wallet balance fresh across route switches and when returning from external payment tabs.
+  useEffect(() => {
+    if (!user?.id) return
+    void refreshUserIfStale(15_000).catch(() => null)
+  }, [location.pathname, refreshUserIfStale, user?.id])
+
+  useEffect(() => {
+    if (!user?.id || typeof document === 'undefined' || typeof window === 'undefined') return
+    const syncOnReturn = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshUserIfStale(10_000).catch(() => null)
+      }
+    }
+    document.addEventListener('visibilitychange', syncOnReturn)
+    window.addEventListener('focus', syncOnReturn)
+    return () => {
+      document.removeEventListener('visibilitychange', syncOnReturn)
+      window.removeEventListener('focus', syncOnReturn)
+    }
+  }, [refreshUserIfStale, user?.id])
 
   const sidebarStatsQuery = useQuery({
     queryKey: ['dashboard-stats'],

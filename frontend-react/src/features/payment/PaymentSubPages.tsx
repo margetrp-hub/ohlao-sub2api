@@ -29,6 +29,8 @@ import {
   type PaymentOrderDetail,
   type PublicOrderVerifyResult,
 } from '@/api/domains/payment'
+import { ordersDomain } from '@/api/domains/orders'
+import { findCrossSettledOrder } from '@/features/payment/orderReuseGuard'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
 import { sanitizeUrl } from '@/lib/url'
 import { useAuthStore } from '@/stores/auth'
@@ -93,9 +95,11 @@ function PaymentState({
 
 /* ==================== /payment/qrcode ==================== */
 function PaymentQrCodeContent() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
+  const isZh = locale === 'zh'
   const navigate = useNavigate()
   const toast = useToast()
+  const refreshUser = useAuthStore((s) => s.refreshUser)
   const [searchParams] = useSearchParams()
 
   const orderId = Number(searchParams.get('order_id') || 0)
@@ -163,14 +167,47 @@ function PaymentQrCodeContent() {
   useEffect(() => {
     if (!orderId || expired) return
     let active = true
+    let pollCount = 0
+    const controller = new AbortController()
     const timer = window.setInterval(async () => {
+      pollCount += 1
       try {
-        const order = await paymentDomain.getOrder(orderId)
+        const order = await paymentDomain.getOrder(orderId, controller.signal)
         if (!active) return
         if (order.status === 'COMPLETED' || order.status === 'PAID') {
+          clearPaymentRecoverySnapshot()
+          void refreshUser().catch(() => null)
           void navigate(`/payment/result?order_id=${orderId}&status=success`, { replace: true })
-        } else if (['EXPIRED', 'CANCELLED', 'FAILED'].includes(order.status)) {
+          return
+        }
+        if (['EXPIRED', 'CANCELLED', 'FAILED'].includes(order.status)) {
           setExpired(true)
+          return
+        }
+        const expectedAmount =
+          Number.isFinite(order.pay_amount) && order.pay_amount > 0 ? order.pay_amount : payAmountRaw
+        if (pollCount % 3 === 0 && expectedAmount > 0) {
+          const recent = await ordersDomain
+            .getMyOrders({ page: 1, page_size: 6 }, controller.signal)
+            .catch(() => null)
+          if (!active || !recent?.items) return
+          const matched = findCrossSettledOrder(
+            recent.items,
+            orderId,
+            expectedAmount,
+            Date.parse(order.created_at),
+          )
+          if (matched) {
+            clearPaymentRecoverySnapshot()
+            void refreshUser().catch(() => null)
+            toast.notify({
+              title: isZh
+                ? `已检测到同金额订单 #${matched.id} 完成入账，余额已更新`
+                : `Same-amount order #${matched.id} settled; balance updated`,
+              tone: 'success',
+            })
+            void navigate(`/payment/result?order_id=${matched.id}&status=success`, { replace: true })
+          }
         }
       } catch {
         // retry on next tick
@@ -178,9 +215,10 @@ function PaymentQrCodeContent() {
     }, 3000)
     return () => {
       active = false
+      controller.abort()
       window.clearInterval(timer)
     }
-  }, [expired, navigate, orderId])
+  }, [expired, isZh, navigate, orderId, payAmountRaw, refreshUser, toast])
 
   const countdownText = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`
 
@@ -335,6 +373,40 @@ export function PaymentResultPage() {
       }
       if (!resolved && outTradeNo) {
         resolved = await paymentDomain.verifyOrderPublic(outTradeNo).catch(() => null)
+      }
+      if (
+        resolved &&
+        isAuthenticated &&
+        String(resolved.status).toUpperCase() === 'PENDING' &&
+        'id' in resolved &&
+        'pay_amount' in resolved &&
+        resolved.pay_amount > 0
+      ) {
+        const recent = await ordersDomain.getMyOrders({ page: 1, page_size: 6 }).catch(() => null)
+        const matched = recent?.items
+          ? findCrossSettledOrder(
+              recent.items,
+              resolved.id,
+              resolved.pay_amount,
+              Date.parse(resolved.created_at),
+            )
+          : null
+        if (matched) {
+          resolved = {
+            id: matched.id,
+            amount: matched.amount,
+            pay_amount: matched.pay_amount,
+            currency: matched.currency,
+            fee_rate: matched.fee_rate,
+            bonus_amount: matched.bonus_amount,
+            payment_type: matched.payment_type,
+            out_trade_no: matched.out_trade_no,
+            status: matched.status,
+            order_type: matched.order_type,
+            created_at: matched.created_at,
+            expires_at: matched.expires_at || '',
+          }
+        }
       }
       setOrder(resolved)
       if (resolved && String(resolved.status).toUpperCase() === 'COMPLETED') {

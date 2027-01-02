@@ -26,10 +26,20 @@ import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { RedeemPanel } from '@/features/redeem/RedeemPage'
 import {
   paymentDomain,
+  readPaymentRecoverySnapshot,
   writePaymentRecoverySnapshot,
+  type PaymentRecoverySnapshot,
   type SubscriptionPlan,
 } from '@/api/domains/payment'
+import { ordersDomain } from '@/api/domains/orders'
 import { subscriptionsDomain } from '@/api/domains/subscriptions'
+import {
+  canResumeOrderFromSnapshot,
+  findReusableOrConflictingOrder,
+  formatRemainingClock,
+  isAmountMatchedChannel,
+  type DuplicateOrderMatch,
+} from '@/features/payment/orderReuseGuard'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/lib/currency'
 import { formatUsd } from '@/lib/format'
 import { sanitizeUrl } from '@/lib/url'
@@ -92,10 +102,21 @@ function PurchaseContent() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
+  const refreshUser = useAuthStore((s) => s.refreshUser)
   const publicSettings = useAppStore((s) => s.publicSettings)
   const isSubsite = useAppStore((s) => s.isSubsite)
   const subscriptionEnabled = useAppStore((s) => s.subscriptionEnabled) && !isSubsite
   const [previewImage, setPreviewImage] = useState('')
+  const [duplicateGuard, setDuplicateGuard] = useState<{
+    match: DuplicateOrderMatch
+    request: { orderType: 'balance' | 'subscription'; amountVal: number; planId?: number }
+    snapshot: PaymentRecoverySnapshot | null
+  } | null>(null)
+  const [cancellingDuplicate, setCancellingDuplicate] = useState(false)
+
+  useEffect(() => {
+    void refreshUser().catch(() => null)
+  }, [refreshUser])
 
   const [tab, setTab] = useState<'recharge' | 'subscription' | 'redeem'>(() => {
     const q = searchParams.get('tab')
@@ -260,16 +281,119 @@ function PurchaseContent() {
     ? Math.round((selectedPlan.price + subFeeAmount) * 100) / 100
     : 0
 
-  async function launchOrder(orderType: 'balance' | 'subscription', amountVal: number, planId?: number) {
+  function resumeExistingOrder(order: DuplicateOrderMatch['order'], snapshot: PaymentRecoverySnapshot) {
+    const payType = snapshot.paymentType || order.payment_type || selectedMethod
+    if (payType === 'stripe' && snapshot.clientSecret) {
+      void navigate(
+        `/payment/stripe?order_id=${order.id}${snapshot.resumeToken ? `&resume_token=${encodeURIComponent(snapshot.resumeToken)}` : ''}`,
+      )
+      return
+    }
+    if (payType === 'airwallex' && snapshot.intentId) {
+      void navigate(
+        `/payment/airwallex?order_id=${order.id}${snapshot.resumeToken ? `&resume_token=${encodeURIComponent(snapshot.resumeToken)}` : ''}`,
+      )
+      return
+    }
+    const safePayUrl = snapshot.payUrl ? sanitizeUrl(snapshot.payUrl) : ''
+    const isMobileUa =
+      typeof navigator !== 'undefined' && /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent)
+    if (!snapshot.qrCode && safePayUrl) {
+      if (isMobileUa) {
+        window.location.assign(safePayUrl)
+        return
+      }
+      window.open(safePayUrl, '_blank', 'noopener,noreferrer')
+    }
+    const params = new URLSearchParams({
+      order_id: String(order.id),
+      payment_type: payType,
+    })
+    if (snapshot.qrCode) params.set('qr', snapshot.qrCode)
+    if (snapshot.payUrl) params.set('pay_url', snapshot.payUrl)
+    if (order.expires_at || snapshot.expiresAt) params.set('expires_at', order.expires_at || snapshot.expiresAt || '')
+    if (order.out_trade_no || snapshot.outTradeNo) params.set('out_trade_no', order.out_trade_no || snapshot.outTradeNo || '')
+    if (Number.isFinite(order.pay_amount) && order.pay_amount > 0) {
+      params.set('pay_amount', String(order.pay_amount))
+    }
+    if (order.currency || snapshot.currency || currency) {
+      params.set('currency', order.currency || snapshot.currency || currency)
+    }
+    void navigate(`/payment/qrcode?${params.toString()}`)
+  }
+
+  async function handleCancelDuplicateOrder() {
+    if (!duplicateGuard || duplicateGuard.match.kind !== 'pending' || cancellingDuplicate) return
+    const targetOrder = duplicateGuard.match.order
+    const req = duplicateGuard.request
+    setCancellingDuplicate(true)
+    try {
+      await ordersDomain.cancelOrder(targetOrder.id)
+      toast.notify({
+        title: isZh ? `已取消旧订单 #${targetOrder.id}` : `Cancelled order #${targetOrder.id}`,
+        tone: 'success',
+      })
+      if (isAmountMatchedChannel(targetOrder.payment_type || selectedMethod)) {
+        setDuplicateGuard({
+          match: {
+            kind: 'recently_cancelled',
+            order: { ...targetOrder, status: 'CANCELLED' },
+            remainingMs: duplicateGuard.match.remainingMs,
+          },
+          request: req,
+          snapshot: null,
+        })
+      } else {
+        setDuplicateGuard(null)
+        void launchOrder(req.orderType, req.amountVal, req.planId, { bypassDuplicateCheck: true })
+      }
+    } catch (err) {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : t('common.error')
+      toast.notify({ title: msg, tone: 'danger' })
+    } finally {
+      setCancellingDuplicate(false)
+    }
+  }
+
+  async function launchOrder(
+    orderType: 'balance' | 'subscription',
+    amountVal: number,
+    planId?: number,
+    options?: { bypassDuplicateCheck?: boolean },
+  ) {
     if (orderType === 'balance') {
       setAmountTouched(true)
-      if (amountError) return
+      if (!options?.bypassDuplicateCheck && amountError) return
     }
     if (!selectedMethod || submitting || submittingRef.current) return
     submittingRef.current = true
     setSubmitting(true)
     setErrorMessage('')
     try {
+      if (!options?.bypassDuplicateCheck) {
+        const expectedPayAmount = orderType === 'balance' ? totalPay : subTotalPay
+        const recent = await ordersDomain.getMyOrders({ page: 1, page_size: 10 }).catch(() => null)
+        const match = recent?.items
+          ? findReusableOrConflictingOrder(recent.items, {
+              orderType,
+              paymentType: selectedMethod,
+              expectedPayAmount,
+            })
+          : null
+        if (match) {
+          const snap = readPaymentRecoverySnapshot()
+          setDuplicateGuard({
+            match,
+            request: { orderType, amountVal, planId },
+            snapshot: canResumeOrderFromSnapshot(match.order, snap) ? snap : null,
+          })
+          return
+        }
+      }
+
       const res = await paymentDomain.createOrder({
         amount: amountVal,
         payment_type: selectedMethod,
@@ -283,6 +407,9 @@ function PurchaseContent() {
         outTradeNo: res.out_trade_no,
         resumeToken: res.resume_token,
         paymentType: res.payment_type || selectedMethod,
+        orderType,
+        payAmount: res.pay_amount,
+        expiresAt: res.expires_at,
         clientSecret: res.client_secret,
         intentId: res.intent_id,
         currency: res.currency || currency,
@@ -928,6 +1055,127 @@ function PurchaseContent() {
           </>
         )}
       </div>
+
+      <UiDialog
+        open={Boolean(duplicateGuard)}
+        onOpenChange={(open) => {
+          if (!open && !cancellingDuplicate) setDuplicateGuard(null)
+        }}
+        title={
+          duplicateGuard?.match.kind === 'pending'
+            ? isZh
+              ? '发现未过期的同金额订单'
+              : 'Unexpired order found'
+            : isZh
+              ? '刚取消的同金额订单仍在通道有效期内'
+              : 'Recently cancelled order still active at channel'
+        }
+        footer={
+          duplicateGuard ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={cancellingDuplicate}
+                onClick={() => {
+                  const orderId = duplicateGuard.match.order.id
+                  setDuplicateGuard(null)
+                  void navigate(`/orders?id=${orderId}`)
+                }}
+              >
+                {isZh ? '查看我的订单' : 'View orders'}
+              </button>
+              {duplicateGuard.match.kind === 'pending' ? (
+                <button
+                  type="button"
+                  className={duplicateGuard.snapshot ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}
+                  disabled={cancellingDuplicate}
+                  onClick={() => void handleCancelDuplicateOrder()}
+                >
+                  {cancellingDuplicate ? (
+                    <LoaderCircle size={13} className="pearl-payment-spinner" aria-hidden="true" />
+                  ) : null}
+                  <span>
+                    {cancellingDuplicate
+                      ? t('common.processing')
+                      : isZh
+                        ? '取消旧单'
+                        : 'Cancel old order'}
+                  </span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={cancellingDuplicate}
+                onClick={() => {
+                  const req = duplicateGuard.request
+                  setDuplicateGuard(null)
+                  void launchOrder(req.orderType, req.amountVal, req.planId, { bypassDuplicateCheck: true })
+                }}
+              >
+                {duplicateGuard.match.kind === 'pending'
+                  ? isZh
+                    ? '仍创建新订单'
+                    : 'Create new anyway'
+                  : isZh
+                    ? '仍按原金额继续'
+                    : 'Continue with same amount'}
+              </button>
+              {duplicateGuard.match.kind === 'pending' && duplicateGuard.snapshot ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={cancellingDuplicate}
+                  onClick={() => {
+                    const { match, snapshot } = duplicateGuard
+                    setDuplicateGuard(null)
+                    if (snapshot) resumeExistingOrder(match.order, snapshot)
+                  }}
+                >
+                  {isZh ? '继续支付原单' : 'Resume existing order'}
+                </button>
+              ) : duplicateGuard.match.kind === 'recently_cancelled' &&
+                duplicateGuard.request.orderType === 'balance' &&
+                (maxAmt <= 0 || duplicateGuard.request.amountVal + 1 <= maxAmt) ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const nextAmount = duplicateGuard.request.amountVal + 1
+                    setDuplicateGuard(null)
+                    setSelectedPreset(PRESET_AMOUNTS.includes(nextAmount) ? nextAmount : null)
+                    setCustomAmountInput(PRESET_AMOUNTS.includes(nextAmount) ? '' : String(nextAmount))
+                    void launchOrder('balance', nextAmount, undefined, { bypassDuplicateCheck: true })
+                  }}
+                >
+                  {isZh
+                    ? `改用 ${formatPaymentAmount(duplicateGuard.request.amountVal + 1, currency)} 下单`
+                    : `Pay ${formatPaymentAmount(duplicateGuard.request.amountVal + 1, currency)} instead`}
+                </button>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+      >
+        {duplicateGuard ? (
+          <div style={{ display: 'grid', gap: 10, fontSize: 13.5, lineHeight: 1.65 }}>
+            {duplicateGuard.match.kind === 'pending' ? (
+              <p style={{ margin: 0 }}>
+                {isZh
+                  ? `订单 #${duplicateGuard.match.order.id}（${formatPaymentAmount(duplicateGuard.match.order.pay_amount, normalizePaymentCurrency(duplicateGuard.match.order.currency || currency))}，剩余 ${formatRemainingClock(duplicateGuard.match.remainingMs)}）尚未支付。你可以直接继续支付原单，或点击「取消旧单」后再重新下单，避免同金额通道串单。`
+                  : `Order #${duplicateGuard.match.order.id} (${formatPaymentAmount(duplicateGuard.match.order.pay_amount, normalizePaymentCurrency(duplicateGuard.match.order.currency || currency))}, ${formatRemainingClock(duplicateGuard.match.remainingMs)} left) is still pending. Resume it or cancel the old order before creating a new one.`}
+              </p>
+            ) : (
+              <p style={{ margin: 0 }}>
+                {isZh
+                  ? `订单 #${duplicateGuard.match.order.id}（${formatPaymentAmount(duplicateGuard.match.order.pay_amount, normalizePaymentCurrency(duplicateGuard.match.order.currency || currency))}）已取消，但第三方收款通道还需约 ${formatRemainingClock(duplicateGuard.match.remainingMs)} 才会释放该金额匹配。立即重复下单同金额时，支付可能仍记入旧单；建议微调金额（如 +1）以秒级准确核销。`
+                  : `Order #${duplicateGuard.match.order.id} (${formatPaymentAmount(duplicateGuard.match.order.pay_amount, normalizePaymentCurrency(duplicateGuard.match.order.currency || currency))}) was cancelled, but the payment channel keeps the same-amount slot for ${formatRemainingClock(duplicateGuard.match.remainingMs)}. Changing the amount slightly avoids cross-matching.`}
+              </p>
+            )}
+          </div>
+        ) : null}
+      </UiDialog>
 
       <UiDialog
         open={Boolean(previewImage)}

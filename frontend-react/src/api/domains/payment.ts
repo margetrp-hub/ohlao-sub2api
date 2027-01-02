@@ -133,6 +133,9 @@ export interface PaymentRecoverySnapshot {
   outTradeNo?: string
   resumeToken?: string
   paymentType?: string
+  orderType?: string
+  payAmount?: number
+  expiresAt?: string
   clientSecret?: string
   intentId?: string
   currency?: string

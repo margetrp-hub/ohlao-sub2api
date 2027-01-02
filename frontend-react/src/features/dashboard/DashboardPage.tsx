@@ -1,7 +1,7 @@
 /**
  * /dashboard — 1:1 mirror of Vue DashboardView.vue + PearlUserDashboard.vue.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { UiDrawer, UiSegmentedControl, UiSkeleton } from '@ai-design-system/react/primitives'
+import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/react/effects'
 import { resolveRuntimeOrigin } from '@/config/brand'
 import { UiMetricBarChart, UiTrendChart, type MetricBarItem, type TrendSeries } from '@ai-design-system/react/charts'
 import { PearlWorkspaceShell, useWorkspaceHeader } from '@/app/PearlWorkspaceShell'
@@ -52,6 +53,10 @@ function DashboardContent() {
   const user = useAuthStore((s) => s.user)
   const refreshUser = useAuthStore((s) => s.refreshUser)
   const publicSettings = useAppStore((s) => s.publicSettings)
+
+  useEffect(() => {
+    void refreshUser().catch(() => null)
+  }, [refreshUser])
   const apiBaseUrl = useAppStore((s) => s.apiBaseUrl)
   const isSubsite = useAppStore((s) => s.isSubsite)
   const subscriptionEnabled = useAppStore((s) => s.subscriptionEnabled)
@@ -63,6 +68,8 @@ function DashboardContent() {
   const [refreshing, setRefreshing] = useState(false)
 
   const plazaEnabled = publicSettings?.model_plaza_enabled !== false
+  const canRenderCanvas =
+    typeof window !== 'undefined' && !/jsdom/i.test(navigator.userAgent || '')
   const headline = useMemo(() => {
     const name = user?.username?.trim()
     if (isZh) return name ? `${name}，欢迎回到工作台` : '开发者工作台'
@@ -315,37 +322,46 @@ function DashboardContent() {
       )}
 
       <div className="pearl-workspace">
-        <div className="workspace-quickbar" data-pearl-spotlight="">
-          <div className="quickbar-endpoint">
-            <span className="quickbar-label">{isZh ? 'API 接入地址' : 'API Base URL'}</span>
-            <code>{gatewayBaseUrl}</code>
-            <CopyActionButton
-              text={gatewayBaseUrl}
-              label={isZh ? '复制' : 'Copy'}
-              copiedLabel={isZh ? '已复制' : 'Copied'}
-              ariaLabel={isZh ? '复制 API 接入地址' : 'Copy API Base URL'}
-              toastMessage={isZh ? '已复制 API 接入地址' : 'API Base URL copied'}
-              className="quickbar-copy"
-              iconSize={13}
-            />
-          </div>
-          <div className="quickbar-links">
-            <PlaneLink to="/keys" className="quickbar-chip">
-              <KeyRound size={13} />
-              {t('workbench.manageKeys')}
-            </PlaneLink>
-            {plazaEnabled && (
-              <PlaneLink to="/model-plaza" className="quickbar-chip">
-                <Sparkles size={13} />
-                {t('workbench.browse')}
+        <UiGlowBorder
+          className="workspace-quickbar-glow"
+          frame="flush"
+          intensity="subtle"
+          trigger="hover"
+          color="var(--accent)"
+          duration={7}
+        >
+          <div className="workspace-quickbar" data-pearl-spotlight="">
+            <div className="quickbar-endpoint">
+              <span className="quickbar-label">{isZh ? 'API 接入地址' : 'API Base URL'}</span>
+              <code>{gatewayBaseUrl}</code>
+              <CopyActionButton
+                text={gatewayBaseUrl}
+                label={isZh ? '复制' : 'Copy'}
+                copiedLabel={isZh ? '已复制' : 'Copied'}
+                ariaLabel={isZh ? '复制 API 接入地址' : 'Copy API Base URL'}
+                toastMessage={isZh ? '已复制 API 接入地址' : 'API Base URL copied'}
+                className="quickbar-copy"
+                iconSize={13}
+              />
+            </div>
+            <div className="quickbar-links">
+              <PlaneLink to="/keys" className="quickbar-chip">
+                <KeyRound size={13} />
+                {t('workbench.manageKeys')}
               </PlaneLink>
-            )}
-            <PlaneLink to="/monitor" className="quickbar-chip">
-              <Activity size={13} />
-              {isZh ? '渠道监控' : 'Channel Health'}
-            </PlaneLink>
+              {plazaEnabled && (
+                <PlaneLink to="/model-plaza" className="quickbar-chip">
+                  <Sparkles size={13} />
+                  {t('workbench.browse')}
+                </PlaneLink>
+              )}
+              <PlaneLink to="/monitor" className="quickbar-chip">
+                <Activity size={13} />
+                {isZh ? '渠道监控' : 'Channel Health'}
+              </PlaneLink>
+            </div>
           </div>
-        </div>
+        </UiGlowBorder>
 
         {contextAction && (
           <section
@@ -617,44 +633,49 @@ function DashboardContent() {
           </div>
 
           <aside className="workspace-account">
-            <section className="wallet-card">
-              <svg className="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" strokeWidth="1" />
-                <path d="M-20 140 C 70 80, 150 175, 240 95 T 350 35" fill="none" stroke="currentColor" strokeWidth="1" />
-                <path d="M-20 100 C 80 45, 160 140, 260 55 T 350 5" fill="none" stroke="currentColor" strokeWidth="1" />
-                <circle cx="272" cy="44" r="28" fill="none" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 4" />
-              </svg>
-              <div className="wallet-heading">
-                <span className="wallet-icon" aria-hidden="true">
-                  <Wallet size={18} strokeWidth={1.6} />
-                </span>
-                <span>{t('dashboard.balance')}</span>
-                <small>USD</small>
-              </div>
-              <p className="wallet-value">
-                <span>$</span>
-                <b className="wallet-number">{formatUsdNumber(user?.balance)}</b>
-              </p>
-              {(user?.frozen_balance ?? 0) > 0 && (
-                <dl className="wallet-frozen">
-                  <dt>
-                    <Clock3 size={13} />
-                    <span>{isZh ? '冻结金额' : 'Frozen'}</span>
-                  </dt>
-                  <dd>{formatUsd(user?.frozen_balance)}</dd>
-                </dl>
-              )}
-              <PlaneLink
-                to={paymentEnabled ? '/purchase' : '/redeem'}
-                className="wallet-action"
-                data-pearl-action="primary"
-              >
-                <span className="wallet-action-label">
-                  {paymentEnabled ? (isZh ? '充值余额' : 'Top Up Balance') : t('dashboard.redeemCode')}
-                </span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </PlaneLink>
-            </section>
+            <UiGlowBorder className="wallet-card-glow" frame="flush" trigger="hover" duration={7}>
+              <section className="wallet-card">
+                {canRenderCanvas && (
+                  <UiDitherCanvas className="wallet-dither" color="var(--glow-primary)" intensity={0.26} paused />
+                )}
+                <svg className="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" strokeWidth="1" />
+                  <path d="M-20 140 C 70 80, 150 175, 240 95 T 350 35" fill="none" stroke="currentColor" strokeWidth="1" />
+                  <path d="M-20 100 C 80 45, 160 140, 260 55 T 350 5" fill="none" stroke="currentColor" strokeWidth="1" />
+                  <circle cx="272" cy="44" r="28" fill="none" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 4" />
+                </svg>
+                <div className="wallet-heading">
+                  <span className="wallet-icon" aria-hidden="true">
+                    <Wallet size={18} strokeWidth={1.6} />
+                  </span>
+                  <span>{t('dashboard.balance')}</span>
+                  <small>USD</small>
+                </div>
+                <p className="wallet-value">
+                  <span>$</span>
+                  <b className="wallet-number">{formatUsdNumber(user?.balance)}</b>
+                </p>
+                {(user?.frozen_balance ?? 0) > 0 && (
+                  <dl className="wallet-frozen">
+                    <dt>
+                      <Clock3 size={13} />
+                      <span>{isZh ? '冻结金额' : 'Frozen'}</span>
+                    </dt>
+                    <dd>{formatUsd(user?.frozen_balance)}</dd>
+                  </dl>
+                )}
+                <PlaneLink
+                  to={paymentEnabled ? '/purchase' : '/redeem'}
+                  className="wallet-action"
+                  data-pearl-action="primary"
+                >
+                  <span className="wallet-action-label">
+                    {paymentEnabled ? (isZh ? '充值余额' : 'Top Up Balance') : t('dashboard.redeemCode')}
+                  </span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </PlaneLink>
+              </section>
+            </UiGlowBorder>
 
             {bonusWallets.length > 0 && (
               <section className="account-card" data-pearl-spotlight="">

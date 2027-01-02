@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Award, Check, Crown, Gem, Medal, RefreshCw, Shield, Sparkles } from 'lucide-react'
+import { UiGlowBorder } from '@ai-design-system/react/effects'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
 import { PearlHint } from '@/components/PearlHint'
@@ -80,12 +81,21 @@ export function PearlMembershipSummary({
       : Award
 
   return (
-    <section
-      className="pearl-member-card"
-      data-testid="profile-overview-hero"
+    <UiGlowBorder
+      className="member-card-glow"
       data-level={member?.tier.level}
-      aria-busy={loading || !userId}
+      frame="flush"
+      intensity="subtle"
+      trigger="hover"
+      color="var(--member-accent, #f1cb72)"
+      duration={8}
     >
+      <section
+        className="pearl-member-card"
+        data-testid="profile-overview-hero"
+        data-level={member?.tier.level}
+        aria-busy={loading || !userId}
+      >
       <header className="pmc-header">
         <div className="pmc-identity">{identity}</div>
         <div className="pmc-membership">
@@ -249,6 +259,7 @@ export function PearlMembershipSummary({
       ) : !failed ? (
         <div className="pmc-skeleton" aria-hidden="true" />
       ) : null}
-    </section>
+      </section>
+    </UiGlowBorder>
   )
 }

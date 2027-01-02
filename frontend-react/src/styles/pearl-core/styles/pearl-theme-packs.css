@@ -726,9 +726,13 @@
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main .pearl-table-scroll.is-scrollable:not(.at-right) .pearl-sticky-actions {
   border-left: 1px solid var(--ios-hairline);
 }
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account, .pearl-member-card) {
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account) {
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-main :is(.member-card-glow, .pearl-member-card) {
+  --ui-glow-radius: var(--radius-panel);
+  border-radius: var(--radius-panel);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) :is(.btn, .pearl-sidebar-cmd, .pearl-profile) {
   border-radius: var(--radius-control, 10px);

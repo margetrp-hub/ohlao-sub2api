@@ -1688,7 +1688,8 @@ function KeysContent() {
         open={Boolean(usageTarget)}
         side="right"
         onOpenChange={(open) => !open && setUsageTarget(null)}
-        title={`${usageTarget?.name || ''} · ${isZh ? '近30天每日用量' : '30-Day Daily Usage'}`}
+        title={usageTarget?.name || (isZh ? '每日用量' : 'Daily Usage')}
+        description={isZh ? '近 30 天每日用量' : '30-Day Daily Usage'}
         headerActions={
           usageTarget ? (
             <CopyActionButton

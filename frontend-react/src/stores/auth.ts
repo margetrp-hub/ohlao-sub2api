@@ -14,6 +14,7 @@ interface AuthState {
   isAdmin: boolean
   refreshFromStorage: () => void
   refreshUser: () => Promise<AuthUser | null>
+  refreshUserIfStale: (maxAgeMs?: number) => Promise<AuthUser | null>
   refreshAccessToken: () => Promise<string | null>
   setToken: (token: string) => Promise<AuthUser | null>
   logout: () => Promise<void>
@@ -28,15 +29,33 @@ function readState(): Pick<AuthState, 'user' | 'isAuthenticated' | 'isAdmin'> {
   }
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+let inFlightUserRefresh: Promise<AuthUser | null> | null = null
+let lastUserRefreshedAt = 0
+
+export const useAuthStore = create<AuthState>((set, get) => ({
   ...readState(),
   refreshFromStorage: () => set(readState()),
   refreshUser: async () => {
-    const user = await authDomain.getCurrentUser()
-    if (user) {
-      set({ user, isAuthenticated: true, isAdmin: user.role === 'admin' })
-    }
-    return user
+    if (inFlightUserRefresh) return inFlightUserRefresh
+    const req = authDomain
+      .getCurrentUser()
+      .then((user) => {
+        if (user) {
+          lastUserRefreshedAt = Date.now()
+          set({ user, isAuthenticated: true, isAdmin: user.role === 'admin' })
+        }
+        return user
+      })
+      .finally(() => {
+        if (inFlightUserRefresh === req) inFlightUserRefresh = null
+      })
+    inFlightUserRefresh = req
+    return req
+  },
+  refreshUserIfStale: async (maxAgeMs = 15_000) => {
+    if (!get().isAuthenticated) return null
+    if (Date.now() - lastUserRefreshedAt < maxAgeMs) return get().user
+    return get().refreshUser()
   },
   refreshAccessToken: async () => authDomain.refreshAccessToken(),
   setToken: async (token: string) => {
@@ -44,11 +63,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isAuthenticated: true })
     const user = await authDomain.getCurrentUser()
     if (user) {
+      lastUserRefreshedAt = Date.now()
       set({ user, isAuthenticated: true, isAdmin: user.role === 'admin' })
     }
     return user
   },
   logout: async () => {
+    inFlightUserRefresh = null
+    lastUserRefreshedAt = 0
     await authDomain.logout()
     set({ user: null, isAuthenticated: false, isAdmin: false })
   },
