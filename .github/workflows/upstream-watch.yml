@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       target_ref:
-        description: 'Optional upstream ref (e.g. v0.2.28 or upstream/main); empty checks latest release tag'
+        description: 'Optional upstream ref (e.g. v0.2.36 or upstream/main); empty checks latest release tag'
         required: false
         default: ''
         type: string
       dry_run:
-        description: 'Read-only check without pushing preview branch or opening issue'
+        description: 'Read-only check without pushing preview branch, opening issue, or opening PR'
         required: false
         default: false
         type: boolean
@@ -33,9 +33,11 @@ jobs:
     outputs:
       status: ${{ steps.watch.outputs.status }}
       target_label: ${{ steps.watch.outputs.target_label }}
+      target_sha: ${{ steps.watch.outputs.target_sha }}
       merge_state: ${{ steps.watch.outputs.merge_state }}
       preview_branch: ${{ steps.watch.outputs.preview_branch }}
       preview_action: ${{ steps.watch.outputs.preview_action }}
+      auto_resolved_meta: ${{ steps.watch.outputs.auto_resolved_meta }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -61,7 +63,7 @@ jobs:
       needs.check-upstream.outputs.preview_branch != '' &&
       needs.check-upstream.outputs.preview_action != 'dry_run_skipped'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -83,7 +85,17 @@ jobs:
         with:
           node-version: '24'
           cache: 'pnpm'
-          cache-dependency-path: frontend-react/pnpm-lock.yaml
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            frontend-react/pnpm-lock.yaml
+      - name: Install frontend (Vue Admin) dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Verify frontend (Vue Admin) on trial merge
+        working-directory: frontend
+        run: |
+          pnpm run check:i18n
+          pnpm run typecheck
       - name: Install frontend-react dependencies
         working-directory: frontend-react
         run: pnpm install --frozen-lockfile
@@ -96,3 +108,69 @@ jobs:
           pnpm run typecheck
           pnpm run test
           pnpm run build
+      - name: Sensitive info scan on trial merge
+        run: node scripts/check-sensitive.mjs
+
+  open-clean-merge-pr:
+    needs: [check-upstream, verify-clean-trial-merge]
+    if: >-
+      needs.check-upstream.outputs.status == 'UPDATE_DETECTED' &&
+      needs.check-upstream.outputs.merge_state == 'CLEAN' &&
+      needs.check-upstream.outputs.preview_branch != '' &&
+      needs.check-upstream.outputs.preview_action != 'dry_run_skipped' &&
+      needs.verify-clean-trial-merge.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.check-upstream.outputs.preview_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Open or update verified upstream sync PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_LABEL: ${{ needs.check-upstream.outputs.target_label }}
+          TARGET_SHA: ${{ needs.check-upstream.outputs.target_sha }}
+          PREVIEW_BRANCH: ${{ needs.check-upstream.outputs.preview_branch }}
+          AUTO_RESOLVED_META: ${{ needs.check-upstream.outputs.auto_resolved_meta }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          UPSTREAM_NOTIFY_WEBHOOK: ${{ secrets.UPSTREAM_NOTIFY_WEBHOOK }}
+        run: node scripts/check-upstream-release.mjs --open-pr
+
+  report-clean-verify-failure:
+    needs: [check-upstream, verify-clean-trial-merge]
+    if: >-
+      needs.check-upstream.outputs.status == 'UPDATE_DETECTED' &&
+      needs.check-upstream.outputs.merge_state == 'CLEAN' &&
+      needs.check-upstream.outputs.preview_branch != '' &&
+      needs.check-upstream.outputs.preview_action != 'dry_run_skipped' &&
+      needs.verify-clean-trial-merge.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Report clean trial merge verification failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_LABEL: ${{ needs.check-upstream.outputs.target_label }}
+          TARGET_SHA: ${{ needs.check-upstream.outputs.target_sha }}
+          PREVIEW_BRANCH: ${{ needs.check-upstream.outputs.preview_branch }}
+          AUTO_RESOLVED_META: ${{ needs.check-upstream.outputs.auto_resolved_meta }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          UPSTREAM_NOTIFY_WEBHOOK: ${{ secrets.UPSTREAM_NOTIFY_WEBHOOK }}
+        run: node scripts/check-upstream-release.mjs --report-verify-failure
