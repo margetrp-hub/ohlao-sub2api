@@ -44,6 +44,8 @@ export class GalaxyMapCanvas {
   private height = 1;
   private dpr = 1;
   private rafId = 0;
+  private lastRenderNow = 0;
+  private paused = false;
   private destroyed = false;
   private ro: ResizeObserver | null = null;
   private stars: StarParticle[] = [];
@@ -54,7 +56,7 @@ export class GalaxyMapCanvas {
 
   constructor(opts: GalaxyMapCanvasOptions) {
     this.canvas = opts.canvas;
-    const ctx = opts.canvas.getContext("2d");
+    const ctx = opts.canvas.getContext("2d", { alpha: false }) ?? opts.canvas.getContext("2d");
     if (!ctx) throw new Error("2D context unavailable");
     this.ctx = ctx;
     this.resolveAssetUrl = opts.resolveAssetUrl;
@@ -66,7 +68,7 @@ export class GalaxyMapCanvas {
     this.resize();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.canvas);
-    this.loop();
+    this.syncLoopState();
   }
 
   private initStars(): void {
@@ -104,7 +106,7 @@ export class GalaxyMapCanvas {
     if (rect.width < 2 || rect.height < 2) return;
     this.width = Math.max(1, Math.round(rect.width));
     this.height = Math.max(1, Math.round(rect.height));
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(1.5, window.devicePixelRatio || 1);
     const w = Math.round(this.width * this.dpr);
     const h = Math.round(this.height * this.dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -149,23 +151,58 @@ export class GalaxyMapCanvas {
     this.onSelectPlanet(hit);
   };
 
+  private readonly handleVisibility = (): void => {
+    this.syncLoopState();
+  };
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!paused) this.resize();
+    this.syncLoopState();
+  }
+
+  private shouldRun(): boolean {
+    return !this.destroyed && !this.paused && !document.hidden;
+  }
+
+  private syncLoopState(): void {
+    if (this.shouldRun()) {
+      this.lastRenderNow = 0;
+      if (!this.rafId) this.rafId = requestAnimationFrame(this.loop);
+    } else if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
   private attachEvents(): void {
     this.canvas.addEventListener("pointermove", this.handlePointerMove);
     this.canvas.addEventListener("pointerdown", this.handlePointerDown);
+    document.addEventListener("visibilitychange", this.handleVisibility);
   }
 
   destroy(): void {
     this.destroyed = true;
-    cancelAnimationFrame(this.rafId);
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
     this.ro?.disconnect();
     this.canvas.removeEventListener("pointermove", this.handlePointerMove);
     this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
+    document.removeEventListener("visibilitychange", this.handleVisibility);
   }
 
-  private loop = (): void => {
-    if (this.destroyed) return;
-    this.render(Date.now());
+  private loop = (now: number): void => {
+    if (!this.shouldRun()) {
+      this.rafId = 0;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.loop);
+    const minFrameMs = this.hoveredPlanetId || this.galaxy?.activeConquest ? 24 : 36;
+    if (this.lastRenderNow > 0 && now - this.lastRenderNow < minFrameMs) return;
+    this.lastRenderNow = now;
+    this.render(Date.now());
   };
 
   private planetPosition(p: PlanetState): { cx: number; cy: number; radius: number } {

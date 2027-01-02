@@ -26,6 +26,7 @@ export interface GalaxyColonyOverlayProps {
   data: BunkerAppData;
   viewMode: GalaxyViewMode;
   selectedPlanetId: GalaxyPlanetId;
+  paused?: boolean;
   busyAction: boolean;
   resolveAssetUrl: (rel: string) => string;
   onChangeViewMode: (mode: GalaxyViewMode) => void;
@@ -66,6 +67,7 @@ export function GalaxyColonyOverlay({
   data,
   viewMode,
   selectedPlanetId,
+  paused = false,
   busyAction,
   resolveAssetUrl,
   onChangeViewMode,
@@ -165,6 +167,7 @@ export function GalaxyColonyOverlay({
     mapEngineRef.current = engine;
     const cur = latestMapStateRef.current;
     engine.setState(cur.galaxy, cur.selectedPlanetId, cur.isEn);
+    engine.setPaused(paused);
     return () => {
       engine.destroy();
       mapEngineRef.current = null;
@@ -176,6 +179,11 @@ export function GalaxyColonyOverlay({
       mapEngineRef.current?.setState(galaxy ?? null, selectedPlanetId, isEn);
     }
   }, [viewMode, galaxy, selectedPlanetId, isEn]);
+
+  useEffect(() => {
+    mapEngineRef.current?.setPaused(paused);
+    cityEngineRef.current?.setPaused(paused);
+  }, [paused]);
 
   // Mount & sync PlanetGridCanvas when in city mode
   const tileClickHandlerRef = useRef<(x: number, y: number, pl: PlanetPlacementState | null) => void>(() => {});
@@ -247,6 +255,7 @@ export function GalaxyColonyOverlay({
     });
     cityEngineRef.current = engine;
     engine.setState(latestCityStateRef.current);
+    engine.setPaused(paused);
     return () => {
       engine.destroy();
       cityEngineRef.current = null;

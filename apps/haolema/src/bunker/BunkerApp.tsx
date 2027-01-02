@@ -1638,6 +1638,18 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       const cur = stateRef.current.appData;
       const t = stateRef.current.i18n.t;
       sound.playClick();
+      if (matKey === "points") {
+        handleSelectRealm("bunker");
+        if ((cur?.bunker.pendingCollect ?? 0) > 0 && viewportRef.current) {
+          spotlightJumpTarget(viewportRef.current, "[data-collect-idle]");
+          showToast(t("已切回主地堡：点击右上角收取离线词元币，或通过每日连签与压测快速入账", "Switched to Bunker: collect idle Token Coins or run check-in & 429 drill"));
+        } else {
+          setBuildTab("floors");
+          openPanel("build");
+          showToast(t("词元币由地堡楼层挂机、API 补给箱与 429 压测稳定产出", "Earn Token Coins via Bunker idle yield, API drops & 429 drills"));
+        }
+        return;
+      }
       if (matKey === "chipDust") {
         setCrewTab("chips");
         openPanel("crew");
@@ -1720,6 +1732,45 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       }
     },
     [handleSelectRealm, openPanel, showToast, sound],
+  );
+
+  const handleExecuteGoal = useCallback(
+    (goal: import("./utils").TrackableGoal) => {
+      sound.playClick();
+      if (goal.actionRealm !== stateRef.current.activeRealm) {
+        handleSelectRealm(goal.actionRealm);
+      }
+      if (goal.actionPanel === "build") {
+        if (goal.actionSubTab === "prestige" || goal.actionSubTab === "floors" || goal.actionSubTab === "tech" || goal.actionSubTab === "alchemy") {
+          setBuildTab(goal.actionSubTab);
+        }
+        openPanel("build");
+        return;
+      }
+      if (goal.actionPanel === "crew") {
+        if (goal.actionSubTab === "roster" || goal.actionSubTab === "chips" || goal.actionSubTab === "vips" || goal.actionSubTab === "expeditions") {
+          setCrewTab(goal.actionSubTab);
+        }
+        openPanel("crew");
+        return;
+      }
+      if (goal.actionRealm === "starship" && goal.actionSubTab) {
+        setStarshipFocusTab({ tab: goal.actionSubTab as StarshipTab, seq: Date.now() });
+        return;
+      }
+      if (goal.actionRealm === "station" && goal.actionSubTab) {
+        setStationFocusTab({ tab: goal.actionSubTab as StationTab, seq: Date.now() });
+        if (goal.id === "station:gaia_forge" && viewportRef.current) {
+          spotlightJumpTarget(viewportRef.current, `[data-foundry-recipe-card="craft_gaia_singularity"]`);
+        }
+        return;
+      }
+      if (goal.actionRealm === "colony" && goal.actionPlanetId) {
+        setColonyViewMode("map");
+        setSelectedGalaxyPlanet(goal.actionPlanetId);
+      }
+    },
+    [handleSelectRealm, openPanel, sound],
   );
 
   const handleLaunchStarship = useCallback(
@@ -2943,6 +2994,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     tutorialStep >= 0 ||
     welcomeVisible ||
     selectedFloor !== null;
+  const hideRightTracker =
+    hideNextGoal || (activeRealm === "colony" && colonyViewMode === "city");
   const hideRealmSwitcher =
     Boolean(visitingNeighbor) || Boolean(drillSnapshot?.active) || tutorialStep >= 0;
   const modalUnitLabel =
@@ -2978,7 +3031,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         nativeEmbedded={Boolean(nativeHost.nativeEmbedded)}
         theme={activeTheme}
         tutorialStep={tutorialStep}
-        hideNextGoal={hideNextGoal}
+        hideRightTracker={hideRightTracker}
         hideRealmSwitcher={hideRealmSwitcher}
         activeRealm={activeRealm}
         onSelectRealm={handleSelectRealm}
@@ -2991,6 +3044,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           if (activePanel === panel) closePanel();
           else openPanel(panel);
         }}
+        onJumpToMaterial={handleJumpToMaterial}
+        onExecuteGoal={handleExecuteGoal}
         onClaimAirdrop={(anchor) => void handleClaimAirdrop(anchor)}
         onStartStressTest={(anchor) => void handleStartStressTest(anchor)}
         onCollectIdle={(anchor) => void handleCollectIdle(anchor)}
@@ -3119,6 +3174,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             data={appData}
             viewMode={colonyViewMode}
             selectedPlanetId={selectedGalaxyPlanet}
+            paused={activePanel !== "none" || welcomeVisible}
             busyAction={busyAction}
             resolveAssetUrl={resolveAssetUrl}
             onChangeViewMode={(m) => {

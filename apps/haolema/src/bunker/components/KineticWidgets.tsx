@@ -159,6 +159,7 @@ export function SpringSegmentedControl<T extends string>({
         width: activeBtn.offsetWidth,
         height: activeBtn.offsetHeight,
       };
+      if (target.width <= 0 || target.height <= 0) return;
       const prev = lastSegRects.get(id);
       lastSegRects.set(id, target);
 
@@ -176,6 +177,7 @@ export function SpringSegmentedControl<T extends string>({
       if (
         allowAnimate &&
         prev &&
+        prev.width > 0 &&
         (Math.abs(prev.left - target.left) > 1 ||
           Math.abs(prev.width - target.width) > 1 ||
           Math.abs(prev.top - target.top) > 1)
@@ -195,10 +197,30 @@ export function SpringSegmentedControl<T extends string>({
     };
 
     updateThumb(true);
+    const rafId = requestAnimationFrame(() => updateThumb(false));
     const onResize = () => updateThumb(false);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [id, value, options.length]);
+
+    // Re-sync whenever tab labels (e.g. Lv.13, badges, counts), icons or web fonts change button widths
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => updateThumb(false));
+      ro.observe(rail);
+      rail.querySelectorAll<HTMLElement>('[role="tab"]').forEach((el) => ro?.observe(el));
+    }
+    const fontSet = typeof document !== "undefined" ? (document as Document & { fonts?: FontFaceSet }).fonts : undefined;
+    let cancelled = false;
+    void fontSet?.ready?.then(() => {
+      if (!cancelled) updateThumb(false);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+      ro?.disconnect();
+    };
+  }, [id, value, options]);
 
   return (
     <div

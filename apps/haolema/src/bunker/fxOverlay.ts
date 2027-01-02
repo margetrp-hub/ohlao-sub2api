@@ -41,40 +41,9 @@ const RIPPLE_SELECTOR =
  * Delegated specular porcelain rim-light tracker (zero per-card listener leak).
  * Returns a cleanup disposer for React useEffect.
  */
-export function installCraftSpotlightTracker(root: HTMLElement): () => void {
-  let activeCard: HTMLElement | null = null;
-  let rafId = 0;
-  let lastX = 0;
-  let lastY = 0;
-
-  const flush = () => {
-    rafId = 0;
-    if (!activeCard) return;
-    const rect = activeCard.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    activeCard.style.setProperty("--ui-kx", `${(lastX - rect.left).toFixed(1)}px`);
-    activeCard.style.setProperty("--ui-ky", `${(lastY - rect.top).toFixed(1)}px`);
-  };
-
-  const onPointerMove = (e: PointerEvent) => {
-    if (e.pointerType === "touch") return;
-    const target = e.target as HTMLElement | null;
-    const card = target?.closest<HTMLElement>(".craft-surface") ?? null;
-    if (!card) {
-      activeCard = null;
-      return;
-    }
-    activeCard = card;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    if (!rafId) rafId = requestAnimationFrame(flush);
-  };
-
-  root.addEventListener("pointermove", onPointerMove, { passive: true });
-  return () => {
-    root.removeEventListener("pointermove", onPointerMove);
-    if (rafId) cancelAnimationFrame(rafId);
-  };
+export function installCraftSpotlightTracker(_root: HTMLElement): () => void {
+  // No-op: removed continuous pointermove CSS custom-property repaints over live Canvas for GPU smoothness.
+  return () => {};
 }
 
 /**

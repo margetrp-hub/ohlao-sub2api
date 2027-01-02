@@ -13,12 +13,16 @@ import type {
   OverclockState,
 } from "../types";
 import {
+  GOAL_COLLAPSED_KEY,
+  PINNED_GOAL_KEY,
   computeBunkerCultivationSummary,
-  computeNextGoal,
+  computeEmpireProgress,
+  computeTrackableGoals,
   fmtTokens,
   getQuestClaimCounts,
   type ActivePanel,
   type BunkerRulesResolved,
+  type TrackableGoal,
 } from "../utils";
 import { BunkerIcon, CowBossMascot } from "./BunkerIcon";
 import { RollingNumber } from "./KineticWidgets";
@@ -37,12 +41,14 @@ export function BunkerHud({
   nativeEmbedded,
   theme = "dark",
   tutorialStep,
-  hideNextGoal = false,
+  hideRightTracker = false,
   hideRealmSwitcher = false,
   activeRealm = "bunker",
   onSelectRealm,
   onOpenPanel,
   onToggleDock,
+  onJumpToMaterial,
+  onExecuteGoal,
   onClaimAirdrop,
   onStartStressTest,
   onCollectIdle,
@@ -68,12 +74,14 @@ export function BunkerHud({
   nativeEmbedded: boolean;
   theme?: "dark" | "light";
   tutorialStep: number;
-  hideNextGoal?: boolean;
+  hideRightTracker?: boolean;
   hideRealmSwitcher?: boolean;
   activeRealm?: ActiveRealm;
   onSelectRealm?: (realm: ActiveRealm) => void;
   onOpenPanel: (panel: ActivePanel) => void;
   onToggleDock: (panel: ActivePanel) => void;
+  onJumpToMaterial?: (matKey: string) => void;
+  onExecuteGoal?: (goal: TrackableGoal) => void;
   onClaimAirdrop: (anchor: HTMLElement) => void;
   onStartStressTest: (anchor: HTMLElement) => void;
   onCollectIdle: (anchor: HTMLElement) => void;
@@ -89,6 +97,25 @@ export function BunkerHud({
   const { t, isEn, locale, fmtDur, tutorialSteps } = useBunkerI18n();
   const [radarOpen, setRadarOpen] = useState(false);
   const [empireOpen, setEmpireOpen] = useState(false);
+  const [stageOpen, setStageOpen] = useState(false);
+  const [goalPickerOpen, setGoalPickerOpen] = useState(false);
+  const [pinnedGoalId, setPinnedGoalId] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(PINNED_GOAL_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [goalCollapsed, setGoalCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(GOAL_COLLAPSED_KEY);
+      if (saved === "1") return true;
+      if (saved === "0") return false;
+    } catch {
+      // ignore storage errors
+    }
+    return typeof window !== "undefined" ? window.innerWidth <= 900 : false;
+  });
   const b = appData?.bunker;
   const eng = b?.engineeringQueue;
   const foundryJobs = appData?.station?.foundryQueue ?? [];
@@ -152,7 +179,43 @@ export function BunkerHud({
         ? `${(pending / 1000).toFixed(1)}K`
         : String(pending);
   const cult = useMemo(() => (appData ? computeBunkerCultivationSummary(appData) : null), [appData]);
+  const empireProg = useMemo(() => (appData ? computeEmpireProgress(appData) : null), [appData]);
   const overallTier = cult?.overall.tier ?? "C";
+  const currentEra = Math.max(1, b?.prestige.era ?? 1);
+  const curStage = empireProg?.currentStage ?? null;
+  const trackableGoals = useMemo(() => (appData ? computeTrackableGoals(appData) : []), [appData]);
+  const activeGoal = useMemo(() => {
+    if (trackableGoals.length === 0) return null;
+    if (pinnedGoalId) {
+      const matched = trackableGoals.find((g) => g.id === pinnedGoalId);
+      if (matched) return matched;
+    }
+    if (curStage) {
+      const byRealm = trackableGoals.find((g) => g.actionRealm === curStage.realm);
+      if (byRealm) return byRealm;
+    }
+    return trackableGoals[0];
+  }, [trackableGoals, pinnedGoalId, curStage]);
+  const isGoalPinned = Boolean(activeGoal && pinnedGoalId === activeGoal.id);
+  const toggleGoalCollapsed = (next: boolean) => {
+    setGoalCollapsed(next);
+    if (next) setGoalPickerOpen(false);
+    try {
+      window.localStorage.setItem(GOAL_COLLAPSED_KEY, next ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const selectPinnedGoal = (goalId: string) => {
+    setPinnedGoalId(goalId);
+    setGoalPickerOpen(false);
+    try {
+      window.localStorage.setItem(PINNED_GOAL_KEY, goalId);
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const fmtGoalQty = (n: number) => (n >= 10000 ? fmtTokens(n) : n.toLocaleString());
 
   const empirePending = useMemo(() => {
     const bunkerPend = appData?.bunker.pendingCollect ?? 0;
@@ -261,18 +324,110 @@ export function BunkerHud({
           </div>
 
           <div className="brass-panel craft-surface gauge-strip">
-            <button
-              type="button"
-              className="gauge-cell hud-rank-cell"
-              data-open="crew"
-              title={t("综合战力评级与养成中心 (快捷键 2)", "Bunker Rank & Cultivation Hub (Hotkey 2)")}
-              onClick={() => onOpenPanel("crew")}
-            >
-              <span className={`rank-badge is-${overallTier.toLowerCase()}`} data-hud-rank>
-                {overallTier}
-              </span>
-              <span className="gauge-label hud-rank-label">{t("评级", "Rank")}</span>
-            </button>
+            <div className="hud-stage-wrap">
+              <button
+                type="button"
+                className={`gauge-cell hud-rank-cell${stageOpen ? " is-open" : ""}`}
+                data-hud-stage-toggle
+                aria-expanded={stageOpen}
+                title={
+                  curStage
+                    ? `${isEn ? `Stage ${curStage.code} ${curStage.nameEn}` : `阶段 ${curStage.code}·${curStage.nameZh}`} · ${isEn ? `Era ${currentEra}` : `纪元 ${currentEra}`} · ${overallTier} (${empireProg?.overallPct ?? 0}%)`
+                    : t("文明进程与综合战力评级", "Empire Stage & Power Rank")
+                }
+                onClick={() => setStageOpen((v) => !v)}
+              >
+                <span className={`rank-badge is-${overallTier.toLowerCase()}`} data-hud-rank>
+                  {overallTier}
+                </span>
+                <span className="hud-stage-meta">
+                  <span className="hud-stage-tag" data-hud-stage-label>
+                    {curStage
+                      ? isEn
+                        ? `S${curStage.stageNum} ${curStage.nameEn}`
+                        : `阶段${curStage.code}·${curStage.nameZh}`
+                      : t("评级", "Rank")}
+                  </span>
+                  <span className="hud-stage-sub">
+                    {isEn ? `Era ${currentEra} · ${empireProg?.overallPct ?? 0}%` : `纪元 ${currentEra} · ${empireProg?.overallPct ?? 0}%`}
+                  </span>
+                </span>
+              </button>
+              {stageOpen && empireProg && (
+                <div className="brass-panel craft-surface stage-progress-drawer modal-pane-enter" data-stage-progress-drawer>
+                  <div className="stage-drawer-head">
+                    <div>
+                      <div className="row-title" style={{ gap: 6 }}>
+                        <span className={`rank-badge is-${overallTier.toLowerCase()}`}>{overallTier}</span>
+                        <strong>
+                          {isEn
+                            ? `Empire Stage ${empireProg.currentStage.code} · ${empireProg.currentStage.nameEn}`
+                            : `帝国进程 · 阶段 ${empireProg.currentStage.code} ${empireProg.currentStage.nameZh}`}
+                        </strong>
+                      </div>
+                      <div className="row-meta" style={{ marginTop: 2 }}>
+                        {isEn
+                          ? `Era ${currentEra} · ${empireProg.completedCount}/${empireProg.totalStages} Milestones · Overall ${empireProg.overallPct}%`
+                          : `当前纪元 ${currentEra} · 已达成 ${empireProg.completedCount}/${empireProg.totalStages} 阶段 · 总进度 ${empireProg.overallPct}%`}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="action-btn is-tonal is-sm"
+                      data-stage-open-cult
+                      onClick={() => {
+                        setStageOpen(false);
+                        onOpenPanel("crew");
+                      }}
+                    >
+                      {t("战力详情", "Power")}
+                    </button>
+                  </div>
+                  <div className="hairline-bar" style={{ margin: "2px 0 6px" }}>
+                    <div className="hairline-fill is-gold" style={{ width: `${empireProg.overallPct}%` }} />
+                  </div>
+                  <div className="stage-roadmap-list">
+                    {empireProg.stages.map((stItem) => {
+                      const isCurrent = stItem.id === empireProg.currentStage.id && !stItem.done;
+                      return (
+                        <button
+                          key={stItem.id}
+                          type="button"
+                          className={`stage-roadmap-row is-accent-${stItem.accent}${stItem.done ? " is-done" : isCurrent ? " is-current" : ""}`}
+                          data-stage-step={stItem.id}
+                          onClick={() => {
+                            setStageOpen(false);
+                            if (stItem.realm === "bunker") {
+                              onSelectRealm?.("bunker");
+                              onOpenPanel("build");
+                            } else {
+                              onSelectRealm?.(stItem.realm);
+                            }
+                          }}
+                        >
+                          <span className="stage-step-code">{stItem.done ? "✓" : stItem.code}</span>
+                          <div className="stage-step-body">
+                            <div className="stage-step-top">
+                              <strong>{isEn ? stItem.nameEn : stItem.nameZh}</strong>
+                              <span className="stage-step-pct">{stItem.progressPct}%</span>
+                            </div>
+                            <div className="stage-step-sub">
+                              {stItem.done
+                                ? isEn
+                                  ? stItem.summaryEn
+                                  : stItem.summaryZh
+                                : isEn
+                                  ? `${stItem.summaryEn} · ${stItem.nextHintEn}`
+                                  : `${stItem.summaryZh} · ${stItem.nextHintZh}`}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               className="gauge-cell"
@@ -885,27 +1040,190 @@ export function BunkerHud({
       )}
       </div>
 
-      {!isSpaceRealm && appData && !hideNextGoal && (() => {
-        const goal = computeNextGoal(appData);
-        if (!goal) return null;
+      {appData && !hideRightTracker && activeGoal && (() => {
+        const sortedReqs = [...activeGoal.requirements].sort((a, bReq) => Number(a.done) - Number(bReq.done));
+        const missingReqs = sortedReqs.filter((r) => !r.done);
+        const missingCount = missingReqs.length;
+        const hasJumpableMissing = missingReqs.some((r) => Boolean(r.matKey));
         return (
-          <button
-            type="button"
-            className={`next-goal-bar${goal.missing === 0 ? " is-ready" : ""}`}
-            data-next-goal
-            onClick={() => onOpenPanel(goal.panel)}
-            title={t("点击前往达成", "Tap to go")}
-          >
-            <BunkerIcon name="pickaxe" size={13} />
-            <span>
-              {t("下一目标", "Next goal")}：{isEn ? goal.labelEn : goal.labelZh}
-              {goal.missing === 0
-                ? t(" · 已可达成", " · Ready now")
-                : isEn
-                  ? ` · ${goal.missing} TC to go${goal.etaMinutes ? ` (~${goal.etaMinutes}m)` : ""}`
-                  : ` · 差 ${goal.missing} 词元币${goal.etaMinutes ? `（约 ${goal.etaMinutes} 分）` : ""}`}
-            </span>
-          </button>
+          <aside className="goal-tracker-dock" data-goal-tracker aria-label={t("右侧目标追踪器", "Goal Tracker")}>
+            {goalCollapsed ? (
+              <button
+                type="button"
+                className={`brass-panel craft-surface goal-tracker-pill${activeGoal.ready ? " is-ready" : ""}`}
+                data-goal-tracker-expand
+                onClick={() => toggleGoalCollapsed(false)}
+                title={t("展开目标追踪与缺料清单", "Expand Goal Tracker")}
+              >
+                <BunkerIcon name="star" size={13} />
+                <span className="goal-pill-title">{isEn ? activeGoal.titleEn : activeGoal.titleZh}</span>
+                <span className={`goal-pill-badge${activeGoal.ready ? " is-ready" : ""}`}>
+                  {activeGoal.ready
+                    ? t("可执行", "Ready")
+                    : isEn
+                      ? `${missingCount} left`
+                      : `缺 ${missingCount}项`}
+                </span>
+              </button>
+            ) : (
+              <div className={`brass-panel craft-surface goal-tracker-card is-accent-${activeGoal.accent}${activeGoal.ready ? " is-ready" : ""}`}>
+                <div className="goal-tracker-head">
+                  <div className="goal-head-left">
+                    <span className={`goal-cat-pill is-accent-${activeGoal.accent}`}>
+                      {isEn ? activeGoal.categoryEn : activeGoal.categoryZh}
+                    </span>
+                    {isGoalPinned && (
+                      <span className="goal-pin-tag" data-goal-pinned-badge>
+                        {t("跟随中", "Pinned")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="goal-head-actions">
+                    <button
+                      type="button"
+                      className={`goal-mini-btn${goalPickerOpen ? " is-active" : ""}`}
+                      data-goal-switch
+                      aria-expanded={goalPickerOpen}
+                      onClick={() => setGoalPickerOpen((v) => !v)}
+                    >
+                      {goalPickerOpen ? t("收起列表", "Done") : t("换目标", "Switch")}
+                    </button>
+                    <button
+                      type="button"
+                      className="goal-mini-btn is-icon"
+                      data-goal-collapse
+                      title={t("收起追踪卡", "Collapse Tracker")}
+                      aria-label={t("收起追踪卡", "Collapse Tracker")}
+                      onClick={() => toggleGoalCollapsed(true)}
+                    >
+                      <BunkerIcon name="chevronUp" size={12} />
+                    </button>
+                  </div>
+                </div>
+
+                {goalPickerOpen ? (
+                  <div className="goal-picker-list" data-goal-picker-list>
+                    {trackableGoals.map((g) => {
+                      const picked = g.id === activeGoal.id;
+                      const gMissing = g.requirements.filter((r) => !r.done).length;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          className={`goal-picker-item${picked ? " is-picked" : ""}${g.ready ? " is-ready" : ""}`}
+                          data-goal-option={g.id}
+                          onClick={() => selectPinnedGoal(g.id)}
+                        >
+                          <div className="goal-picker-top">
+                            <span className={`goal-cat-dot is-accent-${g.accent}`} aria-hidden="true" />
+                            <strong className="goal-picker-name">{isEn ? g.titleEn : g.titleZh}</strong>
+                            <span className="goal-picker-pct">{g.ready ? t("可达成", "Ready") : `${g.progressPct}%`}</span>
+                          </div>
+                          <div className="goal-picker-sub">
+                            <span>{isEn ? g.categoryEn : g.categoryZh}</span>
+                            <span>
+                              {g.ready
+                                ? t("材料已齐", "All met")
+                                : isEn
+                                  ? `${gMissing} req(s) missing`
+                                  : `还差 ${gMissing} 项条件`}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <>
+                    <div className="goal-title-row">
+                      <strong className="goal-title-text" data-goal-title>
+                        {isEn ? activeGoal.titleEn : activeGoal.titleZh}
+                      </strong>
+                      <span className={`goal-pct-num${activeGoal.ready ? " is-ready" : ""}`}>
+                        {activeGoal.progressPct}%
+                      </span>
+                    </div>
+                    <div className="hairline-bar" style={{ margin: "1px 0 3px" }}>
+                      <div
+                        className={`hairline-fill ${activeGoal.ready ? "is-ok" : activeGoal.accent === "cyan" ? "is-cyan" : "is-gold"}`}
+                        style={{ width: `${activeGoal.progressPct}%` }}
+                      />
+                    </div>
+
+                    <div className="goal-req-list" data-goal-req-list>
+                      {sortedReqs.map((req) => {
+                        const lack = Math.max(0, req.target - req.current);
+                        return (
+                          <div
+                            key={req.id}
+                            className={`goal-req-row${req.done ? " is-done" : " is-missing"}`}
+                            data-goal-req={req.id}
+                          >
+                            <span className="goal-req-name">
+                              <i className={`goal-req-dot${req.done ? " is-done" : ""}`} aria-hidden="true" />
+                              <span>{isEn ? req.labelEn : req.labelZh}</span>
+                            </span>
+                            <span className="goal-req-right">
+                              <span className="goal-req-ratio">
+                                {fmtGoalQty(req.current)}/{fmtGoalQty(req.target)}
+                              </span>
+                              {req.done ? (
+                                <span className="goal-req-ok">✓</span>
+                              ) : req.matKey && onJumpToMaterial ? (
+                                <button
+                                  type="button"
+                                  className="goal-req-jump"
+                                  data-goal-jump-mat={req.matKey}
+                                  title={t("点击直达该材料产出基地", "Jump to farm this material")}
+                                  onClick={() => onJumpToMaterial(req.matKey!)}
+                                >
+                                  {isEn ? `-${fmtGoalQty(lack)}` : `缺${fmtGoalQty(lack)}`}
+                                </button>
+                              ) : (
+                                <span className="goal-req-lack">
+                                  {isEn ? `-${fmtGoalQty(lack)}` : `缺${fmtGoalQty(lack)}`}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="goal-tracker-foot">
+                      <span className="goal-foot-hint">
+                        {activeGoal.ready
+                          ? t("条件已齐，可立即执行", "All gates met")
+                          : hasJumpableMissing
+                            ? isEn
+                              ? `${missingCount} missing · tap tag to farm`
+                              : `缺 ${missingCount} 项 · 点缺料直达产出`
+                            : isEn
+                              ? `${missingCount} gate(s) left`
+                              : `还差 ${missingCount} 项前置条件`}
+                      </span>
+                      <button
+                        type="button"
+                        className={`action-btn is-sm ${activeGoal.ready ? "is-gold" : "is-tonal"}`}
+                        data-goal-execute
+                        onClick={() => {
+                          if (onExecuteGoal) {
+                            onExecuteGoal(activeGoal);
+                          } else if (activeGoal.actionPanel) {
+                            onOpenPanel(activeGoal.actionPanel);
+                          } else if (onSelectRealm) {
+                            onSelectRealm(activeGoal.actionRealm);
+                          }
+                        }}
+                      >
+                        {isEn ? activeGoal.actionLabelEn : activeGoal.actionLabelZh}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </aside>
         );
       })()}
       {!isSpaceRealm && (

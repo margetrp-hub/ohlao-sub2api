@@ -437,7 +437,7 @@ export class BunkerCanvas {
     this.canvas.className = "bunker-canvas";
     this.canvas.setAttribute("aria-label", "OH! 薅乐马 3A 多层地下算力地堡");
     this.host.append(this.canvas);
-    this.ctx = this.canvas.getContext("2d")!;
+    this.ctx = (this.canvas.getContext("2d", { alpha: false }) ?? this.canvas.getContext("2d"))!;
 
     this.initAmbientDust();
     this.bindEvents();
@@ -581,10 +581,7 @@ export class BunkerCanvas {
         (entries) => {
           const entry = entries[entries.length - 1];
           this.isVisible = entry ? entry.isIntersecting : true;
-          if (this.isVisible) {
-            this.lastNow = performance.now();
-            this.lastRenderNow = 0;
-          }
+          this.syncLoopState();
         },
         { threshold: 0.01 },
       );
@@ -592,18 +589,35 @@ export class BunkerCanvas {
     }
   }
 
+  private shouldRun(): boolean {
+    return !this.destroyed && !this.paused && this.isVisible && !document.hidden;
+  }
+
+  private syncLoopState(): void {
+    if (this.shouldRun()) {
+      this.lastNow = performance.now();
+      this.lastRenderNow = 0;
+      if (!this.raf) this.startLoop();
+    } else if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+  }
+
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!paused) {
       this.resize();
-      this.lastNow = performance.now();
-      this.lastRenderNow = 0;
     }
+    this.syncLoopState();
   }
 
   destroy(): void {
     this.destroyed = true;
-    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     window.removeEventListener("pointermove", this.onPointerMove);
     window.removeEventListener("pointerup", this.onPointerUp);
@@ -616,8 +630,8 @@ export class BunkerCanvas {
   }
 
   private onVisibility = (): void => {
-    this.paused = document.hidden;
-    if (!this.paused) this.lastNow = performance.now();
+    // Never overwrite external this.paused (set when in Starship/Station/Colony/Modal)!
+    this.syncLoopState();
   };
 
   setState(
@@ -1394,12 +1408,18 @@ export class BunkerCanvas {
   };
 
   private startLoop(): void {
+    if (!this.shouldRun()) {
+      this.raf = 0;
+      return;
+    }
     this.lastNow = performance.now();
     this.lastRenderNow = 0;
     const step = (now: number) => {
-      if (this.destroyed) return;
+      if (!this.shouldRun()) {
+        this.raf = 0;
+        return;
+      }
       this.raf = requestAnimationFrame(step);
-      if (this.paused || !this.isVisible || document.hidden) return;
       // Adaptive frame pacing: full 60fps during active camera/VFX/elevator motion,
       // steady 30fps while idling — eliminates 120Hz/144Hz GPU burn with zero stutter.
       const highMotion =
@@ -1830,6 +1850,9 @@ export class BunkerCanvas {
     }
     this.lastVisibleFloorsDrawn = floorsDrawn;
 
+    // Draw elevator cables behind landing medallions & hoist pulleys, then hoist + medallions, then brass cage on top
+    this.drawElevatorHoistCables(ctx, viewTopY, viewBottomY);
+    this.drawShaftLandingsAndHoist(ctx, maxWorldY, viewTopY, viewBottomY);
     this.drawIndependentBrassElevator(ctx, viewTopY, viewBottomY);
     this.drawFloorMorphWaves(ctx);
     this.drawParticles(ctx, viewTopY, viewBottomY);
@@ -2051,13 +2074,28 @@ export class BunkerCanvas {
     drawSteelPier(SHAFT_X - 10, 10);
     drawSteelPier(SHAFT_X + SHAFT_W, ROOM_X - (SHAFT_X + SHAFT_W));
     drawSteelPier(ROOM_X + ROOM_W, 12);
+  }
+
+  /**
+   * 3D beveled shaft-landing lintels, recessed bronze floor medallions & top hoist pulley assembly.
+   * Drawn AFTER hoist cables and BEFORE the brass elevator cage so cables cleanly pass behind
+   * floor signage (M1/B1..B15) and pulley wheels instead of slicing through text!
+   */
+  private drawShaftLandingsAndHoist(
+    ctx: CanvasRenderingContext2D,
+    maxWorldY: number,
+    viewTopY: number,
+    viewBottomY: number,
+  ): void {
+    const visTop = Math.max(SURFACE_H, viewTopY - 40);
+    const shaftBot = Math.min(maxWorldY, viewBottomY + 40);
 
     // 5. 3D beveled iron shaft-landing lintels + recessed bronze floor medallions (viewport-culled!)
     for (let i = 0; i < UNDERGROUND_FLOORS.length; i += 1) {
       const id = UNDERGROUND_FLOORS[i];
       const y = SURFACE_H + i * FLOOR_STRIDE;
       if (y > maxWorldY) break;
-      if (y + 24 < visTop || y - GIRDER_H - 12 > shaftBot) continue;
+      if (y + 38 < visTop || y - GIRDER_H - 12 > shaftBot) continue;
       const isArrived = Math.abs(this.elevatorY - FLOOR_RECTS[id].elevatorY) < 28;
 
       // Cast drop shadow below shaft lintel
@@ -2084,7 +2122,7 @@ export class BunkerCanvas {
       const mw = 56;
       const mh = 15;
       const mx = SHAFT_X + (SHAFT_W - mw) / 2;
-      const my = i === 0 ? SURFACE_H + 26 : y - GIRDER_H + 1.5;
+      const my = i === 0 ? SURFACE_H + 30 : y - GIRDER_H + 1.5;
       const mg = ctx.createLinearGradient(0, my, 0, my + mh);
       mg.addColorStop(0, "#3a2a1c");
       mg.addColorStop(1, "#1e150e");
@@ -2122,16 +2160,16 @@ export class BunkerCanvas {
     }
 
     // 6. Top hoist pulley assembly housing at shaft head (SURFACE_H) — skip when scrolled past
-    if (viewTopY > SURFACE_H + 40) return;
-    const pulleyY = SURFACE_H + 10;
+    if (viewTopY > SURFACE_H + 44) return;
+    const pulleyY = SURFACE_H + 13;
     const cx = SHAFT_X + SHAFT_W / 2;
     const angle = (this.elevatorY - SURFACE_H) * 0.045;
     ctx.save();
     ctx.fillStyle = "#1c1714";
-    ctx.fillRect(cx - 34, SURFACE_H - 2, 68, 16);
+    ctx.fillRect(cx - 34, SURFACE_H, 68, 22);
     ctx.strokeStyle = "rgba(217, 164, 78, 0.45)";
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(cx - 34, SURFACE_H - 2, 68, 16);
+    ctx.strokeRect(cx - 34, SURFACE_H, 68, 22);
     for (const sx of [cx - 14, cx + 14]) {
       ctx.save();
       ctx.translate(sx, pulleyY);
@@ -3426,6 +3464,38 @@ export class BunkerCanvas {
     ctx.fillText(status, r.x + r.w - sw / 2 - 14, r.y + 23.5);
   }
 
+  private drawElevatorHoistCables(ctx: CanvasRenderingContext2D, viewTopY: number, viewBottomY: number): void {
+    const cx = SHAFT_X + SHAFT_W / 2;
+    const drawY = this.elevatorY + this.elevatorBounce;
+    const cageH = 212;
+    const cageTop = drawY - cageH / 2;
+    const cableStartY = Math.max(SURFACE_H + 13, viewTopY - 24);
+    const cableEndY = Math.min(cageTop + 14, viewBottomY + 24);
+    if (cableEndY <= cableStartY) return;
+
+    ctx.save();
+    const cablePhase = (this.elevatorY * 0.25) % 10;
+    for (const ox of [-11, 0, 11]) {
+      ctx.strokeStyle = ox === 0 ? "rgba(182, 168, 146, 0.62)" : "rgba(146, 134, 118, 0.48)";
+      ctx.lineWidth = ox === 0 ? 2.1 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + ox, cableStartY);
+      ctx.lineTo(cx + ox, cableEndY);
+      ctx.stroke();
+
+      // Subtle traveling metallic glint along moving hoist wire
+      ctx.strokeStyle = "rgba(255, 224, 164, 0.28)";
+      ctx.setLineDash([4, 12]);
+      ctx.lineDashOffset = -cablePhase;
+      ctx.beginPath();
+      ctx.moveTo(cx + ox, cableStartY);
+      ctx.lineTo(cx + ox, cableEndY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
   private drawIndependentBrassElevator(ctx: CanvasRenderingContext2D, viewTopY: number, viewBottomY: number): void {
     const cx = SHAFT_X + SHAFT_W / 2;
     const drawY = this.elevatorY + this.elevatorBounce;
@@ -3438,40 +3508,10 @@ export class BunkerCanvas {
     const leftRailX = SHAFT_X + 12;
     const rightRailX = SHAFT_X + SHAFT_W - 12;
 
-    const cableStartY = Math.max(SURFACE_H + 10, viewTopY - 24);
-    const cableEndY = Math.min(cageTop + 14, viewBottomY + 24);
     const cageVisible = cageTop + cageH + 80 >= viewTopY && cageTop - 80 <= viewBottomY;
-    if (cableEndY <= cableStartY && !cageVisible) return;
+    if (!cageVisible) return;
 
     ctx.save();
-
-    // 1. Three taut braided-steel hoist cables aligned to top brass sheaves (clipped to viewport)
-    if (cableEndY > cableStartY) {
-      const cablePhase = (this.elevatorY * 0.25) % 10;
-      for (const ox of [-11, 0, 11]) {
-        ctx.strokeStyle = ox === 0 ? "rgba(182, 168, 146, 0.62)" : "rgba(146, 134, 118, 0.48)";
-        ctx.lineWidth = ox === 0 ? 2.1 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx + ox, cableStartY);
-        ctx.lineTo(cx + ox, cableEndY);
-        ctx.stroke();
-
-        // Subtle traveling metallic glint along moving hoist wire
-        ctx.strokeStyle = "rgba(255, 224, 164, 0.28)";
-        ctx.setLineDash([4, 12]);
-        ctx.lineDashOffset = -cablePhase;
-        ctx.beginPath();
-        ctx.moveTo(cx + ox, cableStartY);
-        ctx.lineTo(cx + ox, cableEndY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-
-    if (!cageVisible) {
-      ctx.restore();
-      return;
-    }
 
     // 2. Warm volumetric downward + ambient brass lantern spill onto shaft rails & dark iron walls
     ctx.save();

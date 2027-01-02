@@ -352,16 +352,55 @@ function bakeRoomMatchedAtlas(img: HTMLImageElement, cellH: number, mood: RoomMo
 }
 
 function bakeShadowAtlas(img: HTMLImageElement): HTMLCanvasElement {
+  const sil = document.createElement("canvas");
+  sil.width = img.width;
+  sil.height = img.height;
+  const sctx = sil.getContext("2d");
+  if (!sctx) return sil;
+  sctx.drawImage(img, 0, 0);
+  sctx.globalCompositeOperation = "source-in";
+  sctx.fillStyle = "#080401";
+  sctx.fillRect(0, 0, sil.width, sil.height);
+  sctx.globalCompositeOperation = "source-over";
+
+  // Pre-bake soft shadow blur ONCE at sprite-load time (eliminates per-frame ctx.filter GPU stall!)
   const off = document.createElement("canvas");
   off.width = img.width;
   off.height = img.height;
   const octx = off.getContext("2d");
-  if (!octx) return off;
-  octx.drawImage(img, 0, 0);
-  octx.globalCompositeOperation = "source-in";
-  octx.fillStyle = "#080401";
-  octx.fillRect(0, 0, off.width, off.height);
-  octx.globalCompositeOperation = "source-over";
+  if (!octx) return sil;
+  try {
+    octx.filter = "blur(2.5px)";
+    octx.drawImage(sil, 0, 0);
+    octx.filter = "none";
+  } catch {
+    octx.drawImage(sil, 0, 0);
+  }
+  return off;
+}
+
+let cachedContactAoSprite: HTMLCanvasElement | null = null;
+function getContactAoSprite(): HTMLCanvasElement | null {
+  if (cachedContactAoSprite) return cachedContactAoSprite;
+  if (typeof document === "undefined") return null;
+  const off = document.createElement("canvas");
+  off.width = 64;
+  off.height = 20;
+  const octx = off.getContext("2d");
+  if (!octx) return null;
+  octx.save();
+  octx.translate(32, 10);
+  octx.scale(1, 10 / 32);
+  const ao = octx.createRadialGradient(0, 0, 2, 0, 0, 32);
+  ao.addColorStop(0, "rgba(5, 2, 0, 0.56)");
+  ao.addColorStop(0.55, "rgba(8, 4, 2, 0.22)");
+  ao.addColorStop(1, "rgba(8, 4, 2, 0)");
+  octx.fillStyle = ao;
+  octx.beginPath();
+  octx.arc(0, 0, 32, 0, Math.PI * 2);
+  octx.fill();
+  octx.restore();
+  cachedContactAoSprite = off;
   return off;
 }
 
@@ -862,36 +901,32 @@ export class BunkerResidentManager {
     const air = Math.min(1, Math.max(0, -bobY) / 22);
 
     if (onFloor) {
-      // 1. Subtle floor specular reflection on polished oak / steel deck (instant UE5 grounding!)
+      // 1. Subtle floor specular reflection on polished oak / steel deck (zero stencil clip overhead)
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(-dw * 0.65, -2, dw * 1.3, 28);
-      ctx.clip();
-      ctx.globalAlpha = (mood === "cool" ? 0.16 : 0.11) * (1 - air * 0.45);
-      ctx.scale(flipX * scaleX, -0.24);
+      ctx.globalAlpha = (mood === "cool" ? 0.14 : 0.10) * (1 - air * 0.45);
+      ctx.scale(flipX * scaleX, -0.22);
       ctx.translate(0, -bobY * 0.45);
       ctx.drawImage(litImg, sx, sy, sw, sh, -dw * 0.5, -dh * footRatio, dw, dh);
       ctx.restore();
 
-      // 2. TRUE silhouette-projected cast floor shadow (anchored directly beneath actual shoes/boots!)
+      // 2. Pre-blurred silhouette cast floor shadow (ZERO per-frame ctx.filter GPU passes!)
       const shScale = 1 - air * 0.22;
       ctx.save();
       ctx.globalAlpha = 0.36 * (1 - air * 0.36);
-      ctx.filter = "blur(3px)";
       ctx.transform(flipX * 1.04 * shScale, 0, -0.16 * flipX, -0.18 * shScale, 0, 1);
       ctx.drawImage(set.shadow, sx, sy, sw, sh, -dw * 0.5, -dh * footRatio, dw, dh);
       ctx.restore();
 
-      // 3. Soft radial ambient-occlusion contact pool (contracts smoothly on jump/stride!)
+      // 3. Cached radial ambient-occlusion contact pool (zero per-frame CanvasGradient allocations!)
+      const aoSprite = getContactAoSprite();
       const aoRx = dw * 0.32 * (1 - air * 0.24);
-      const ao = ctx.createRadialGradient(0, 0, 2, 0, 0, aoRx);
-      ao.addColorStop(0, `rgba(5, 2, 0, ${(0.56 * (1 - air * 0.32)).toFixed(3)})`);
-      ao.addColorStop(0.55, `rgba(8, 4, 2, ${(0.22 * (1 - air * 0.32)).toFixed(3)})`);
-      ao.addColorStop(1, "rgba(8, 4, 2, 0)");
-      ctx.fillStyle = ao;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, aoRx, 6.5 * (1 - air * 0.2), 0, 0, Math.PI * 2);
-      ctx.fill();
+      const aoRy = 6.5 * (1 - air * 0.2);
+      if (aoSprite) {
+        ctx.save();
+        ctx.globalAlpha = 1 - air * 0.32;
+        ctx.drawImage(aoSprite, -aoRx, -aoRy, aoRx * 2, aoRy * 2);
+        ctx.restore();
+      }
     }
 
     // 4. Room-mood multiply-lit 3A character sprite with grounded foot pivot

@@ -6,6 +6,7 @@ import {
   POWER_RANK_ORDER,
   chipRankForItem,
   computeBunkerCultivationSummary,
+  computeEmpireProgress,
   crewRankForStars,
   vipRankForAffinity,
   type BunkerRulesResolved,
@@ -85,6 +86,7 @@ export function CrewPanel({
   const mats = b.materials;
   const speedupSec = b.engineeringQueue?.speedupSeconds ?? 0;
   const cult = useMemo(() => computeBunkerCultivationSummary(data), [data]);
+  const empireProg = useMemo(() => computeEmpireProgress(data), [data]);
   const unlockedFloors = b.floors.filter((f) => f.unlocked && f.id !== "surface");
   const exp = b.expeditions;
   const idleCrew = b.crew.filter((c) => c.owned && !c.onExpedition);
@@ -152,7 +154,11 @@ export function CrewPanel({
         >
           <span className={`rank-badge is-${cult.overall.tier.toLowerCase()}`}>{cult.overall.tier}</span>
           <span className="cult-strip-main">
-            <strong>{isEn ? `Power ${cult.overall.score}` : `综合战力 ${cult.overall.score}`}</strong>
+            <strong>
+              {isEn
+                ? `Stage ${empireProg.currentStage.code} ${empireProg.currentStage.nameEn} · Power ${cult.overall.score}`
+                : `阶段 ${empireProg.currentStage.code}·${empireProg.currentStage.nameZh} · 综合战力 ${cult.overall.score}`}
+            </strong>
             <span className="cult-strip-sub">
               {cult.overall.nextTier
                 ? isEn
@@ -188,6 +194,7 @@ export function CrewPanel({
                   { key: "crew", tabKey: "roster", label: t("小马", "Crew"), p: cult.pillars.crew, onClick: () => onTabChange("roster") },
                   { key: "chips", tabKey: "chips", label: t("芯片", "Chips"), p: cult.pillars.chips, onClick: () => onTabChange("chips") },
                   { key: "squad", tabKey: "vips", label: t("天团", "Squad"), p: cult.pillars.squad, onClick: () => onTabChange("vips") },
+                  { key: "empire", tabKey: null, label: t("四域", "Realms"), p: cult.pillars.empire, onClick: () => onJumpToMaterial?.("starDust") },
                 ] as const
               ).map((item) => {
                 const isTabActive = item.tabKey === tab;

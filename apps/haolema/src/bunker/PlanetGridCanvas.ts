@@ -56,6 +56,8 @@ export class PlanetGridCanvas {
   private height = 1;
   private dpr = 1;
   private rafId = 0;
+  private lastRenderNow = 0;
+  private paused = false;
   private destroyed = false;
   private ro: ResizeObserver | null = null;
   private imgCache = new Map<string, HTMLImageElement>();
@@ -76,7 +78,7 @@ export class PlanetGridCanvas {
 
   constructor(opts: PlanetGridCanvasOptions) {
     this.canvas = opts.canvas;
-    const ctx = opts.canvas.getContext("2d");
+    const ctx = opts.canvas.getContext("2d", { alpha: false }) ?? opts.canvas.getContext("2d");
     if (!ctx) throw new Error("2D context unavailable");
     this.ctx = ctx;
     this.resolveAssetUrl = opts.resolveAssetUrl;
@@ -86,7 +88,7 @@ export class PlanetGridCanvas {
     this.resize();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.canvas);
-    this.loop();
+    this.syncLoopState();
   }
 
   setState(next: PlanetGridRenderState): void {
@@ -120,7 +122,7 @@ export class PlanetGridCanvas {
     const rect = this.canvas.getBoundingClientRect();
     this.width = Math.max(1, Math.round(rect.width));
     this.height = Math.max(1, Math.round(rect.height));
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(1.5, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
   }
@@ -222,27 +224,63 @@ export class PlanetGridCanvas {
     this.zoom = Math.max(0.72, Math.min(1.45, this.zoom + delta));
   };
 
+  private readonly handleVisibility = (): void => {
+    this.syncLoopState();
+  };
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!paused) this.resize();
+    this.syncLoopState();
+  }
+
+  private shouldRun(): boolean {
+    return !this.destroyed && !this.paused && !document.hidden;
+  }
+
+  private syncLoopState(): void {
+    if (this.shouldRun()) {
+      this.lastRenderNow = 0;
+      if (!this.rafId) this.rafId = requestAnimationFrame(this.loop);
+    } else if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
   private attachEvents(): void {
     this.canvas.addEventListener("pointerdown", this.handlePointerDown);
     window.addEventListener("pointermove", this.handlePointerMove);
     window.addEventListener("pointerup", this.handlePointerUp);
     this.canvas.addEventListener("wheel", this.handleWheel, { passive: false });
+    document.addEventListener("visibilitychange", this.handleVisibility);
   }
 
   destroy(): void {
     this.destroyed = true;
-    cancelAnimationFrame(this.rafId);
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
     this.ro?.disconnect();
     this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
     window.removeEventListener("pointermove", this.handlePointerMove);
     window.removeEventListener("pointerup", this.handlePointerUp);
     this.canvas.removeEventListener("wheel", this.handleWheel);
+    document.removeEventListener("visibilitychange", this.handleVisibility);
   }
 
-  private loop = (): void => {
-    if (this.destroyed) return;
-    this.render(Date.now());
+  private loop = (now: number): void => {
+    if (!this.shouldRun()) {
+      this.rafId = 0;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.loop);
+    const highMotion = this.dragging || Boolean(this.state.placingBuildingId || this.state.movingInstanceId);
+    const minFrameMs = highMotion ? 16 : 36;
+    if (this.lastRenderNow > 0 && now - this.lastRenderNow < minFrameMs) return;
+    this.lastRenderNow = now;
+    this.render(Date.now());
   };
 
   private drawDiamond(

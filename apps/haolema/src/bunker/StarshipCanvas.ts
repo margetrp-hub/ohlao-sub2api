@@ -240,7 +240,7 @@ export class StarshipCanvas {
     this.canvas.style.display = "block";
     this.canvas.style.touchAction = "none";
     this.host.appendChild(this.canvas);
-    const ctx = this.canvas.getContext("2d");
+    const ctx = this.canvas.getContext("2d", { alpha: false }) ?? this.canvas.getContext("2d");
     if (!ctx) throw new Error("2D context unavailable");
     this.ctx = ctx;
 
@@ -483,7 +483,7 @@ export class StarshipCanvas {
     if (rect.width < 2 || rect.height < 2) return;
     this.width = Math.max(320, Math.round(rect.width));
     this.height = Math.max(320, Math.round(rect.height));
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(1.5, window.devicePixelRatio || 1);
     const w = Math.round(this.width * this.dpr);
     const h = Math.round(this.height * this.dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -579,22 +579,34 @@ export class StarshipCanvas {
     this.adjustZoom(delta);
   }
 
+  private lastRenderNow = 0;
+
   private startLoop(): void {
     if (this.destroyed || this.paused) {
       this.rafId = 0;
       return;
     }
     this.lastTs = performance.now();
+    this.lastRenderNow = 0;
     const tick = (now: number) => {
       if (this.destroyed || this.paused) {
         this.rafId = 0;
         return;
       }
+      this.rafId = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      const highMotion =
+        this.dragging ||
+        Math.abs(this.targetZoom - this.zoom) > 0.002 ||
+        this.warpBlend > 0.05 ||
+        this.floaters.length > 0;
+      const minFrameMs = highMotion ? 16 : 33;
+      if (this.lastRenderNow > 0 && now - this.lastRenderNow < minFrameMs) return;
+      this.lastRenderNow = now;
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
       this.lastTs = now;
       this.update(dt);
       this.render();
-      this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
   }
@@ -856,8 +868,8 @@ export class StarshipCanvas {
 
     ctx.save();
     if (!launched) {
-      // Drydock state: slightly cooler moody lighting before ignition
-      ctx.filter = "brightness(0.76) saturate(0.84)";
+      // Drydock state: zero-filter subtle dimmed opacity (avoids per-frame ctx.filter GPU stall!)
+      ctx.globalAlpha = 0.78;
     }
     ctx.drawImage(this.hullImg, HULL_X, y0, HULL_W, HULL_H);
     ctx.restore();
@@ -948,8 +960,7 @@ export class StarshipCanvas {
         drawEmptyKeelBay(ctx, bx, by, bw, bh, "103, 232, 249", this.elapsed);
         if (img) {
           ctx.save();
-          ctx.globalAlpha = 0.14;
-          ctx.filter = "grayscale(1) contrast(1.2)";
+          ctx.globalAlpha = 0.12;
           drawCover(img);
           ctx.restore();
         }

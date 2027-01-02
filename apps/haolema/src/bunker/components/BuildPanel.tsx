@@ -151,7 +151,7 @@ export function BuildPanel({
         />
         <span className="panel-rank-pill" title={isEn ? cult.pillars.infra.detailEn : cult.pillars.infra.detailZh}>
           <span className={`rank-badge is-${cult.pillars.infra.tier.toLowerCase()}`}>{cult.pillars.infra.tier}</span>
-          <span>{t("基建评级", "Infra")}</span>
+          <span>{isEn ? `Era ${pr.era} Infra` : `纪元 ${pr.era} 基建`}</span>
         </span>
       </div>
 
