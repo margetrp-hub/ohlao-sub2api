@@ -255,7 +255,7 @@
                 class="ai-troupe-rewatch-btn"
                 @click="openSecretTheater(selectedId)"
               >
-                ✦ 重温隐藏映像
+                重温隐藏映像
               </button>
             </footer>
           </div>
@@ -282,7 +282,7 @@
                 class="h-9 w-9 rounded-full object-cover ring-2 ring-[var(--accent)]"
               />
               <div class="min-w-0">
-                <p class="ai-troupe-theater-eyebrow">✦ SECRET ARCHIVE UNLOCKED</p>
+                <p class="ai-troupe-theater-eyebrow">隐藏映像已解锁</p>
                 <h3 class="ai-troupe-theater-title truncate">{{ theaterMember.secretTitle }}</h3>
               </div>
             </div>
@@ -488,7 +488,7 @@ const theaterVideoUrl = computed(() =>
 )
 
 const moodLabel = computed(() => {
-  if (isCurrentOverclock.value) return '超频觉醒 ✦'
+  if (isCurrentOverclock.value) return '超频觉醒'
   if (healthState.value === 'outage') return '备池抢修中'
   if (healthState.value === 'degraded') return '调度护航中'
   return '全绿值班中'

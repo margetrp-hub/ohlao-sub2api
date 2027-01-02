@@ -13,6 +13,7 @@
 @import '@ai-design-system/styles/primitives.css';
 @import '@ai-design-system/styles/domain.css';
 @import '@ai-design-system/styles/micro.css';
+@import '@ai-design-system/styles/languages/shared.css';
 @import '@ai-design-system/styles/languages/astryx.css';
 @import '@ai-design-system/styles/languages/ios.css';
 @import '@ai-design-system/styles/effects.css';

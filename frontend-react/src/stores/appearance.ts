@@ -6,7 +6,6 @@
  */
 import { create } from 'zustand'
 import {
-  DEFAULT_DESIGNS,
   ALL_FONTS,
   applyAppearanceToRoot,
   withThemeTransition,
@@ -104,20 +103,13 @@ export function migrateDefaultThemeRevisionOnce(): boolean {
   return true
 }
 
-const CANONICAL_DESIGNS = new Set<string>(DEFAULT_DESIGNS.map((d) => d.value))
+const CANONICAL_DESIGNS = new Set<string>(['astryx', 'ios', 'glass', 'geist'])
 const CANONICAL_FONTS = new Set<string>(ALL_FONTS.map((f) => f.value))
 
-const loadedDesigns = new Set<string>(['astryx', 'ios', 'base'])
+const loadedDesigns = new Set<string>(['astryx', 'ios'])
 const LAZY_DESIGN_LOADERS: Readonly<Record<string, () => Promise<unknown>>> = {
-  material: () => import('@ai-design-system/styles/languages/material.css'),
   glass: () => import('@ai-design-system/styles/languages/glass.css'),
   geist: () => import('@ai-design-system/styles/languages/geist.css'),
-  carbon: () => import('@ai-design-system/styles/languages/carbon.css'),
-  atelier: () => import('@ai-design-system/styles/languages/atelier.css'),
-  brutal: () => import('@ai-design-system/styles/languages/brutal.css'),
-  nexus: () => import('@ai-design-system/styles/languages/nexus.css'),
-  bento: () => import('@ai-design-system/styles/languages/bento.css'),
-  obsidian: () => import('@ai-design-system/styles/languages/obsidian.css'),
 }
 
 function ensureDesignStyles(design: string): void {

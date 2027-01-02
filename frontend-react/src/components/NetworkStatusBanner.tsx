@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { WifiOff } from 'lucide-react'
-import { useToast } from '@ai-design-system/react/primitives'
+import { UiAlert, useToast } from '@ai-design-system/react/primitives'
 import { useLocale } from '@/app/useLocale'
 
 /**
@@ -44,18 +43,19 @@ export function NetworkStatusBanner() {
   if (!offline) return null
 
   return (
-    <div
-      role="status"
+    <UiAlert
+      tone="warning"
+      variant="banner"
+      live
+      compact
       aria-live="assertive"
       className="pearl-network-banner"
       data-testid="network-offline-banner"
-    >
-      <WifiOff size={14} aria-hidden="true" />
-      <span>
-        {isZh
+      title={
+        isZh
           ? '网络连接已断开，本地草稿已保留，恢复联网后可继续操作'
-          : 'You are offline — local drafts are preserved until connection returns'}
-      </span>
-    </div>
+          : 'You are offline — local drafts are preserved until connection returns'
+      }
+    />
   )
 }

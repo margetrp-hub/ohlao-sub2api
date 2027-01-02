@@ -32,9 +32,9 @@ describe('unified Pearl appearance controls', () => {
     expect(wrapper.findAll('.pearl-mode-segment-btn')).toHaveLength(3)
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
-    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card').length).toBeGreaterThanOrEqual(12))
+    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card').length).toBe(4))
     const bundles = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card'))
-    expect(bundles.length).toBeGreaterThanOrEqual(12)
+    expect(bundles.length).toBe(4)
     const gold = bundles.find(item => item.textContent?.includes('黑金奢曜'))!
     await new DOMWrapper(gold).trigger('click')
     expect(pearlPalette.value).toBe('black-gold')

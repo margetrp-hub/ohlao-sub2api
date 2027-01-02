@@ -77,6 +77,7 @@ export function ErrorView({
   return (
     <UiAlert
       tone="danger"
+      variant="accent-bar"
       title={title}
       description={message}
       live
@@ -95,15 +96,25 @@ export function EmptyView({
   title,
   description,
   illustration = 'empty',
+  variant = 'card',
+  size = 'md',
   children,
 }: {
   title: string
   description?: string
   illustration?: EmptyIllustration
+  variant?: 'page' | 'card' | 'inline'
+  size?: 'sm' | 'md' | 'lg'
   children?: ReactNode
 }) {
   return (
-    <UiEmptyState title={title} description={description} illustration={illustration}>
+    <UiEmptyState
+      title={title}
+      description={description}
+      illustration={illustration}
+      variant={variant}
+      size={size}
+    >
       {children}
     </UiEmptyState>
   )

@@ -7,7 +7,7 @@
 [![Go](https://img.shields.io/badge/Go-1.27+-00ADD8.svg)](https://go.dev/)
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![Vue](https://img.shields.io/badge/Vue-3.5+-4FC08D.svg)](https://vuejs.org/)
-[![Design: OHLao Craft UI v27.101.1](https://img.shields.io/badge/Design-OHLao_Craft_UI_v27.101.1-111827.svg)](#what-this-fork-adds)
+[![Design: OHLao Craft UI v27.102.4](https://img.shields.io/badge/Design-OHLao_Craft_UI_v27.102.4-111827.svg)](#what-this-fork-adds)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-7+-DC382D.svg)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-LGPL--3.0-blue.svg)](LICENSE)
@@ -38,15 +38,15 @@ To keep upstream sync cost manageable while delivering a differentiated customer
 
 | Plane | Directory | Stack | Scope & Sync Strategy |
 | --- | --- | --- | --- |
-| **Customer Plane (C-Side)** | `frontend-react/` | React 19 + `@ai-design-system/react v27.101.1` | Public portal, auth, user workspace, recharge/billing, activity center, and subsite customer views — decoupled from upstream Vue churn. |
-| **Admin Plane** | `frontend/` | Vue 3.5 + `@ai-design-system/ui v27.101.1` | `/admin/*`, `/subsite-admin/*`, `/setup` — intentionally kept close to upstream `Wei-Shaw/sub2api` to absorb upstream admin features and fixes at minimal conflict cost. |
+| **Customer Plane (C-Side)** | `frontend-react/` | React 19 + `@ai-design-system/react v27.102.4` | Public portal, auth, user workspace, recharge/billing, activity center, and subsite customer views — decoupled from upstream Vue churn. |
+| **Admin Plane** | `frontend/` | Vue 3.5 + `@ai-design-system/ui v27.102.4` | `/admin/*`, `/subsite-admin/*`, `/setup` — intentionally kept close to upstream `Wei-Shaw/sub2api` to absorb upstream admin features and fixes at minimal conflict cost. |
 | **Embedded Apps** | `apps/studio/`, `apps/haolema/` | Pure-Go / static SPA | Built into `dist/studio` and `dist/game` and embedded inside the single Go binary. |
 
 ---
 
 ## What This Fork Adds
 
-- **OHLao Craft UI Design System (`@ai-design-system/* v27.101.1`)** — Pearl offers **4 genuinely distinct structural themes** (`Paper Ink`, `Liquid Glass`, `Obsidian Gold`, `Minimal Grid`) paired with **6 independent accent dots**, 3 font families, 4 size stops, 2 densities, and a unified topbar `[🎨] + [Light | Dark | System]` switcher (`Obsidian Gold` locks its miniature preview to obsidian/gold and activates dark mode on selection). Includes a persistent Quiet-Luxury Editorial public SPA shell (`/catalog` with official-vs-discount comparison table, `1680px` 3-column `/docs` with 8 category pills and sticky TOC, `/image`, `/video`), docked topbar page actions, unified 4-button **Recharge / Redeem** (`/purchase`), and unified single-page 4-tab **Activity Center** (`/activities`: Daily Check-In, Haolema Arena, Affiliate, Cashback History).
+- **OHLao Craft UI Design System (`@ai-design-system/* v27.102.4`)** — Pearl offers **4 genuinely distinct structural themes** (`Paper Ink`, `Liquid Glass`, `Obsidian Gold`, `Minimal Grid`) paired with **6 independent accent dots**, 3 font families, 4 size stops, 2 densities, and a unified topbar `[🎨] + [Light | Dark | System]` switcher (`Obsidian Gold` locks its miniature preview to obsidian/gold and activates dark mode on selection). Includes a persistent Quiet-Luxury Editorial public SPA shell (`/catalog` with official-vs-discount comparison table, `1680px` 3-column `/docs` with 8 category pills and sticky TOC, `/image`, `/video`), docked topbar page actions, unified 4-button **Recharge / Redeem** (`/purchase`), and unified single-page 4-tab **Activity Center** (`/activities`: Daily Check-In, Haolema Arena, Affiliate, Cashback History).
 - **Multi-Tenant Subsite Reseller System (M1–M4)** — Self-service applications, custom CNAME domains with on-demand ACME TLS examples ([Caddy](deploy/caddy/Caddyfile.subsite.example) and [Nginx Stream SNI](deploy/nginx/subsite-stream-sni-plan-b.conf.example)), L1 distribution pricing caps, available/frozen commission ledger, subsite-issued redeem codes, scoped announcements, and three portal modes (`flagship`, `classic`, or a custom HTTPS destination). Owners have separate site, channel, finance, user, and support workspaces. Online payment refunds are reviewed through support tickets and processed by the main site using the original payment channel.
 - **3-Party Support Tickets & Invoice Profiles** — Collaborative routing between end users, subsite owners, and platform admins with escalation, screenshot uploads, internal notes, SMTP email notifications, reusable corporate invoice profiles, and duplicate-invoice order guards.
 - **Enterprise Teams & 3-Track Isolation** — Team owners and admins manage member roles, daily/monthly quotas, invite codes, shared wallet usage, team-scoped API keys, and usage exports. Personal balance, subscription plans, enterprise teams, and subsite rebates follow separate billing paths.

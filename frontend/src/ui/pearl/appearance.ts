@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue'
 import {
   ALL_FONTS,
-  DEFAULT_DESIGNS,
   applyAppearanceToRoot,
   type AppearanceBundleOption,
 } from '@ai-design-system/tokens/appearance-presets'
@@ -221,24 +220,17 @@ export const pearlDecorations = [
   { value: 'halftone', label: '光学点阵', labelEn: 'Halftone', description: '半调数字微点阵工作面' },
 ] as const
 
-const CANONICAL_DESIGN_SET = new Set<string>(DEFAULT_DESIGNS.map((d) => d.value))
+const CANONICAL_DESIGN_SET = new Set<string>(['astryx', 'ios', 'glass', 'geist'])
 const CANONICAL_FONT_SET = new Set<string>(ALL_FONTS.map((f) => f.value))
 
-// `astryx` and `ios` (plus shared base rules) are statically imported in pearl.css;
-// load non-default visual languages lazily on demand to trim critical CSS.
-const loadedDesignStyles = new Set<PearlDesign>(['astryx', 'ios', 'base'])
+// `shared`, `astryx` and `ios` are statically imported in pearl.css;
+// only the remaining 2 curated languages (`glass`, `geist`) are lazy-loaded on demand.
+const loadedDesignStyles = new Set<PearlDesign>(['astryx', 'ios'])
 const LAZY_DESIGN_STYLE_LOADERS: Readonly<
   Partial<Record<PearlDesign, () => Promise<unknown>>>
 > = {
-  material: () => import('@ai-design-system/styles/languages/material.css'),
   glass: () => import('@ai-design-system/styles/languages/glass.css'),
   geist: () => import('@ai-design-system/styles/languages/geist.css'),
-  carbon: () => import('@ai-design-system/styles/languages/carbon.css'),
-  atelier: () => import('@ai-design-system/styles/languages/atelier.css'),
-  brutal: () => import('@ai-design-system/styles/languages/brutal.css'),
-  nexus: () => import('@ai-design-system/styles/languages/nexus.css'),
-  bento: () => import('@ai-design-system/styles/languages/bento.css'),
-  obsidian: () => import('@ai-design-system/styles/languages/obsidian.css'),
 }
 
 function ensureDesignLanguageStyles(design: PearlDesign) {

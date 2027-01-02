@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { Monitor, Moon, Palette, Sun } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
-import type { AppearanceBundleOption } from '@ai-design-system/tokens/appearance-presets'
+import { DEFAULT_BUNDLES, type AppearanceBundleOption } from '@ai-design-system/tokens/appearance-presets'
 import { useAppStore } from '@/stores/app'
 
 const UiAppearancePicker = defineAsyncComponent(() =>
@@ -142,6 +142,7 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
             :palette="pearlPalette"
             :design="pearlDesign"
             :pack="pearlPack || undefined"
+            :bundles="DEFAULT_BUNDLES"
             :glass-variant="pearlGlassVariant"
             :transparency="pearlTransparency"
             :decoration="pearlDecoration"

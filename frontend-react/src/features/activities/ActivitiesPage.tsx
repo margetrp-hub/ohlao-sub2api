@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Check, Coins, Link2, RefreshCw, Sparkles, Unlink } from 'lucide-react'
-import { UiPopconfirm, UiSegmentedControl, useToast } from '@ai-design-system/react/primitives'
+import { UiAlert, UiList, UiPopconfirm, UiSegmentedControl, useToast, type UiListItem } from '@ai-design-system/react/primitives'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
 import { useLocale } from '@/app/useLocale'
@@ -226,6 +226,17 @@ export function PointsAccountPanel({
   }
 
   const bindingCommand = code ? text(`/绑定账号 ${code.code}`, `/bind ${code.code}`) : ''
+  const pointsListItems = useMemo<Array<UiListItem & { points: number }>>(
+    () =>
+      (account?.entries ?? []).map((entry) => ({
+        id: entry.id,
+        title: pointsEntryLabel(entry.type, isZh),
+        subtitle: formatDateTime(entry.createdAt),
+        statusTone: entry.points >= 0 ? 'success' : 'danger',
+        points: entry.points,
+      })),
+    [account?.entries, isZh],
+  )
 
   return (
     <section className="pearl-points" aria-busy={busy}>
@@ -246,12 +257,18 @@ export function PointsAccountPanel({
       </header>
 
       {error && (
-        <div className="points-error pearl-callout pearl-callout--danger" role="alert">
-          <span>{error}</span>
-          <button type="button" className="points-text" onClick={() => void refresh(0)}>
-            {text('刷新核对', 'Refresh')}
-          </button>
-        </div>
+        <UiAlert
+          tone="danger"
+          variant="accent-bar"
+          live
+          compact
+          title={error}
+          action={
+            <button type="button" className="points-text" onClick={() => void refresh(0)}>
+              {text('刷新核对', 'Refresh')}
+            </button>
+          }
+        />
       )}
 
       <div className="points-grid">
@@ -455,35 +472,26 @@ export function PointsAccountPanel({
               </nav>
             )}
           </div>
-          {!account || account.entries.length === 0 ? (
-            <div className="points-history-empty">
-              <Coins size={20} aria-hidden="true" />
-              <p>{text('暂无积分记录', 'No points records yet')}</p>
-              <small>
-                {text(
-                  '完成每日签到、参与游戏中心或绑定外部机器人后，积分流水将自动记录在这里。',
-                  'Daily check-ins, game rewards, and linked bot points will appear here automatically.',
-                )}
-              </small>
-            </div>
-          ) : (
-            <div className="points-history">
-              <ol>
-                {account.entries.map((entry) => (
-                  <li key={entry.id}>
-                    <div>
-                      <span>{pointsEntryLabel(entry.type, isZh)}</span>
-                      <small>{formatDateTime(entry.createdAt)}</small>
-                    </div>
-                    <strong className={entry.points >= 0 ? 'is-pos' : 'is-neg'}>
-                      {entry.points > 0 ? '+' : ''}
-                      {entry.points.toLocaleString()}
-                    </strong>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
+          <div className="points-history">
+            <UiList
+              items={pointsListItems}
+              variant="feed"
+              density="compact"
+              container="embedded"
+              label={text('积分变动明细', 'Points Ledger')}
+              emptyTitle={text('暂无积分记录', 'No points records yet')}
+              emptyDescription={text(
+                '完成每日签到、参与游戏中心或绑定外部机器人后，积分流水将自动记录在这里。',
+                'Daily check-ins, game rewards, and linked bot points will appear here automatically.',
+              )}
+              renderTrailing={(row) => (
+                <strong className={row.points >= 0 ? 'is-pos' : 'is-neg'}>
+                  {row.points > 0 ? '+' : ''}
+                  {row.points.toLocaleString()}
+                </strong>
+              )}
+            />
+          </div>
         </div>
       )}
 

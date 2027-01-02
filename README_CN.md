@@ -7,7 +7,7 @@
 [![Go](https://img.shields.io/badge/Go-1.27+-00ADD8.svg)](https://go.dev/)
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![Vue](https://img.shields.io/badge/Vue-3.5+-4FC08D.svg)](https://vuejs.org/)
-[![Design: OHLao Craft UI v27.101.1](https://img.shields.io/badge/Design-OHLao_Craft_UI_v27.101.1-111827.svg)](#这个分支新增了什么)
+[![Design: OHLao Craft UI v27.102.4](https://img.shields.io/badge/Design-OHLao_Craft_UI_v27.102.4-111827.svg)](#这个分支新增了什么)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-7+-DC382D.svg)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-LGPL--3.0-blue.svg)](LICENSE)
@@ -38,15 +38,15 @@
 
 | 平面 | 目录 | 技术栈 | 职责与同步策略 |
 | --- | --- | --- | --- |
-| **C 端客户平面** | `frontend-react/` | React 19 + `@ai-design-system/react v27.101.1` | 公开门户、登录认证、用户工作台、充值账单、活动中心与分站用户面 —— 彻底脱离上游 Vue 变动冲突面。 |
-| **Admin 管理平面** | `frontend/` | Vue 3.5 + `@ai-design-system/ui v27.101.1` | `/admin/*`、`/subsite-admin/*`、`/setup` —— 刻意贴近上游 `Wei-Shaw/sub2api`，低成本吸收上游管理端新功能与修复。 |
+| **C 端客户平面** | `frontend-react/` | React 19 + `@ai-design-system/react v27.102.4` | 公开门户、登录认证、用户工作台、充值账单、活动中心与分站用户面 —— 彻底脱离上游 Vue 变动冲突面。 |
+| **Admin 管理平面** | `frontend/` | Vue 3.5 + `@ai-design-system/ui v27.102.4` | `/admin/*`、`/subsite-admin/*`、`/setup` —— 刻意贴近上游 `Wei-Shaw/sub2api`，低成本吸收上游管理端新功能与修复。 |
 | **内嵌子应用** | `apps/studio/`、`apps/haolema/` | 纯 Go / 静态 SPA | 构建后分别产出至 `dist/studio` 与 `dist/game`，随单一 Go 二进制嵌入分发。 |
 
 ---
 
 ## 这个分支新增了什么
 
-1. **OHLao Craft UI 设计系统（`@ai-design-system/* v27.101.1`）**
+1. **OHLao Craft UI 设计系统（`@ai-design-system/* v27.102.4`）**
    - Pearl 控制台提供 **4 套结构与材质真正差异化的精选主题**（`温润纸墨`、`液态玻璃`、`黑金奢曜`、`极简工程`）+ **6 颗独立点缀色** + **3 种字体 / 4 档字号 / 2 档密度**，顶栏统一 `[🎨] + [浅色 | 深色 | 跟随系统]` 三态切换。其中「黑金奢曜」在浅色模式下预览仍锁定曜石黑金并支持一键切入深色模式。
    - **统一公共门户与交互文档**：`/catalog`（模型广场，含官方价 vs 折扣价对比表）、`/docs`（`1680px` 三栏宽屏文档 + 顶部 8 分类栏 + 右侧吸顶 TOC）、`/image`、`/video` 共用持久化 `PublicSiteLayout`（分段胶囊顶栏 + 当前页朱砂红点 + 实心 `控制台 ↗`），支持无刷新 SPA 切页与 Pinia 缓存。
    - **单页业务中心与顶栏收口**：用户侧栏前五项收敛为 `充值/兑换 → 个人总览 → API 密钥 → 使用记录 → 模型中心`；新增 4 按钮统一切换的 **充值/兑换（`/purchase`）** 与 4 Tab **活动中心（`/activities`：每日签到 / 薅乐马大厅 / 邀请返利 / 返现记录）**；全站用户端与管理端页面操作按钮统一收拢至顶栏。

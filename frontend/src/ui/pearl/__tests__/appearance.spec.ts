@@ -51,11 +51,11 @@ describe('Pearl interactive appearance transitions', () => {
     const originalInput = input.element
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
-    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card').length).toBeGreaterThanOrEqual(12))
+    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card').length).toBe(4))
     expect(document.querySelector('.pearl-materials')).toBeNull()
     expect(document.querySelector('[role="tablist"]')).toBeNull()
     const bundles = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card')]
-    expect(bundles.length).toBeGreaterThanOrEqual(12)
+    expect(bundles.length).toBe(4)
     const liquidBundle = bundles.find((item) => item.textContent?.includes('液态玻璃'))!
     const paperBundle = bundles.find((item) => item.textContent?.includes('温润纸墨'))!
     await new DOMWrapper(liquidBundle).trigger('click')

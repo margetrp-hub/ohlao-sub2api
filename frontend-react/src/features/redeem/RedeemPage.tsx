@@ -1,10 +1,10 @@
 /**
  * /redeem — 1:1 mirror of Vue RedeemView.vue + RedeemPanel.vue.
  */
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Gift, LoaderCircle } from 'lucide-react'
-import { UiSkeleton, useToast } from '@ai-design-system/react/primitives'
+import { UiAlert, UiList, UiSkeleton, useToast, type UiListItem } from '@ai-design-system/react/primitives'
 import { UiSuccessCheck } from '@ai-design-system/react/kinetic'
 import { PearlWorkspaceShell } from '@/app/PearlWorkspaceShell'
 import { PlaneLink } from '@/app/PlaneLink'
@@ -81,6 +81,16 @@ export function RedeemPanel() {
 
   const history = historyQuery.data?.items ?? []
   const bonusWallets = bonusWalletsQuery.data ?? []
+  const historyListItems = useMemo<Array<UiListItem & { raw: (typeof history)[number] }>>(
+    () =>
+      history.map((item) => ({
+        id: item.id,
+        title: item.code || item.notes || item.type,
+        subtitle: `${item.group?.name ? `${item.group.name} · ` : ''}${formatDateTime(item.used_at || item.created_at)}`,
+        raw: item,
+      })),
+    [history],
+  )
 
   return (
     <div className="pearl-redeem-layout">
@@ -188,10 +198,14 @@ export function RedeemPanel() {
           )}
 
           {errorMsg && (
-            <div className="pearl-callout pearl-callout--danger" role="alert" style={{ padding: '12px 14px' }}>
-              <strong>{t('redeem.redeemFailed')}</strong>
-              <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-body)' }}>{errorMsg}</p>
-            </div>
+            <UiAlert
+              tone="danger"
+              variant="accent-bar"
+              live
+              compact
+              title={t('redeem.redeemFailed')}
+              description={errorMsg}
+            />
           )}
 
           <details
@@ -229,43 +243,43 @@ export function RedeemPanel() {
                 <UiSkeleton variant="lines" lines={5} label={t('common.loading')} />
               </div>
             ) : historyQuery.isError ? (
-              <div className="b3-stack" style={{ padding: 24, alignItems: 'center' }} role="alert">
-                <p style={{ margin: 0, fontSize: 'var(--fs-body)' }}>{t('redeem.historyLoadFailed')}</p>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => void historyQuery.refetch()}
-                >
-                  {isZh ? '重试' : 'Retry'}
-                </button>
+              <div style={{ padding: 18 }}>
+                <UiAlert
+                  tone="danger"
+                  variant="accent-bar"
+                  live
+                  title={t('redeem.historyLoadFailed')}
+                  action={
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => void historyQuery.refetch()}
+                    >
+                      {isZh ? '重试' : 'Retry'}
+                    </button>
+                  }
+                />
               </div>
-            ) : history.length === 0 ? (
-              <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)', fontSize: 'var(--fs-body)' }}>
-                {t('redeem.historyWillAppear')}
-              </p>
             ) : (
               <div className="pearl-redeem-history-list">
-                {history.map((item) => (
-                  <div key={item.id} className="pearl-redeem-history-row">
-                    <div>
-                      <strong className="font-mono" style={{ fontSize: 'var(--fs-body)' }}>
-                        {item.code || item.notes || item.type}
-                      </strong>
-                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--muted)', marginTop: 2 }}>
-                        {item.group?.name ? `${item.group.name} · ` : ''}
-                        {formatDateTime(item.used_at || item.created_at)}
-                      </div>
-                    </div>
+                <UiList
+                  items={historyListItems}
+                  variant="stacked"
+                  density="compact"
+                  container="embedded"
+                  label={t('redeem.recentActivity')}
+                  emptyTitle={t('redeem.historyWillAppear')}
+                  renderTrailing={(row) => (
                     <strong
                       className="font-mono"
-                      style={{ color: item.value >= 0 ? 'var(--success)' : 'var(--danger)' }}
+                      style={{ color: row.raw.value >= 0 ? 'var(--success)' : 'var(--danger)' }}
                     >
-                      {item.type.includes('concurrency')
-                        ? `${item.value >= 0 ? '+' : ''}${item.value}`
-                        : `${item.value >= 0 ? '+' : '-'}$${Math.abs(item.value).toFixed(2)}`}
+                      {row.raw.type.includes('concurrency')
+                        ? `${row.raw.value >= 0 ? '+' : ''}${row.raw.value}`
+                        : `${row.raw.value >= 0 ? '+' : '-'}$${Math.abs(row.raw.value).toFixed(2)}`}
                     </strong>
-                  </div>
-                ))}
+                  )}
+                />
               </div>
             )}
             {(historyQuery.data?.total ?? 0) > pageSize && (

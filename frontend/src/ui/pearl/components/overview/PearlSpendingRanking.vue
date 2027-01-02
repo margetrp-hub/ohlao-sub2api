@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowUpRight, Users } from '@lucide/vue'
+import { UiAlert, UiEmptyState } from '@ai-design-system/ui/primitives'
 import { UiCraftCard, UiRollingNumber } from '@ai-design-system/ui/kinetic'
 import type { UserSpendingRankingItem } from '@/types'
 import { compactNumber, money } from '@/ui/pearl/components/usage/usageAnalytics'
@@ -15,8 +16,16 @@ const share = (value: number) => props.totalActualCost > 0 ? Math.max(0, Math.mi
     <section class="pearl-spending-ranking" :aria-busy="loading">
       <header><h2><Users :size="15" />用户消费排行</h2><span>Top {{ items.length || 12 }}</span></header>
       <div v-if="loading" class="ranking-state" role="status">正在加载排行…</div>
-      <div v-else-if="error" class="ranking-state" role="alert"><span>排行加载失败</span><button type="button" @click="$emit('retry')">重新加载</button></div>
-      <div v-else-if="!items.length" class="ranking-state">当前时间范围暂无消费记录</div>
+      <div v-else-if="error" class="ranking-state">
+        <UiAlert tone="danger" variant="accent-bar" live compact title="排行加载失败">
+          <template #action>
+            <button type="button" @click="$emit('retry')">重新加载</button>
+          </template>
+        </UiAlert>
+      </div>
+      <div v-else-if="!items.length" class="ranking-state">
+        <UiEmptyState variant="inline" size="sm" title="当前时间范围暂无消费记录" />
+      </div>
       <ol v-else class="ranking-list">
         <li v-for="(item, index) in items" :key="item.user_id"><button type="button" @click="$emit('select', item)"><span class="ranking-position">{{ String(index + 1).padStart(2, '0') }}</span><span class="ranking-person"><strong>{{ item.username?.trim() || item.email || `#${item.user_id}` }}</strong><small>{{ compactNumber(item.requests) }} 次 · {{ compactNumber(item.tokens) }} Token</small></span><span class="ranking-value"><strong>{{ money(item.actual_cost) }}</strong><small>{{ share(item.actual_cost).toFixed(1) }}%</small></span><ArrowUpRight :size="13" /></button><div class="ranking-track" aria-hidden="true"><span :style="{ width: `${share(item.actual_cost)}%` }" /></div></li>
         <li v-if="otherCost > 0.000001" class="ranking-other"><span>其他用户</span><strong>{{ money(otherCost) }}</strong></li>

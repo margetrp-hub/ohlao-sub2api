@@ -570,7 +570,7 @@ export function AITroupeMascotDock() {
   }, [pickerOpen, position])
 
   const moodLabel = isCurrentOverclock
-    ? '超频觉醒 ✦'
+    ? '超频觉醒'
     : healthState === 'outage'
       ? '备池抢修中'
       : healthState === 'degraded'
@@ -877,7 +877,7 @@ export function AITroupeMascotDock() {
                         setTheaterMember(currentPersona)
                       }}
                     >
-                      ✦ 重温隐藏映像
+                      重温隐藏映像
                     </button>
                   ) : null}
                 </footer>
@@ -907,7 +907,7 @@ export function AITroupeMascotDock() {
                   style={{ width: 36, height: 36, borderRadius: 999, objectFit: 'cover' }}
                 />
                 <div style={{ minWidth: 0 }}>
-                  <p className="ai-troupe-theater-eyebrow">✦ SECRET ARCHIVE UNLOCKED</p>
+                  <p className="ai-troupe-theater-eyebrow">隐藏映像已解锁</p>
                   <h3 className="ai-troupe-theater-title">{theaterMember.secretTitle}</h3>
                 </div>
               </div>

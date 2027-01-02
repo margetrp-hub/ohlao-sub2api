@@ -157,32 +157,15 @@
 
       <!-- Error Message -->
       <transition name="fade">
-        <div
+        <UiAlert
           v-if="errorMessage"
-          class="pearl-account-surface ui-error-enter border-red-200 bg-red-50/90 dark:border-red-800/50 dark:bg-red-900/20"
-        >
-          <div class="p-6">
-            <div class="flex items-start gap-4">
-              <div
-                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/30"
-              >
-                <Icon
-                  name="exclamationCircle"
-                  size="md"
-                  class="text-red-600 dark:text-red-400"
-                />
-              </div>
-              <div class="flex-1">
-                <h3 class="text-sm font-semibold text-red-800 dark:text-red-300">
-                  {{ t('redeem.redeemFailed') }}
-                </h3>
-                <p class="mt-2 text-sm text-red-700 dark:text-red-400">
-                  {{ errorMessage }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+          tone="danger"
+          variant="accent-bar"
+          live
+          :title="t('redeem.redeemFailed')"
+          :description="errorMessage"
+          class="ui-error-enter"
+        />
       </transition>
     </div>
 
@@ -216,129 +199,116 @@
         </div>
 
         <!-- Error State with inline retry -->
-        <div v-else-if="historyError && history.length === 0" class="empty-state py-8" role="alert">
-          <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-500 dark:bg-red-900/20 dark:text-red-400">
-            <Icon name="exclamationCircle" size="lg" />
-          </div>
-          <p class="text-sm text-ui-text-default">
-            {{ t('redeem.historyLoadFailed') }}
-          </p>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm mt-3"
-            :disabled="loadingHistory"
-            @click="fetchHistory(historyPage)"
+        <div v-else-if="historyError && history.length === 0" class="py-4">
+          <UiAlert
+            tone="danger"
+            variant="accent-bar"
+            live
+            :title="t('redeem.historyLoadFailed')"
           >
-            {{ isZh ? '重试' : 'Retry' }}
-          </button>
+            <template #action>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="loadingHistory"
+                @click="fetchHistory(historyPage)"
+              >
+                {{ isZh ? '重试' : 'Retry' }}
+              </button>
+            </template>
+          </UiAlert>
         </div>
 
-        <!-- History List -->
-        <div v-else-if="history.length > 0" class="pearl-redeem-history-list">
-          <div
-            v-for="item in history"
-            :key="item.id"
-            class="pearl-redeem-history-row"
-          >
-            <div class="flex items-center gap-3">
-              <div
-                :class="[
-                  'flex h-8 w-8 items-center justify-center rounded-lg',
-                  isBalanceType(item.type)
-                    ? item.value >= 0
-                      ? 'bg-emerald-100 dark:bg-emerald-900/30'
-                      : 'bg-red-100 dark:bg-red-900/30'
-                    : isSubscriptionType(item.type)
-                      ? 'bg-purple-100 dark:bg-purple-900/30'
-                      : item.value >= 0
-                        ? 'bg-blue-100 dark:bg-blue-900/30'
-                        : 'bg-orange-100 dark:bg-orange-900/30'
-                ]"
-              >
-                <Icon
-                  v-if="isBalanceType(item.type)"
-                  name="dollar"
-                  size="md"
-                  :class="
-                    item.value >= 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-red-600 dark:text-red-400'
-                  "
-                />
-                <Icon
-                  v-else-if="isSubscriptionType(item.type)"
-                  name="badge"
-                  size="md"
-                  class="text-purple-600 dark:text-purple-400"
-                />
-                <Icon
-                  v-else
-                  name="bolt"
-                  size="md"
-                  :class="
-                    item.value >= 0
-                      ? 'text-blue-600 dark:text-blue-400'
-                      : 'text-orange-600 dark:text-orange-400'
-                  "
-                />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-ui-text">
-                  {{ getHistoryItemTitle(item) }}
-                </p>
-                <p class="text-xs text-ui-muted">
-                  {{ formatDateTime(item.used_at) }}
-                </p>
-              </div>
+        <!-- History List & Empty State via CraftUI v27.102.4 UiList -->
+        <UiList
+          v-else
+          variant="stacked"
+          density="compact"
+          container="embedded"
+          :items="historyListItems"
+          :label="t('redeem.recentActivity')"
+          :empty-title="t('redeem.historyWillAppear')"
+        >
+          <template #leading="{ item }">
+            <div
+              :class="[
+                'flex h-8 w-8 items-center justify-center rounded-lg',
+                isBalanceType(item.raw.type)
+                  ? item.raw.value >= 0
+                    ? 'bg-emerald-100 dark:bg-emerald-900/30'
+                    : 'bg-red-100 dark:bg-red-900/30'
+                  : isSubscriptionType(item.raw.type)
+                    ? 'bg-purple-100 dark:bg-purple-900/30'
+                    : item.raw.value >= 0
+                      ? 'bg-blue-100 dark:bg-blue-900/30'
+                      : 'bg-orange-100 dark:bg-orange-900/30'
+              ]"
+            >
+              <Icon
+                v-if="isBalanceType(item.raw.type)"
+                name="dollar"
+                size="md"
+                :class="
+                  item.raw.value >= 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-red-600 dark:text-red-400'
+                "
+              />
+              <Icon
+                v-else-if="isSubscriptionType(item.raw.type)"
+                name="badge"
+                size="md"
+                class="text-purple-600 dark:text-purple-400"
+              />
+              <Icon
+                v-else
+                name="bolt"
+                size="md"
+                :class="
+                  item.raw.value >= 0
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-orange-600 dark:text-orange-400'
+                "
+              />
             </div>
+          </template>
+          <template #trailing="{ item }">
             <div class="text-right">
               <p
                 :class="[
-                  'text-sm font-semibold',
-                  isBalanceType(item.type)
-                    ? item.value >= 0
+                  'text-sm font-semibold tabular-nums',
+                  isBalanceType(item.raw.type)
+                    ? item.raw.value >= 0
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : 'text-red-600 dark:text-red-400'
-                    : isSubscriptionType(item.type)
+                    : isSubscriptionType(item.raw.type)
                       ? 'text-purple-600 dark:text-purple-400'
-                      : item.value >= 0
+                      : item.raw.value >= 0
                         ? 'text-blue-600 dark:text-blue-400'
                         : 'text-orange-600 dark:text-orange-400'
                 ]"
               >
-                {{ formatHistoryValue(item) }}
+                {{ formatHistoryValue(item.raw) }}
               </p>
               <p
-                v-if="!isAdminAdjustment(item.type)"
+                v-if="!isAdminAdjustment(item.raw.type)"
                 class="font-mono text-xs text-ui-faint"
               >
-                {{ item.code.slice(0, 8) }}...
+                {{ item.raw.code.slice(0, 8) }}...
               </p>
               <p v-else class="text-xs text-ui-faint">
                 {{ t('redeem.adminAdjustment') }}
               </p>
               <p
-                v-if="item.notes"
+                v-if="item.raw.notes"
                 class="mt-1 text-xs text-ui-muted italic max-w-[200px] truncate"
-                :title="item.notes"
+                :title="item.raw.notes"
               >
-                {{ item.notes }}
+                {{ item.raw.notes }}
               </p>
             </div>
-          </div>
-        </div>
-
-        <!-- Empty State -->
-        <div v-else class="empty-state py-8">
-          <div
-            class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-ui-soft"
-          >
-            <Icon name="clock" size="xl" class="text-ui-faint" />
-          </div>
-          <p class="text-sm text-ui-muted">
-            {{ t('redeem.historyWillAppear') }}
-          </p>
-        </div>
+          </template>
+        </UiList>
         <div v-if="historyTotal > 0 || !historyLoaded" class="pearl-redeem-pagination">
           <span>{{ t('common.total') }}: {{ historyTotal }} {{ t('pagination.results') }}</span>
           <div class="pearl-redeem-pagination-right">
@@ -382,6 +352,7 @@ import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import { listMyBonusWallets, type SubsiteBonusWalletView } from '@/api/subsiteAdmin'
+import { UiAlert, UiList, type UiListItem } from '@ai-design-system/ui/primitives'
 import { UiSuccessCheck } from '@ai-design-system/ui/kinetic'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
@@ -486,6 +457,15 @@ const formatHistoryValue = (item: RedeemHistoryItem) => {
     return `${sign}${item.value} ${t('redeem.requests')}`
   }
 }
+
+const historyListItems = computed<Array<UiListItem & { raw: RedeemHistoryItem }>>(() =>
+  history.value.map((item) => ({
+    id: item.id,
+    title: getHistoryItemTitle(item),
+    subtitle: formatDateTime(item.used_at),
+    raw: item,
+  })),
+)
 
 const fetchHistory = async (page = 1) => {
   const request = ++historyRequest
