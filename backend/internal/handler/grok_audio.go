@@ -312,15 +312,19 @@ func (h *OpenAIGatewayHandler) GrokVoice(c *gin.Context, endpoint string) {
 			return h.gatewayService.ForwardGrokVoice(c.Request.Context(), c, account, endpoint, body, contentType)
 		}()
 		if forwardErr == nil {
+			h.gatewayService.ObserveOpenAIAccountCircuitSuccess(account)
 			h.recordGrokVoiceUsage(c, apiKey, account, subscription, endpoint, body, result)
 			return
 		}
 		var failoverErr *service.UpstreamFailoverError
-		if errors.As(forwardErr, &failoverErr) && failoverErr.ShouldRetryNextAccount() {
+		if errors.As(forwardErr, &failoverErr) {
 			observeGroupFallbackError(c.Request.Context(), failoverErr)
-			failed[account.ID] = struct{}{}
-			last = failoverErr
-			continue
+			h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, forwardErr)
+			if failoverErr.ShouldRetryNextAccount() {
+				failed[account.ID] = struct{}{}
+				last = failoverErr
+				continue
+			}
 		}
 		// Non-failover errors: handleGrokMediaErrorResponse / transport already wrote response.
 		return

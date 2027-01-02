@@ -320,6 +320,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 					observeGroupFallbackError(c.Request.Context(), failoverErr)
 					h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, requestModel, false, result), false, nil, err)
 					if service.OpenAIImagesJSONKeepaliveAdjustedWrittenSize(c) != writerSizeBeforeForward {
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						reqLog.Warn("openai.images.upstream_failover_skipped_after_flush",
 							zap.Int64("account_id", account.ID),
 							zap.Int("upstream_status", failoverErr.StatusCode),
@@ -328,6 +329,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 						return
 					}
 					if failoverClientGone(c) {
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						reqLog.Info("openai.images.failover_aborted_client_disconnected",
 							zap.Int64("account_id", account.ID),
 							zap.Int("upstream_status", failoverErr.StatusCode),
@@ -335,6 +337,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 						return
 					}
 					if !failoverErr.ShouldRetryNextAccount() {
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -342,6 +345,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 						retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
 						retryDelay, retryAllowed := h.prepareOpenAISameAccountRetry(requestCtx, account, failoverErr, sameAccountRetryCount[account.ID], retryLimit)
 						if !failoverErr.ShouldRetryNextAccount() {
+							h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 							h.handleFailoverExhausted(c, failoverErr, streamStarted)
 							return
 						}
@@ -357,6 +361,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 							}, failoverErr)
 							reqLog.Warn("openai.images.pool_mode_same_account_retry", retryFields...)
 							if !h.waitOpenAISameAccountRetry(requestCtx, account, failoverErr, retryDelay) {
+								h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 								if requestCtx.Err() == nil {
 									h.handleFailoverExhausted(c, failoverErr, streamStarted)
 								}
@@ -365,6 +370,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 							continue
 						}
 					}
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
 					lastFailoverErr = failoverErr

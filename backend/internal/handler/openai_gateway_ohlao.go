@@ -252,3 +252,34 @@ func (h *OpenAIGatewayHandler) handleOpenAISensitivePassthroughError(
 	h.handleStreamingAwareError(c, status, errType, errMsg, streamStarted)
 	return true
 }
+
+// observeOpenAIFailoverOnClientGone ensures that an upstream failure ALREADY
+// returned before client disconnect (499) is still reported to the circuit
+// breaker, health breaker, group fallback, and scheduler before aborting failover.
+func (h *OpenAIGatewayHandler) observeOpenAIFailoverOnClientGone(
+	c *gin.Context,
+	account *service.Account,
+	model string,
+	requireCompact bool,
+	err error,
+) {
+	if h == nil || h.gatewayService == nil || account == nil || err == nil {
+		return
+	}
+	var failoverErr *service.UpstreamFailoverError
+	if !errors.As(err, &failoverErr) {
+		return
+	}
+	ctx := context.Background()
+	if c != nil && c.Request != nil {
+		ctx = c.Request.Context()
+	}
+	observeGroupFallbackError(ctx, failoverErr)
+	if failoverErr.Reason != service.OpenAIRequestFilteredReason {
+		h.gatewayService.ObserveOpenAIAccountHealthFailure(ctx, account, err)
+		h.gatewayService.ObserveOpenAIAccountCircuitFailure(ctx, account, err)
+	}
+	if failoverErr.ShouldReportAccountScheduleFailure() {
+		h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, model, requireCompact, nil), false, nil, err)
+	}
+}

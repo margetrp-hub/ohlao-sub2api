@@ -64,6 +64,11 @@ func TestClassifyAccountCircuitFailureExclusions(t *testing.T) {
 		{name: "529 overloaded ignored", err: &UpstreamFailoverError{StatusCode: 529}, eligible: false},
 		{name: "401 credential failure ignored", err: &UpstreamFailoverError{StatusCode: http.StatusUnauthorized, Stage: GatewayFailureStageAccountAuth, Scope: GatewayFailureScopeAccount}, eligible: false},
 		{name: "403 forbidden ignored", err: &UpstreamFailoverError{StatusCode: http.StatusForbidden}, eligible: false},
+		{name: "403 generic message ignored", err: &UpstreamFailoverError{StatusCode: http.StatusForbidden, ResponseBody: []byte(`{"error":{"message":"access denied"}}`)}, eligible: false},
+		{name: "403 grok safety check ignored", err: &UpstreamFailoverError{StatusCode: http.StatusForbidden, ResponseBody: []byte(`{"error":{"message":"I'm sorry, I can't help with that request. Failed check: SAFETY_CHECK_TYPE"}}`)}, eligible: false},
+		{name: "403 insufficient account balance eligible", err: &UpstreamFailoverError{StatusCode: http.StatusForbidden, ResponseBody: []byte(`{"error":{"message":"Insufficient account balance"}}`)}, eligible: true},
+		{name: "403 billing insufficient balance eligible", err: &UpstreamFailoverError{StatusCode: http.StatusForbidden, ResponseBody: []byte(`{"error":{"message":"insufficient balance","type":"billing_error"}}`)}, eligible: true},
+		{name: "402 payment required eligible", err: &UpstreamFailoverError{StatusCode: http.StatusPaymentRequired}, eligible: true},
 		{name: "400 bad request ignored", err: &UpstreamFailoverError{StatusCode: http.StatusBadRequest}, eligible: false},
 		{name: "request scoped transient ignored", err: &UpstreamFailoverError{StatusCode: http.StatusInternalServerError, RequestScopedTransient: true}, eligible: false},
 		{name: "provider scope ignored", err: &UpstreamFailoverError{StatusCode: http.StatusBadGateway, Scope: GatewayFailureScopeProvider}, eligible: false},
@@ -160,4 +165,108 @@ func TestAccountCircuitBreakerThresholdsDeduplicationAndRecovery(t *testing.T) {
 		svc.ObserveAccountCircuitFailure(context.Background(), accLong, failErr)
 	}
 	require.True(t, accLong.TempUnschedulableUntil.Equal(longUntil))
+}
+
+func TestAccountCircuitBreakerLowQPSConsecutiveFailuresAndEscalation(t *testing.T) {
+	now := time.Date(2027, 1, 2, 15, 15, 0, 0, time.UTC)
+	var nowMu sync.Mutex
+	advance := func(d time.Duration) {
+		nowMu.Lock()
+		now = now.Add(d)
+		nowMu.Unlock()
+	}
+
+	cfg := DefaultAccountCircuitBreakerConfig()
+	breaker := NewAccountCircuitBreaker(cfg)
+	breaker.nowFunc = func() time.Time {
+		nowMu.Lock()
+		defer nowMu.Unlock()
+		return now
+	}
+
+	repo := &circuitBreakerAccountRepoStub{}
+	cache := &circuitBreakerCacheStub{}
+	blocker := &circuitBreakerRuntimeBlocker{}
+	svc := NewRateLimitService(repo, nil, &config.Config{}, nil, cache)
+	svc.accountCircuitBreaker = breaker
+	svc.accountCircuitBreakerOnce.Do(func() {})
+	svc.SetAccountRuntimeBlocker(blocker)
+
+	// Reproduces 5806 HJM-GK-01: 1 request every 7 minutes (> 5m sliding window)
+	acc := &Account{ID: 5806, Platform: PlatformGrok, Type: AccountTypeAPIKey, Credentials: map[string]any{"pool_mode": true}}
+	failErr := &UpstreamFailoverError{StatusCode: http.StatusBadGateway, ResponseBody: []byte(`{"error":"upstream failed"}`)}
+
+	for i := 0; i < 4; i++ {
+		require.False(t, svc.ObserveAccountCircuitFailure(context.Background(), acc, failErr))
+		advance(7 * time.Minute)
+	}
+	// 5th consecutive failure at +28m trips even though 5m sliding window only has 1 sample
+	require.True(t, svc.ObserveAccountCircuitFailure(context.Background(), acc, failErr))
+	require.Equal(t, 1, repo.calls)
+	require.Equal(t, 60*time.Second, repo.until.Sub(now))
+
+	// Half-open probe fails after 60s -> immediately re-trips with 3x (180s) cooldown
+	advance(70 * time.Second)
+	require.True(t, svc.ObserveAccountCircuitFailure(context.Background(), acc, failErr))
+	require.Equal(t, 2, repo.calls)
+	require.Equal(t, 180*time.Second, repo.until.Sub(now))
+
+	// Second half-open probe fails -> immediately re-trips with 6x (360s) cooldown
+	advance(190 * time.Second)
+	require.True(t, svc.ObserveAccountCircuitFailure(context.Background(), acc, failErr))
+	require.Equal(t, 3, repo.calls)
+	require.Equal(t, 360*time.Second, repo.until.Sub(now))
+
+	// Third half-open probe fails -> caps at MaxCooldown (600s)
+	advance(370 * time.Second)
+	require.True(t, svc.ObserveAccountCircuitFailure(context.Background(), acc, failErr))
+	require.Equal(t, 4, repo.calls)
+	require.Equal(t, 600*time.Second, repo.until.Sub(now))
+
+	// After recovery, a single success immediately resets consecutive streak and backoff
+	advance(610 * time.Second)
+	svc.ObserveAccountCircuitSuccess(acc)
+	require.False(t, svc.ObserveAccountCircuitFailure(context.Background(), acc, failErr))
+	require.Equal(t, 4, repo.calls)
+
+	// Idle gap > 30m resets consecutive streak so isolated hourly errors never trip
+	accIdle := &Account{ID: 5807, Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
+	for i := 0; i < 6; i++ {
+		require.False(t, svc.ObserveAccountCircuitFailure(context.Background(), accIdle, failErr))
+		advance(45 * time.Minute)
+	}
+	require.Equal(t, 4, repo.calls)
+}
+
+func TestGrokInsufficientBalanceAndSafetyCheckClassification(t *testing.T) {
+	poolGrok := &Account{
+		ID:          5806,
+		Platform:    PlatformGrok,
+		Type:        AccountTypeAPIKey,
+		Credentials: map[string]any{"pool_mode": true, "pool_mode_retry_count": float64(3)},
+	}
+	balanceBody := []byte(`{"error":{"message":"Insufficient account balance","type":"upstream_error"}}`)
+	decision := classifyGrokUpstreamFailure(http.StatusForbidden, balanceBody, "grok-4.7")
+	require.Equal(t, GrokFailureBilling, decision.Class)
+	require.True(t, decision.ShouldFailover)
+	require.False(t, grokRetryableOnSameAccount(poolGrok, http.StatusForbidden, balanceBody))
+	require.True(t, IsUpstreamInsufficientBalanceError(http.StatusForbidden, balanceBody))
+
+	safetyBody := []byte(`{"error":{"message":"I'm sorry, I can't help with that request. Failed check: SAFETY_CHECK_TYPE"}}`)
+	require.True(t, isGrokContentPolicyRejection(http.StatusForbidden, safetyBody))
+	require.False(t, (&OpenAIGatewayService{}).shouldFailoverGrokUpstreamError(http.StatusForbidden, safetyBody))
+	require.False(t, IsUpstreamInsufficientBalanceError(http.StatusForbidden, safetyBody))
+}
+
+func TestOpenAIRuntimeBlockCoversOpenAICompatiblePlatforms(t *testing.T) {
+	svc := &OpenAIGatewayService{}
+	until := time.Now().Add(2 * time.Minute)
+	for i, platform := range []string{PlatformOpenAI, PlatformGrok, PlatformDeepseek, PlatformKimi} {
+		acc := &Account{ID: int64(9000 + i), Platform: platform, Type: AccountTypeAPIKey}
+		svc.BlockAccountScheduling(acc, until, accountCircuitBreakerReason)
+		require.True(t, svc.isOpenAIAccountRuntimeBlocked(acc), "platform %s should be runtime-blocked immediately", platform)
+	}
+	nonCompat := &Account{ID: 9100, Platform: PlatformAnthropic, Type: AccountTypeAPIKey}
+	svc.BlockAccountScheduling(nonCompat, until, accountCircuitBreakerReason)
+	require.False(t, svc.isOpenAIAccountRuntimeBlocked(nonCompat))
 }

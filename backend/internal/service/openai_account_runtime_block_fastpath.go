@@ -492,7 +492,7 @@ func (s *OpenAIGatewayService) CanStartOpenAIOAuth429Retry(ctx context.Context, 
 }
 
 func (s *OpenAIGatewayService) BlockAccountScheduling(account *Account, until time.Time, reason string) {
-	if s == nil || !isOpenAIAccount(account) {
+	if s == nil || account == nil || !account.IsOpenAICompatible() {
 		return
 	}
 	mu := s.openAIAccountRuntimeBlockLock(account.ID)
@@ -559,7 +559,7 @@ func (s *OpenAIGatewayService) ClearAccountSchedulingBlock(accountID int64) {
 }
 
 func (s *OpenAIGatewayService) isOpenAIAccountRuntimeBlocked(account *Account) bool {
-	if s == nil || !isOpenAIAccount(account) {
+	if s == nil || account == nil || !account.IsOpenAICompatible() {
 		return false
 	}
 	mu := s.openAIAccountRuntimeBlockLock(account.ID)

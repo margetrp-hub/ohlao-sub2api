@@ -228,7 +228,11 @@ func (h *GatewayHandler) SystemOne(c *gin.Context) {
 			}
 			var failoverErr *service.UpstreamFailoverError
 			if errors.As(forwardErr, &failoverErr) {
-				switch fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr) {
+				failoverAction := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+				if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || failoverAction == FailoverExhausted || failoverAction == FailoverCanceled {
+					h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
+				}
+				switch failoverAction {
 				case FailoverContinue:
 					reqLog.Warn("systemone.upstream_failover_switching",
 						zap.Int64("account_id", account.ID),
@@ -244,6 +248,7 @@ func (h *GatewayHandler) SystemOne(c *gin.Context) {
 					return
 				}
 			}
+			h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, forwardErr)
 			if failoverClientGone(c) {
 				return
 			}
@@ -265,6 +270,7 @@ func (h *GatewayHandler) SystemOne(c *gin.Context) {
 			return
 		}
 
+		h.gatewayService.ObserveAccountCircuitSuccess(account)
 		c.Data(result.StatusCode, result.ContentType, result.Body)
 		h.recordSystemOneUsage(c, apiKey, account, subscription, channelMapping, model, body, result, subject.UserID, pricingAt)
 		return

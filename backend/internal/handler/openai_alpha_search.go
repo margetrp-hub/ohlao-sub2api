@@ -242,10 +242,12 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, requestedModel, false, result), false, nil, err)
 		}
 		if c.Writer.Size() != writerSizeBeforeForward {
+			h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 			h.handleFailoverExhausted(c, failoverErr, true)
 			return
 		}
 		if failoverClientGone(c) {
+			h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 			reqLog.Info("openai_alpha_search.failover_aborted_client_disconnected",
 				zap.Int64("account_id", account.ID),
 				zap.Int("upstream_status", failoverErr.StatusCode),
@@ -253,6 +255,7 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			return
 		}
 		if !failoverErr.ShouldRetryNextAccount() {
+			h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 			h.handleFailoverExhausted(c, failoverErr, false)
 			return
 		}
@@ -260,6 +263,7 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
 			retryDelay, retryAllowed := h.prepareOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, sameAccountRetryCount[account.ID], retryLimit)
 			if !failoverErr.ShouldRetryNextAccount() {
+				h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 				h.handleFailoverExhausted(c, failoverErr, false)
 				return
 			}
@@ -275,6 +279,7 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 				}, failoverErr)
 				reqLog.Warn("openai_alpha_search.same_account_retry", retryFields...)
 				if !h.waitOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, retryDelay) {
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					if c.Request.Context().Err() == nil {
 						h.handleFailoverExhausted(c, failoverErr, false)
 					}
@@ -283,6 +288,7 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 				continue
 			}
 		}
+		h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 		h.gatewayService.RecordOpenAIAccountSwitch()
 		failedAccountIDs[account.ID] = struct{}{}
 		lastFailoverErr = failoverErr

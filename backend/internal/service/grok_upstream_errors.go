@@ -177,6 +177,8 @@ func grokContentPolicyMessage(value string) bool {
 		"input violates content policy",
 		"input violates policy",
 		"violates usage guidelines",
+		"failed check: safety_check_type",
+		"safety_check_type",
 	} {
 		if strings.Contains(lower, phrase) {
 			return true

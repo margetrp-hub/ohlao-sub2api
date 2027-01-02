@@ -1250,6 +1250,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				return
 			}
 			if failoverClientGone(c) {
+				h.observeOpenAIFailoverOnClientGone(c, account, forwardModel, requireCompact, err)
 				reqLog.Info("openai.client_disconnected",
 					zap.Int64("account_id", account.ID),
 					zap.Error(err),
@@ -1430,15 +1431,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				h.gatewayService.UpdateCodexUsageSnapshotFromHeaders(c.Request.Context(), account.ID, result.ResponseHeaders)
 			}
 			succeeded := openAIForwardSucceededForScheduling(result)
-			if succeeded {
-				h.gatewayService.ObserveOpenAIAccountCircuitSuccess(account)
-			}
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, result), succeeded, result.FirstTokenMs)
 		} else {
 			succeeded := openAIForwardSucceededForScheduling(result)
-			if succeeded {
-				h.gatewayService.ObserveOpenAIAccountCircuitSuccess(account)
-			}
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, result), succeeded, nil)
 		}
 
@@ -2040,6 +2035,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 				if errors.As(err, &failoverErr) {
 					observeGroupFallbackError(c.Request.Context(), failoverErr)
 					if failoverClientGone(c) {
+						h.observeOpenAIFailoverOnClientGone(c, account, currentRoutingModel, false, err)
 						reqLog.Info("openai_messages.failover_aborted_client_disconnected",
 							zap.Int64("account_id", account.ID),
 							zap.Int("upstream_status", failoverErr.StatusCode),
@@ -2048,6 +2044,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 					}
 					if !openAIForwardMayFailover(c, writerSizeBeforeForward, failoverErr) {
 						h.gatewayService.ObserveOpenAIAccountHealthFailure(c.Request.Context(), account, err)
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						h.handleAnthropicFailoverExhausted(c, failoverErr, true)
 						return
 					}
@@ -2060,6 +2057,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, nil), false, nil, err)
 					}
 					if !failoverErr.ShouldRetryNextAccount() {
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						h.handleAnthropicFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -2068,6 +2066,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 						retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
 						retryDelay, retryAllowed := h.prepareOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, sameAccountRetryCount[account.ID], retryLimit)
 						if !failoverErr.ShouldRetryNextAccount() {
+							h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 							h.handleAnthropicFailoverExhausted(c, failoverErr, streamStarted)
 							return
 						}
@@ -2083,6 +2082,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 							}, failoverErr)
 							reqLog.Warn("openai_messages.pool_mode_same_account_retry", retryFields...)
 							if !h.waitOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, retryDelay) {
+								h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 								if c.Request.Context().Err() == nil {
 									h.handleAnthropicFailoverExhausted(c, failoverErr, streamStarted)
 								}
@@ -2091,6 +2091,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 							continue
 						}
 					}
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
 					lastFailoverErr = failoverErr
@@ -3670,6 +3671,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		return h.waitOpenAISameAccountRetry(ctx, account, failoverErr, retryDelay)
 	}
 	handleWSFailover := func(account *service.Account, failoverErr *service.UpstreamFailoverError) bool {
+		h.gatewayService.ObserveOpenAIAccountCircuitFailure(ctx, account, failoverErr)
 		if ctx.Err() != nil {
 			return false
 		}
@@ -4291,6 +4293,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			resetCyberTurnBodies(wsFirstMessage)
 			err := h.gatewayService.ProxyResponsesWebSocketFromClient(wsAttemptCtx, c, wsConn, account, token, wsFirstMessage, hooks)
 			if err == nil {
+				h.gatewayService.ObserveOpenAIAccountCircuitSuccess(account)
 				reqLog.Info("openai.websocket_ingress_closed", zap.Int64("account_id", account.ID))
 				return
 			}

@@ -442,6 +442,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 				if errors.As(err, &failoverErr) {
 					observeGroupFallbackError(c.Request.Context(), failoverErr)
 					if failoverClientGone(c) {
+						h.observeOpenAIFailoverOnClientGone(c, account, reqModel, false, err)
 						reqLog.Info("openai_chat_completions.failover_aborted_client_disconnected",
 							zap.Int64("account_id", account.ID),
 							zap.Int("upstream_status", failoverErr.StatusCode),
@@ -450,6 +451,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					}
 					if service.OpenAICompactKeepaliveAdjustedWrittenSize(c) != writerSizeBeforeForward {
 						h.gatewayService.ObserveOpenAIAccountHealthFailure(c.Request.Context(), account, err)
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						h.handleFailoverExhausted(c, failoverErr, true)
 						return
 					}
@@ -461,6 +463,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, reqModel, false, nil), false, nil, err)
 					}
 					if !failoverErr.ShouldRetryNextAccount() {
+						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -469,6 +472,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 						retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
 						retryDelay, retryAllowed := h.prepareOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, sameAccountRetryCount[account.ID], retryLimit)
 						if !failoverErr.ShouldRetryNextAccount() {
+							h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 							h.handleFailoverExhausted(c, failoverErr, streamStarted)
 							return
 						}
@@ -484,6 +488,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 							}, failoverErr)
 							reqLog.Warn("openai_chat_completions.pool_mode_same_account_retry", retryFields...)
 							if !h.waitOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, retryDelay) {
+								h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 								if c.Request.Context().Err() == nil {
 									h.handleFailoverExhausted(c, failoverErr, streamStarted)
 								}
@@ -492,6 +497,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 							continue
 						}
 					}
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
 					lastFailoverErr = failoverErr

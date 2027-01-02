@@ -364,7 +364,12 @@ func isGrokBillingQuotaText(low string) bool {
 	if low == "" {
 		return false
 	}
-	if strings.Contains(low, "insufficient_quota") {
+	if strings.Contains(low, "insufficient_quota") ||
+		strings.Contains(low, "insufficient account balance") ||
+		strings.Contains(low, "insufficient balance") ||
+		strings.Contains(low, "insufficient_balance") ||
+		strings.Contains(low, "insufficient credits") ||
+		strings.Contains(low, "credit balance") {
 		return true
 	}
 	if strings.Contains(low, "billing") && strings.Contains(low, "quota") {

@@ -419,6 +419,7 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 			if errors.As(err, &failoverErr) {
 				observeGroupFallbackError(c.Request.Context(), failoverErr)
 				if failoverClientGone(c) {
+					h.observeOpenAIFailoverOnClientGone(c, account, routingModel, false, err)
 					reqLog.Info("grok_media.failover_aborted_client_disconnected",
 						zap.Int64("account_id", account.ID),
 						zap.Int("upstream_status", failoverErr.StatusCode),
@@ -429,14 +430,17 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 					h.gatewayService.ReportOpenAIAccountScheduleResult(account, grokMediaScheduleModel(account, routingModel, nil), false, nil)
 				}
 				if c.Writer.Size() != writerSizeBeforeForward {
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					h.handleFailoverExhausted(c, failoverErr, true)
 					return
 				}
 				if !failoverErr.ShouldRetryNextAccount() {
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					h.handleFailoverExhausted(c, failoverErr, false)
 					return
 				}
 				if endpoint.IsVideoLookupRequest() {
+					h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 					h.handleFailoverExhausted(c, failoverErr, false)
 					return
 				}
@@ -455,12 +459,14 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 						)
 						select {
 						case <-requestCtx.Done():
+							h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 							return
 						case <-time.After(retryDelay):
 						}
 						continue
 					}
 				}
+				h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 				h.gatewayService.RecordOpenAIAccountSwitch()
 				failedAccountIDs[account.ID] = struct{}{}
 				lastFailoverErr = failoverErr

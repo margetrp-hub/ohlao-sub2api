@@ -680,10 +680,8 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 					streamStarted = true
 				}
 				action := fs.HandleFailoverError(requestCtx, h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
-				if action != FailoverCanceled {
-					if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted {
-						h.gatewayService.ObserveAccountCircuitFailure(requestCtx, account, failoverErr)
-					}
+				if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted || action == FailoverCanceled {
+					h.gatewayService.ObserveAccountCircuitFailure(requestCtx, account, failoverErr)
 				}
 				switch action {
 				case FailoverContinue:

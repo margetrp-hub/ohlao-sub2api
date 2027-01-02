@@ -228,6 +228,7 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 			var failoverErr *service.UpstreamFailoverError
 			if errors.As(err, &failoverErr) {
 				observeGroupFallbackError(c.Request.Context(), failoverErr)
+				h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 				if c.Writer.Size() != writerSizeBeforeForward {
 					h.handleFailoverExhausted(c, failoverErr, true)
 					return

@@ -619,10 +619,8 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 					streamStarted = true
 				}
 				action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
-				if action != FailoverCanceled {
-					if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted {
-						h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
-					}
+				if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted || action == FailoverCanceled {
+					h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
 				}
 				switch action {
 				case FailoverContinue:

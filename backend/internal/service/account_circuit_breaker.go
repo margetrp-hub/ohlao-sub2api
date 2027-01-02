@@ -19,32 +19,41 @@ import (
 const (
 	accountCircuitBreakerReason = "account_circuit_breaker"
 
-	defaultAccountCircuitWindow      = 5 * time.Minute
-	defaultAccountCircuitBuckets     = 10
-	defaultAccountCircuitMinRequests = int64(20)
-	defaultAccountCircuitErrorRate   = 0.50
-	defaultAccountCircuitCooldown    = 60 * time.Second
+	defaultAccountCircuitWindow               = 5 * time.Minute
+	defaultAccountCircuitBuckets              = 10
+	defaultAccountCircuitMinRequests          = int64(20)
+	defaultAccountCircuitErrorRate            = 0.50
+	defaultAccountCircuitCooldown             = 60 * time.Second
+	defaultAccountCircuitMaxCooldown          = 10 * time.Minute
+	defaultAccountCircuitConsecutiveFailures  = int64(5)
+	defaultAccountCircuitConsecutiveResetIdle = 30 * time.Minute
 )
 
-// AccountCircuitBreakerConfig 控制全平台账号错误率熔断器阈值。
+// AccountCircuitBreakerConfig 控制全平台账号错误率与低 QPS 连续失败熔断器阈值。
 type AccountCircuitBreakerConfig struct {
-	Enabled     bool
-	Window      time.Duration
-	Buckets     int
-	MinRequests int64
-	ErrorRate   float64
-	Cooldown    time.Duration
+	Enabled              bool
+	Window               time.Duration
+	Buckets              int
+	MinRequests          int64
+	ErrorRate            float64
+	Cooldown             time.Duration
+	MaxCooldown          time.Duration
+	ConsecutiveFailures  int64
+	ConsecutiveResetIdle time.Duration
 }
 
 // DefaultAccountCircuitBreakerConfig 返回带环境变量覆盖的默认全平台熔断配置。
 func DefaultAccountCircuitBreakerConfig() AccountCircuitBreakerConfig {
 	cfg := AccountCircuitBreakerConfig{
-		Enabled:     true,
-		Window:      defaultAccountCircuitWindow,
-		Buckets:     defaultAccountCircuitBuckets,
-		MinRequests: defaultAccountCircuitMinRequests,
-		ErrorRate:   defaultAccountCircuitErrorRate,
-		Cooldown:    defaultAccountCircuitCooldown,
+		Enabled:              true,
+		Window:               defaultAccountCircuitWindow,
+		Buckets:              defaultAccountCircuitBuckets,
+		MinRequests:          defaultAccountCircuitMinRequests,
+		ErrorRate:            defaultAccountCircuitErrorRate,
+		Cooldown:             defaultAccountCircuitCooldown,
+		MaxCooldown:          defaultAccountCircuitMaxCooldown,
+		ConsecutiveFailures:  defaultAccountCircuitConsecutiveFailures,
+		ConsecutiveResetIdle: defaultAccountCircuitConsecutiveResetIdle,
 	}
 
 	if v := strings.TrimSpace(os.Getenv("OHLAO_ACCOUNT_CIRCUIT_BREAKER_ENABLED")); v != "" {
@@ -67,6 +76,21 @@ func DefaultAccountCircuitBreakerConfig() AccountCircuitBreakerConfig {
 			cfg.Cooldown = time.Duration(parsed) * time.Second
 		}
 	}
+	if v := strings.TrimSpace(os.Getenv("OHLAO_ACCOUNT_CIRCUIT_BREAKER_MAX_COOLDOWN_SECONDS")); v != "" {
+		if parsed, err := strconv.ParseInt(v, 10, 64); err == nil && parsed > 0 {
+			cfg.MaxCooldown = time.Duration(parsed) * time.Second
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("OHLAO_ACCOUNT_CIRCUIT_BREAKER_CONSECUTIVE_FAILURES")); v != "" {
+		if parsed, err := strconv.ParseInt(v, 10, 64); err == nil && parsed >= 0 {
+			cfg.ConsecutiveFailures = parsed
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("OHLAO_ACCOUNT_CIRCUIT_BREAKER_CONSECUTIVE_IDLE_MINUTES")); v != "" {
+		if parsed, err := strconv.ParseInt(v, 10, 64); err == nil && parsed > 0 {
+			cfg.ConsecutiveResetIdle = time.Duration(parsed) * time.Minute
+		}
+	}
 	return cfg
 }
 
@@ -77,24 +101,31 @@ type accountCircuitBucket struct {
 }
 
 type accountCircuitState struct {
-	mu            sync.Mutex
-	buckets       []accountCircuitBucket
-	cooldownUntil time.Time
+	mu                  sync.Mutex
+	buckets             []accountCircuitBucket
+	cooldownUntil       time.Time
+	consecutiveFailures int64
+	lastFailureAt       time.Time
+	tripStreak          int
 }
 
-// AccountCircuitBreaker 是进程内全平台账号错误率自动熔断器。
+// AccountCircuitBreaker 是进程内全平台账号自动熔断器。
 //
-// 针对 500/502/503/504 及底层网络/EOF 传输错误，在每个账号独立的 5 分钟
-// 滑动窗口内统计请求样本；当样本数 >= MinRequests 且失败率严格超过 ErrorRate 时，
-// 触发一次冷却并将账号标记为临时不可调度（复用原生 temp_unschedulable），
-// 冷却期满后自动自愈，避免故障账号触发重试风暴。
+// 针对 500/502/503/504、底层网络/EOF 传输错误以及明确的上游余额耗尽（402/403），
+// 兼顾两条触发路径：
+//  1. 高 QPS 滑窗错误率：5 分钟窗口内样本 >= MinRequests 且失败率 > ErrorRate；
+//  2. 低 QPS 连续失败：相邻失败间隔不超过 ConsecutiveResetIdle（默认 30m）时，
+//     连续失败 >= ConsecutiveFailures（默认 5）且中间无成功，直接熔断；
+//  3. 半开指数退避：冷却到期后的探活请求若继续失败（期间无成功），立即再次熔断
+//     并按 1x → 3x → 6x → MaxCooldown（默认 60s → 180s → 360s → 600s）阶梯退避；
+//     任意一次成功立即清空连续失败与退避阶梯，实现充值/上游恢复后秒级自愈。
 type AccountCircuitBreaker struct {
 	cfg     AccountCircuitBreakerConfig
 	nowFunc func() time.Time
 	states  sync.Map // int64 -> *accountCircuitState
 }
 
-// NewAccountCircuitBreaker 创建全平台账号错误率熔断器。
+// NewAccountCircuitBreaker 创建全平台账号错误率与连续失败熔断器。
 func NewAccountCircuitBreaker(cfg AccountCircuitBreakerConfig) *AccountCircuitBreaker {
 	if cfg.Window <= 0 {
 		cfg.Window = defaultAccountCircuitWindow
@@ -110,6 +141,15 @@ func NewAccountCircuitBreaker(cfg AccountCircuitBreakerConfig) *AccountCircuitBr
 	}
 	if cfg.Cooldown <= 0 {
 		cfg.Cooldown = defaultAccountCircuitCooldown
+	}
+	if cfg.MaxCooldown < cfg.Cooldown {
+		cfg.MaxCooldown = cfg.Cooldown
+	}
+	if cfg.ConsecutiveFailures < 0 {
+		cfg.ConsecutiveFailures = 0
+	}
+	if cfg.ConsecutiveResetIdle <= 0 {
+		cfg.ConsecutiveResetIdle = defaultAccountCircuitConsecutiveResetIdle
 	}
 	return &AccountCircuitBreaker{
 		cfg:     cfg,
@@ -170,7 +210,27 @@ func (b *AccountCircuitBreaker) advanceAndAggregate(st *accountCircuitState, now
 	return total, failedSum
 }
 
-// RecordSuccess 记录一次成功的账号转发样本（同一请求对同一账号只计 1 次）。
+func (b *AccountCircuitBreaker) escalatedCooldown(tripStreak int) time.Duration {
+	mult := time.Duration(1)
+	switch {
+	case tripStreak <= 1:
+		mult = 1
+	case tripStreak == 2:
+		mult = 3
+	case tripStreak == 3:
+		mult = 6
+	default:
+		return b.cfg.MaxCooldown
+	}
+	cooldown := b.cfg.Cooldown * mult
+	if cooldown > b.cfg.MaxCooldown {
+		return b.cfg.MaxCooldown
+	}
+	return cooldown
+}
+
+// RecordSuccess 记录一次成功的账号转发样本（同一请求对同一账号只计 1 次），
+// 并立即清零连续失败计数与指数退避阶梯。
 func (b *AccountCircuitBreaker) RecordSuccess(accountID int64) {
 	if b == nil || !b.cfg.Enabled || accountID <= 0 {
 		return
@@ -179,6 +239,10 @@ func (b *AccountCircuitBreaker) RecordSuccess(accountID int64) {
 	now := b.nowFunc()
 	st.mu.Lock()
 	b.advanceAndAggregate(st, now, false)
+	st.consecutiveFailures = 0
+	st.lastFailureAt = time.Time{}
+	st.tripStreak = 0
+	st.cooldownUntil = time.Time{}
 	st.mu.Unlock()
 }
 
@@ -194,24 +258,98 @@ func (b *AccountCircuitBreaker) RecordFailure(accountID int64) (tripped bool, to
 	defer st.mu.Unlock()
 
 	total, failed = b.advanceAndAggregate(st, now, true)
-	if total < b.cfg.MinRequests || total == 0 {
-		return false, total, failed, time.Time{}
+	if !st.lastFailureAt.IsZero() && now.Sub(st.lastFailureAt) > b.cfg.ConsecutiveResetIdle {
+		st.consecutiveFailures = 0
+		st.tripStreak = 0
 	}
-	if float64(failed)/float64(total) <= b.cfg.ErrorRate {
-		return false, total, failed, time.Time{}
-	}
+	st.consecutiveFailures++
+	st.lastFailureAt = now
+
 	if !st.cooldownUntil.IsZero() && now.Before(st.cooldownUntil) {
 		// 同一冷却窗口内同进程只落库 1 次，避免并发请求重复写 DB
 		return false, total, failed, time.Time{}
 	}
 
-	until = now.Add(b.cfg.Cooldown)
+	rateTripped := total >= b.cfg.MinRequests && total > 0 && float64(failed)/float64(total) > b.cfg.ErrorRate
+	consecutiveTripped := b.cfg.ConsecutiveFailures > 0 && st.consecutiveFailures >= b.cfg.ConsecutiveFailures
+	halfOpenProbeFailed := st.tripStreak > 0 && !st.cooldownUntil.IsZero() && !now.Before(st.cooldownUntil)
+	if !rateTripped && !consecutiveTripped && !halfOpenProbeFailed {
+		return false, total, failed, time.Time{}
+	}
+
+	st.tripStreak++
+	until = now.Add(b.escalatedCooldown(st.tripStreak))
 	st.cooldownUntil = until
+	if !rateTripped && st.consecutiveFailures > failed {
+		failed = st.consecutiveFailures
+		if total < failed {
+			total = failed
+		}
+	}
 	return true, total, failed, until
 }
 
+// IsUpstreamInsufficientBalanceError 识别上游中转/供应商明确的余额或额度耗尽响应
+// （典型为 HTTP 402，或 403/400 携带 insufficient balance / insufficient account balance 等文案）。
+// 严格排除内容安全策略拦截，避免误将提示词安全拒答归类为账号欠费。
+func IsUpstreamInsufficientBalanceError(statusCode int, responseBody []byte) bool {
+	if statusCode != http.StatusPaymentRequired && statusCode != http.StatusForbidden && statusCode != http.StatusBadRequest {
+		return false
+	}
+	if len(responseBody) > 0 {
+		if isGrokContentPolicyRejection(statusCode, responseBody) || isOpenAIUpstreamSafetyRefusal(statusCode, responseBody) {
+			return false
+		}
+		if hit, _, _ := detectOpenAICyberPolicy(responseBody); hit {
+			return false
+		}
+	}
+	if statusCode == http.StatusPaymentRequired {
+		return true
+	}
+	if len(responseBody) == 0 {
+		return false
+	}
+
+	parts := []string{
+		extractUpstreamErrorCode(responseBody),
+		extractUpstreamErrorMessage(responseBody),
+		grokUpstreamErrorCode(responseBody),
+		grokUpstreamErrorMessage(responseBody),
+	}
+	raw := string(responseBody)
+	if len(raw) > 2048 {
+		raw = raw[:2048]
+	}
+	parts = append(parts, raw)
+	low := strings.ToLower(strings.Join(parts, " "))
+
+	for _, marker := range []string{
+		"insufficient account balance",
+		"insufficient balance",
+		"insufficient_balance",
+		"insufficient_quota",
+		"insufficient quota",
+		"insufficient credits",
+		"insufficient credit",
+		"credit balance",
+		"run out of credits",
+		"out of credits",
+		"spending limit",
+		"billing hard limit",
+		"余额不足",
+		"欠费",
+		"需要付费",
+	} {
+		if strings.Contains(low, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 // classifyAccountCircuitFailure 过滤掉客户端取消、限流/过载自有冷却、凭据失效和请求级故障，
-// 仅保留确实归因于账号上游不健康（5xx 或底层传输错误）的样本。
+// 保留确实归因于账号上游不健康（5xx、底层传输错误或明确余额耗尽 402/403）的样本。
 func classifyAccountCircuitFailure(err error) (int, []byte, bool) {
 	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return 0, nil, false
@@ -227,7 +365,9 @@ func classifyAccountCircuitFailure(err error) (int, []byte, bool) {
 			failoverErr.StatusCode == 529 {
 			return failoverErr.StatusCode, failoverErr.ResponseBody, false
 		}
-		if failoverErr.StatusCode >= http.StatusInternalServerError || failoverErr.StatusCode == 0 {
+		if failoverErr.StatusCode >= http.StatusInternalServerError ||
+			failoverErr.StatusCode == 0 ||
+			IsUpstreamInsufficientBalanceError(failoverErr.StatusCode, failoverErr.ResponseBody) {
 			return failoverErr.StatusCode, failoverErr.ResponseBody, true
 		}
 		return failoverErr.StatusCode, failoverErr.ResponseBody, false
@@ -235,10 +375,12 @@ func classifyAccountCircuitFailure(err error) (int, []byte, bool) {
 
 	var imageErr *OpenAIImagesUpstreamError
 	if errors.As(err, &imageErr) {
-		if imageErr.StatusCode >= http.StatusInternalServerError {
-			return imageErr.StatusCode, []byte(strings.TrimSpace(imageErr.Message)), true
+		body := []byte(strings.TrimSpace(imageErr.Message))
+		if imageErr.StatusCode >= http.StatusInternalServerError ||
+			IsUpstreamInsufficientBalanceError(imageErr.StatusCode, body) {
+			return imageErr.StatusCode, body, true
 		}
-		return imageErr.StatusCode, []byte(strings.TrimSpace(imageErr.Message)), false
+		return imageErr.StatusCode, body, false
 	}
 	return 0, nil, false
 }
