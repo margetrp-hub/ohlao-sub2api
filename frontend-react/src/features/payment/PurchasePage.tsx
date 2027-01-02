@@ -25,6 +25,7 @@ import { Markdown } from '@/components/Markdown'
 import { PearlAccountPage } from '@/components/PearlAccountPage'
 import { RedeemPanel } from '@/features/redeem/RedeemPage'
 import {
+  clearPaymentRecoverySnapshot,
   paymentDomain,
   readPaymentRecoverySnapshot,
   writePaymentRecoverySnapshot,
@@ -329,6 +330,24 @@ function PurchaseContent() {
     setCancellingDuplicate(true)
     try {
       await ordersDomain.cancelOrder(targetOrder.id)
+      const latest = await paymentDomain.getOrder(targetOrder.id).catch(() => null)
+      const latestStatus = String(latest?.status || '').toUpperCase()
+      const snap = readPaymentRecoverySnapshot()
+      if (snap?.orderId === targetOrder.id) {
+        clearPaymentRecoverySnapshot()
+      }
+      if (latestStatus === 'COMPLETED' || latestStatus === 'PAID') {
+        void refreshUser().catch(() => null)
+        setDuplicateGuard(null)
+        toast.notify({
+          title: isZh
+            ? `订单 #${targetOrder.id} 已支付到账，无需重复下单`
+            : `Order #${targetOrder.id} is already paid; no duplicate charge needed`,
+          tone: 'success',
+        })
+        void navigate(`/payment/result?order_id=${targetOrder.id}&status=success`)
+        return
+      }
       toast.notify({
         title: isZh ? `已取消旧订单 #${targetOrder.id}` : `Cancelled order #${targetOrder.id}`,
         tone: 'success',
@@ -348,6 +367,7 @@ function PurchaseContent() {
         void launchOrder(req.orderType, req.amountVal, req.planId, { bypassDuplicateCheck: true })
       }
     } catch (err) {
+      void refreshUser().catch(() => null)
       const msg =
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: unknown }).message)
@@ -388,7 +408,7 @@ function PurchaseContent() {
           setDuplicateGuard({
             match,
             request: { orderType, amountVal, planId },
-            snapshot: canResumeOrderFromSnapshot(match.order, snap) ? snap : null,
+            snapshot: canResumeOrderFromSnapshot(match.order, snap, user?.id) ? snap : null,
           })
           return
         }
@@ -403,6 +423,7 @@ function PurchaseContent() {
         is_mobile: typeof navigator !== 'undefined' && /Mobile|Android|iPhone/i.test(navigator.userAgent),
       })
       writePaymentRecoverySnapshot({
+        userId: user?.id,
         orderId: res.order_id,
         outTradeNo: res.out_trade_no,
         resumeToken: res.resume_token,

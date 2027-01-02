@@ -16,6 +16,7 @@ function makeOrder(overrides: Partial<PaymentOrder>): PaymentOrder {
     order_type: 'balance',
     amount: 204,
     pay_amount: 200,
+    currency: 'CNY',
     fee_rate: 0,
     payment_type: 'alipay',
     status: 'PENDING',
@@ -78,25 +79,79 @@ describe('orderReuseGuard', () => {
     expect(match).toBeNull()
   })
 
-  it('resumes only when local recovery snapshot matches order id and carries payment handle', () => {
-    const order = makeOrder({ id: 3146 })
+  it('enforces userId, outTradeNo, and sanitized URL invariants before resuming a snapshot', () => {
+    const order = makeOrder({ id: 3146, out_trade_no: 'sub2_3146' })
     expect(
-      canResumeOrderFromSnapshot(order, {
-        orderId: 3146,
-        payUrl: 'https://pay.example.com/submit.php?x=1',
-        createdAt: nowMs,
-      }),
+      canResumeOrderFromSnapshot(
+        order,
+        {
+          userId: 602,
+          orderId: 3146,
+          outTradeNo: 'sub2_3146',
+          payUrl: 'https://pay.example.com/submit.php?x=1',
+          createdAt: nowMs,
+        },
+        602,
+      ),
     ).toBe(true)
+    // Rejects cross-account snapshot leakage
     expect(
-      canResumeOrderFromSnapshot(order, {
-        orderId: 3147,
-        payUrl: 'https://pay.example.com/submit.php?x=2',
-        createdAt: nowMs,
-      }),
+      canResumeOrderFromSnapshot(
+        order,
+        {
+          userId: 999,
+          orderId: 3146,
+          outTradeNo: 'sub2_3146',
+          payUrl: 'https://pay.example.com/submit.php?x=1',
+          createdAt: nowMs,
+        },
+        602,
+      ),
+    ).toBe(false)
+    // Rejects snapshot missing userId when authenticated
+    expect(
+      canResumeOrderFromSnapshot(
+        order,
+        {
+          orderId: 3146,
+          outTradeNo: 'sub2_3146',
+          payUrl: 'https://pay.example.com/submit.php?x=1',
+          createdAt: nowMs,
+        },
+        602,
+      ),
+    ).toBe(false)
+    // Rejects dangerous javascript: scheme
+    expect(
+      canResumeOrderFromSnapshot(
+        order,
+        {
+          userId: 602,
+          orderId: 3146,
+          outTradeNo: 'sub2_3146',
+          payUrl: 'javascript:alert(1)',
+          createdAt: nowMs,
+        },
+        602,
+      ),
+    ).toBe(false)
+    // Rejects mismatched out_trade_no
+    expect(
+      canResumeOrderFromSnapshot(
+        order,
+        {
+          userId: 602,
+          orderId: 3146,
+          outTradeNo: 'sub2_other',
+          payUrl: 'https://pay.example.com/submit.php?x=1',
+          createdAt: nowMs,
+        },
+        602,
+      ),
     ).toBe(false)
   })
 
-  it('detects cross-settled sibling order #3146 while polling #3147', () => {
+  it('detects cross-settled older FIFO sibling #3146 while rejecting false positives', () => {
     const sibling = makeOrder({
       id: 3146,
       status: 'COMPLETED',
@@ -108,13 +163,65 @@ describe('orderReuseGuard', () => {
       status: 'PENDING',
       created_at: '2027-01-02T21:54:00+08:00',
     })
-    const found = findCrossSettledOrder(
-      [current, sibling],
-      3147,
-      200,
-      Date.parse('2027-01-02T21:54:00+08:00'),
-    )
+    const found = findCrossSettledOrder([current, sibling], {
+      currentOrderId: 3147,
+      expectedPayAmount: 200,
+      currentCreatedAtMs: Date.parse('2027-01-02T21:54:00+08:00'),
+      paymentType: 'alipay',
+      orderType: 'balance',
+      currency: 'CNY',
+    })
     expect(found?.id).toBe(3146)
+
+    // Reject if earlier order settled BEFORE current order was created (legitimate second top-up)
+    const settledBefore = makeOrder({
+      id: 3146,
+      status: 'COMPLETED',
+      paid_at: '2027-01-02T21:53:50+08:00',
+      completed_at: '2027-01-02T21:53:50+08:00',
+    })
+    expect(
+      findCrossSettledOrder([current, settledBefore], {
+        currentOrderId: 3147,
+        expectedPayAmount: 200,
+        currentCreatedAtMs: Date.parse('2027-01-02T21:54:00+08:00'),
+        paymentType: 'alipay',
+        orderType: 'balance',
+        currency: 'CNY',
+      }),
+    ).toBeNull()
+
+    // Reject different payment channel / currency / non-FIFO newer order / Stripe
+    expect(
+      findCrossSettledOrder([makeOrder({ id: 3148, status: 'COMPLETED', paid_at: '2027-01-02T21:54:40+08:00' })], {
+        currentOrderId: 3147,
+        expectedPayAmount: 200,
+        currentCreatedAtMs: Date.parse('2027-01-02T21:54:00+08:00'),
+        paymentType: 'alipay',
+        orderType: 'balance',
+        currency: 'CNY',
+      }),
+    ).toBeNull()
+    expect(
+      findCrossSettledOrder([makeOrder({ id: 3146, status: 'COMPLETED', payment_type: 'wxpay', paid_at: '2027-01-02T21:54:40+08:00' })], {
+        currentOrderId: 3147,
+        expectedPayAmount: 200,
+        currentCreatedAtMs: Date.parse('2027-01-02T21:54:00+08:00'),
+        paymentType: 'alipay',
+        orderType: 'balance',
+        currency: 'CNY',
+      }),
+    ).toBeNull()
+    expect(
+      findCrossSettledOrder([makeOrder({ id: 3146, status: 'COMPLETED', payment_type: 'stripe', paid_at: '2027-01-02T21:54:40+08:00' })], {
+        currentOrderId: 3147,
+        expectedPayAmount: 200,
+        currentCreatedAtMs: Date.parse('2027-01-02T21:54:00+08:00'),
+        paymentType: 'stripe',
+        orderType: 'balance',
+        currency: 'USD',
+      }),
+    ).toBeNull()
   })
 
   it('classifies amount-matched QR channels vs card channels accurately', () => {

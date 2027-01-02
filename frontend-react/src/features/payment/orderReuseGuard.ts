@@ -2,13 +2,22 @@
  * Pure guards preventing duplicate-amount EasyPay / personal QR channel collisions
  * and detecting cross-settled sibling orders when an earlier same-amount order
  * receives the webhook while the user is watching a newer order.
+ *
+ * Security invariants:
+ * - Never trusts client-side state to credit balance; only surfaces server-confirmed
+ *   COMPLETED orders belonging to the authenticated user.
+ * - Enforces userId + outTradeNo + sanitized URL checks before resuming a local snapshot.
+ * - Cross-settled detection is strictly limited to older (FIFO id < currentId) orders on
+ *   the exact same amount-matched channel, order_type, currency, and pay_amount whose
+ *   server paid_at/completed_at occurred strictly at or after the current order's created_at.
  */
 import type { PaymentOrder } from '@/api/contracts/orders'
 import type { PaymentRecoverySnapshot } from '@/api/domains/payment'
+import { normalizePaymentCurrency } from '@/lib/currency'
+import { sanitizeUrl } from '@/lib/url'
 
 const AMOUNT_MATCH_EPSILON = 0.01
 const MIN_REMAINING_MS = 10_000
-const CROSS_SETTLE_GRACE_MS = 30_000
 
 const AMOUNT_MATCHED_CHANNELS = new Set([
   'alipay',
@@ -27,6 +36,15 @@ export interface DuplicateOrderMatch {
   kind: DuplicateOrderKind
   order: PaymentOrder
   remainingMs: number
+}
+
+export interface CrossSettleContext {
+  currentOrderId: number
+  expectedPayAmount: number
+  currentCreatedAtMs: number
+  paymentType: string
+  orderType?: string
+  currency?: string
 }
 
 export function isAmountMatchedChannel(paymentType: string): boolean {
@@ -82,29 +100,49 @@ export function findReusableOrConflictingOrder(
 export function canResumeOrderFromSnapshot(
   order: PaymentOrder,
   snapshot: PaymentRecoverySnapshot | null,
+  currentUserId?: number,
 ): boolean {
   if (!snapshot || snapshot.orderId !== order.id) return false
-  return Boolean(snapshot.payUrl || snapshot.qrCode || snapshot.clientSecret || snapshot.intentId)
+  if (currentUserId && snapshot.userId && snapshot.userId !== currentUserId) return false
+  if (currentUserId && !snapshot.userId) return false
+  if (snapshot.outTradeNo && order.out_trade_no && snapshot.outTradeNo !== order.out_trade_no) {
+    return false
+  }
+  const hasSafePayUrl = Boolean(snapshot.payUrl && sanitizeUrl(snapshot.payUrl))
+  return Boolean(hasSafePayUrl || snapshot.qrCode || snapshot.clientSecret || snapshot.intentId)
 }
 
 export function findCrossSettledOrder(
   orders: readonly PaymentOrder[],
-  currentOrderId: number,
-  expectedPayAmount: number,
-  currentCreatedAtMs: number,
+  ctx: CrossSettleContext,
 ): PaymentOrder | null {
-  if (!currentOrderId || !Number.isFinite(expectedPayAmount) || expectedPayAmount <= 0) return null
-  const earliestMs = Number.isFinite(currentCreatedAtMs)
-    ? currentCreatedAtMs - CROSS_SETTLE_GRACE_MS
-    : Date.now() - 15 * 60_000
+  if (
+    !ctx.currentOrderId ||
+    !Number.isFinite(ctx.expectedPayAmount) ||
+    ctx.expectedPayAmount <= 0 ||
+    !Number.isFinite(ctx.currentCreatedAtMs) ||
+    !isAmountMatchedChannel(ctx.paymentType)
+  ) {
+    return null
+  }
+  const normalizedType = ctx.paymentType.trim().toLowerCase()
+  const normalizedCurrency = ctx.currency ? normalizePaymentCurrency(ctx.currency) : ''
 
   for (const order of orders) {
-    if (!order || order.id === currentOrderId) continue
-    const status = (order.status || '').toUpperCase()
-    if (status !== 'COMPLETED' && status !== 'PAID') continue
-    if (Math.abs((order.pay_amount ?? 0) - expectedPayAmount) >= AMOUNT_MATCH_EPSILON) continue
+    if (!order || order.id >= ctx.currentOrderId) continue
+    if ((order.status || '').toUpperCase() !== 'COMPLETED') continue
+    if ((order.payment_type || '').trim().toLowerCase() !== normalizedType) continue
+    if (ctx.orderType && order.order_type && order.order_type !== ctx.orderType) continue
+    if (
+      normalizedCurrency &&
+      order.currency &&
+      normalizePaymentCurrency(order.currency) !== normalizedCurrency
+    ) {
+      continue
+    }
+    if (Math.abs((order.pay_amount ?? 0) - ctx.expectedPayAmount) >= AMOUNT_MATCH_EPSILON) continue
     const settledMs = parseMs(order.paid_at || order.completed_at)
-    if (Number.isFinite(settledMs) && settledMs >= earliestMs) {
+    if (Number.isFinite(settledMs) && settledMs >= ctx.currentCreatedAtMs) {
       return order
     }
   }

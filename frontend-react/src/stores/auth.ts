@@ -6,6 +6,7 @@
  */
 import { create } from 'zustand'
 import { authDomain } from '@/api/domains/auth'
+import { clearPaymentRecoverySnapshot } from '@/api/domains/payment'
 import type { AuthUser } from '@/api/contracts/auth'
 
 interface AuthState {
@@ -71,6 +72,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     inFlightUserRefresh = null
     lastUserRefreshedAt = 0
+    clearPaymentRecoverySnapshot()
     await authDomain.logout()
     set({ user: null, isAuthenticated: false, isAdmin: false })
   },

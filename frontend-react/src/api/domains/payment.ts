@@ -129,6 +129,7 @@ export interface PublicOrderVerifyResult {
 export const PAYMENT_RECOVERY_STORAGE_KEY = 'sub2api_payment_recovery_v1'
 
 export interface PaymentRecoverySnapshot {
+  userId?: number
   orderId: number
   outTradeNo?: string
   resumeToken?: string

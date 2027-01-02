@@ -191,12 +191,14 @@ function PaymentQrCodeContent() {
             .getMyOrders({ page: 1, page_size: 6 }, controller.signal)
             .catch(() => null)
           if (!active || !recent?.items) return
-          const matched = findCrossSettledOrder(
-            recent.items,
-            orderId,
-            expectedAmount,
-            Date.parse(order.created_at),
-          )
+          const matched = findCrossSettledOrder(recent.items, {
+            currentOrderId: orderId,
+            expectedPayAmount: expectedAmount,
+            currentCreatedAtMs: Date.parse(order.created_at),
+            paymentType: order.payment_type || searchParams.get('payment_type') || '',
+            orderType: order.order_type,
+            currency: order.currency || payCurrency,
+          })
           if (matched) {
             clearPaymentRecoverySnapshot()
             void refreshUser().catch(() => null)
@@ -346,6 +348,7 @@ export function PaymentResultPage() {
   const { t } = useLocale()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const user = useAuthStore((s) => s.user)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const refreshUser = useAuthStore((s) => s.refreshUser)
 
@@ -355,7 +358,11 @@ export function PaymentResultPage() {
   const [statusError, setStatusError] = useState('')
 
   const fetchOrder = useCallback(async () => {
-    const snap = readPaymentRecoverySnapshot()
+    const rawSnap = readPaymentRecoverySnapshot()
+    const snap =
+      rawSnap && isAuthenticated && user?.id && rawSnap.userId && rawSnap.userId !== user.id
+        ? null
+        : rawSnap
     const orderId = Number(searchParams.get('order_id') || snap?.orderId || 0)
     const outTradeNo = searchParams.get('out_trade_no') || snap?.outTradeNo || ''
     const resumeToken = searchParams.get('resume_token') || snap?.resumeToken || ''
@@ -384,12 +391,14 @@ export function PaymentResultPage() {
       ) {
         const recent = await ordersDomain.getMyOrders({ page: 1, page_size: 6 }).catch(() => null)
         const matched = recent?.items
-          ? findCrossSettledOrder(
-              recent.items,
-              resolved.id,
-              resolved.pay_amount,
-              Date.parse(resolved.created_at),
-            )
+          ? findCrossSettledOrder(recent.items, {
+              currentOrderId: resolved.id,
+              expectedPayAmount: resolved.pay_amount,
+              currentCreatedAtMs: Date.parse(resolved.created_at),
+              paymentType: resolved.payment_type,
+              orderType: resolved.order_type,
+              currency: resolved.currency,
+            })
           : null
         if (matched) {
           resolved = {
