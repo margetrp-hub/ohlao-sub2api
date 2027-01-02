@@ -69,6 +69,7 @@
     <MonitorAvailabilityRow
       :window-label="availabilityLabel"
       :value="availabilityValue"
+      :availability-24h="item.availability_24h"
       :samples-label="extraModelsCountLabel"
     />
 

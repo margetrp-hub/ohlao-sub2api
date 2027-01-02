@@ -16,7 +16,7 @@
 
 **Commercial production distribution of Sub2API — AI API gateway & multi-tenant operations platform for Claude Code, Codex CLI, Gemini CLI, Grok, and DeepSeek.**
 
-Maintained commercial production fork currently merged through upstream **[Wei-Shaw/sub2api (`v0.2.33`)](https://github.com/Wei-Shaw/sub2api)** and published under **LGPL-3.0**. This repository serves OHLAO production deployments with a **rolling release cadence (`v<upstream>-OL.<seq>`)**; only the latest release is supported (no separate LTS backport branch or upstream drop-in compatibility guarantee).
+Maintained commercial production fork currently merged through upstream **[Wei-Shaw/sub2api (`v0.2.35`)](https://github.com/Wei-Shaw/sub2api)** and published under **LGPL-3.0**. This repository serves OHLAO production deployments with a **rolling release cadence (`v<upstream>-OL.<seq>`)**; only the latest release is supported (no separate LTS backport branch or upstream drop-in compatibility guarantee).
 
 [English](README.md) | [简体中文](README_CN.md) | [日本語](README_JA.md) | [Changelog](CHANGELOG.md) | [Deploy Guide](deploy/README.md) | [Security Policy](.github/SECURITY.md)
 
@@ -111,5 +111,5 @@ CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 
 ## Acknowledgments & License
 
-- Built upon upstream **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.33`), retaining upstream commit history prior to customization.
+- Built upon upstream **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.35`), retaining upstream commit history prior to customization.
 - Distributed under the **[GNU Lesser General Public License v3.0 (LGPL-3.0)](LICENSE)**.

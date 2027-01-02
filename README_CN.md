@@ -16,7 +16,7 @@
 
 **OHLAO 商业生产发行版 —— 面向企业、商业分销与多模型聚合站长打造的 AI API 分发网关（对接 Claude Code、Codex CLI、Gemini CLI、Grok 与 DeepSeek）。**
 
-本仓库是 **[`Wei-Shaw/sub2api`（已同步至 `v0.2.33`）](https://github.com/Wei-Shaw/sub2api)** 的商业自营生产发行分支，遵循 **LGPL-3.0** 协议公开源码。发版采用面向生产线的**滚动节奏（`v<上游>-OL.<序号>`）**，仅维护最新 Release，不提供独立 LTS 长期支持分支或无损兼容承诺。
+本仓库是 **[`Wei-Shaw/sub2api`（已同步至 `v0.2.35`）](https://github.com/Wei-Shaw/sub2api)** 的商业自营生产发行分支，遵循 **LGPL-3.0** 协议公开源码。发版采用面向生产线的**滚动节奏（`v<上游>-OL.<序号>`）**，仅维护最新 Release，不提供独立 LTS 长期支持分支或无损兼容承诺。
 
 [English](README.md) | 简体中文 | [日本語](README_JA.md) | [更新日志](CHANGELOG.md) | [部署手册](deploy/README.md) | [安全策略](.github/SECURITY.md)
 
@@ -136,5 +136,5 @@ CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 
 ## 致谢与开源协议
 
-- 感谢上游项目 **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** 提供的稳定网关与账本底座（本仓基于上游 `v0.2.33` 持续演进）。
+- 感谢上游项目 **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** 提供的稳定网关与账本底座（本仓基于上游 `v0.2.35` 持续演进）。
 - 本项目遵循 **[GNU Lesser General Public License v3.0 (LGPL-3.0)](LICENSE)** 开源协议。

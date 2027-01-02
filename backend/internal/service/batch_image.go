@@ -146,6 +146,10 @@ type BatchImageJob struct {
 	ManifestHash   *string
 	SessionID      *string
 
+	// 以下字段（配合上方 GroupID）为查价上下文（内存态可选透传，不落库），用于按分组/渠道/尺寸档解析单张图片价格。
+	Group     *Group
+	ImageSize string
+
 	RetryCount int
 	Version    int
 

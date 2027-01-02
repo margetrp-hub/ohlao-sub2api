@@ -14,7 +14,7 @@
 
 **Claude Code、Codex CLI、Gemini CLI、Grok、DeepSeek 向けの商用本番ディストリビューション（AI API ゲートウェイおよび運用プラットフォーム）。**
 
-本リポジトリはアップストリーム **[Wei-Shaw/sub2api (`v0.2.33`)](https://github.com/Wei-Shaw/sub2api)** をベースにした商用本番フォーク（**LGPL-3.0**）です。本番運用に合わせた**ローリングリリース（`v<upstream>-OL.<seq>`）**を採用しており、最新リリースのみをサポート対象とします（個別の LTS ブランチは提供しません）。
+本リポジトリはアップストリーム **[Wei-Shaw/sub2api (`v0.2.35`)](https://github.com/Wei-Shaw/sub2api)** をベースにした商用本番フォーク（**LGPL-3.0**）です。本番運用に合わせた**ローリングリリース（`v<upstream>-OL.<seq>`）**を採用しており、最新リリースのみをサポート対象とします（個別の LTS ブランチは提供しません）。
 
 [English](README.md) | [简体中文](README_CN.md) | 日本語 | [Changelog](CHANGELOG.md) | [Deploy Guide](deploy/README.md) | [Security Policy](.github/SECURITY.md)
 
@@ -92,5 +92,5 @@ CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 
 ## 謝辞とライセンス
 
-- アップストリーム **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.33`) に基づいて構築されています。
+- アップストリーム **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.35`) に基づいて構築されています。
 - **[GNU Lesser General Public License v3.0 (LGPL-3.0)](LICENSE)** の下で配布されています。
