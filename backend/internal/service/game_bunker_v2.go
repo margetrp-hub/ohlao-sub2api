@@ -20,6 +20,7 @@ const (
 	BunkerTokenSpeedupPoolCapSec  = 36000  // 10h max stored engineering speedup pool
 	BunkerTicketExchangeDailyCap  = 2      // max 2 Gacha Tickets / day exchangeable with TokenCoins
 	BunkerCrewMaxStars            = 6      // 1* -> 6* EX Awakening
+	BunkerCrewMaxLevel            = 60     // Lv.1 -> Lv.60 currency training
 	BunkerCrewSynthShardsR        = 15     // R crew shard synthesis target
 	BunkerCrewSynthShardsSR       = 30     // SR crew shard synthesis target (no direct TokenCoin buy)
 	BunkerCrewSynthShardsSSR      = 60     // SSR crew shard synthesis target (no direct TokenCoin buy)
@@ -46,6 +47,7 @@ var (
 	bunkerVIPRankTitles       = []string{"见习", "核心", "首席", "传奇", "执政官"}
 	bunkerVIPRankTitlesEn     = []string{"Trainee", "Core", "Chief", "Legend", "Exarch"}
 	bunkerCrewStarGrades      = []string{"C", "B", "A", "S", "SS", "SSS", "EX"}
+	bunkerCrewLevelCaps       = []int{0, 20, 30, 40, 50, 55, 60}
 )
 
 // ==================== Persisted 2.0 Structures ====================
@@ -131,6 +133,16 @@ type CrewStarReqView struct {
 	StarCores   int   `json:"starCores"`
 }
 
+type CrewTrainReqView struct {
+	TargetLevel int   `json:"targetLevel"`
+	Points      int64 `json:"points"`
+	StarDust    int64 `json:"starDust,omitempty"`
+	OrbitAlloy  int64 `json:"orbitAlloy,omitempty"`
+	Helium3     int64 `json:"helium3,omitempty"`
+	IsMilestone bool  `json:"isMilestone,omitempty"`
+	NextGainPct int   `json:"nextGainPct"`
+}
+
 type ChipUpgradeReqView struct {
 	Dust           int64 `json:"dust"`
 	Duplicates     int   `json:"duplicates"`
@@ -162,6 +174,7 @@ type StationFoundryRecipeDef struct {
 	CostStarDust         int64  `json:"costStarDust,omitempty"`
 	CostOrbitAlloy       int64  `json:"costOrbitAlloy,omitempty"`
 	CostHelium3          int64  `json:"costHelium3,omitempty"`
+	CostGaiaCores        int64  `json:"costGaiaCores,omitempty"`
 	OutputMaterial       string `json:"outputMaterial"`
 	OutputQty            int    `json:"outputQty"`
 	OutputLabel          string `json:"outputLabel"`
@@ -195,51 +208,27 @@ type FoundryJobView struct {
 
 var StationFoundryCatalog = []StationFoundryRecipeDef{
 	{
-		ID: "craft_promo_badge", Name: "晋升徽章锻造", NameEn: "Forge Promo Badge",
-		Subtitle: "小马 3★→6★ 升星与品质晋升核心凭证（需 O1 对接星港）",
-		SubtitleEn: "Essential emblem for Crew 3★→6★ star-up & promotion (Req O1)",
-		DurationSec: 5400, CostPoints: 180, CostOrbitAlloy: 120,
-		OutputMaterial: "promoBadges", OutputQty: 1, OutputLabel: "晋升徽章 ×1", OutputLabelEn: "Promo Badge ×1",
+		ID: "craft_promo_badge", Name: "轨道精材锻造", NameEn: "Forge Orbit Forgings",
+		Subtitle: "小马 3★+ 升星、芯片突破、星舰升阶与星球登陆通用精材（需 O1 对接星港）",
+		SubtitleEn: "Universal forging for Crew 3★+, Chip breakthroughs, Hull tiers & Conquest (Req O1)",
+		DurationSec: 4500, CostPoints: 180, CostOrbitAlloy: 120,
+		OutputMaterial: "promoBadges", OutputQty: 2, OutputLabel: "轨道精材 ×2", OutputLabelEn: "Orbit Forgings ×2",
 		RequiredModuleID: "docking_port", RequiredModuleLevel: 1,
 	},
 	{
-		ID: "craft_lattice_core", Name: "晶格核心烧结", NameEn: "Sinter Lattice Core",
-		Subtitle: "芯片 Lv.5 / Lv.10 升阶与副词条解锁必备（需 O4 晶圆厂）",
-		SubtitleEn: "Required for Chip Lv.5 / Lv.10 breakthrough & sub-stats (Req O4)",
-		DurationSec: 7200, CostStarDust: 160, CostOrbitAlloy: 140,
-		OutputMaterial: "latticeCores", OutputQty: 1, OutputLabel: "晶格核心 ×1", OutputLabelEn: "Lattice Core ×1",
+		ID: "craft_xeno_serum", Name: "异星源质提纯", NameEn: "Refine Xeno Essence",
+		Subtitle: "微重力凝结异星源质，用于芯片 UR、小马 5★/6★、天团执政官与高阶星舰（需 O4 晶圆厂）",
+		SubtitleEn: "Refines Xeno Essence for UR Chips, 5★/6★ Crew, Exarch & Hull III–IV (Req O4)",
+		DurationSec: 10800, CostOrbitAlloy: 220, CostHelium3: 160,
+		OutputMaterial: "xenoGenes", OutputQty: 30, OutputLabel: "异星源质 ×30", OutputLabelEn: "Xeno Essence ×30",
 		RequiredModuleID: "wafer_foundry", RequiredModuleLevel: 1,
 	},
 	{
-		ID: "craft_hull_plate", Name: "星舰装甲板轧制", NameEn: "Roll Hull Plate",
-		Subtitle: "星舰无畏/方舟跨阶船体改装核心装甲（需 O4 晶圆厂 Lv.2）",
-		SubtitleEn: "Reinforced armor plates for Starship hull tier evolution (Req O4 Lv.2)",
-		DurationSec: 10800, CostStarDust: 240, CostOrbitAlloy: 200,
-		OutputMaterial: "hullPlates", OutputQty: 1, OutputLabel: "星舰装甲板 ×1", OutputLabelEn: "Hull Plate ×1",
-		RequiredModuleID: "wafer_foundry", RequiredModuleLevel: 2,
-	},
-	{
-		ID: "craft_colony_pod", Name: "拓荒登陆舱总装", NameEn: "Assemble Colony Pod",
-		Subtitle: "发起星域策略远征占领新星球的必备登陆舱（需 O5 交易所）",
-		SubtitleEn: "Orbital lander required to conquer new planets (Req O5)",
-		DurationSec: 21600, CostPoints: 320, CostStarDust: 240, CostOrbitAlloy: 260, CostHelium3: 160,
-		OutputMaterial: "colonyPods", OutputQty: 1, OutputLabel: "拓荒登陆舱 ×1", OutputLabelEn: "Colony Pod ×1",
-		RequiredModuleID: "trade_exchange", RequiredModuleLevel: 1,
-	},
-	{
-		ID: "craft_cryo_extract", Name: "超导冰晶提纯", NameEn: "Refine Cryo Crystals",
-		Subtitle: "先遣微重力凝结，用于芯片 Lv.15 UR 终极重铸（需 O5 交易所 Lv.2）",
-		SubtitleEn: "Microgravity cryo distillation for Chip UR ascension (Req O5 Lv.2)",
-		DurationSec: 14400, CostOrbitAlloy: 220, CostHelium3: 180,
-		OutputMaterial: "cryoCrystals", OutputQty: 25, OutputLabel: "超导冰晶 ×25", OutputLabelEn: "Cryo Crystals ×25",
-		RequiredModuleID: "trade_exchange", RequiredModuleLevel: 2,
-	},
-	{
-		ID: "craft_xeno_serum", Name: "星际基因培养", NameEn: "Culture Xeno Genes",
-		Subtitle: "轨道生物舱定向培育，用于小马 5★/6★ 与天团执政官觉醒（需 O6 主控环）",
-		SubtitleEn: "Orbital bio-culture for Crew 5★/6★ & Squad Exarch awakening (Req O6)",
-		DurationSec: 14400, CostOrbitAlloy: 240, CostHelium3: 200,
-		OutputMaterial: "xenoGenes", OutputQty: 25, OutputLabel: "星际基因 ×25", OutputLabelEn: "Xeno Genes ×25",
+		ID: "craft_gaia_singularity", Name: "盖亚奇点熔核", NameEn: "Transmute Gaia Core",
+		Subtitle: "将 P6 盖亚源核提纯为奇点星核 ×1 + 扭蛋币 ×2，终局永动核心（需 O6 主控环）",
+		SubtitleEn: "Transmutes P6 Gaia Cores into 1 Star Core + 2 Gacha Tickets (Req O6)",
+		DurationSec: 7200, CostOrbitAlloy: 240, CostGaiaCores: 2,
+		OutputMaterial: "starCores", OutputQty: 1, OutputLabel: "奇点星核 ×1 + 2 扭蛋币", OutputLabelEn: "1 Star Core + 2 Tickets",
 		RequiredModuleID: "command_ring", RequiredModuleLevel: 1,
 	},
 }
@@ -251,6 +240,57 @@ func stationFoundryRecipeByID(id string) (StationFoundryRecipeDef, bool) {
 		}
 	}
 	return StationFoundryRecipeDef{}, false
+}
+
+// foldLegacyMaterials idempotently consolidates retired material buckets into the 5 canonical
+// strategic materials (chipDust, promoBadges, computeBeacons, xenoGenes, gaiaCores) with zero loss.
+func foldLegacyMaterials(m *BunkerMaterialsSave) {
+	if m == nil {
+		return
+	}
+	if m.ChipDust < 0 {
+		m.ChipDust = 0
+	}
+	if m.PromoBadges < 0 {
+		m.PromoBadges = 0
+	}
+	if m.ComputeBeacons < 0 {
+		m.ComputeBeacons = 0
+	}
+	if m.XenoGenes < 0 {
+		m.XenoGenes = 0
+	}
+	if m.GaiaCores < 0 {
+		m.GaiaCores = 0
+	}
+	if m.LatticeCores > 0 {
+		m.PromoBadges += m.LatticeCores
+	}
+	if m.HullPlates > 0 {
+		m.PromoBadges += m.HullPlates
+	}
+	if m.ColonyPods > 0 {
+		m.PromoBadges += m.ColonyPods
+	}
+	if m.StarCharts > 0 {
+		m.ComputeBeacons += m.StarCharts
+	}
+	if m.CryoCrystals > 0 {
+		m.XenoGenes += m.CryoCrystals
+	}
+	if m.AntimatterAlloy > 0 {
+		m.XenoGenes += m.AntimatterAlloy
+	}
+	if m.NebulaCapacitors > 0 {
+		m.XenoGenes += m.NebulaCapacitors
+	}
+	m.LatticeCores = 0
+	m.HullPlates = 0
+	m.ColonyPods = 0
+	m.StarCharts = 0
+	m.CryoCrystals = 0
+	m.AntimatterAlloy = 0
+	m.NebulaCapacitors = 0
 }
 
 // ==================== Crew 6* Passives & Helpers ====================
@@ -266,9 +306,9 @@ type crewPassive2Spec struct {
 }
 
 var bunkerCrewPassive2Map = map[string]crewPassive2Spec{
-	"wrench_qiang":     {Label: "全堡施工耗时 -4%", LabelEn: "Bunker build time -4%", BuildSpeedPct: 4},
+	"wrench_qiang":     {Label: "工坊与远征耗时 -4%", LabelEn: "Foundry & mission time -4%", BuildSpeedPct: 4},
 	"tea_ju":           {Label: "全堡产速 +3% · 离线 +1h", LabelEn: "Global +3% · Offline +1h", GlobalYield: 3, OfflineHours: 1},
-	"drill_zhuang":     {Label: "全堡施工耗时 -5%", LabelEn: "Bunker build time -5%", BuildSpeedPct: 5},
+	"drill_zhuang":     {Label: "工坊与远征耗时 -5%", LabelEn: "Foundry & mission time -5%", BuildSpeedPct: 5},
 	"code_xiaoma":      {Label: "M1 敲码产速 +12%", LabelEn: "M1 live coding +12%", M1BonusPct: 12},
 	"model_broker":     {Label: "M1 敲码产速 +15%", LabelEn: "M1 live coding +15%", M1BonusPct: 15},
 	"cryo_chen":        {Label: "收菜暴击率 +4%", LabelEn: "Collect crit +4%", CritPct: 4},
@@ -277,11 +317,11 @@ var bunkerCrewPassive2Map = map[string]crewPassive2Spec{
 	"tensor_sage":      {Label: "收菜暴击率 +5% · 产速 +4%", LabelEn: "Crit +5% · Global +4%", CritPct: 5, GlobalYield: 4},
 	"dyson_chief":      {Label: "全文明离线蓄能 +2h", LabelEn: "All realms offline +2h", OfflineHours: 2},
 	"star_admiral":     {Label: "全文明四基地产速 +5%", LabelEn: "All 4 realms yield +5%", GlobalYield: 5},
-	"photon_rider":     {Label: "全堡施工耗时 -5%", LabelEn: "Build time -5%", BuildSpeedPct: 5},
-	"antimatter_smith": {Label: "全堡产速 +6% · 施工 -3%", LabelEn: "Global +6% · Build -3%", GlobalYield: 6, BuildSpeedPct: 3},
+	"photon_rider":     {Label: "工坊与远征耗时 -5%", LabelEn: "Foundry & mission time -5%", BuildSpeedPct: 5},
+	"antimatter_smith": {Label: "全堡产速 +6% · 工坊远征 -3%", LabelEn: "Global +6% · Ops -3%", GlobalYield: 6, BuildSpeedPct: 3},
 	"warp_pilot":       {Label: "全堡全局产速 +7%", LabelEn: "Global yield +7%", GlobalYield: 7},
 	"string_weaver":    {Label: "全堡全局产速 +8%", LabelEn: "Global yield +8%", GlobalYield: 8},
-	"singularity_king": {Label: "全文明施工 -6% & 产速 +8%", LabelEn: "Build -6% & Global +8%", BuildSpeedPct: 6, GlobalYield: 8},
+	"singularity_king": {Label: "工坊远征 -6% & 全堡产速 +8%", LabelEn: "Ops -6% & Global +8%", BuildSpeedPct: 6, GlobalYield: 8},
 }
 
 func bunkerCrewSynthShards(rarity string) int {
@@ -333,6 +373,70 @@ func bunkerCrewNextStarReq(stars int) *CrewStarReqView {
 	}
 }
 
+func bunkerCrewLevelCap(stars int) int {
+	if stars < 1 {
+		return bunkerCrewLevelCaps[1]
+	}
+	if stars >= len(bunkerCrewLevelCaps) {
+		return BunkerCrewMaxLevel
+	}
+	return bunkerCrewLevelCaps[stars]
+}
+
+func bunkerCrewLevelMult(level int) float64 {
+	if level < 1 {
+		level = 1
+	}
+	if level > BunkerCrewMaxLevel {
+		level = BunkerCrewMaxLevel
+	}
+	return 1.0 + float64(level-1)*0.02 + float64(level/10)*0.06
+}
+
+func bunkerCrewNextTrainReq(level int, stars int) *CrewTrainReqView {
+	lv := max(1, min(BunkerCrewMaxLevel, level))
+	capLv := bunkerCrewLevelCap(stars)
+	if lv >= capLv || lv >= BunkerCrewMaxLevel {
+		return nil
+	}
+	target := lv + 1
+	pts := int64(math.Round(35.0 * math.Pow(1.075, float64(lv-1))))
+	var dust, alloy, he3 int64
+	switch {
+	case lv >= 50:
+		he3 = 40 + int64(lv-50)*12
+	case lv >= 40:
+		alloy = 35 + int64(lv-40)*10
+	case lv >= 30:
+		dust = 25 + int64(lv-30)*8
+	}
+	isMs := target%10 == 0
+	gainPct := 2
+	if isMs {
+		gainPct = 8
+	}
+	return &CrewTrainReqView{
+		TargetLevel: target,
+		Points:      pts,
+		StarDust:    dust,
+		OrbitAlloy:  alloy,
+		Helium3:     he3,
+		IsMilestone: isMs,
+		NextGainPct: gainPct,
+	}
+}
+
+func bunkerOpsSpeedBonusPct(blob *BunkerUserBlob, now time.Time) int {
+	if blob == nil {
+		return 0
+	}
+	pct := bunkerBuildSpeedBonusPct(blob.Bunker) + computeGalaxyCrossBonuses(blob, now).BuildSpeedPct
+	if pct > 40 {
+		pct = 40
+	}
+	return pct
+}
+
 // ==================== Chip Lv.15 / Dust / Sub-Stats / UR Helpers ====================
 
 type chipSubStatSpec struct {
@@ -358,7 +462,7 @@ func bunkerChipSubStatsForDef(def BunkerChipDef) chipSubStatSpec {
 		}
 	case "slacker":
 		return chipSubStatSpec{
-			Sub1Label: "Lv.5 副词条：施工耗时 -3%", Sub1LabelEn: "Lv.5 Sub: Build time -3%",
+			Sub1Label: "Lv.5 副词条：工坊与远征耗时 -3%", Sub1LabelEn: "Lv.5 Sub: Foundry & mission time -3%",
 			Sub2Label: "Lv.10 副词条：离线蓄能 +2h", Sub2LabelEn: "Lv.10 Sub: Offline +2h",
 			Sub1BuildPct: 3, Sub2OfflineH: 2.0,
 		}
@@ -1045,13 +1149,11 @@ func seedV4MaterialsIfNeeded(rec *BunkerUserRecord) bool {
 	isVeteran := unlockedUG > 2 || b.Era > 1 || totalLv > 6 || (rec.Blob.Starship != nil && rec.Blob.Starship.Launched)
 	if isVeteran {
 		b.Materials.ChipDust += int64(min(600, max(80, chipsOwned*25+totalLv*3)))
-		b.Materials.PromoBadges += min(12, max(2, b.Era*2+unlockedUG/3))
-		b.Materials.LatticeCores += min(10, max(2, b.Era*2+chipsOwned/3))
+		b.Materials.PromoBadges += min(22, max(4, b.Era*4+unlockedUG/2))
 		b.Materials.ComputeBeacons += min(10, max(2, vipsMet+b.Era))
 		b.SpeedupSeconds = min(BunkerTokenSpeedupPoolCapSec, max(b.SpeedupSeconds, 1800)) // 30m welcome speedup
 		if rec.Blob.Colony != nil && rec.Blob.Colony.Launched {
-			b.Materials.CryoCrystals += 40
-			b.Materials.XenoGenes += 40
+			b.Materials.XenoGenes += 80
 		}
 	} else {
 		if b.Materials.ChipDust < 40 {
@@ -1101,11 +1203,13 @@ func (s *UsageService) BunkerSpeedupJob(ctx context.Context, actor BunkerActor, 
 		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
 		syncSub2APIRealtimeProgress(rec, actor.tokenContext(0), now)
 
-		// Locate job in BuildQueue, Station FoundryQueue, or Galaxy ActiveConquest
+		// Locate job in BuildQueue, Station FoundryQueue, Galaxy ActiveConquest, Starship ActiveVoyage, or Bunker Expeditions
 		var (
 			buildIdx      = -1
 			foundryIdx    = -1
+			expIdx        = -1
 			conquestMatch = false
+			voyageMatch   = false
 			endsAt        int64
 			targetName    string
 		)
@@ -1135,7 +1239,29 @@ func (s *UsageService) BunkerSpeedupJob(ctx context.Context, actor BunkerActor, 
 				targetName = fmt.Sprintf("星域占领 · %s %s", pdef.Code, pdef.Name)
 			}
 		}
-		if buildIdx < 0 && foundryIdx < 0 && !conquestMatch {
+		if buildIdx < 0 && foundryIdx < 0 && !conquestMatch && rec.Blob.Starship != nil && rec.Blob.Starship.ActiveVoyage != nil &&
+			(rec.Blob.Starship.ActiveVoyage.ID == jobID || jobID == "starship_voyage") {
+			voyageMatch = true
+			endsAt = rec.Blob.Starship.ActiveVoyage.EndsAt
+			targetName = "星舰深空航线"
+			if rdef, ok := starshipRouteDefByID(rec.Blob.Starship.ActiveVoyage.RouteID); ok {
+				targetName = fmt.Sprintf("星舰航线 · %s", rdef.Name)
+			}
+		}
+		if buildIdx < 0 && foundryIdx < 0 && !conquestMatch && !voyageMatch && rec.Blob.Bunker != nil {
+			for i := range rec.Blob.Bunker.Expeditions {
+				if rec.Blob.Bunker.Expeditions[i].ID == jobID {
+					expIdx = i
+					endsAt = rec.Blob.Bunker.Expeditions[i].EndsAt
+					targetName = "小马远征"
+					if mDef, ok := bunkerFindExpedition(rec.Blob.Bunker.Expeditions[i].MissionID); ok {
+						targetName = fmt.Sprintf("小马远征 · %s", mDef.Name)
+					}
+					break
+				}
+			}
+		}
+		if buildIdx < 0 && foundryIdx < 0 && !conquestMatch && !voyageMatch && expIdx < 0 {
 			view, vErr := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
 			if vErr != nil {
 				return vErr
@@ -1193,6 +1319,10 @@ func (s *UsageService) BunkerSpeedupJob(ctx context.Context, actor BunkerActor, 
 			rec.Blob.Station.FoundryQueue[foundryIdx].EndsAt = endsAt
 		} else if conquestMatch && rec.Blob.Galaxy != nil && rec.Blob.Galaxy.ActiveConquest != nil {
 			rec.Blob.Galaxy.ActiveConquest.EndsAt = endsAt
+		} else if voyageMatch && rec.Blob.Starship != nil && rec.Blob.Starship.ActiveVoyage != nil {
+			rec.Blob.Starship.ActiveVoyage.EndsAt = endsAt
+		} else if expIdx >= 0 && rec.Blob.Bunker != nil && expIdx < len(rec.Blob.Bunker.Expeditions) {
+			rec.Blob.Bunker.Expeditions[expIdx].EndsAt = endsAt
 		}
 
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
@@ -1473,11 +1603,15 @@ func (s *UsageService) StationStartFoundry(ctx context.Context, actor BunkerActo
 		if col.Helium3 < rdef.CostHelium3 {
 			return bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，需 %d 氦-3", rdef.CostHelium3))
 		}
+		if rdef.CostGaiaCores > 0 && rec.Blob.Bunker.Materials.GaiaCores < rdef.CostGaiaCores {
+			return bunkerBadRequest("insufficient_gaia_cores", fmt.Sprintf("盖亚源核不足，需 %d 枚（P6 盖亚母星产出）", rdef.CostGaiaCores))
+		}
 
 		rec.GamePoints -= rdef.CostPoints
 		ship.StarDust -= rdef.CostStarDust
 		st.OrbitAlloy -= rdef.CostOrbitAlloy
 		col.Helium3 -= rdef.CostHelium3
+		rec.Blob.Bunker.Materials.GaiaCores -= rdef.CostGaiaCores
 
 		hasCrewBonus := stationHasValid4StarCrew(st, rec.Blob.Bunker)
 		durSec := rdef.DurationSec
@@ -1488,6 +1622,10 @@ func (s *UsageService) StationStartFoundry(ctx context.Context, actor BunkerActo
 		if o4 := st.Modules["wafer_foundry"]; o4 != nil && o4.Unlocked {
 			o4Red := min(20, o4.Level*2)
 			durSec = int(math.Round(float64(durSec) * (1.0 - float64(o4Red)/100.0)))
+		}
+		// Repurposed ops speed bonus (Crew 3* passives + Slacker chip Lv.5 + P5/XenoLab empire bonus)
+		if opsRed := bunkerOpsSpeedBonusPct(rec.Blob, now); opsRed > 0 {
+			durSec = int(math.Round(float64(durSec) * (1.0 - float64(opsRed)/100.0)))
 		}
 		durSec = max(300, durSec)
 
@@ -1553,6 +1691,17 @@ func (s *UsageService) StationClaimFoundry(ctx context.Context, actor BunkerActo
 			}
 			rdef, ok := stationFoundryRecipeByID(job.RecipeID)
 			if !ok {
+				// Graceful claim for legacy in-flight Foundry jobs after 12->5 material consolidation
+				switch job.RecipeID {
+				case "craft_lattice_core", "craft_hull_plate", "craft_colony_pod":
+					rdef = StationFoundryRecipeDef{Name: "轨道精材", OutputMaterial: "promoBadges", OutputQty: 1}
+					ok = true
+				case "craft_cryo_extract":
+					rdef = StationFoundryRecipeDef{Name: "异星源质", OutputMaterial: "xenoGenes", OutputQty: 25}
+					ok = true
+				}
+			}
+			if !ok {
 				continue
 			}
 			qty := rdef.OutputQty
@@ -1560,9 +1709,16 @@ func (s *UsageService) StationClaimFoundry(ctx context.Context, actor BunkerActo
 				qty *= 2
 				doubled++
 			}
-			grantBunkerMaterial(&rec.Blob.Bunker.Materials, rdef.OutputMaterial, qty)
+			if rdef.OutputMaterial == "starCores" {
+				rec.Blob.Bunker.StarCores += qty
+				rec.Blob.Bunker.TotalStarCoresEarned += qty
+				rec.Blob.Bunker.Gacha.Tickets += qty * 2
+				rewardsSummary = append(rewardsSummary, fmt.Sprintf("奇点星核 +%d · 扭蛋币 +%d", qty, qty*2))
+			} else {
+				grantBunkerMaterial(&rec.Blob.Bunker.Materials, rdef.OutputMaterial, qty)
+				rewardsSummary = append(rewardsSummary, fmt.Sprintf("%s +%d", rdef.Name, qty))
+			}
 			claimed++
-			rewardsSummary = append(rewardsSummary, fmt.Sprintf("%s +%d", rdef.Name, qty))
 			bunkerAddSeasonXP(rec, 30)
 		}
 		if claimed == 0 {
@@ -1653,26 +1809,12 @@ func grantBunkerMaterial(m *BunkerMaterialsSave, key string, qty int) {
 	switch key {
 	case "chipDust":
 		m.ChipDust += int64(qty)
-	case "promoBadges":
+	case "promoBadges", "latticeCores", "hullPlates", "colonyPods":
 		m.PromoBadges += qty
-	case "latticeCores":
-		m.LatticeCores += qty
-	case "computeBeacons":
+	case "computeBeacons", "starCharts":
 		m.ComputeBeacons += qty
-	case "hullPlates":
-		m.HullPlates += qty
-	case "starCharts":
-		m.StarCharts += qty
-	case "colonyPods":
-		m.ColonyPods += qty
-	case "cryoCrystals":
-		m.CryoCrystals += int64(qty)
-	case "xenoGenes":
+	case "xenoGenes", "cryoCrystals", "antimatterAlloy", "nebulaCapacitors":
 		m.XenoGenes += int64(qty)
-	case "antimatterAlloy":
-		m.AntimatterAlloy += int64(qty)
-	case "nebulaCapacitors":
-		m.NebulaCapacitors += int64(qty)
 	case "gaiaCores":
 		m.GaiaCores += int64(qty)
 	}
@@ -1693,4 +1835,298 @@ func bunkerAwakenedCrewAuraPct(b *BunkerCoreState) int {
 		pct = 40
 	}
 	return pct
+}
+
+// BunkerTrainCrew trains an owned crew member up by 1..10 levels using TokenCoins (Lv.1-30) and
+// cross-realm currencies (Lv.31-40 StarDust, Lv.41-50 OrbitAlloy, Lv.51-60 Helium-3), capped by Star rank.
+func (s *UsageService) BunkerTrainCrew(ctx context.Context, actor BunkerActor, crewID string, steps int) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	def, ok := bunkerFindCrew(strings.TrimSpace(crewID))
+	if !ok {
+		return nil, bunkerBadRequest("unknown_crew", "未知小马角色")
+	}
+	if steps < 1 {
+		steps = 1
+	}
+	if steps > 10 {
+		steps = 10
+	}
+	now := time.Now()
+	nowMs := now.UnixMilli()
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		crewRec := rec.Blob.Bunker.Crew[def.ID]
+		if crewRec == nil {
+			return bunkerBadRequest("crew_not_owned", "请先招募或合成该小马")
+		}
+		stars := max(1, min(BunkerCrewMaxStars, crewRec.Stars))
+		lv := max(1, min(BunkerCrewMaxLevel, crewRec.Level))
+		capLv := bunkerCrewLevelCap(stars)
+		if lv >= BunkerCrewMaxLevel {
+			return bunkerBadRequest("crew_max_level", fmt.Sprintf("%s 已达满级 Lv.%d", def.Name, BunkerCrewMaxLevel))
+		}
+		if lv >= capLv {
+			return bunkerBadRequest("crew_star_cap", fmt.Sprintf("%s 当前 %d★ 等级上限为 Lv.%d，升至 %d★ 后可继续特训", def.Name, stars, capLv, stars+1))
+		}
+
+		ship := normalizeStarshipCoreState(rec.Blob.Starship, nowMs)
+		st := normalizeStationCoreState(rec.Blob.Station, now)
+		col := normalizeColonyCoreState(rec.Blob.Colony, now)
+
+		trained := 0
+		var spentPts, spentDust, spentAlloy, spentHe3 int64
+		crossedMilestone := false
+		milestoneLevel := 0
+		var stopErr error
+
+		for i := 0; i < steps; i++ {
+			req := bunkerCrewNextTrainReq(lv, stars)
+			if req == nil {
+				break
+			}
+			if rec.GamePoints < req.Points {
+				stopErr = bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，特训至 Lv.%d 需 %d 词元币", req.TargetLevel, req.Points))
+				break
+			}
+			if req.StarDust > 0 && ship.StarDust < req.StarDust {
+				stopErr = bunkerBadRequest("insufficient_stardust", fmt.Sprintf("曲率星尘不足，Lv.%d 需 %d 星尘（前往星舰收取或巡航获取）", req.TargetLevel, req.StarDust))
+				break
+			}
+			if req.OrbitAlloy > 0 && st.OrbitAlloy < req.OrbitAlloy {
+				stopErr = bunkerBadRequest("insufficient_orbit_alloy", fmt.Sprintf("轨道晶圆不足，Lv.%d 需 %d 晶圆（前往太空站收取获取）", req.TargetLevel, req.OrbitAlloy))
+				break
+			}
+			if req.Helium3 > 0 && col.Helium3 < req.Helium3 {
+				stopErr = bunkerBadRequest("insufficient_helium3", fmt.Sprintf("氦-3 不足，Lv.%d 需 %d 氦-3（前往殖民地/星球开采获取）", req.TargetLevel, req.Helium3))
+				break
+			}
+			rec.GamePoints -= req.Points
+			ship.StarDust -= req.StarDust
+			st.OrbitAlloy -= req.OrbitAlloy
+			col.Helium3 -= req.Helium3
+			spentPts += req.Points
+			spentDust += req.StarDust
+			spentAlloy += req.OrbitAlloy
+			spentHe3 += req.Helium3
+			lv = req.TargetLevel
+			trained++
+			if req.IsMilestone {
+				crossedMilestone = true
+				milestoneLevel = lv
+			}
+		}
+		if trained == 0 {
+			if stopErr != nil {
+				return stopErr
+			}
+			return bunkerBadRequest("crew_star_cap", fmt.Sprintf("%s 已达当前星级上限 Lv.%d", def.Name, capLv))
+		}
+		crewRec.Level = lv
+		if spentDust > 0 {
+			rec.Blob.Starship = ship
+		}
+		if spentAlloy > 0 {
+			rec.Blob.Station = st
+		}
+		if spentHe3 > 0 {
+			rec.Blob.Colony = col
+		}
+		xpGain := trained * 6
+		if crossedMilestone {
+			xpGain += 20
+		}
+		bunkerAddSeasonXP(rec, xpGain)
+		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+			return err
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, actor.tokenContext(0))
+		if err != nil {
+			return err
+		}
+		out = map[string]any{
+			"crewId":           def.ID,
+			"crewName":         def.Name,
+			"trainedLevels":    trained,
+			"newLevel":         lv,
+			"levelCap":         capLv,
+			"crossedMilestone": crossedMilestone,
+			"milestoneLevel":   milestoneLevel,
+			"spentPoints":      spentPts,
+			"spentStarDust":    spentDust,
+			"spentOrbitAlloy":  spentAlloy,
+			"spentHelium3":     spentHe3,
+			"balance":          rec.GamePoints,
+			"engagement":       view,
+		}
+		return nil
+	})
+	return out, err
+}
+
+// BunkerEmpireCollectAll atomically collects pending idle yield across all 4 realms (Bunker, Starship,
+// Space Station, Colony) and all conquered Galaxy planets in a single transaction.
+func (s *UsageService) BunkerEmpireCollectAll(ctx context.Context, actor BunkerActor) (map[string]any, error) {
+	if err := bunkerValidateActor(actor); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	nowMs := now.UnixMilli()
+	var out map[string]any
+	err := s.pointsTransactionForKeys(ctx, bunkerActorLocks(actor), func(db *dbent.Client) error {
+		rec, err := ensureBunkerProfileTx(ctx, db, actor, now)
+		if err != nil {
+			return err
+		}
+		settleCompletedBuildJobsTx(ctx, db, actor, rec, now)
+		tCtx := actor.tokenContext(0)
+		weekKey := bunkerShanghaiWeekKey(now)
+		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
+		colonyCross := computeColonyCrossBonuses(rec.Blob.Colony, now)
+		galaxyCross := computeGalaxyCrossBonuses(rec.Blob, now)
+		colonyCross.BunkerYieldPct += galaxyCross.GlobalYieldPct
+		colonyCross.StarshipYieldPct += galaxyCross.GlobalYieldPct
+		colonyCross.StationYieldPct += galaxyCross.GlobalYieldPct
+		colonyCross.OfflineBonusHours += galaxyCross.OfflineBonusHrs
+
+		// 1. Bunker idle yield (with flat collect bonus & crit chance)
+		metrics, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, weekKey, bunkerExtraCtx{
+			PersonalWeeklyTokens:     tCtx.PersonalWeeklyTokens,
+			PersonalLifetimeTokens:   tCtx.PersonalLifetimeTokens,
+			StarshipBunkerBonusPct:   starshipBunkerBonusPct(rec.Blob.Starship, rec.Blob.Bunker),
+			StationBunkerBonusPct:    stationCross.BunkerYieldPct,
+			StationOfflineBonusHours: stationCross.OfflineBonusHours,
+			ColonyBunkerBonusPct:     colonyCross.BunkerYieldPct,
+			ColonyOfflineBonusHours:  colonyCross.OfflineBonusHours,
+		})
+		bunkerPts := metrics.PendingCollect
+		bunkerCrit := false
+		sources := 0
+		if bunkerPts > 0 {
+			bunkerPts += bonuses.CollectFlatBonus
+			if randv2.Float64()*100 < float64(bonuses.CritChancePct) {
+				bunkerCrit = true
+				bunkerPts = int64(math.Round(float64(bunkerPts) * 1.5))
+			}
+			bunkerAddPoints(rec, bunkerPts)
+			rec.Blob.Bunker.LastCollectAt = nowMs
+			sources++
+		}
+
+		// 2. Starship StarDust
+		var gotDust int64
+		ship := normalizeStarshipCoreState(rec.Blob.Starship, nowMs)
+		if ship.Launched {
+			sv := computeStarshipView(ship, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCrossBonuses{
+				BunkerYieldPct:    stationCross.BunkerYieldPct + colonyCross.BunkerYieldPct,
+				StarshipYieldPct:  stationCross.StarshipYieldPct + colonyCross.StarshipYieldPct,
+				StarshipVoyagePct: stationCross.StarshipVoyagePct,
+				OfflineBonusHours: stationCross.OfflineBonusHours + colonyCross.OfflineBonusHours,
+				OpsSpeedPct:       galaxyCross.BuildSpeedPct,
+			})
+			if sv.PendingCollect > 0 {
+				gotDust = sv.PendingCollect
+				ship.StarDust += gotDust
+				ship.TotalStarDustEarned += gotDust
+				ship.LastCollectAt = nowMs
+				rec.Blob.Starship = ship
+				sources++
+			}
+		}
+
+		// 3. Space Station OrbitAlloy
+		var gotAlloy int64
+		st := normalizeStationCoreState(rec.Blob.Station, now)
+		if st.Launched {
+			colonyCross.OpsSpeedPct = galaxyCross.BuildSpeedPct
+			stv := computeStationView(st, ship, rec.Blob.Colony, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, colonyCross)
+			if stv.PendingCollect > 0 {
+				gotAlloy = stv.PendingCollect
+				st.OrbitAlloy += gotAlloy
+				st.TotalOrbitAlloyEarned += gotAlloy
+				st.LastCollectAt = nowMs
+				rec.Blob.Station = st
+				sources++
+			}
+		}
+
+		// 4. Colony Helium-3
+		var gotColHe3 int64
+		col := normalizeColonyCoreState(rec.Blob.Colony, now)
+		if col.Launched {
+			cv := computeColonyView(col, st, ship, rec.Blob.Bunker, metrics, now, rec.Blob.BuildQueue)
+			if cv.PendingCollect > 0 {
+				gotColHe3 = cv.PendingCollect
+				col.Helium3 += gotColHe3
+				col.TotalHelium3Earned += gotColHe3
+				col.LastCollectAt = nowMs
+				rec.Blob.Colony = col
+				sources++
+			}
+		}
+
+		// 5. All Conquered Galaxy Planets (Helium-3 + Specialty Materials)
+		var gotPlanetHe3, gotPlanetSpec int64
+		planetsCollected := 0
+		specBreakdown := map[string]int64{}
+		if rec.Blob.Galaxy != nil {
+			for _, pdef := range GalaxyPlanetCatalog {
+				ps := rec.Blob.Galaxy.Planets[pdef.ID]
+				if ps == nil || !ps.Conquered {
+					continue
+				}
+				pv, _ := computePlanetViewAndExport(pdef, ps, rec.Blob, nowMs)
+				if pv.PendingHe3 > 0 {
+					col.Helium3 += pv.PendingHe3
+					col.TotalHelium3Earned += pv.PendingHe3
+					gotPlanetHe3 += pv.PendingHe3
+				}
+				if pv.PendingSpec > 0 {
+					grantPlanetSpecialtyMaterial(rec.Blob, pdef.SpecialtyMaterial, pv.PendingSpec)
+					gotPlanetSpec += pv.PendingSpec
+					specBreakdown[pdef.SpecialtyName] += pv.PendingSpec
+				}
+				if pv.PendingHe3 > 0 || pv.PendingSpec > 0 {
+					ps.LastCollectAt = nowMs
+					planetsCollected++
+				}
+			}
+			if planetsCollected > 0 {
+				rec.Blob.Colony = col
+				sources++
+			}
+		}
+
+		if sources > 0 {
+			bunkerAddSeasonXP(rec, min(80, sources*20))
+			if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
+				return err
+			}
+		}
+		view, err := buildBunkerViewTx(ctx, db, rec, now, tCtx)
+		if err != nil {
+			return err
+		}
+		out = map[string]any{
+			"sourcesCollected": sources,
+			"bunkerPoints":     bunkerPts,
+			"bunkerCrit":       bunkerCrit,
+			"starDust":         gotDust,
+			"orbitAlloy":       gotAlloy,
+			"colonyHe3":        gotColHe3,
+			"planetHe3":        gotPlanetHe3,
+			"planetSpec":       gotPlanetSpec,
+			"planetsCollected": planetsCollected,
+			"specBreakdown":    specBreakdown,
+			"balance":          rec.GamePoints,
+			"engagement":       view,
+		}
+		return nil
+	})
+	return out, err
 }

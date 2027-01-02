@@ -287,3 +287,125 @@ export function showEvolutionRibbon(
     window.setTimeout(() => el.remove(), 260);
   }, 2100);
 }
+
+let warpTimer = 0;
+
+/**
+ * Plays a sleek 340ms GPU-composited Realm Warp Curtain & destination emblem sweep
+ * when switching between Bunker / Starship / Space Station / Planetary Colony.
+ */
+export function playRealmWarpTransition(
+  root: HTMLElement,
+  tone: "gold" | "cyan" | "emerald" | "amber",
+  label: string,
+  sub?: string,
+): void {
+  if (prefersReducedMotion()) return;
+  const host = ensureOverlayHost(root);
+  host.querySelectorAll(".fx-realm-warp").forEach((n) => n.remove());
+  if (warpTimer) window.clearTimeout(warpTimer);
+
+  const el = document.createElement("div");
+  el.className = `fx-realm-warp is-${tone}`;
+  el.innerHTML = `
+    <div class="fx-realm-warp-veil"></div>
+    <div class="fx-realm-warp-sweep"></div>
+    <div class="fx-realm-warp-badge">
+      <span class="fx-realm-warp-title">${escHtml(label)}</span>
+      ${sub ? `<span class="fx-realm-warp-sub">${escHtml(sub)}</span>` : ""}
+    </div>
+  `;
+  host.appendChild(el);
+
+  warpTimer = window.setTimeout(() => {
+    el.remove();
+  }, 560);
+}
+
+/**
+ * Expanding golden/cyan shockwave ring + upward spark burst for Lv.10/20/30/40/50/60 milestones & star-ups.
+ */
+export function spawnMilestoneBurst(
+  root: HTMLElement,
+  anchor: HTMLElement | { x: number; y: number } | null,
+  label: string,
+  tone: FxTone = "gold",
+): void {
+  spawnFloatingDelta(root, anchor, label, tone);
+  if (prefersReducedMotion()) return;
+  const vp = root.querySelector<HTMLElement>(".bunker-viewport") ?? root;
+  const vpRect = vp.getBoundingClientRect();
+  const host = ensureOverlayHost(root);
+
+  let cx = vpRect.width * 0.5;
+  let cy = vpRect.height * 0.48;
+  if (anchor instanceof HTMLElement) {
+    const r = anchor.getBoundingClientRect();
+    if (r.width > 0 || r.height > 0) {
+      cx = r.left - vpRect.left + r.width * 0.5;
+      cy = r.top - vpRect.top + r.height * 0.5;
+    }
+  } else if (anchor) {
+    cx = anchor.x;
+    cy = anchor.y;
+  }
+
+  const ring = document.createElement("span");
+  ring.className = `fx-shockwave-ring is-${tone}`;
+  ring.style.left = `${cx.toFixed(1)}px`;
+  ring.style.top = `${cy.toFixed(1)}px`;
+  host.appendChild(ring);
+  window.setTimeout(() => ring.remove(), 620);
+}
+
+/**
+ * Staggered multi-currency waterfall callouts + flying orbs for 4-Realm One-Click Empire Collect.
+ */
+export function spawnEmpireWaterfall(
+  root: HTMLElement,
+  anchor: HTMLElement | { x: number; y: number } | null,
+  items: Array<{ text: string; tone: FxTone }>,
+): void {
+  if (!items.length) return;
+  const vp = root.querySelector<HTMLElement>(".bunker-viewport") ?? root;
+  const vpRect = vp.getBoundingClientRect();
+  let bx = vpRect.width * 0.55;
+  let by = 92;
+  if (anchor instanceof HTMLElement) {
+    const r = anchor.getBoundingClientRect();
+    if (r.width > 0 || r.height > 0) {
+      bx = r.left - vpRect.left + r.width * 0.5;
+      by = r.bottom - vpRect.top + 18;
+    }
+  } else if (anchor) {
+    bx = anchor.x;
+    by = Math.max(82, anchor.y + 16);
+  }
+
+  items.slice(0, 6).forEach((item, idx) => {
+    window.setTimeout(() => {
+      spawnFloatingDelta(
+        root,
+        { x: bx + (idx % 2 === 0 ? -18 : 18), y: by + idx * 24 },
+        item.text,
+        item.tone,
+      );
+    }, idx * 95);
+  });
+  spawnFlyingOrbs(root, anchor, "[data-hud-points]", Math.min(12, 4 + items.length * 2), "gold");
+}
+
+/**
+ * Briefly spotlights a destination card/button after a Missing-Material 1-click jump.
+ */
+export function spotlightJumpTarget(root: HTMLElement, selector: string): void {
+  window.setTimeout(() => {
+    const el = root.querySelector<HTMLElement>(selector);
+    if (!el) return;
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    el.classList.remove("is-jump-spotlight");
+    void el.offsetWidth;
+    el.classList.add("is-jump-spotlight");
+    window.setTimeout(() => el.classList.remove("is-jump-spotlight"), 2000);
+  }, 180);
+}

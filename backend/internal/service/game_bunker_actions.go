@@ -762,7 +762,7 @@ func (s *UsageService) BunkerUpgradeCoreOverdrive(ctx context.Context, actor Bun
 		}
 		cost := *metrics.CoreOverdrive.NextCost
 		if rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，调谐至 +%d 阶需要 %d 积分", rec.Blob.Bunker.CoreOverdriveRank+1, cost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，调谐至 +%d 阶需要 %d 词元币", rec.Blob.Bunker.CoreOverdriveRank+1, cost))
 		}
 		rec.GamePoints -= cost
 		rec.Blob.Bunker.CoreOverdriveRank++
@@ -876,7 +876,9 @@ func (s *UsageService) BunkerStartExpedition(ctx context.Context, actor BunkerAc
 		if rec.Blob.Bunker.Crew[crewID] == nil {
 			return bunkerBadRequest("crew_not_owned", "请派遣已拥有的小马船员")
 		}
-		metrics, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+		metrics, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{
+			GalaxyOpsSpeedPct: computeGalaxyCrossBonuses(rec.Blob, now).BuildSpeedPct,
+		})
 		if len(rec.Blob.Bunker.Expeditions) >= metrics.Expeditions.MaxSlots {
 			return bunkerBadRequest("expedition_slots_full", fmt.Sprintf("最多同时派遣 %d 支远征队", metrics.Expeditions.MaxSlots))
 		}
@@ -943,10 +945,16 @@ func (s *UsageService) BunkerClaimExpedition(ctx context.Context, actor BunkerAc
 		_, bonuses := computeBunkerMetrics(rec.Blob.Bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
 
 		stars := 1
-		if crewRec != nil && crewRec.Stars > 1 {
-			stars = crewRec.Stars
+		level := 1
+		if crewRec != nil {
+			if crewRec.Stars > 1 {
+				stars = crewRec.Stars
+			}
+			if crewRec.Level > 1 {
+				level = crewRec.Level
+			}
 		}
-		greatChance := math.Min(0.75, float64(stars)*0.14)
+		greatChance := math.Min(0.85, float64(stars)*0.14+float64(level/10)*0.03)
 		greatSuccess := randv2.Float64() < greatChance
 		mult := bonuses.ExpRewardMult
 		if greatSuccess {
@@ -1133,7 +1141,7 @@ func (s *UsageService) BunkerClaimAchievement(ctx context.Context, actor BunkerA
 		if err != nil {
 			return err
 		}
-		summary := fmt.Sprintf("%d 积分", def.Points)
+		summary := fmt.Sprintf("%d 词元币", def.Points)
 		if def.Tickets > 0 {
 			summary += fmt.Sprintf(" + %d 扭蛋币", def.Tickets)
 		}
@@ -1301,7 +1309,7 @@ func (s *UsageService) BunkerRecruitCrew(ctx context.Context, actor BunkerActor,
 		if curShards >= synthReq {
 			rem := curShards - synthReq
 			delete(rec.Blob.Bunker.CrewShards, def.ID)
-			rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Shards: rem, AssignedFloor: ""}
+			rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Level: 1, Shards: rem, AssignedFloor: ""}
 			synthesized = true
 		} else if def.Rarity == "R" && def.RecruitCost > 0 {
 			if rec.GamePoints < def.RecruitCost {
@@ -1309,7 +1317,7 @@ func (s *UsageService) BunkerRecruitCrew(ctx context.Context, actor BunkerActor,
 			}
 			rec.GamePoints -= def.RecruitCost
 			delete(rec.Blob.Bunker.CrewShards, def.ID)
-			rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Shards: curShards, AssignedFloor: ""}
+			rec.Blob.Bunker.Crew[def.ID] = &BunkerCrewSave{Stars: 1, Level: 1, Shards: curShards, AssignedFloor: ""}
 		} else {
 			return bunkerBadRequest("shards_required", fmt.Sprintf("%s 级小马「%s」仅支持碎片合成（当前 %d/%d 片，可通过扭蛋/远征/工坊获取）", def.Rarity, def.Name, curShards, synthReq))
 		}
@@ -1580,10 +1588,10 @@ func (s *UsageService) BunkerStarUpCrew(ctx context.Context, actor BunkerActor, 
 			return bunkerBadRequest("insufficient_shards", fmt.Sprintf("碎片不足，升至 %d★ 需 %d 片（当前 %d）", crewRec.Stars+1, req.Shards, crewRec.Shards))
 		}
 		if b.Materials.PromoBadges < req.PromoBadges {
-			return bunkerBadRequest("insufficient_promo_badges", fmt.Sprintf("晋升徽章不足，升至 %d★ 需 %d 枚（太空站工坊锻造）", crewRec.Stars+1, req.PromoBadges))
+			return bunkerBadRequest("insufficient_promo_badges", fmt.Sprintf("轨道精材不足，升至 %d★ 需 %d 份（太空站工坊锻造）", crewRec.Stars+1, req.PromoBadges))
 		}
 		if b.Materials.XenoGenes < req.XenoGenes {
-			return bunkerBadRequest("insufficient_xeno_genes", fmt.Sprintf("星际基因不足，升至 %d★ 需 %d 份（太空站培养 / 星球特产）", crewRec.Stars+1, req.XenoGenes))
+			return bunkerBadRequest("insufficient_xeno_genes", fmt.Sprintf("异星源质不足，升至 %d★ 需 %d 份（P2–P5 星球 / 太空站工坊）", crewRec.Stars+1, req.XenoGenes))
 		}
 		if b.StarCores < req.StarCores {
 			return bunkerBadRequest("insufficient_star_cores", fmt.Sprintf("奇点星核不足，6★ 觉醒需 %d 枚星核", req.StarCores))
@@ -2099,7 +2107,7 @@ func (s *UsageService) BunkerClaimAllRewards(ctx context.Context, actor BunkerAc
 		}
 		parts := []string{}
 		if totalPoints > 0 {
-			parts = append(parts, fmt.Sprintf("+%d 积分", totalPoints))
+			parts = append(parts, fmt.Sprintf("+%d 词元币", totalPoints))
 		}
 		if totalTickets > 0 {
 			parts = append(parts, fmt.Sprintf("+%d 扭蛋币", totalTickets))
@@ -2162,19 +2170,19 @@ func (s *UsageService) BunkerUpgradeChip(ctx context.Context, actor BunkerActor,
 		if req.Duplicates > 0 && cRec.Count-1 < req.Duplicates {
 			return bunkerBadRequest("insufficient_duplicates", fmt.Sprintf("突破需额外消耗 %d 枚富余同名芯片（至少保留 1 枚本体，当前富余 %d 枚）", req.Duplicates, max(0, cRec.Count-1)))
 		}
-		if b.Materials.LatticeCores < req.LatticeCores {
-			return bunkerBadRequest("insufficient_lattice_cores", fmt.Sprintf("晶格核心不足，突破需 %d 枚（太空站工坊烧结）", req.LatticeCores))
+		if b.Materials.PromoBadges < req.LatticeCores {
+			return bunkerBadRequest("insufficient_lattice_cores", fmt.Sprintf("轨道精材不足，突破需 %d 份（太空站工坊锻造）", req.LatticeCores))
 		}
-		if b.Materials.CryoCrystals < req.CryoCrystals {
-			return bunkerBadRequest("insufficient_cryo_crystals", fmt.Sprintf("超导冰晶不足，UR 重铸需 %d 份（太空站提纯 / P2 极寒冰卫）", req.CryoCrystals))
+		if b.Materials.XenoGenes < req.CryoCrystals {
+			return bunkerBadRequest("insufficient_cryo_crystals", fmt.Sprintf("异星源质不足，UR 重铸需 %d 份（P2–P5 星球 / 太空站提纯）", req.CryoCrystals))
 		}
 		if b.StarCores < req.StarCores {
 			return bunkerBadRequest("insufficient_star_cores", fmt.Sprintf("奇点星核不足，UR 重铸需 %d 枚", req.StarCores))
 		}
 		b.Materials.ChipDust -= req.Dust
 		cRec.Count -= req.Duplicates
-		b.Materials.LatticeCores -= req.LatticeCores
-		b.Materials.CryoCrystals -= req.CryoCrystals
+		b.Materials.PromoBadges -= req.LatticeCores
+		b.Materials.XenoGenes -= req.CryoCrystals
 		b.StarCores -= req.StarCores
 		cRec.Level++
 		bunkerAddSeasonXP(rec, 25)
@@ -2234,7 +2242,7 @@ func (s *UsageService) BunkerForgeChip(ctx context.Context, actor BunkerActor, c
 			rec.Blob.Bunker.StarCores++
 			rec.Blob.Bunker.TotalStarCoresEarned++
 			bunkerAddPoints(rec, 40)
-			rewardText = fmt.Sprintf("熔铸 4 枚富余 SSR 芯片，转化为 +1 星核与 +40 积分（本周 %d/%d）", used+1, BunkerMaxWeeklySSRForgeCores)
+			rewardText = fmt.Sprintf("熔铸 4 枚富余 SSR 芯片，转化为 +1 星核与 +40 词元币（本周 %d/%d）", used+1, BunkerMaxWeeklySSRForgeCores)
 		} else {
 			if cRec == nil || cRec.Count < 3 {
 				return bunkerBadRequest("insufficient_duplicates", "需至少持有 3 枚同名芯片（保留 1 枚并熔铸 2 枚富余芯片）")
@@ -2413,7 +2421,7 @@ func (s *UsageService) BunkerForgeChipsBatch(ctx context.Context, actor BunkerAc
 			parts = append(parts, fmt.Sprintf("星核 +%d", gainedCores))
 		}
 		if gainedPts > 0 {
-			parts = append(parts, fmt.Sprintf("积分 +%d", gainedPts))
+			parts = append(parts, fmt.Sprintf("词元币 +%d", gainedPts))
 		}
 		prefix := "一键全库重铸"
 		if setName != "" {
@@ -2720,7 +2728,7 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 				bonusPts := int64(12 * actual)
 				bunkerAddPoints(rec, bonusPts)
 				pts += bonusPts
-				extra = fmt.Sprintf("粮仓补给 +%d 积分", bonusPts)
+				extra = fmt.Sprintf("粮仓补给 +%d 词元币", bonusPts)
 			}
 		case def.GrantChip:
 			var lastChipName string
@@ -2755,7 +2763,7 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 			if extra != "" {
 				extra += "，主力模型双倍羁绊"
 			} else {
-				extra = "主力模型共鸣 +50% 积分与双倍羁绊"
+				extra = "主力模型共鸣 +50% 词元币与双倍羁绊"
 			}
 		}
 		if err := saveBunkerProfileTx(ctx, db, rec, now); err != nil {
@@ -2956,7 +2964,7 @@ func (s *UsageService) BunkerStartStressTest(ctx context.Context, actor BunkerAc
 		}
 		cost := bunkerStressTestCosts[min(cnt, len(bunkerStressTestCosts)-1)]
 		if cost > 0 && rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，再次拉闸压力测试需 %d 积分", cost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，再次拉闸压力测试需 %d 词元币", cost))
 		}
 		if cost > 0 {
 			rec.GamePoints -= cost
@@ -3039,7 +3047,7 @@ func (s *UsageService) BunkerBrewAlchemy(ctx context.Context, actor BunkerActor,
 			cost = 0
 		}
 		if cost > 0 && rec.GamePoints < cost {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，开炉炼丹需 %d 积分", cost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，开炉炼丹需 %d 词元币", cost))
 		}
 		if cost > 0 {
 			rec.GamePoints -= cost
@@ -3206,7 +3214,7 @@ func (s *UsageService) BunkerHelpNeighbor(ctx context.Context, actor BunkerActor
 		if storedKey != "" && storedKey != visitor.ActorKey {
 			if targetRec, found, lErr := loadBunkerProfileTx(ctx, db, storedKey, now.UnixMilli()); lErr == nil && found {
 				bunkerAddPoints(targetRec, 15)
-				logLine := fmt.Sprintf("%s 串门帮忙紧固液冷阀并投喂冰红茶，留下 +15 积分", visitor.DisplayName)
+				logLine := fmt.Sprintf("%s 串门帮忙紧固液冷阀并投喂冰红茶，留下 +15 词元币", visitor.DisplayName)
 				targetRec.Blob.Bunker.NeighborLogs = append([]string{logLine}, targetRec.Blob.Bunker.NeighborLogs...)
 				if len(targetRec.Blob.Bunker.NeighborLogs) > 8 {
 					targetRec.Blob.Bunker.NeighborLogs = targetRec.Blob.Bunker.NeighborLogs[:8]
@@ -3262,7 +3270,7 @@ func (s *UsageService) BunkerContributeWonder(ctx context.Context, actor BunkerA
 		}
 		affordable := int(rec.GamePoints / BunkerWonderContributeCost)
 		if affordable <= 0 {
-			return bunkerBadRequest("insufficient_points", fmt.Sprintf("积分不足，每次共建投料需 %d 积分", BunkerWonderContributeCost))
+			return bunkerBadRequest("insufficient_points", fmt.Sprintf("词元币不足，每次共建投料需 %d 词元币", BunkerWonderContributeCost))
 		}
 		actualTimes := min(wantTimes, min(remDaily, affordable))
 		totalCost := int64(actualTimes) * BunkerWonderContributeCost
@@ -3686,7 +3694,7 @@ func (s *UsageService) BunkerUnlockOrEquipDecor(ctx context.Context, actor Bunke
 		} else {
 			if !sliceContainsString(rec.Blob.UnlockedDecor, item.ID) {
 				if rec.GamePoints < item.Cost {
-					return bunkerBadRequest("insufficient_points", "积分不足")
+					return bunkerBadRequest("insufficient_points", "词元币不足")
 				}
 				rec.GamePoints -= item.Cost
 				rec.Blob.UnlockedDecor = append(rec.Blob.UnlockedDecor, item.ID)

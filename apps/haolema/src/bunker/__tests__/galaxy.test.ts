@@ -32,7 +32,7 @@ describe("Haolema 2.0 Stage 2 — Starship Hull, Power Load, Galaxy Conquest & 7
   });
 
   it("ascends Starship Hull Class from Tier 2 to Tier 3 and expands power/fleet stats", async () => {
-    const seeded = gw.seedDemoGalaxy();
+    const seeded = await gw.seedDemoGalaxy();
     expect(seeded.starship?.hullTier).toBe(2);
     expect(seeded.starship?.canAscendHull).toBe(true);
     const prevPowerCap = seeded.starship?.powerCap ?? 0;
@@ -47,8 +47,8 @@ describe("Haolema 2.0 Stage 2 — Starship Hull, Power Load, Galaxy Conquest & 7
     expect(res.data.starship?.nextHullClass?.tier).toBe(4);
   });
 
-  it("computes all 4 adjacency synergies + rich veins + 2x2 wonder on P1 and previews new placements", () => {
-    const seeded = gw.seedDemoGalaxy();
+  it("computes all 4 adjacency synergies + rich veins + 2x2 wonder on P1 and previews new placements", async () => {
+    const seeded = await gw.seedDemoGalaxy();
     const p1 = seeded.galaxy?.planets.find((p) => p.id === "p1_crimson");
     expect(p1).toBeTruthy();
     expect(p1!.conquered).toBe(true);
@@ -68,7 +68,7 @@ describe("Haolema 2.0 Stage 2 — Starship Hull, Power Load, Galaxy Conquest & 7
   });
 
   it("completes active P3 conquest via free finish -> claim chest -> surveys P4", async () => {
-    const seeded = gw.seedDemoGalaxy();
+    const seeded = await gw.seedDemoGalaxy();
     const ac = seeded.galaxy?.activeConquest;
     expect(ac?.planetId).toBe("p3_spore");
     expect(ac?.freeFinish).toBe(true);
@@ -93,7 +93,7 @@ describe("Haolema 2.0 Stage 2 — Starship Hull, Power Load, Galaxy Conquest & 7
   });
 
   it("supports obstacle clearing, building placement, lossless move/swap, governor switch, demolish & collect", async () => {
-    const seeded = gw.seedDemoGalaxy();
+    const seeded = await gw.seedDemoGalaxy();
     const prevHe3 = seeded.colony?.helium3 ?? 0;
 
     // 1. Harvest all conquered planets
@@ -139,8 +139,8 @@ describe("Haolema 2.0 Stage 2 — Starship Hull, Power Load, Galaxy Conquest & 7
   });
 
   it("enforces Station & Starship power load gating without blocking generator upgrades", async () => {
-    gw.seedDemoGalaxy();
-    const res = gw.seedDemoStation({ launched: true });
+    await gw.seedDemoGalaxy();
+    const res = await gw.seedDemoStation({ launched: true });
     expect(res.station?.powerCap).toBeGreaterThan(0);
     expect(res.station?.powerUsed).toBeGreaterThan(0);
   });

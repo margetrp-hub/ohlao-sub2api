@@ -24,11 +24,14 @@ import type {
   ChipDef,
   ChipUpgradeReq,
   CrewStarReq,
+  CrewTrainReq,
   Rarity,
   VipBreakthroughReq,
 } from "./types";
 
 export const STAR_SHARDS_V2 = [0, 15, 30, 50, 80, 120] as const;
+export const CREW_MAX_LEVEL = 60;
+export const CREW_LEVEL_CAPS = [0, 20, 30, 40, 50, 55, 60] as const;
 export const MAX_BUILD_DURATION_SEC = 57600; // 16h brisk long-term ceiling
 
 export interface LocalBuildJobSave {
@@ -60,6 +63,34 @@ export function defaultMaterials(): BunkerMaterialsState {
   };
 }
 
+/**
+ * Idempotently folds retired material buckets into the 5 canonical strategic materials
+ * (chipDust, promoBadges=轨道精材, computeBeacons=深空航标, xenoGenes=异星源质, gaiaCores=盖亚源核).
+ */
+export function foldLegacyMaterials(m: BunkerMaterialsState): BunkerMaterialsState {
+  m.chipDust = Math.max(0, m.chipDust || 0);
+  m.promoBadges =
+    Math.max(0, m.promoBadges || 0) +
+    Math.max(0, m.latticeCores || 0) +
+    Math.max(0, m.hullPlates || 0) +
+    Math.max(0, m.colonyPods || 0);
+  m.computeBeacons = Math.max(0, m.computeBeacons || 0) + Math.max(0, m.starCharts || 0);
+  m.xenoGenes =
+    Math.max(0, m.xenoGenes || 0) +
+    Math.max(0, m.cryoCrystals || 0) +
+    Math.max(0, m.antimatterAlloy || 0) +
+    Math.max(0, m.nebulaCapacitors || 0);
+  m.gaiaCores = Math.max(0, m.gaiaCores || 0);
+  m.latticeCores = 0;
+  m.hullPlates = 0;
+  m.colonyPods = 0;
+  m.starCharts = 0;
+  m.cryoCrystals = 0;
+  m.antimatterAlloy = 0;
+  m.nebulaCapacitors = 0;
+  return m;
+}
+
 export interface CrewPassive2Spec {
   label: string;
   labelEn: string;
@@ -71,9 +102,9 @@ export interface CrewPassive2Spec {
 }
 
 export const CREW_PASSIVE2_MAP: Record<string, CrewPassive2Spec> = {
-  wrench_qiang: { label: "全堡施工耗时 -4%", labelEn: "Bunker build time -4%", buildSpeedPct: 4 },
+  wrench_qiang: { label: "工坊与远征耗时 -4%", labelEn: "Foundry & mission time -4%", buildSpeedPct: 4 },
   tea_ju: { label: "全堡产速 +3% · 离线 +1h", labelEn: "Global +3% · Offline +1h", globalYield: 3, offlineHours: 1 },
-  drill_zhuang: { label: "全堡施工耗时 -5%", labelEn: "Bunker build time -5%", buildSpeedPct: 5 },
+  drill_zhuang: { label: "工坊与远征耗时 -5%", labelEn: "Foundry & mission time -5%", buildSpeedPct: 5 },
   code_xiaoma: { label: "M1 敲码产速 +12%", labelEn: "M1 live coding +12%", m1BonusPct: 12 },
   model_broker: { label: "M1 敲码产速 +15%", labelEn: "M1 live coding +15%", m1BonusPct: 15 },
   cryo_chen: { label: "收菜暴击率 +4%", labelEn: "Collect crit +4%", critPct: 4 },
@@ -82,11 +113,11 @@ export const CREW_PASSIVE2_MAP: Record<string, CrewPassive2Spec> = {
   tensor_sage: { label: "收菜暴击率 +5% · 产速 +4%", labelEn: "Crit +5% · Global +4%", critPct: 5, globalYield: 4 },
   dyson_chief: { label: "全文明离线蓄能 +2h", labelEn: "All realms offline +2h", offlineHours: 2 },
   star_admiral: { label: "全文明四基地产速 +5%", labelEn: "All 4 realms yield +5%", globalYield: 5 },
-  photon_rider: { label: "全堡施工耗时 -5%", labelEn: "Build time -5%", buildSpeedPct: 5 },
-  antimatter_smith: { label: "全堡产速 +6% · 施工 -3%", labelEn: "Global +6% · Build -3%", globalYield: 6, buildSpeedPct: 3 },
+  photon_rider: { label: "工坊与远征耗时 -5%", labelEn: "Foundry & mission time -5%", buildSpeedPct: 5 },
+  antimatter_smith: { label: "全堡产速 +6% · 工坊远征 -3%", labelEn: "Global +6% · Ops -3%", globalYield: 6, buildSpeedPct: 3 },
   warp_pilot: { label: "全堡全局产速 +7%", labelEn: "Global yield +7%", globalYield: 7 },
   string_weaver: { label: "全堡全局产速 +8%", labelEn: "Global yield +8%", globalYield: 8 },
-  singularity_king: { label: "全文明施工 -6% & 产速 +8%", labelEn: "Build -6% & Global +8%", buildSpeedPct: 6, globalYield: 8 },
+  singularity_king: { label: "工坊远征 -6% & 全堡产速 +8%", labelEn: "Ops -6% & Global +8%", buildSpeedPct: 6, globalYield: 8 },
 };
 
 const CREW_STAR_GRADES = ["C", "B", "A", "S", "SS", "SSS", "EX"] as const;
@@ -119,6 +150,37 @@ export function crewNextStarReq(stars: number): CrewStarReq | null {
   };
 }
 
+export function crewLevelCap(stars: number): number {
+  const s = Math.max(1, Math.min(CREW_MAX_STARS, Math.trunc(stars || 1)));
+  return CREW_LEVEL_CAPS[s] ?? CREW_MAX_LEVEL;
+}
+
+export function crewLevelMult(level: number): number {
+  const lv = Math.max(1, Math.min(CREW_MAX_LEVEL, Math.trunc(level || 1)));
+  return 1 + (lv - 1) * 0.02 + Math.floor(lv / 10) * 0.06;
+}
+
+export function crewNextTrainReq(level: number, stars: number): CrewTrainReq | null {
+  const lv = Math.max(1, Math.min(CREW_MAX_LEVEL, Math.trunc(level || 1)));
+  const capLv = crewLevelCap(stars);
+  if (lv >= capLv || lv >= CREW_MAX_LEVEL) return null;
+  const targetLevel = lv + 1;
+  const points = Math.round(35 * Math.pow(1.075, lv - 1));
+  const starDust = lv >= 30 && lv < 40 ? 25 + (lv - 30) * 8 : 0;
+  const orbitAlloy = lv >= 40 && lv < 50 ? 35 + (lv - 40) * 10 : 0;
+  const helium3 = lv >= 50 ? 40 + (lv - 50) * 12 : 0;
+  const isMilestone = targetLevel % 10 === 0;
+  return {
+    targetLevel,
+    points,
+    ...(starDust > 0 ? { starDust } : {}),
+    ...(orbitAlloy > 0 ? { orbitAlloy } : {}),
+    ...(helium3 > 0 ? { helium3 } : {}),
+    isMilestone,
+    nextGainPct: isMilestone ? 8 : 2,
+  };
+}
+
 export function chipSubStatsForDef(def: ChipDef) {
   if (def.setId === "cryo") {
     return {
@@ -136,8 +198,8 @@ export function chipSubStatsForDef(def: ChipDef) {
   }
   if (def.setId === "slacker") {
     return {
-      sub1Label: "Lv.5 副词条：施工耗时 -3%",
-      sub1LabelEn: "Lv.5 Sub: Build time -3%",
+      sub1Label: "Lv.5 副词条：工坊与远征耗时 -3%",
+      sub1LabelEn: "Lv.5 Sub: Foundry & mission time -3%",
       sub2Label: "Lv.10 副词条：离线蓄能 +2h",
       sub2LabelEn: "Lv.10 Sub: Offline +2h",
       sub1FloorPct: 0,

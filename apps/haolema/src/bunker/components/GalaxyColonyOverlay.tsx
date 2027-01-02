@@ -20,7 +20,7 @@ import { fmtCompactDuration } from "../v2Helpers";
 import { BunkerIcon } from "./BunkerIcon";
 import { RollingNumber } from "./KineticWidgets";
 
-export type GalaxyViewMode = "map" | "city" | "legacy";
+export type GalaxyViewMode = "map" | "city";
 
 export interface GalaxyColonyOverlayProps {
   data: BunkerAppData;
@@ -363,17 +363,6 @@ export function GalaxyColonyOverlay({
             <BunkerIcon name="layers" size={13} />
             <span>{t("星球城建", "City Sandbox")}</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "legacy"}
-            className={`galaxy-mode-btn${viewMode === "legacy" ? " is-active" : ""}`}
-            data-galaxy-tab="legacy"
-            onClick={() => onChangeViewMode("legacy")}
-          >
-            <BunkerIcon name="spark" size={13} />
-            <span>{t("生态天梯", "Orbital Eco")}</span>
-          </button>
         </div>
 
         <div className="galaxy-subbar-stats">
@@ -391,6 +380,15 @@ export function GalaxyColonyOverlay({
             <span className="starship-metric-pill is-ok starship-hide-sm">
               <span className="starship-metric-lbl">{t("帝国反哺", "Empire")}</span>
               <strong className="starship-metric-val">+{galaxy.empireYieldExport}%</strong>
+            </span>
+          )}
+          {(colony?.bunkerSynergyPct ?? 0) > 0 && (
+            <span
+              className="starship-metric-pill is-ok starship-hide-sm"
+              title={t("早期殖民生态天梯永久保留加成，仍持续生效", "Permanent pioneer ecological legacy bonus remains active")}
+            >
+              <span className="starship-metric-lbl">{t("先驱遗产", "Legacy")}</span>
+              <strong className="starship-metric-val">+{colony!.bunkerSynergyPct}%</strong>
             </span>
           )}
           {(galaxy.totalPendingHe3 > 0 || galaxy.totalPendingSpec > 0) && (
@@ -451,10 +449,6 @@ export function GalaxyColonyOverlay({
               <span className="starship-metric-pill" data-planet-cap>
                 <span>{t("建筑", "BLD")}</span>
                 <strong>{selectedPlanet.placements.length}/{selectedPlanet.buildingCap}</strong>
-              </span>
-              <span className="starship-metric-pill starship-hide-sm" data-planet-queue>
-                <span>{t("工程", "Q")}</span>
-                <strong>{selectedPlanet.queueUsed}/{selectedPlanet.queueMax}</strong>
               </span>
 
               <select
@@ -750,15 +744,15 @@ export function GalaxyColonyOverlay({
                           busyAction ||
                           Boolean(activeConquest) ||
                           squadPowerPreview < selectedPlanet.reqFleetPower ||
-                          (mats?.colonyPods ?? 0) < selectedPlanet.conquestPodsCost
+                          (mats?.promoBadges ?? 0) < selectedPlanet.conquestPodsCost
                         }
                         onClick={() => onStartConquest(selectedPlanet.id, leadVipId, vanguardCrewIds)}
                       >
                         <BunkerIcon name="spark" size={14} />
                         <span>
                           {t(
-                            `远征攻占（需 ${selectedPlanet.conquestPodsCost} 登陆舱 · 持有 ${mats?.colonyPods ?? 0}）`,
-                            `Launch Conquest (${selectedPlanet.conquestPodsCost} Pods · Owned ${mats?.colonyPods ?? 0})`,
+                            `远征攻占（需 ${selectedPlanet.conquestPodsCost} 轨道精材 · 持有 ${mats?.promoBadges ?? 0}）`,
+                            `Launch Conquest (${selectedPlanet.conquestPodsCost} Alloy Parts · Owned ${mats?.promoBadges ?? 0})`,
                           )}
                         </span>
                       </button>
@@ -767,14 +761,14 @@ export function GalaxyColonyOverlay({
                 )}
               </div>
             ) : (
-              /* Case D: Fogged Planet -> Spend StarCharts to Survey */
+              /* Case D: Fogged Planet -> Spend ComputeBeacons to Survey */
               <div className="galaxy-survey-panel">
                 <div className="row-meta">
                   {selectedPlanet.lockReason
                     ? selectedPlanet.lockReason
                     : t(
-                        `消耗 ${selectedPlanet.surveyChartsCost} 张跃迁星图驱散轨道迷雾（当前持有 ${mats?.starCharts ?? 0} 张，星舰远航掉落）`,
-                        `Spend ${selectedPlanet.surveyChartsCost} Star Charts to clear fog (Owned: ${mats?.starCharts ?? 0})`,
+                        `消耗 ${selectedPlanet.surveyChartsCost} 枚深空航标驱散轨道迷雾（当前持有 ${mats?.computeBeacons ?? 0} 枚，星舰远航掉落）`,
+                        `Spend ${selectedPlanet.surveyChartsCost} Deep-Space Beacons to clear fog (Owned: ${mats?.computeBeacons ?? 0})`,
                       )}
                 </div>
                 <div className="galaxy-dock-actions">
@@ -788,8 +782,8 @@ export function GalaxyColonyOverlay({
                     <BunkerIcon name="spark" size={14} />
                     <span>
                       {t(
-                        `驱散迷雾勘探 (${selectedPlanet.surveyChartsCost} 星图)`,
-                        `Survey Planet (${selectedPlanet.surveyChartsCost} Charts)`,
+                        `驱散迷雾勘探 (${selectedPlanet.surveyChartsCost} 航标)`,
+                        `Survey Planet (${selectedPlanet.surveyChartsCost} Beacons)`,
                       )}
                     </span>
                   </button>
@@ -879,33 +873,7 @@ export function GalaxyColonyOverlay({
                     )}
 
                     <div className="planet-insp-actions">
-                      {selectedPlacement.activeJob ? (
-                        selectedPlacement.activeJob.freeFinish ? (
-                          <button
-                            type="button"
-                            className="action-btn is-gold"
-                            data-planet-job-free={selectedPlacement.activeJob.id}
-                            disabled={busyAction}
-                            onClick={() => onSpeedupJob(selectedPlacement.activeJob!.id, "free")}
-                          >
-                            <BunkerIcon name="bolt" size={13} />
-                            <span>{t("免费秒完施工", "Free Instant Finish")}</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`action-btn ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
-                            data-planet-job-boost={selectedPlacement.activeJob.id}
-                            disabled={busyAction || speedupSec <= 0}
-                            onClick={() => onSpeedupJob(selectedPlacement.activeJob!.id, "speedup")}
-                          >
-                            <BunkerIcon name="bolt" size={13} />
-                            <span>
-                              {t("算力加速", "Boost")} ({fmtCompactDuration(selectedPlacement.activeJob.remainingSec, isEn)})
-                            </span>
-                          </button>
-                        )
-                      ) : selectedPlacement.nextUpgradeHe3 !== null ? (
+                      {selectedPlacement.nextUpgradeHe3 !== null ? (
                         <button
                           type="button"
                           className={`action-btn ${he3Balance >= selectedPlacement.nextUpgradeHe3 ? "is-gold" : "is-ghost"}`}
@@ -1004,43 +972,21 @@ export function GalaxyColonyOverlay({
                       <div className="meta-chip">
                         {t("障碍", "Obstacle")}: {OBSTACLE_LABELS[inspectedTile.obstacle]?.[isEn ? 1 : 0] ?? inspectedTile.obstacle}
                       </div>
-                      {inspectedTile.clearJob ? (
-                        inspectedTile.clearJob.freeFinish ? (
-                          <button
-                            type="button"
-                            className="action-btn is-gold is-sm"
-                            disabled={busyAction}
-                            onClick={() => onSpeedupJob(inspectedTile.clearJob!.id, "free")}
-                          >
-                            {t("免费秒完清障", "Free Clear")}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="action-btn is-cyan is-sm"
-                            disabled={busyAction || speedupSec <= 0}
-                            onClick={() => onSpeedupJob(inspectedTile.clearJob!.id, "speedup")}
-                          >
-                            {t("加速清障", "Boost Clear")} ({fmtCompactDuration(inspectedTile.clearJob.remainingSec, isEn)})
-                          </button>
-                        )
-                      ) : (
-                        <button
-                          type="button"
-                          className="action-btn is-cyan"
-                          data-clear-obstacle={`${inspectedTile.x},${inspectedTile.y}`}
-                          disabled={busyAction || he3Balance < (inspectedTile.clearCost ?? 80)}
-                          onClick={() => onClearObstacle(selectedPlanet.id, inspectedTile.x, inspectedTile.y)}
-                        >
-                          <BunkerIcon name="pickaxe" size={13} />
-                          <span>
-                            {t(
-                              `清障 (${inspectedTile.clearCost ?? 80} He-3 · 返 +20 粉尘)`,
-                              `Clear (${inspectedTile.clearCost ?? 80} He-3 · +20 Dust)`,
-                            )}
-                          </span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="action-btn is-cyan"
+                        data-clear-obstacle={`${inspectedTile.x},${inspectedTile.y}`}
+                        disabled={busyAction || he3Balance < (inspectedTile.clearCost ?? 80)}
+                        onClick={() => onClearObstacle(selectedPlanet.id, inspectedTile.x, inspectedTile.y)}
+                      >
+                        <BunkerIcon name="pickaxe" size={13} />
+                        <span>
+                          {t(
+                            `清障 (${inspectedTile.clearCost ?? 80} He-3 · 返 +20 粉尘)`,
+                            `Clear (${inspectedTile.clearCost ?? 80} He-3 · +20 Dust)`,
+                          )}
+                        </span>
+                      </button>
                     </div>
                   ) : (
                     <p className="row-meta" style={{ marginTop: 8 }}>

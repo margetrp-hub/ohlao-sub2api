@@ -597,9 +597,10 @@ export function computeLocalStarshipView(params: {
       : 0;
   const pendingCollect = st.launched && hourlyYield > 0 ? Math.floor(hourlyYield * elapsedH) : 0;
 
+  const opsSpeedPct = Math.min(40, Math.max(0, buildSpeedPct));
   const durMult = Math.max(
     0.4,
-    1 - warpLv * 0.03 - thrusterSysLv * 0.02 - stationVoyagePct / 100 - navigatorSpeedPct / 100,
+    1 - warpLv * 0.03 - thrusterSysLv * 0.02 - stationVoyagePct / 100 - navigatorSpeedPct / 100 - opsSpeedPct / 100,
   );
   const voyageBoostPct =
     obsLv * 4 +
@@ -640,14 +641,16 @@ export function computeLocalStarshipView(params: {
     const remMs = Math.max(0, av.endsAt - nowMs);
     const totalMs = Math.max(1, av.endsAt - av.startedAt);
     const pct = Math.min(100, Math.max(0, Math.round(((nowMs - av.startedAt) * 100) / totalMs)));
+    const remSec = Math.ceil(remMs / 1000);
     activeVoyage = {
       id: av.id,
       routeId: av.routeId,
       routeName: rd?.name ?? av.routeId,
       startedAt: av.startedAt,
       endsAt: av.endsAt,
-      remainingSec: Math.ceil(remMs / 1000),
+      remainingSec: remSec,
       progressPct: pct,
+      freeFinish: remSec > 0 && remSec <= 300,
       ready: remMs <= 0,
     };
   }
@@ -663,17 +666,17 @@ export function computeLocalStarshipView(params: {
   const fleetPower = st.launched ? (hullFleetBonusTable[hullTier - 1] ?? 120) + totalDeckLevel * 8 + totalSysLv * 12 : 0;
   const nextHullClass = params.hullClasses && hullTier < 4 ? params.hullClasses[hullTier] ?? null : null;
   const mats = params.materials;
+  const needXeno = nextHullClass
+    ? nextHullClass.costCryoCrystals + nextHullClass.costXenoGenes + nextHullClass.costAntimatterAlloy + nextHullClass.costNebulaCapacitors
+    : 0;
   const canAscendHull = Boolean(
     st.launched &&
       nextHullClass &&
       totalDeckLevel >= nextHullClass.reqTotalDeckLevel &&
       st.starDust >= nextHullClass.costStarDust &&
       mats &&
-      mats.hullPlates >= nextHullClass.costHullPlates &&
-      mats.cryoCrystals >= nextHullClass.costCryoCrystals &&
-      mats.xenoGenes >= nextHullClass.costXenoGenes &&
-      mats.antimatterAlloy >= nextHullClass.costAntimatterAlloy &&
-      mats.nebulaCapacitors >= nextHullClass.costNebulaCapacitors &&
+      mats.promoBadges >= nextHullClass.costHullPlates &&
+      mats.xenoGenes >= needXeno &&
       (params.starCores ?? 0) >= nextHullClass.costStarCores,
   );
 

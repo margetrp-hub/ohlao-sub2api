@@ -459,6 +459,7 @@ type colonyCrossBonuses struct {
 	StarshipYieldPct  int
 	StationYieldPct   int
 	OfflineBonusHours float64
+	OpsSpeedPct       int
 }
 
 func computeColonyCrossBonuses(raw *ColonyCoreState, now time.Time) colonyCrossBonuses {

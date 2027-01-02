@@ -44,7 +44,7 @@ describe("Independent Planetary Colony Realm (Helium-3 + Ecological Evolution + 
 
   it("supports end-to-end Colony landing (StarDust + OrbitAlloy -> Helium-3), outposts, shipments, directives, eco stages & quad-base buffs", async () => {
     const gw = new BunkerGatewayClient();
-    const landingPad = gw.seedDemoColony({ launched: false });
+    const landingPad = await gw.seedDemoColony({ launched: false });
     expect(landingPad.colony?.launched).toBe(false);
     expect(landingPad.colony?.canLaunch).toBe(true);
 
@@ -76,20 +76,20 @@ describe("Independent Planetary Colony Realm (Helium-3 + Ecological Evolution + 
     expect(capped.ok).toBe(false);
 
     // Ecological stage evolution progression S0 -> S1 -> S2 -> S3 & Quad-Base synergy export
-    const s0 = gw.seedDemoColony({ launched: true, ecoStage: 0 });
+    const s0 = await gw.seedDemoColony({ launched: true, ecoStage: 0 });
     expect(s0.colony?.ecoStage).toBe(0);
 
-    const s1 = gw.seedDemoColony({ launched: true, ecoStage: 1 });
+    const s1 = await gw.seedDemoColony({ launched: true, ecoStage: 1 });
     expect(s1.colony?.ecoStage).toBe(1);
     expect(s1.colony?.ecoGlobalYieldPct).toBe(6);
 
-    const s2 = gw.seedDemoColony({ launched: true, ecoStage: 2 });
+    const s2 = await gw.seedDemoColony({ launched: true, ecoStage: 2 });
     expect(s2.colony?.ecoStage).toBe(2);
     expect(s2.colony?.ecoGlobalYieldPct).toBe(14);
     expect(s2.colony?.bunkerSynergyPct).toBeGreaterThan(20);
     expect(s2.colony?.stationSynergyPct).toBeGreaterThan(20);
 
-    const s3 = gw.seedDemoColony({ launched: true, ecoStage: 3 });
+    const s3 = await gw.seedDemoColony({ launched: true, ecoStage: 3 });
     expect(s3.colony?.ecoStage).toBe(3);
     expect(s3.colony?.terraformingPct).toBeGreaterThanOrEqual(85);
     expect(s3.colony?.ecoGlobalYieldPct).toBe(25);

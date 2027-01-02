@@ -138,8 +138,9 @@ export function computeBunkerCultivationSummary(data: BunkerAppData): BunkerCult
 
   const ownedCrew = b.crew.filter((c) => c.owned);
   const totalStars = ownedCrew.reduce((s, c) => s + c.stars, 0);
+  const totalCrewLevels = ownedCrew.reduce((s, c) => s + Math.max(0, (c.level ?? 1) - 1), 0);
   const activeSyns = b.synergies.filter((s) => s.active).length;
-  const crewScore = Math.min(1000, ownedCrew.length * 26 + totalStars * 11 + activeSyns * 55);
+  const crewScore = Math.min(1000, ownedCrew.length * 26 + totalStars * 11 + totalCrewLevels * 2.2 + activeSyns * 55);
 
   const ownedChips = b.chips.filter((c) => c.owned);
   const chipLvSum = ownedChips.reduce((s, c) => s + c.level, 0);
@@ -161,8 +162,8 @@ export function computeBunkerCultivationSummary(data: BunkerAppData): BunkerCult
   };
   const crew = {
     ...evalRankTrack(crewScore, PILLAR_THRESHOLDS),
-    detailZh: `${ownedCrew.length}/${b.crew.length} 员 · ${activeSyns} 羁绊`,
-    detailEn: `${ownedCrew.length}/${b.crew.length} Crew · ${activeSyns} Bonds`,
+    detailZh: `${ownedCrew.length}/${b.crew.length} 员 · 特训 +${totalCrewLevels} · ${activeSyns} 羁绊`,
+    detailEn: `${ownedCrew.length}/${b.crew.length} Crew · Lv +${totalCrewLevels} · ${activeSyns} Bonds`,
   };
   const chips = {
     ...evalRankTrack(chipScore, PILLAR_THRESHOLDS),
@@ -240,23 +241,23 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     position: "top",
   },
   {
-    title: "排程施工、算力加速与 5 级跃迁",
-    body: "点击下方高亮的「建设」即可排程开挖新楼层与研发科技。≤5 分钟工程可免费秒完，日常 Sub2API 调用 Token 还会自动攒出「算力加速」时长帮所有基地加速施工！",
-    tip: "直接点击画面里的任意楼层，也能呼出右侧快捷卡片插装楼层芯片或加速施工。",
+    title: "即时建设、5 级跃迁与纪元飞升",
+    body: "点击下方高亮的「建设」即可零等待开挖新楼层与研发科技。楼层每升 5 级触发外观与产速质变；集齐前置条件即可飞升新纪元，解锁更深地层与地表建筑进化！",
+    tip: "直接点击画面里的任意楼层，也能呼出右侧快捷卡片一键升级与插装芯片。",
     target: '[data-dock="build"]',
     position: "bottom",
   },
   {
-    title: "小马 6★ 觉醒、芯片 UR 与天团位阶",
-    body: "点击下方「养成」可查看 C→EX 战力评级：通过碎片合成 SR/SSR 小马并晋升 6★ EX 觉醒、分解多余芯片换粉尘突破至 Lv.15 UR，还能靠真实调用模型累积 AI 天团实战经验并突破位阶。",
-    tip: "B3 扭蛋机限定使用扭蛋币（每日签到、远征与词元币限额兑换获取），10 抽保底 SR、30 抽保底 SSR。",
+    title: "小马 Lv.60 特训、芯片 UR 与天团位阶",
+    body: "点击下方「养成」可查看 C→EX 战力评级：直接用词元币及四基地货币特训小马（Lv.1~60）、碎片合成并晋升 6★ EX 觉醒、分解多余芯片换粉尘突破至 Lv.15 UR，还能靠真实调用模型累积 AI 天团实战经验。",
+    tip: "点击顶部材料胶囊或缺料标签可一键直达产出基地；B3 扭蛋机限定使用扭蛋币，10 抽保底 SR、30 抽保底 SSR。",
     target: '[data-dock="crew"]',
     position: "bottom",
   },
   {
-    title: "多基地闭环与太空站工坊",
-    body: "点击下方「任务」完成每日连签、赛季通行证与终身成就。后期启航星舰（星尘）、建造太空站（轨道晶圆与定时工坊制造养成核心材料）与开拓殖民地（氦-3），四大基地并行互哺！",
-    tip: "按快捷键 1~6 可秒开各面板，按 [ / ] 可在已解锁的四大基地之间快速切换。",
+    title: "多基地一键巡收与算力加速池",
+    body: "启航星舰（星尘）、建造太空站（轨道晶圆与工坊制造）与开拓星域星球（氦-3 与 7×5 城建）后，顶栏支持「全域巡收」一键收齐四基地；日常 Sub2API 调用 Token 攒出的算力加速池可一键加速工坊锻造、航线与远征！",
+    tip: "按快捷键 1~6 可秒开各面板，按 [ / ] 可在四大基地之间快速曲率切换。",
     target: '[data-dock="quests"]',
     position: "bottom",
   },

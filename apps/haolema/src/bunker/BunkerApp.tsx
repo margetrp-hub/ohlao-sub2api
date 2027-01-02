@@ -25,22 +25,24 @@ import { BunkerErrorBoundary } from "./components/BunkerErrorBoundary";
 import { BunkerHud, DrillHud, ToastBanner, TutorialOverlay, VisitBanner, WelcomeReportModal } from "./components/BunkerHud";
 import { BunkerAssetProvider, BunkerIcon, type BunkerIconName } from "./components/BunkerIcon";
 import { FloorInspector } from "./components/FloorInspector";
-import { StarshipOverlay } from "./components/StarshipOverlay";
-import { StationOverlay } from "./components/StationOverlay";
-import { ColonyOverlay } from "./components/ColonyOverlay";
-import { GalaxyColonyOverlay, type GalaxyViewMode } from "./components/GalaxyColonyOverlay";
-import { StarshipCanvas } from "./StarshipCanvas";
-import { StationCanvas } from "./StationCanvas";
-import { ColonyCanvas } from "./ColonyCanvas";
+import type { GalaxyViewMode } from "./components/GalaxyColonyOverlay";
+import type { StarshipTab } from "./components/StarshipOverlay";
+import type { StationTab } from "./components/StationOverlay";
+import type { StarshipCanvas } from "./StarshipCanvas";
+import type { StationCanvas } from "./StationCanvas";
 
 
 
 import {
   installButtonRippleSystem,
   installCraftSpotlightTracker,
+  playRealmWarpTransition,
   showEvolutionRibbon,
+  spawnEmpireWaterfall,
   spawnFloatingDelta,
   spawnFlyingOrbs,
+  spawnMilestoneBurst,
+  spotlightJumpTarget,
 } from "./fxOverlay";
 import { BunkerGatewayClient } from "./gatewayClient";
 import {
@@ -58,9 +60,6 @@ import type {
   BunkerEventKind,
   BunkerRankingSnapshot,
   ChipSetId,
-  ColonyDirectiveId,
-  ColonyOutpostId,
-  ColonyShipmentId,
   FloorId,
   GachaRewardItem,
   GachaRollSummary,
@@ -101,6 +100,11 @@ const CrewPanel = lazy(() => import("./components/CrewPanel").then((m) => ({ def
 const GachaPanel = lazy(() => import("./components/GachaPanel").then((m) => ({ default: m.GachaPanel })));
 const QuestsPanel = lazy(() => import("./components/QuestsPanel").then((m) => ({ default: m.QuestsPanel })));
 const RankingPanel = lazy(() => import("./components/RankingPanel").then((m) => ({ default: m.RankingPanel })));
+const StarshipOverlay = lazy(() => import("./components/StarshipOverlay").then((m) => ({ default: m.StarshipOverlay })));
+const StationOverlay = lazy(() => import("./components/StationOverlay").then((m) => ({ default: m.StationOverlay })));
+const GalaxyColonyOverlay = lazy(() =>
+  import("./components/GalaxyColonyOverlay").then((m) => ({ default: m.GalaxyColonyOverlay })),
+);
 
 export { BunkerErrorBoundary };
 export type { BunkerNativeHostProps };
@@ -132,8 +136,6 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const starshipCanvasRef = useRef<StarshipCanvas | null>(null);
   const stationHostRef = useRef<HTMLDivElement | null>(null);
   const stationCanvasRef = useRef<StationCanvas | null>(null);
-  const colonyHostRef = useRef<HTMLDivElement | null>(null);
-  const colonyCanvasRef = useRef<ColonyCanvas | null>(null);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
@@ -166,12 +168,11 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
   const [starshipMounted, setStarshipMounted] = useState(false);
   const [selectedStarshipDeck, setSelectedStarshipDeck] = useState<StarshipDeckId | null>("bridge");
   const [starshipExpanded, setStarshipExpanded] = useState(false);
+  const [starshipFocusTab, setStarshipFocusTab] = useState<{ tab: StarshipTab; seq: number } | null>(null);
   const [stationMounted, setStationMounted] = useState(false);
   const [selectedStationModule, setSelectedStationModule] = useState<StationModuleId | null>("docking_port");
   const [stationExpanded, setStationExpanded] = useState(false);
-  const [colonyMounted, setColonyMounted] = useState(false);
-  const [selectedColonyOutpost, setSelectedColonyOutpost] = useState<ColonyOutpostId | null>("helium_extractor");
-  const [colonyExpanded, setColonyExpanded] = useState(false);
+  const [stationFocusTab, setStationFocusTab] = useState<{ tab: StationTab; seq: number } | null>(null);
   const [colonyViewMode, setColonyViewMode] = useState<GalaxyViewMode>("map");
   const [selectedGalaxyPlanet, setSelectedGalaxyPlanet] = useState<GalaxyPlanetId>("p1_crimson");
 
@@ -314,7 +315,6 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     canvasRef.current?.setLocale(locale);
     starshipCanvasRef.current?.setLocale(locale);
     stationCanvasRef.current?.setLocale(locale);
-    colonyCanvasRef.current?.setLocale(locale);
   }, [locale]);
 
   const overclock = useMemo(() => {
@@ -680,7 +680,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
       const lootParts: string[] = [];
       if (res.drillSettled) lootParts.push(`Fever 升至 ${res.feverMultiplier.toFixed(1)}x`);
-      if (res.awardedPoints > 0) lootParts.push(`+${res.awardedPoints} 地堡积分`);
+      if (res.awardedPoints > 0) lootParts.push(`+${res.awardedPoints} 词元币`);
       if (res.drillBonusTickets > 0) lootParts.push(`+${res.drillBonusTickets} 扭蛋币`);
       if (res.drillBonusShards > 0) lootParts.push(`+${res.drillBonusShards} 小马碎片`);
       if (res.sitePointsAwarded > 0) lootParts.push(`+${res.sitePointsAwarded} 站内积分`);
@@ -725,11 +725,11 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         void gateway.triggerEvent(kind).then((res) => {
           setAppData(res.data);
           const drop = res.extraDrop ? ` ${res.extraDrop}` : "";
-          const suffix = res.awarded > 0 ? `${res.critical ? "暴击 x2 " : ""}+${res.awarded}${drop}` : "已达上限";
+          const suffix = res.awarded > 0 ? `${res.critical ? "1.5x 暴击 " : ""}+${res.awarded}${drop}` : "已达上限";
           canvasRef.current?.spawnFloater(x, y, `${res.label} ${suffix}`, res.critical ? "#ffd866" : "#ffe27a");
           showToast(
             res.awarded > 0
-              ? `${res.critical ? "超频暴击 x2 " : ""}${res.label}，获得 ${res.awarded} 积分${res.extraDrop ? `与 ${res.extraDrop}` : ""}`
+              ? `${res.critical ? "超频暴击 1.5x · " : ""}${res.label}，获得 ${res.awarded} 词元币${res.extraDrop ? `与 ${res.extraDrop}` : ""}`
               : "今日事件奖励已领满",
           );
         });
@@ -744,7 +744,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             if (res.awarded > 0) {
               sound.playCoin();
               const siteStr = res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : "";
-              showToast(`牛老板巡检任务达成，获得 ${res.awarded} 地堡积分${siteStr}`);
+              showToast(`牛老板巡检任务达成，获得 ${res.awarded} 词元币${siteStr}`);
             }
           });
         } else if (hits < bossTarget) {
@@ -781,12 +781,12 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         void gateway.greetAiVip(vipId, fromInvite, isFavorite).then((res) => {
           setAppData(res.data);
           if (res.ok) {
-            const label = res.extra ? `+${res.awarded} 积分 ${res.extra}` : `+${res.awarded} 积分`;
+            const label = res.extra ? `+${res.awarded} 词元币 ${res.extra}` : `+${res.awarded} 词元币`;
             canvasRef.current?.spawnFloater(x, y, `${res.name} ${label}`, isFavorite ? "#ffd866" : "#7eeeff");
             if (isFavorite && viewportRef.current) {
-              showEvolutionRibbon(viewportRef.current, "主力模型共鸣", `${res.name} 特别礼盒`, `+${res.awarded} 积分 双倍羁绊`, "gold");
+              showEvolutionRibbon(viewportRef.current, "主力模型共鸣", `${res.name} 特别礼盒`, `+${res.awarded} 词元币 双倍羁绊`, "gold");
             } else {
-              showToast(`接待「${res.name}」成功：+${res.awarded} 积分${res.extra ? `，${res.extra}` : ""}`);
+              showToast(`接待「${res.name}」成功：+${res.awarded} 词元币${res.extra ? `，${res.extra}` : ""}`);
             }
           } else {
             showToast(res.extra || "接待失败");
@@ -879,73 +879,67 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     return () => { alive = false; };
   }, [activePanel, appData, brand, capabilities.siteName, codexTab, locale, overclock, ranking?.totalTokens]);
 
-  // Lazily mount independent StarshipCanvas on first visit to Starship realm
+  // Lazily code-split & mount independent StarshipCanvas on first visit to Starship realm
   useEffect(() => {
     if (!starshipMounted) return undefined;
     const host = starshipHostRef.current;
     if (!host) return undefined;
-    const sc = new StarshipCanvas(host, {
-      assetBase: nativeHost.assetBase,
-      onSelectDeck: (deckId) => {
-        sound.playClick();
-        setSelectedStarshipDeck(deckId);
-        setStarshipExpanded(true);
-      },
+    let disposed = false;
+    let sc: StarshipCanvas | null = null;
+    void import("./StarshipCanvas").then(({ StarshipCanvas: StarshipCanvasCtor }) => {
+      if (disposed || !starshipHostRef.current) return;
+      sc = new StarshipCanvasCtor(starshipHostRef.current, {
+        assetBase: nativeHost.assetBase,
+        onSelectDeck: (deckId) => {
+          sound.playClick();
+          setSelectedStarshipDeck(deckId);
+          setStarshipExpanded(true);
+        },
+      });
+      starshipCanvasRef.current = sc;
+      sc.setLocale(stateRef.current.locale);
+      sc.setState(stateRef.current.appData?.starship ?? null);
+      const covered = stateRef.current.activePanel !== "none" || stateRef.current.welcomeVisible || document.hidden;
+      sc.setPaused(stateRef.current.activeRealm !== "starship" || covered);
     });
-    starshipCanvasRef.current = sc;
-    sc.setLocale(stateRef.current.locale);
-    sc.setState(stateRef.current.appData?.starship ?? null);
     return () => {
-      sc.destroy();
+      disposed = true;
+      sc?.destroy();
       starshipCanvasRef.current = null;
     };
   }, [nativeHost.assetBase, sound, starshipMounted]);
 
-  // Lazily mount independent StationCanvas on first visit to Space Station realm
+  // Lazily code-split & mount independent StationCanvas on first visit to Space Station realm
   useEffect(() => {
     if (!stationMounted) return undefined;
     const host = stationHostRef.current;
     if (!host) return undefined;
-    const stc = new StationCanvas(host, {
-      assetBase: nativeHost.assetBase,
-      onSelectModule: (modId) => {
-        sound.playClick();
-        setSelectedStationModule(modId);
-        setStationExpanded(true);
-      },
+    let disposed = false;
+    let stc: StationCanvas | null = null;
+    void import("./StationCanvas").then(({ StationCanvas: StationCanvasCtor }) => {
+      if (disposed || !stationHostRef.current) return;
+      stc = new StationCanvasCtor(stationHostRef.current, {
+        assetBase: nativeHost.assetBase,
+        onSelectModule: (modId) => {
+          sound.playClick();
+          setSelectedStationModule(modId);
+          setStationExpanded(true);
+        },
+      });
+      stationCanvasRef.current = stc;
+      stc.setLocale(stateRef.current.locale);
+      stc.setState(stateRef.current.appData?.station ?? null);
+      const covered = stateRef.current.activePanel !== "none" || stateRef.current.welcomeVisible || document.hidden;
+      stc.setPaused(stateRef.current.activeRealm !== "station" || covered);
     });
-    stationCanvasRef.current = stc;
-    stc.setLocale(stateRef.current.locale);
-    stc.setState(stateRef.current.appData?.station ?? null);
     return () => {
-      stc.destroy();
+      disposed = true;
+      stc?.destroy();
       stationCanvasRef.current = null;
     };
   }, [nativeHost.assetBase, sound, stationMounted]);
 
-  // Lazily mount independent ColonyCanvas on first visit to Planetary Colony realm
-  useEffect(() => {
-    if (!colonyMounted) return undefined;
-    const host = colonyHostRef.current;
-    if (!host) return undefined;
-    const cc = new ColonyCanvas(host, {
-      assetBase: nativeHost.assetBase,
-      onSelectOutpost: (outId) => {
-        sound.playClick();
-        setSelectedColonyOutpost(outId);
-        setColonyExpanded(true);
-      },
-    });
-    colonyCanvasRef.current = cc;
-    cc.setLocale(stateRef.current.locale);
-    cc.setState(stateRef.current.appData?.colony ?? null);
-    return () => {
-      cc.destroy();
-      colonyCanvasRef.current = null;
-    };
-  }, [nativeHost.assetBase, sound, colonyMounted]);
-
-  // Sync StarshipCanvas, StationCanvas & ColonyCanvas state and selection
+  // Sync StarshipCanvas & StationCanvas state and selection
   useEffect(() => {
     starshipCanvasRef.current?.setState(appData?.starship ?? null);
   }, [appData?.starship]);
@@ -962,21 +956,17 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     stationCanvasRef.current?.setSelectedModule(selectedStationModule);
   }, [selectedStationModule]);
 
+  // Pause whichever Canvas is hidden, covered by a modal, or backgrounded tab (zero wasted GPU!)
   useEffect(() => {
-    colonyCanvasRef.current?.setState(appData?.colony ?? null);
-  }, [appData?.colony]);
-
-  useEffect(() => {
-    colonyCanvasRef.current?.setSelectedOutpost(selectedColonyOutpost);
-  }, [selectedColonyOutpost]);
-
-  // Pause whichever Canvas is hidden or covered by a modal (zero wasted GPU!)
-  useEffect(() => {
-    const covered = activePanel !== "none" || welcomeVisible;
-    canvasRef.current?.setPaused(activeRealm !== "bunker" || covered);
-    starshipCanvasRef.current?.setPaused(activeRealm !== "starship" || covered);
-    stationCanvasRef.current?.setPaused(activeRealm !== "station" || covered);
-    colonyCanvasRef.current?.setPaused(activeRealm !== "colony" || covered);
+    const syncPause = () => {
+      const covered = activePanel !== "none" || welcomeVisible || document.hidden;
+      canvasRef.current?.setPaused(activeRealm !== "bunker" || covered);
+      starshipCanvasRef.current?.setPaused(activeRealm !== "starship" || covered);
+      stationCanvasRef.current?.setPaused(activeRealm !== "station" || covered);
+    };
+    syncPause();
+    document.addEventListener("visibilitychange", syncPause);
+    return () => document.removeEventListener("visibilitychange", syncPause);
   }, [activePanel, activeRealm, welcomeVisible]);
 
   // Reset modal scroll position ONLY when opening a modal or switching tabs (never on 1s appData ticks!)
@@ -1237,7 +1227,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           sound.playUpgrade();
           canvasRef.current?.celebrateFloor(
             "b2",
-            `${res.critical ? "超级暴击 x2 " : "收取离线产出 "}+${res.collected}`,
+            `${res.critical ? "超频暴击 1.5x " : "收取离线产出 "}+${res.collected}`,
             res.critical ? "#ffd866" : "#57d68d",
             res.critical ? "milestone" : "normal",
           );
@@ -1245,7 +1235,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             spawnFloatingDelta(
               viewportRef.current,
               origin,
-              `${res.critical ? "暴击 x2 " : ""}+${res.collected} 积分`,
+              `${res.critical ? "1.5x 暴击 " : ""}+${res.collected} 词元币`,
               res.critical ? "gold" : "ok",
             );
             spawnFlyingOrbs(
@@ -1257,7 +1247,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             );
           }
           showToast(
-            `${res.critical ? "触发超频暴击 x2，双倍" : "已"}收取离线产出 ${res.collected} 积分（+20 赛季经验）`,
+            `${res.critical ? "触发超频暴击 1.5x，额外" : "已"}收取离线产出 ${res.collected} 词元币（+20 赛季经验）`,
           );
           if (stateRef.current.tutorialStep === 1) setTutorialStep(2);
         }
@@ -1266,6 +1256,96 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       }
     },
     [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleEmpireCollectAll = useCallback(
+    async (anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.empireCollectAll();
+        setAppData(res.data);
+        if (res.ok && res.sourcesCollected > 0) {
+          if (res.bunkerCrit) sound.playEvolution();
+          else sound.playUpgrade();
+          const items: Array<{ text: string; tone: "gold" | "cyan" | "ok" }> = [];
+          const summaryParts: string[] = [];
+          if (res.bunkerPoints > 0) {
+            const label = `${res.bunkerCrit ? "暴击 " : ""}+${res.bunkerPoints.toLocaleString()} 词元币`;
+            items.push({ text: label, tone: res.bunkerCrit ? "gold" : "ok" });
+            summaryParts.push(label);
+            canvasRef.current?.celebrateFloor("b2", label, res.bunkerCrit ? "#ffd866" : "#57d68d", res.bunkerCrit ? "milestone" : "normal");
+          }
+          if (res.starDust > 0) {
+            const label = `+${res.starDust.toLocaleString()} 星尘`;
+            items.push({ text: label, tone: "cyan" });
+            summaryParts.push(label);
+          }
+          if (res.orbitAlloy > 0) {
+            const label = `+${res.orbitAlloy.toLocaleString()} 轨道晶圆`;
+            items.push({ text: label, tone: "ok" });
+            summaryParts.push(label);
+          }
+          const totalHe3 = res.colonyHe3 + res.planetHe3;
+          if (totalHe3 > 0) {
+            const label = `+${totalHe3.toLocaleString()} 氦-3`;
+            items.push({ text: label, tone: "gold" });
+            summaryParts.push(label);
+          }
+          if (res.planetSpec > 0) {
+            const specTxt = Object.entries(res.specBreakdown)
+              .map(([k, v]) => `${k} +${v}`)
+              .join(" · ");
+            const label = specTxt || `异星特产 +${res.planetSpec}`;
+            items.push({ text: label, tone: "cyan" });
+            summaryParts.push(label);
+          }
+          if (viewportRef.current) {
+            spawnEmpireWaterfall(viewportRef.current, origin, items);
+          }
+          showToast(`全域巡收完成（${res.sourcesCollected} 处）：${summaryParts.join(" · ")}`);
+          if (stateRef.current.tutorialStep === 1) setTutorialStep(2);
+        } else {
+          showToast(res.message || "当前各基地暂无可收产出");
+        }
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound],
+  );
+
+  const handleTrainCrew = useCallback(
+    async (crewId: string, steps: number, anchor?: HTMLElement | null) => {
+      if (stateRef.current.busyAction) return;
+      setBusyAction(true);
+      const origin = captureAnchorPoint(anchor);
+      try {
+        const res = await gateway.trainCrew(crewId, steps);
+        setAppData(res.data);
+        if (res.ok) {
+          if (res.crossedMilestone) {
+            sound.playEvolution();
+            if (viewportRef.current) {
+              spawnMilestoneBurst(viewportRef.current, origin, `Lv.${res.newLevel} 质变突破 +6%`, "gold");
+              spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 9, "gold");
+            }
+          } else {
+            sound.playUpgrade();
+            if (viewportRef.current) {
+              spawnFloatingDelta(viewportRef.current, origin, `特训 +${res.trainedLevels} → Lv.${res.newLevel}`, "cyan");
+              spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 5, "cyan");
+            }
+          }
+          triggerRowFlash(`crew:${crewId}`);
+        }
+        showToast(res.message);
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [captureAnchorPoint, gateway, showToast, sound, triggerRowFlash],
   );
 
   const handleClaimAirdrop = useCallback(
@@ -1288,12 +1368,12 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           sound.playEvolution();
           canvasRef.current?.celebrateFloor("b1", `API 空投 ×${res.crates} +${res.awardedPoints}`, "#5ce6ff", "milestone");
           if (viewportRef.current) {
-            spawnFloatingDelta(viewportRef.current, origin, `+${res.awardedPoints} 积分`, "cyan");
+            spawnFloatingDelta(viewportRef.current, origin, `+${res.awardedPoints} 词元币`, "cyan");
             spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", Math.min(12, 5 + res.crates * 2), "cyan");
             showEvolutionRibbon(
               viewportRef.current,
               `${gateway.getCapabilities().siteName || "本站"} 算力空投`,
-              `拆开 ${res.crates} 个补给箱 · +${res.awardedPoints} 积分`,
+              `拆开 ${res.crates} 个补给箱 · +${res.awardedPoints} 词元币`,
               res.extraText || "真实 API 消耗已回馈地堡",
               "cyan",
             );
@@ -1475,6 +1555,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
 
   const handleSelectRealm = useCallback(
     (realm: ActiveRealm) => {
+      const prevRealm = stateRef.current.activeRealm;
       if (realm === "starship") {
         if (stateRef.current.drillSnapshot?.active) {
           showToast(stateRef.current.i18n.t("压测抢修中，请先完成本局再切换星舰", "Finish the active 429 Drill before switching to Starship"));
@@ -1486,6 +1567,14 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         setStarshipMounted(true);
         setActiveRealm("starship");
         sound.playElevatorDing();
+        if (prevRealm !== "starship" && viewportRef.current) {
+          playRealmWarpTransition(
+            viewportRef.current,
+            "cyan",
+            stateRef.current.i18n.t("OH-STARSHIP 01", "OH-STARSHIP 01"),
+            stateRef.current.i18n.t("曲率跃迁 · 深空星舰基地", "Warp Transition · Starship Realm"),
+          );
+        }
         return;
       }
       if (realm === "station") {
@@ -1499,6 +1588,14 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         setStationMounted(true);
         setActiveRealm("station");
         sound.playElevatorDing();
+        if (prevRealm !== "station" && viewportRef.current) {
+          playRealmWarpTransition(
+            viewportRef.current,
+            "emerald",
+            stateRef.current.i18n.t("近地轨道太空站", "Orbital Space Station"),
+            stateRef.current.i18n.t("星港对接 · 工坊与轨道科研", "Docking · Foundry & Research"),
+          );
+        }
         return;
       }
       if (realm === "colony") {
@@ -1509,16 +1606,120 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         setVisitingNeighbor(null);
         closeInspector(true);
         closePanel();
-        setColonyMounted(true);
         setActiveRealm("colony");
         sound.playElevatorDing();
+        if (prevRealm !== "colony" && viewportRef.current) {
+          playRealmWarpTransition(
+            viewportRef.current,
+            "amber",
+            stateRef.current.i18n.t("星域星图与行星殖民", "Galaxy & Planetary Colony"),
+            stateRef.current.i18n.t("星际远征 · 氦-3 与异星城建", "Conquest · Helium-3 & City Builder"),
+          );
+        }
         return;
       }
       closePanel();
       setActiveRealm("bunker");
       sound.playTabSwitch();
+      if (prevRealm !== "bunker" && viewportRef.current) {
+        playRealmWarpTransition(
+          viewportRef.current,
+          "gold",
+          stateRef.current.i18n.t("地下算力地堡", "Compute Bunker"),
+          stateRef.current.i18n.t("返回主堡 · 地表至深层矿脉", "Home Base · Surface to Deep Core"),
+        );
+      }
     },
     [closeInspector, closePanel, showToast, sound],
+  );
+
+  const handleJumpToMaterial = useCallback(
+    (matKey: string) => {
+      const cur = stateRef.current.appData;
+      const t = stateRef.current.i18n.t;
+      sound.playClick();
+      if (matKey === "chipDust") {
+        setCrewTab("chips");
+        openPanel("crew");
+        if (viewportRef.current) spotlightJumpTarget(viewportRef.current, "[data-chip-dismantle-all]");
+        showToast(t("已定位芯片工坊：分解富余芯片或完成远征可稳定获得粉尘", "Jumped to Chips: dismantle surplus copies or run expeditions for Dust"));
+        return;
+      }
+      if (matKey === "starCores") {
+        setBuildTab("prestige");
+        openPanel("build");
+        showToast(t("已定位纪元飞升与超频：飞升、远征与星舰深空航线可获取奇点星核", "Jumped to Ascension: earn Star Cores via Ascension, Expeditions & Voyages"));
+        return;
+      }
+      if (matKey === "promoBadges" || matKey === "latticeCores" || matKey === "hullPlates" || matKey === "colonyPods" || matKey === "orbitAlloy") {
+        handleSelectRealm("station");
+        if (matKey === "orbitAlloy") {
+          setStationFocusTab({ tab: "modules", seq: Date.now() });
+          showToast(t("已切换至轨道太空站 · 收取或扩建模块获取轨道晶圆", "Switched to Space Station for Orbit Alloy"));
+        } else {
+          setStationFocusTab({ tab: "foundry", seq: Date.now() });
+          if (viewportRef.current) {
+            spotlightJumpTarget(viewportRef.current, `[data-foundry-recipe-card="craft_promo_badge"]`);
+          }
+          showToast(
+            cur?.station?.launched
+              ? t("已直达太空站工坊 · 锻造轨道精材（通用晋升/精炼/舰体/登陆舱）", "Jumped to Station Foundry: craft Orbital Alloy Parts")
+              : t("轨道精材由太空站工坊锻造 · 请先启航星舰并建造太空站", "Orbital Alloy Parts are crafted in Station Foundry — build Station first"),
+          );
+        }
+        return;
+      }
+      if (matKey === "computeBeacons" || matKey === "starCharts" || matKey === "starDust") {
+        handleSelectRealm("starship");
+        setStarshipFocusTab({ tab: matKey === "starDust" ? "decks" : "voyages", seq: Date.now() });
+        showToast(
+          cur?.starship?.launched
+            ? matKey === "starDust"
+              ? t("已切换至独立星舰 · 收取舱室产出或启航获取曲率星尘", "Switched to Starship for StarDust")
+              : t("已直达星舰深空航线 · 派遣曲率航线可掉落深空航标", "Jumped to Starship Voyages for Deep-Space Beacons")
+            : t("深空航标由独立星舰航线掉落 · 请先点火启航星舰", "Earned via Starship Voyages — launch Starship first"),
+        );
+        return;
+      }
+      if (matKey === "gaiaCores") {
+        const hasGaia = Boolean(cur?.galaxy?.planets.find((p) => p.id === "p6_gaia")?.conquered);
+        if (hasGaia && (cur?.bunker.materials?.gaiaCores ?? 0) >= 2 && cur?.station?.launched) {
+          handleSelectRealm("station");
+          setStationFocusTab({ tab: "foundry", seq: Date.now() });
+          if (viewportRef.current) spotlightJumpTarget(viewportRef.current, `[data-foundry-recipe-card="craft_gaia_singularity"]`);
+          showToast(t("已定位太空站 O6 奇点熔炼：2 盖亚源核 → 1 奇点星核 + 2 扭蛋币", "Jumped to Station O6 Singularity Forge: 2 Gaia Cores -> 1 Star Core + 2 Tickets"));
+          return;
+        }
+        handleSelectRealm("colony");
+        setSelectedGalaxyPlanet("p6_gaia");
+        setColonyViewMode("map");
+        showToast(
+          hasGaia
+            ? t("已定位 P6 盖亚母星：收集盖亚源核并在太空站 O6 熔炼为奇点星核", "Jumped to P6 Gaia: harvest Gaia Cores and forge Star Cores at Station O6")
+            : t("已定位终极 P6 盖亚母星：攻占后可开采盖亚源核", "Jumped to P6 Gaia Homeworld: conquer to harvest Gaia Cores"),
+        );
+        return;
+      }
+      if (matKey === "cryoCrystals" || matKey === "xenoGenes" || matKey === "antimatterAlloy" || matKey === "nebulaCapacitors" || matKey === "helium3") {
+        const hasGal = Boolean((cur?.galaxy?.conqueredCount ?? 0) > 0 || cur?.colony?.launched);
+        if (matKey === "helium3" || hasGal) {
+          handleSelectRealm("colony");
+          setSelectedGalaxyPlanet(matKey === "helium3" ? "p1_crimson" : "p2_cryo");
+          setColonyViewMode("map");
+          showToast(
+            matKey === "helium3"
+              ? t("已切换至殖民星域 · 占领并建设星球获取海量氦-3", "Switched to Planetary Colony for Helium-3")
+              : t("已定位殖民星域 P2–P5（特产统一产异星源质，亦可在太空站工坊 O5 提纯）", "Jumped to Galaxy P2–P5 for Xeno Essence (also craftable in Station O5)"),
+          );
+          return;
+        }
+        handleSelectRealm("station");
+        setStationFocusTab({ tab: "foundry", seq: Date.now() });
+        if (viewportRef.current) spotlightJumpTarget(viewportRef.current, `[data-foundry-recipe-card="craft_xeno_serum"]`);
+        showToast(t("已定位太空站工坊 O5 异星源质提纯（解锁星域 P2–P5 后亦可星球直产）", "Jumped to Station O5 Xeno Essence extraction"));
+      }
+    },
+    [handleSelectRealm, openPanel, showToast, sound],
   );
 
   const handleLaunchStarship = useCallback(
@@ -1724,7 +1925,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         setAppData(res.data);
         if (res.ok) {
           sound.playEvolution();
-          starshipCanvasRef.current?.celebrateDeck("hangar", `+${res.starDust} 星尘 · +${res.points} 积分`, "#ffd866");
+          starshipCanvasRef.current?.celebrateDeck("hangar", `+${res.starDust} 星尘 · +${res.points} 词元币`, "#ffd866");
           if (viewportRef.current) {
             spawnFloatingDelta(viewportRef.current, origin, `+${res.starDust} 星尘`, "cyan");
             spawnFlyingOrbs(viewportRef.current, origin, "[data-starship-stardust]", 9, "gold");
@@ -2060,7 +2261,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             viewportRef.current,
             "舰体升阶",
             res.data.starship?.hullName ?? "星舰进化",
-            `舰队战力 ${res.data.starship?.fleetPower ?? 0} · 工程臂已扩编`,
+            `舰队战力 ${res.data.starship?.fleetPower ?? 0} · 供电与全舰产速已跃升`,
             "gold",
           );
         }
@@ -2237,193 +2438,6 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       }
     },
     [gateway, showToast, sound],
-  );
-
-  // ==================== Planetary Colony Action Handlers ====================
-
-  const maybeCelebrateEcoStage = useCallback(
-    (prevStage: number, nextData: BunkerAppData) => {
-      const col = nextData.colony;
-      if (!col || !col.launched || col.ecoStage <= prevStage) return;
-      sound.playEvolution();
-      if (viewportRef.current) {
-        showEvolutionRibbon(
-          viewportRef.current,
-          `行星生态演化 S${col.ecoStage}`,
-          `地貌跃迁：${col.ecoStageName}`,
-          `全文明四域产速 +${col.ecoGlobalYieldPct}%${col.ecoGlobalOfflineHours > 0 ? ` · 蓄能 +${col.ecoGlobalOfflineHours}h` : ""}`,
-          "gold",
-        );
-      }
-    },
-    [sound],
-  );
-
-  const handleLaunchColony = useCallback(
-    async (anchor: HTMLElement) => {
-      if (stateRef.current.busyAction) return;
-      setBusyAction(true);
-      const origin = captureAnchorPoint(anchor);
-      try {
-        const res = await gateway.launchColony();
-        setAppData(res.data);
-        if (res.ok) {
-          sound.playEvolution();
-          colonyCanvasRef.current?.celebrateOutpost("helium_extractor", "OH-COLONY 01 着陆！", "#ffb56b");
-          if (viewportRef.current) {
-            spawnFlyingOrbs(viewportRef.current, origin, "[data-colony-helium3]", 10, "gold");
-            showEvolutionRibbon(
-              viewportRef.current,
-              "独立星际殖民地落成",
-              "OH-COLONY 01 成功着陆",
-              "氦-3 体系激活 · C1 氦-3 钻井站与 C2 生态穹顶上线",
-              "gold",
-            );
-          }
-        } else {
-          showToast(res.message);
-        }
-      } finally {
-        setBusyAction(false);
-      }
-    },
-    [captureAnchorPoint, gateway, showToast, sound],
-  );
-
-  const handleUnlockColonyOutpost = useCallback(
-    async (outpostId: ColonyOutpostId, anchor: HTMLElement) => {
-      if (stateRef.current.busyAction) return;
-      setBusyAction(true);
-      const origin = captureAnchorPoint(anchor);
-      const prevStage = stateRef.current.appData?.colony?.ecoStage ?? 0;
-      try {
-        const res = await gateway.unlockColonyOutpost(outpostId);
-        setAppData(res.data);
-        if (res.ok) {
-          sound.playEvolution();
-          setSelectedColonyOutpost(outpostId);
-          colonyCanvasRef.current?.celebrateOutpost(outpostId, "新前哨启用", "#ffb56b");
-          if (viewportRef.current) {
-            spawnFloatingDelta(viewportRef.current, origin, "前哨上线", "gold");
-            spawnFlyingOrbs(viewportRef.current, origin, "[data-colony-yield]", 7, "gold");
-          }
-          maybeCelebrateEcoStage(prevStage, res.data);
-        }
-        showToast(res.message);
-      } finally {
-        setBusyAction(false);
-      }
-    },
-    [captureAnchorPoint, gateway, maybeCelebrateEcoStage, showToast, sound],
-  );
-
-  const handleUpgradeColonyOutpost = useCallback(
-    async (outpostId: ColonyOutpostId, anchor: HTMLElement) => {
-      if (stateRef.current.busyAction) return;
-      setBusyAction(true);
-      const origin = captureAnchorPoint(anchor);
-      const prevStage = stateRef.current.appData?.colony?.ecoStage ?? 0;
-      try {
-        const res = await gateway.upgradeColonyOutpost(outpostId);
-        setAppData(res.data);
-        if (res.ok) {
-          sound.playUpgrade();
-          setSelectedColonyOutpost(outpostId);
-          const op = res.data.colony?.outposts.find((x) => x.id === outpostId);
-          colonyCanvasRef.current?.celebrateOutpost(outpostId, `Lv.${op?.level ?? ""}`, "#ffd866");
-          if (viewportRef.current) {
-            spawnFloatingDelta(viewportRef.current, origin, `${op?.code ?? ""} Lv.${op?.level ?? ""}`, "gold");
-            spawnFlyingOrbs(viewportRef.current, origin, "[data-colony-yield]", 5, "gold");
-          }
-          maybeCelebrateEcoStage(prevStage, res.data);
-        }
-        showToast(res.message);
-      } finally {
-        setBusyAction(false);
-      }
-    },
-    [captureAnchorPoint, gateway, maybeCelebrateEcoStage, showToast, sound],
-  );
-
-  const handleCollectColonyYield = useCallback(
-    async (anchor: HTMLElement) => {
-      if (stateRef.current.busyAction) return;
-      setBusyAction(true);
-      const origin = captureAnchorPoint(anchor);
-      try {
-        const res = await gateway.collectColonyYield();
-        setAppData(res.data);
-        if (res.ok && res.collected > 0) {
-          sound.playCoin();
-          colonyCanvasRef.current?.celebrateOutpost("helium_extractor", `+${res.collected} 氦-3`, "#ffb56b");
-          if (viewportRef.current) {
-            spawnFloatingDelta(viewportRef.current, origin, `+${res.collected} 氦-3`, "gold");
-            spawnFlyingOrbs(viewportRef.current, origin, "[data-colony-helium3]", 8, "gold");
-          }
-        }
-        showToast(res.message);
-      } finally {
-        setBusyAction(false);
-      }
-    },
-    [captureAnchorPoint, gateway, showToast, sound],
-  );
-
-  const handleRunColonyShipment = useCallback(
-    async (shipmentId: ColonyShipmentId, anchor: HTMLElement) => {
-      if (stateRef.current.busyAction) return;
-      setBusyAction(true);
-      const origin = captureAnchorPoint(anchor);
-      try {
-        const res = await gateway.runColonyShipment(shipmentId);
-        setAppData(res.data);
-        if (res.ok) {
-          sound.playEvolution();
-          colonyCanvasRef.current?.celebrateOutpost("space_elevator", "天梯货运交付", "#ffd866");
-          if (viewportRef.current) {
-            const lbl =
-              res.rewardHelium3 > 0
-                ? `+${res.rewardHelium3} 氦-3`
-                : res.rewardStarCores > 0
-                  ? `+${res.rewardStarCores} 星核`
-                  : `+${res.rewardPoints} 积分`;
-            spawnFloatingDelta(viewportRef.current, origin, lbl, "gold");
-            spawnFlyingOrbs(viewportRef.current, origin, "[data-colony-helium3]", 7, "gold");
-          }
-        }
-        showToast(res.message);
-      } finally {
-        setBusyAction(false);
-      }
-    },
-    [captureAnchorPoint, gateway, showToast, sound],
-  );
-
-  const handleUpgradeColonyDirective = useCallback(
-    async (directiveId: ColonyDirectiveId, anchor: HTMLElement) => {
-      if (stateRef.current.busyAction) return;
-      setBusyAction(true);
-      const origin = captureAnchorPoint(anchor);
-      const prevStage = stateRef.current.appData?.colony?.ecoStage ?? 0;
-      try {
-        const res = await gateway.upgradeColonyDirective(directiveId);
-        setAppData(res.data);
-        if (res.ok) {
-          sound.playEvolution();
-          const dv = res.data.colony?.directives.find((x) => x.id === directiveId);
-          colonyCanvasRef.current?.celebrateOutpost("bio_dome", `${dv?.name ?? "生态法令"} Lv.${dv?.level ?? ""}`, "#6ee7b7");
-          if (viewportRef.current) {
-            spawnFloatingDelta(viewportRef.current, origin, `法令 Lv.${dv?.level ?? ""}`, "ok");
-            spawnFlyingOrbs(viewportRef.current, origin, "[data-colony-yield]", 6, "ok");
-          }
-          maybeCelebrateEcoStage(prevStage, res.data);
-        }
-        showToast(res.message);
-      } finally {
-        setBusyAction(false);
-      }
-    },
-    [captureAnchorPoint, gateway, maybeCelebrateEcoStage, showToast, sound],
   );
 
   const handleAutoEquipChips = useCallback(
@@ -2642,14 +2656,14 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             spawnFloatingDelta(
               viewportRef.current,
               origin,
-              `+${totalCollected} 积分${claimedExps > 0 ? `  ${claimedExps} 队远征` : ""}`,
+              `+${totalCollected} 词元币${claimedExps > 0 ? `  ${claimedExps} 队远征` : ""}`,
               "gold",
             );
             spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 10, "gold");
             showEvolutionRibbon(
               viewportRef.current,
               "值守入库",
-              `已全数收取 +${totalCollected} 离线积分`,
+              `已全数收取 +${totalCollected} 离线词元币`,
               claimedExps > 0 ? `同步开启 ${claimedExps} 队远征战利品箱` : "欢迎堡主归位",
               "gold",
             );
@@ -2734,14 +2748,24 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           return;
         }
         if (stateRef.current.activeRealm === "colony") {
-          if ((stateRef.current.appData?.colony?.pendingCollect ?? 0) > 0) {
+          const gal = stateRef.current.appData?.galaxy;
+          if ((gal?.totalPendingHe3 ?? 0) > 0 || (gal?.totalPendingSpec ?? 0) > 0) {
             e.preventDefault();
-            const el = viewportRef.current?.querySelector<HTMLElement>("[data-colony-collect]");
-            if (el) void handleCollectColonyYield(el);
+            void handleCollectGalaxyPlanet("");
           }
           return;
         }
-        if ((stateRef.current.appData?.bunker.pendingCollect ?? 0) > 0) {
+        const curData = stateRef.current.appData;
+        const hasSpaceRealm = Boolean(
+          curData?.starship?.launched || curData?.station?.launched || curData?.colony?.launched || (curData?.galaxy?.conqueredCount ?? 0) > 0,
+        );
+        if (hasSpaceRealm) {
+          e.preventDefault();
+          const collectEl = viewportRef.current?.querySelector<HTMLElement>("[data-collect-idle]") ?? null;
+          void handleEmpireCollectAll(collectEl);
+          return;
+        }
+        if ((curData?.bunker.pendingCollect ?? 0) > 0) {
           e.preventDefault();
           const collectEl = viewportRef.current?.querySelector<HTMLElement>("[data-collect-idle]") ?? null;
           void handleCollectIdle(collectEl);
@@ -2750,7 +2774,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeInspector, closePanel, closeWelcomeReport, finishTutorial, handleCollectColonyYield, handleCollectIdle, handleCollectStarshipYield, handleCollectStationYield, handleSelectRealm, openPanel, sound]);
+  }, [closeInspector, closePanel, closeWelcomeReport, finishTutorial, handleCollectGalaxyPlanet, handleCollectIdle, handleCollectStarshipYield, handleCollectStationYield, handleEmpireCollectAll, handleSelectRealm, openPanel, sound]);
 
   // QA / E2E debug hook when ?test=1
   useEffect(() => {
@@ -2805,40 +2829,38 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           canvas: canvasRef.current?.getDebugSnapshot() ?? null,
           starshipCanvas: starshipCanvasRef.current?.getDebugSnapshot() ?? null,
           stationCanvas: stationCanvasRef.current?.getDebugSnapshot() ?? null,
-          colonyCanvas: colonyCanvasRef.current?.getDebugSnapshot() ?? null,
         };
       },
       switchRealm: (realm: ActiveRealm) => handleSelectRealm(realm),
-      seedStarshipDemo: (opts?: { launched?: boolean; warping?: boolean; readyToClaim?: boolean }) => {
+      seedStarshipDemo: async (opts?: { launched?: boolean; warping?: boolean; readyToClaim?: boolean }) => {
         if (gateway.getCapabilities().live) return;
-        const next = gateway.seedDemoStarship(opts);
+        const next = await gateway.seedDemoStarship(opts);
         setAppData(next);
       },
-      seedStationDemo: (opts?: { launched?: boolean }) => {
+      seedStationDemo: async (opts?: { launched?: boolean }) => {
         if (gateway.getCapabilities().live) return;
-        const next = gateway.seedDemoStation(opts);
+        const next = await gateway.seedDemoStation(opts);
         setAppData(next);
       },
-      seedColonyDemo: (opts?: { launched?: boolean; ecoStage?: 0 | 1 | 2 | 3 }) => {
+      seedColonyDemo: async (opts?: { launched?: boolean; ecoStage?: 0 | 1 | 2 | 3 }) => {
         if (gateway.getCapabilities().live) return;
-        const next = gateway.seedDemoColony(opts);
+        const next = await gateway.seedDemoColony(opts);
         setAppData(next);
       },
-      seedV2Demo: () => {
+      seedV2Demo: async () => {
         if (gateway.getCapabilities().live) return;
-        const next = gateway.seedDemoV2();
+        const next = await gateway.seedDemoV2();
         setAppData(next);
       },
-      seedGalaxyDemo: () => {
+      seedGalaxyDemo: async () => {
         if (gateway.getCapabilities().live) return;
-        const next = gateway.seedDemoGalaxy();
+        const next = await gateway.seedDemoGalaxy();
         setAppData(next);
       },
       setColonyViewMode: (mode: GalaxyViewMode) => setColonyViewMode(mode),
       selectGalaxyPlanet: (pid: GalaxyPlanetId) => setSelectedGalaxyPlanet(pid),
       setStarshipExpanded: (next: boolean) => setStarshipExpanded(Boolean(next)),
       setStationExpanded: (next: boolean) => setStationExpanded(Boolean(next)),
-      setColonyExpanded: (next: boolean) => setColonyExpanded(Boolean(next)),
       openPanel: (p: ActivePanel) => openPanel(p),
       selectFloor: (f: FloorId) => {
         setInspectorClosing(false);
@@ -2941,7 +2963,6 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       <div ref={stageHostRef} className={`bunker-stage-host${activeRealm !== "bunker" ? " is-realm-hidden" : ""}`} data-stage-host />
       <div ref={starshipHostRef} className={`bunker-stage-host starship-stage-host${activeRealm !== "starship" ? " is-realm-hidden" : ""}`} data-starship-stage-host />
       <div ref={stationHostRef} className={`bunker-stage-host station-stage-host${activeRealm !== "station" ? " is-realm-hidden" : ""}`} data-station-stage-host />
-      <div ref={colonyHostRef} className={`bunker-stage-host colony-stage-host${activeRealm !== "colony" || colonyViewMode !== "legacy" ? " is-realm-hidden" : ""}`} data-colony-stage-host />
 
       <BunkerHud
         brand={brand}
@@ -2973,6 +2994,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         onClaimAirdrop={(anchor) => void handleClaimAirdrop(anchor)}
         onStartStressTest={(anchor) => void handleStartStressTest(anchor)}
         onCollectIdle={(anchor) => void handleCollectIdle(anchor)}
+        onEmpireCollectAll={(anchor) => void handleEmpireCollectAll(anchor)}
         onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         onClaimConquest={() => void handleClaimGalaxyConquest()}
         onOpenTutorial={() => {
@@ -3023,7 +3045,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
               : activeRealm === "station"
                 ? stationCanvasRef.current
                 : activeRealm === "colony"
-                  ? colonyCanvasRef.current
+                  ? null
                   : canvasRef.current;
           if (dir === "+") target?.adjustZoom(0.18);
           else if (dir === "-") target?.adjustZoom(-0.18);
@@ -3032,11 +3054,13 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
       />
 
       {activeRealm === "starship" && appData && (
+        <Suspense fallback={null}>
         <StarshipOverlay
           data={appData}
           selectedDeck={selectedStarshipDeck}
           busyAction={busyAction}
           expanded={starshipExpanded}
+          focusTab={starshipFocusTab}
           onExpandedChange={setStarshipExpanded}
           portalTarget={viewportRef.current}
           resolveAssetUrl={resolveAssetUrl}
@@ -3056,14 +3080,17 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           onAscendHull={() => void handleAscendStarshipHull()}
           onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         />
+        </Suspense>
       )}
 
       {activeRealm === "station" && appData && (
+        <Suspense fallback={null}>
         <StationOverlay
           data={appData}
           selectedModule={selectedStationModule}
           busyAction={busyAction}
           expanded={stationExpanded}
+          focusTab={stationFocusTab}
           onExpandedChange={setStationExpanded}
           resolveAssetUrl={resolveAssetUrl}
           onSelectModule={(mid) => {
@@ -3083,10 +3110,11 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
           onAssignStationCrew={(cid) => void handleAssignStationCrew(cid)}
           onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         />
+        </Suspense>
       )}
 
       {activeRealm === "colony" && appData && (
-        <>
+        <Suspense fallback={null}>
           <GalaxyColonyOverlay
             data={appData}
             viewMode={colonyViewMode}
@@ -3115,30 +3143,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
             onAssignGovernor={(pid, kind, aid) => void handleAssignPlanetGovernor(pid, kind, aid)}
             onCollectPlanet={(pid) => void handleCollectGalaxyPlanet(pid)}
           />
-          {colonyViewMode === "legacy" && (
-            <ColonyOverlay
-              data={appData}
-              selectedOutpost={selectedColonyOutpost}
-              busyAction={busyAction}
-              expanded={colonyExpanded}
-              onExpandedChange={setColonyExpanded}
-              resolveAssetUrl={resolveAssetUrl}
-              onSelectOutpost={(oid) => {
-                sound.playClick();
-                setSelectedColonyOutpost(oid);
-              }}
-              onBackToBunker={() => handleSelectRealm("bunker")}
-              onSwitchToStation={() => handleSelectRealm("station")}
-              onLaunch={(anchor) => void handleLaunchColony(anchor)}
-              onUnlockOutpost={(oid, anchor) => void handleUnlockColonyOutpost(oid, anchor)}
-              onUpgradeOutpost={(oid, anchor) => void handleUpgradeColonyOutpost(oid, anchor)}
-              onCollectYield={(anchor) => void handleCollectColonyYield(anchor)}
-              onRunShipment={(sid, anchor) => void handleRunColonyShipment(sid, anchor)}
-              onUpgradeDirective={(did, anchor) => void handleUpgradeColonyDirective(did, anchor)}
-              onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
-            />
-          )}
-        </>
+        </Suspense>
       )}
 
       {activeRealm === "bunker" && (
@@ -3169,7 +3174,6 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
         }}
         onUnlock={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
         onUpgrade={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
-        onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
         onEquipChip={(fid, slotIdx, chipId) => {
           const prevChipId =
             stateRef.current.appData?.bunker.floors.find((x) => x.id === fid)?.equippedChipIds[slotIdx] ?? "";
@@ -3315,7 +3319,6 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                 }}
                 onUnlockFloor={(fid, anchor) => void handleUnlockFloor(fid, anchor)}
                 onUpgradeFloor={(fid, anchor) => void handleUpgradeFloor(fid, anchor)}
-                onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
                 onUpgradeTech={(tid, anchor) => {
                   const origin = captureAnchorPoint(anchor);
                   void gateway.upgradeTech(tid).then((res) => {
@@ -3490,13 +3493,16 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                       triggerRowFlash(`crew:${cid}`);
                       const cObj = res.data.bunker.crew.find((x) => x.id === cid);
                       if (viewportRef.current) {
-                        spawnFloatingDelta(viewportRef.current, origin, `升星成功 ${cObj?.stars ?? ""}星`, "gold");
-                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 7, "gold");
+                        spawnMilestoneBurst(viewportRef.current, origin, `升星成功 ${cObj?.stars ?? ""}★`, "gold");
+                        spawnFlyingOrbs(viewportRef.current, origin, "[data-stat-yield]", 8, "gold");
                       }
                     }
                     showToast(res.message);
                   });
                 }}
+                onTrainCrew={(cid, steps, anchor) => void handleTrainCrew(cid, steps, anchor)}
+                onJumpToMaterial={handleJumpToMaterial}
+                onSpeedupJob={(jobId, mode) => void handleSpeedupJob(jobId, mode)}
                 onUpgradeChip={handleUpgradeChip}
                 onDismantleChip={(cid, batchAll, anchor) => void handleDismantleChip(cid, batchAll, anchor)}
                 onForgeChip={handleForgeChip}
@@ -3531,12 +3537,12 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                       sound.playUpgrade();
                       triggerRowFlash(`vip:${vipId}`);
                       if (viewportRef.current) {
-                        spawnFloatingDelta(viewportRef.current, origin, `连邀 ×${res.invitedCount}  +${res.awarded} 积分`, "gold");
+                        spawnFloatingDelta(viewportRef.current, origin, `连邀 ×${res.invitedCount}  +${res.awarded} 词元币`, "gold");
                         spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", Math.min(12, 4 + res.invitedCount), "gold");
                       }
                       canvasRef.current?.summonAiVip(vipId, false);
                       showToast(
-                        `已一键招待「${res.name}」×${res.invitedCount}，获得 +${res.awarded} 积分${res.extra ? `，${res.extra}` : ""}`,
+                        `已一键招待「${res.name}」×${res.invitedCount}，获得 +${res.awarded} 词元币${res.extra ? `，${res.extra}` : ""}`,
                       );
                     } else {
                       showToast(res.extra || "批量邀请失败");
@@ -3682,11 +3688,11 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                     if (res.sitePointsAwarded && res.sitePointsAwarded > 0) notifyHostBalance(res.sitePointsAwarded);
                     sound.playCoin();
                     if (res.awarded > 0 && viewportRef.current) {
-                      spawnFloatingDelta(viewportRef.current, origin, `+${res.awarded} 积分`, "ok");
+                      spawnFloatingDelta(viewportRef.current, origin, `+${res.awarded} 词元币`, "ok");
                       spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 4, "ok");
                     }
                     showToast(
-                      `请同站好友喝了冰红茶，获得 ${res.awarded} 地堡积分${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}`,
+                      `请同站好友喝了冰红茶，获得 ${res.awarded} 词元币${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}`,
                     );
                   });
                 }}
@@ -3791,7 +3797,7 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                       spawnFloatingDelta(
                         viewportRef.current,
                         origin,
-                        stateRef.current.i18n.isEn ? `+${res.awarded} pts +1 Ticket` : `+${res.awarded} 积分 +1 扭蛋币`,
+                        stateRef.current.i18n.isEn ? `+${res.awarded} TC +1 Ticket` : `+${res.awarded} 词元币 +1 扭蛋币`,
                         "gold",
                       );
                       spawnFlyingOrbs(viewportRef.current, origin, "[data-hud-points]", 8, "gold");
@@ -3800,8 +3806,8 @@ export function BunkerApp({ nativeHost = {} }: { nativeHost?: BunkerNativeHostPr
                       res.alreadyDone
                         ? stateRef.current.i18n.t("今日已签到", "Already checked in today")
                         : stateRef.current.i18n.isEn
-                          ? `Checked in: +${res.awarded} pts, +1 Ticket, +120 XP${res.sitePointsAwarded ? ` · +${res.sitePointsAwarded} site pts` : ""}`
-                          : `签到成功：+${res.awarded} 地堡积分、1 扭蛋币、120 经验${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}${res.streakBonusMsg ? `（${res.streakBonusMsg}）` : ""}`,
+                          ? `Checked in: +${res.awarded} TC, +1 Ticket, +120 XP${res.sitePointsAwarded ? ` · +${res.sitePointsAwarded} site pts` : ""}`
+                          : `签到成功：+${res.awarded} 词元币、1 扭蛋币、120 经验${res.sitePointsAwarded ? ` · 站内积分 +${res.sitePointsAwarded}` : ""}${res.streakBonusMsg ? `（${res.streakBonusMsg}）` : ""}`,
                     );
                   });
                 }}

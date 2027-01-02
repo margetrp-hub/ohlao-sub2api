@@ -242,99 +242,49 @@ export const STATION_RESEARCH_CATALOG: readonly StationResearchDef[] = [
 export const STATION_FOUNDRY_CATALOG: readonly StationFoundryRecipeDef[] = [
   {
     id: "craft_promo_badge",
-    name: "晋升徽章锻造",
-    nameEn: "Forge Promo Badge",
-    subtitle: "小马 3★→6★ 升星与品质晋升核心凭证（需 O1 对接星港）",
-    subtitleEn: "Essential emblem for Crew 3★→6★ star-up & promotion (Req O1)",
-    durationSec: 5400,
+    name: "轨道精材锻造",
+    nameEn: "Forge Orbit Forgings",
+    subtitle: "小马 3★+ 升星、芯片突破、星舰升阶与星球登陆通用精材（需 O1 对接星港）",
+    subtitleEn: "Universal forging for Crew 3★+, Chip breakthroughs, Hull tiers & Conquest (Req O1)",
+    durationSec: 4500,
     costPoints: 180,
     costOrbitAlloy: 120,
     outputMaterial: "promoBadges",
-    outputQty: 1,
-    outputLabel: "晋升徽章 ×1",
-    outputLabelEn: "Promo Badge ×1",
+    outputQty: 2,
+    outputLabel: "轨道精材 ×2",
+    outputLabelEn: "Orbit Forgings ×2",
     requiredModuleId: "docking_port",
     requiredModuleLevel: 1,
   },
   {
-    id: "craft_lattice_core",
-    name: "晶格核心烧结",
-    nameEn: "Sinter Lattice Core",
-    subtitle: "芯片 Lv.5 / Lv.10 升阶与副词条解锁必备（需 O4 晶圆厂）",
-    subtitleEn: "Required for Chip Lv.5 / Lv.10 breakthrough & sub-stats (Req O4)",
-    durationSec: 7200,
-    costStarDust: 160,
-    costOrbitAlloy: 140,
-    outputMaterial: "latticeCores",
-    outputQty: 1,
-    outputLabel: "晶格核心 ×1",
-    outputLabelEn: "Lattice Core ×1",
-    requiredModuleId: "wafer_foundry",
-    requiredModuleLevel: 1,
-  },
-  {
-    id: "craft_hull_plate",
-    name: "星舰装甲板轧制",
-    nameEn: "Roll Hull Plate",
-    subtitle: "星舰无畏/方舟跨阶船体改装核心装甲（需 O4 晶圆厂 Lv.2）",
-    subtitleEn: "Reinforced armor plates for Starship hull tier evolution (Req O4 Lv.2)",
-    durationSec: 10800,
-    costStarDust: 240,
-    costOrbitAlloy: 200,
-    outputMaterial: "hullPlates",
-    outputQty: 1,
-    outputLabel: "星舰装甲板 ×1",
-    outputLabelEn: "Hull Plate ×1",
-    requiredModuleId: "wafer_foundry",
-    requiredModuleLevel: 2,
-  },
-  {
-    id: "craft_colony_pod",
-    name: "拓荒登陆舱总装",
-    nameEn: "Assemble Colony Pod",
-    subtitle: "发起星域策略远征占领新星球的必备登陆舱（需 O5 交易所）",
-    subtitleEn: "Orbital lander required to conquer new planets (Req O5)",
-    durationSec: 21600,
-    costPoints: 320,
-    costStarDust: 240,
-    costOrbitAlloy: 260,
-    costHelium3: 160,
-    outputMaterial: "colonyPods",
-    outputQty: 1,
-    outputLabel: "拓荒登陆舱 ×1",
-    outputLabelEn: "Colony Pod ×1",
-    requiredModuleId: "trade_exchange",
-    requiredModuleLevel: 1,
-  },
-  {
-    id: "craft_cryo_extract",
-    name: "超导冰晶提纯",
-    nameEn: "Refine Cryo Crystals",
-    subtitle: "先遣微重力凝结，用于芯片 Lv.15 UR 终极重铸（需 O5 交易所 Lv.2）",
-    subtitleEn: "Microgravity cryo distillation for Chip UR ascension (Req O5 Lv.2)",
-    durationSec: 14400,
-    costOrbitAlloy: 220,
-    costHelium3: 180,
-    outputMaterial: "cryoCrystals",
-    outputQty: 25,
-    outputLabel: "超导冰晶 ×25",
-    outputLabelEn: "Cryo Crystals ×25",
-    requiredModuleId: "trade_exchange",
-    requiredModuleLevel: 2,
-  },
-  {
     id: "craft_xeno_serum",
-    name: "星际基因培养",
-    nameEn: "Culture Xeno Genes",
-    subtitle: "轨道生物舱定向培育，用于小马 5★/6★ 与天团执政官觉醒（需 O6 主控环）",
-    subtitleEn: "Orbital bio-culture for Crew 5★/6★ & Squad Exarch awakening (Req O6)",
-    durationSec: 14400,
-    costOrbitAlloy: 240,
-    costHelium3: 200,
+    name: "异星源质提纯",
+    nameEn: "Refine Xeno Essence",
+    subtitle: "微重力凝结异星源质，用于芯片 UR、小马 5★/6★、天团执政官与高阶星舰（需 O4 晶圆厂）",
+    subtitleEn: "Refines Xeno Essence for UR Chips, 5★/6★ Crew, Exarch & Hull III–IV (Req O4)",
+    durationSec: 10800,
+    costOrbitAlloy: 220,
+    costHelium3: 160,
     outputMaterial: "xenoGenes",
-    outputQty: 25,
-    outputLabel: "星际基因 ×25",
-    outputLabelEn: "Xeno Genes ×25",
+    outputQty: 30,
+    outputLabel: "异星源质 ×30",
+    outputLabelEn: "Xeno Essence ×30",
+    requiredModuleId: "wafer_foundry",
+    requiredModuleLevel: 1,
+  },
+  {
+    id: "craft_gaia_singularity",
+    name: "盖亚奇点熔核",
+    nameEn: "Transmute Gaia Core",
+    subtitle: "将 P6 盖亚源核提纯为奇点星核 ×1 + 扭蛋币 ×2，终局永动核心（需 O6 主控环）",
+    subtitleEn: "Transmutes P6 Gaia Cores into 1 Star Core + 2 Gacha Tickets (Req O6)",
+    durationSec: 7200,
+    costOrbitAlloy: 240,
+    costGaiaCores: 2,
+    outputMaterial: "starCores",
+    outputQty: 1,
+    outputLabel: "奇点星核 ×1 + 2 扭蛋币",
+    outputLabelEn: "1 Star Core + 2 Tickets",
     requiredModuleId: "command_ring",
     requiredModuleLevel: 1,
   },
@@ -435,6 +385,7 @@ export function computeLocalStationView(params: {
   buildSpeedPct?: number;
   buildQueue?: LocalBuildJobSave[];
   helium3?: number;
+  gaiaCores?: number;
   crewStars?: Record<string, number>;
   nowMs?: number;
 }): StationState {
@@ -623,12 +574,14 @@ export function computeLocalStationView(params: {
     let effDur = fdef.durationSec;
     if (hasCrewBonus) effDur = Math.round(effDur * 0.85);
     if (o4Red > 0) effDur = Math.round(effDur * (1 - o4Red / 100));
+    if (buildSpeedPct > 0) effDur = Math.round(effDur * (1 - Math.min(40, buildSpeedPct) / 100));
     effDur = Math.max(300, effDur);
     const affordable =
       params.points >= (fdef.costPoints ?? 0) &&
       ship.starDust >= (fdef.costStarDust ?? 0) &&
       st.orbitAlloy >= (fdef.costOrbitAlloy ?? 0) &&
-      helium3 >= (fdef.costHelium3 ?? 0);
+      helium3 >= (fdef.costHelium3 ?? 0) &&
+      (params.gaiaCores ?? 0) >= (fdef.costGaiaCores ?? 0);
     return {
       ...fdef,
       effectiveDurationSec: effDur,

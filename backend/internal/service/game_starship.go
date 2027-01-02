@@ -91,7 +91,7 @@ var StarshipDeckCatalog = []StarshipDeckDef{
 	},
 	{
 		ID: "observatory", Code: "S2", Name: "星图观测舱", NameEn: "Astrometrics",
-		Subtitle: "实时联动 Sub2API 算力超频，航线星尘与积分收益 +4%/级", SubtitleEn: "Live Sub2API telemetry link, +4% voyage yield/Lv",
+		Subtitle: "实时联动 Sub2API 算力超频，航线星尘与词元币收益 +4%/级", SubtitleEn: "Live Sub2API telemetry link, +4% voyage yield/Lv",
 		Section: "upper", BayIndex: 1, ArtBase: "b13", UnlockCost: 320, BaseUpgrade: 240, YieldPerLevel: 16, MaxLevel: StarshipMaxDeckLevel,
 		EffectTag: "航线增益", EffectTagEn: "Route Boost",
 	},
@@ -256,6 +256,7 @@ type StarshipActiveVoyageView struct {
 	EndsAt       int64  `json:"endsAt"`
 	RemainingSec int    `json:"remainingSec"`
 	ProgressPct  int    `json:"progressPct"`
+	FreeFinish   bool   `json:"freeFinish"`
 	Ready        bool   `json:"ready"`
 }
 
@@ -728,8 +729,9 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 		pending = int64(math.Floor(float64(hourlyYield) * elapsedH))
 	}
 
-	// Routes
-	durMult := math.Max(0.40, 1.0-float64(warpLv)*0.03-float64(thrusterSysLv)*0.02-float64(stationCross.StarshipVoyagePct)/100.0-float64(navigatorSpeedPct)/100.0)
+	// Routes (repurposed ops speed from Crew 3* / Slacker chip / Galaxy speeds up deep-space voyages)
+	opsSpeedPct := min(40, bunkerBuildSpeedBonusPct(bunker)+stationCross.OpsSpeedPct)
+	durMult := math.Max(0.40, 1.0-float64(warpLv)*0.03-float64(thrusterSysLv)*0.02-float64(stationCross.StarshipVoyagePct)/100.0-float64(navigatorSpeedPct)/100.0-float64(opsSpeedPct)/100.0)
 	voyageBoostPct := obsLv*4 + commsVoyagePct + cargoSysLv*6
 	if fullCrewSynergy {
 		voyageBoostPct += StarshipFullCrewVoyagePct
@@ -785,14 +787,16 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 				pct = 100
 			}
 		}
+		remSec := int(math.Ceil(float64(remMs) / 1000.0))
 		activeVoyage = &StarshipActiveVoyageView{
 			ID:           av.ID,
 			RouteID:      av.RouteID,
 			RouteName:    routeName,
 			StartedAt:    av.StartedAt,
 			EndsAt:       av.EndsAt,
-			RemainingSec: int(math.Ceil(float64(remMs) / 1000.0)),
+			RemainingSec: remSec,
 			ProgressPct:  pct,
+			FreeFinish:   remSec > 0 && remSec <= BunkerFreeFinishThresholdSec,
 			Ready:        remMs <= 0,
 		}
 	}
@@ -806,11 +810,9 @@ func computeStarshipView(raw *StarshipCoreState, bunker *BunkerCoreState, metric
 		nextHull = &nh
 		if st.Launched && totalLv >= nh.ReqTotalDeckLevel && st.StarDust >= nh.CostStarDust && bunker != nil {
 			m := bunker.Materials
-			if m.HullPlates >= nh.CostHullPlates &&
-				m.CryoCrystals >= nh.CostCryoCrystals &&
-				m.XenoGenes >= nh.CostXenoGenes &&
-				m.AntimatterAlloy >= nh.CostAntimatterAlloy &&
-				m.NebulaCapacitors >= nh.CostNebulaCapacitors &&
+			needXeno := nh.CostCryoCrystals + nh.CostXenoGenes + nh.CostAntimatterAlloy + nh.CostNebulaCapacitors
+			if m.PromoBadges >= nh.CostHullPlates &&
+				m.XenoGenes >= needXeno &&
 				bunker.StarCores >= nh.CostStarCores {
 				canAscendHull = true
 			}
@@ -1200,6 +1202,7 @@ func (s *UsageService) StarshipCollectYield(ctx context.Context, actor BunkerAct
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
 		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
+		stationCross.OpsSpeedPct = computeGalaxyCrossBonuses(rec.Blob, now).BuildSpeedPct
 		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCross)
 		collected := sv.PendingCollect
 		if collected > 0 {
@@ -1256,6 +1259,7 @@ func (s *UsageService) StarshipStartVoyage(ctx context.Context, actor BunkerActo
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
 		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
+		stationCross.OpsSpeedPct = computeGalaxyCrossBonuses(rec.Blob, now).BuildSpeedPct
 		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCross)
 		var matched *StarshipRouteView
 		for i := range sv.Routes {
@@ -1327,6 +1331,7 @@ func (s *UsageService) StarshipClaimVoyage(ctx context.Context, actor BunkerActo
 			PersonalLifetimeTokens: tCtx.PersonalLifetimeTokens,
 		})
 		stationCross := computeStationCrossBonuses(rec.Blob.Station, now)
+		stationCross.OpsSpeedPct = computeGalaxyCrossBonuses(rec.Blob, now).BuildSpeedPct
 		sv := computeStarshipView(st, rec.Blob.Bunker, metrics, rec.GamePoints, now, rec.Blob.BuildQueue, stationCross)
 		starDustGain := rdef.BaseStarDust
 		pts := rdef.BasePoints
@@ -1357,25 +1362,22 @@ func (s *UsageService) StarshipClaimVoyage(ctx context.Context, actor BunkerActo
 			rec.Blob.Bunker.StarCores++
 			rec.Blob.Bunker.TotalStarCoresEarned++
 		}
-		// Haolema 2.0: Deep-space voyages drop ComputeBeacons (AI Squad breakthrough) & StarCharts (new planet survey)
+		// Deep-space voyages drop unified Warp Beacons (ComputeBeacons) for AI Squad breakthrough & planet survey
 		beacons := 0
-		starCharts := 0
 		switch rdef.ID {
 		case "moon_relay":
-			if randv2.Float64() < 0.35+commsDropBonus {
+			if randv2.Float64() < 0.45+commsDropBonus {
 				beacons = 1
 			}
 		case "mars_corridor":
 			beacons = 1
-			if randv2.Float64() < 0.50+commsDropBonus {
-				starCharts = 1
+			if randv2.Float64() < 0.55+commsDropBonus {
+				beacons++
 			}
 		case "nebula_frontier":
-			beacons = 2
-			starCharts = 1
+			beacons = 3
 		}
 		rec.Blob.Bunker.Materials.ComputeBeacons += beacons
-		rec.Blob.Bunker.Materials.StarCharts += starCharts
 		st.StarDust += starDustGain
 		st.TotalStarDustEarned += starDustGain
 		bunkerAddPoints(rec, pts)
@@ -1402,7 +1404,7 @@ func (s *UsageService) StarshipClaimVoyage(ctx context.Context, actor BunkerActo
 			"shardCrewName":  shardCrewName,
 			"starCores":      starCores,
 			"computeBeacons": beacons,
-			"starCharts":     starCharts,
+			"starCharts":     0,
 			"starDust":       st.StarDust,
 			"balance":        rec.GamePoints,
 			"engagement":     view,

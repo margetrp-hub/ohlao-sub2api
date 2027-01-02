@@ -122,7 +122,7 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
 
   it("supports demo end-to-end launch (starter StarDust), deck unlock/upgrade, Hull Systems, seats, and voyage claim", async () => {
     const gw = new BunkerGatewayClient();
-    const drydock = gw.seedDemoStarship({ launched: false });
+    const drydock = await gw.seedDemoStarship({ launched: false });
     expect(drydock.starship?.launched).toBe(false);
     expect(drydock.starship?.canLaunch).toBe(true);
 
@@ -138,7 +138,7 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(unlockObs.data.starship?.decks.find((d) => d.id === "observatory")?.activeJob).toBeNull();
     expect(unlockObs.data.starship?.starDust).toBe(80);
 
-    const seeded = gw.seedDemoV2();
+    const seeded = await gw.seedDemoV2();
     const beforeDust = seeded.starship!.starDust;
     const prevWarpLv = seeded.starship!.decks.find((d) => d.id === "warp_core")!.level;
     const upWarp = await gw.upgradeStarshipDeck("warp_core");
@@ -162,7 +162,7 @@ describe("Independent Starship Realm Catalog & Cross-Base Synergy", () => {
     expect(moved.data.starship?.bunkerSynergyBonusPct).toBeGreaterThanOrEqual(4);
 
     // Start & claim ready voyage via seeded ready state (rewards StarDust + Bonus Points)
-    const readyData = gw.seedDemoStarship({ launched: true, warping: true, readyToClaim: true });
+    const readyData = await gw.seedDemoStarship({ launched: true, warping: true, readyToClaim: true });
     expect(readyData.starship?.activeVoyage?.ready).toBe(true);
     const claimed = await gw.claimStarshipVoyage();
     expect(claimed.ok).toBe(true);

@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useBunkerI18n } from "../i18n";
 import { STATION_STARTER_ORBIT_ALLOY } from "../stationCatalog";
 import type {
@@ -12,13 +12,14 @@ import { fmtCompactDuration } from "../v2Helpers";
 import { BunkerIcon } from "./BunkerIcon";
 import { RollingNumber, SpringSegmentedControl } from "./KineticWidgets";
 
-export type StationTab = "modules" | "foundry" | "orders" | "research";
+export type StationTab = "modules" | "foundry" | "research";
 
 export function StationOverlay({
   data,
   selectedModule,
   busyAction,
   expanded,
+  focusTab,
   onExpandedChange,
   resolveAssetUrl,
   onSelectModule,
@@ -39,6 +40,7 @@ export function StationOverlay({
   selectedModule: StationModuleId | null;
   busyAction: boolean;
   expanded: boolean;
+  focusTab?: { tab: StationTab; seq: number } | null;
   onExpandedChange: (next: boolean) => void;
   resolveAssetUrl: (rel: string) => string;
   onSelectModule: (moduleId: StationModuleId) => void;
@@ -57,6 +59,11 @@ export function StationOverlay({
 }) {
   const { t, isEn } = useBunkerI18n();
   const [tab, setTab] = useState<StationTab>("modules");
+  useEffect(() => {
+    if (!focusTab) return;
+    setTab(focusTab.tab);
+    onExpandedChange(true);
+  }, [focusTab, onExpandedChange]);
   const collapsed = !expanded;
   const setCollapsed = (next: boolean | ((prev: boolean) => boolean)) => {
     const val = typeof next === "function" ? next(collapsed) : next;
@@ -227,21 +234,18 @@ export function StationOverlay({
             </button>
             <button
               type="button"
-              className={`console-qtab${foundryReadyCount > 0 ? " is-ready" : ""}`}
+              className={`console-qtab${foundryReadyCount > 0 || availableOrders > 0 ? " is-ready" : ""}`}
               data-sqtab="foundry"
               onClick={() => openQuickTab("foundry")}
             >
-              {t("工坊", "Foundry")}
-              {foundryReadyCount > 0 ? ` (${foundryReadyCount})` : foundryQueue.length > 0 ? ` ${foundryQueue.length}/${foundryMaxSlots}` : ""}
-            </button>
-            <button
-              type="button"
-              className={`console-qtab${availableOrders > 0 ? " is-ready" : ""}`}
-              data-sqtab="orders"
-              onClick={() => openQuickTab("orders")}
-            >
-              {t("订单", "Orders")}
-              {availableOrders > 0 ? ` (${availableOrders})` : ""}
+              {t("工坊与星港", "Foundry")}
+              {foundryReadyCount > 0
+                ? ` (${foundryReadyCount})`
+                : availableOrders > 0
+                  ? ` (${availableOrders})`
+                  : foundryQueue.length > 0
+                    ? ` ${foundryQueue.length}/${foundryMaxSlots}`
+                    : ""}
             </button>
             <button type="button" className="console-qtab" data-sqtab="research" onClick={() => openQuickTab("research")}>
               {t("科研", "Research")}
@@ -304,26 +308,14 @@ export function StationOverlay({
                       <BunkerIcon name="flame" size={13} />
                       <span>
                         {foundryReadyCount > 0
-                          ? t(`工坊制造 (可领 ${foundryReadyCount})`, `Foundry (${foundryReadyCount}!)`)
-                          : t(`工坊制造 (${foundryQueue.length}/${foundryMaxSlots})`, `Foundry (${foundryQueue.length}/${foundryMaxSlots})`)}
+                          ? t(`工坊与星港 (可领 ${foundryReadyCount})`, `Foundry & Port (${foundryReadyCount}!)`)
+                          : availableOrders > 0
+                            ? t(`工坊与星港 (${availableOrders} 单)`, `Foundry & Port (${availableOrders})`)
+                            : t(`工坊与星港 (${foundryQueue.length}/${foundryMaxSlots})`, `Foundry & Port (${foundryQueue.length}/${foundryMaxSlots})`)}
                       </span>
                     </>
                   ),
                   dataAttr: { "data-sttab": "foundry" },
-                },
-                {
-                  value: "orders",
-                  label: (
-                    <>
-                      <BunkerIcon name="gift" size={13} />
-                      <span>
-                        {availableOrders > 0
-                          ? t(`星港订单 (${availableOrders})`, `Orders (${availableOrders})`)
-                          : t("星港订单", "Orders")}
-                      </span>
-                    </>
-                  ),
-                  dataAttr: { "data-sttab": "orders" },
                 },
                 {
                   value: "research",
@@ -380,35 +372,7 @@ export function StationOverlay({
                       </div>
                     </div>
                     <div className="starship-deck-act">
-                      {m.activeJob && onSpeedupJob ? (
-                        m.activeJob.freeFinish ? (
-                          <button
-                            type="button"
-                            className="action-btn is-gold is-sm"
-                            data-station-mod-free={m.activeJob.id}
-                            disabled={busyAction}
-                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                              e.stopPropagation();
-                              onSpeedupJob(m.activeJob!.id, "free");
-                            }}
-                          >
-                            {t("免费秒完", "Free")} ({fmtCompactDuration(m.activeJob.remainingSec, isEn)})
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
-                            data-station-mod-speedup={m.activeJob.id}
-                            disabled={busyAction || speedupSec <= 0}
-                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                              e.stopPropagation();
-                              onSpeedupJob(m.activeJob!.id, "speedup");
-                            }}
-                          >
-                            {t("加速", "Boost")} · {fmtCompactDuration(m.activeJob.remainingSec, isEn)}
-                          </button>
-                        )
-                      ) : !m.unlocked ? (
+                      {!m.unlocked ? (
                         <button
                           type="button"
                           className="action-btn is-emerald is-sm"
@@ -547,6 +511,7 @@ export function StationOverlay({
                   if (rc.costStarDust) costs.push(`${rc.costStarDust} ${dustUnit}`);
                   if (rc.costOrbitAlloy) costs.push(`${rc.costOrbitAlloy} ${alloyUnit}`);
                   if (rc.costHelium3) costs.push(`${rc.costHelium3} ${he3Unit}`);
+                  if (rc.costGaiaCores) costs.push(`${rc.costGaiaCores} ${t("盖亚源核", "Gaia Core")}`);
                   return (
                     <div
                       key={rc.id}
@@ -583,61 +548,69 @@ export function StationOverlay({
                   );
                 })}
               </div>
-            </div>
-          )}
 
-          {/* TAB 2: 4 Cross-Base Starport Refining Orders */}
-          {tab === "orders" && (
-            <div className="station-orders-grid" data-station-orders-pane>
-              {st.orders.map((o) => {
-                const costParts: string[] = [];
-                if (o.costPoints) costParts.push(`${o.costPoints} ${ptsUnit}`);
-                if (o.costStarDust) costParts.push(`${o.costStarDust} ${dustUnit}`);
-                if (o.costOrbitAlloy) costParts.push(`${o.costOrbitAlloy} ${alloyUnit}`);
-                const rewardParts: string[] = [];
-                if (o.effectiveRewardOrbitAlloy) rewardParts.push(`+${o.effectiveRewardOrbitAlloy} ${alloyUnit}`);
-                if (o.rewardTickets) rewardParts.push(`+${o.rewardTickets} ${t("扭蛋币", "Tkt")}`);
-                if (o.rewardShards) rewardParts.push(`+${o.rewardShards} ${t("碎片", "Shard")}`);
-                if (o.rewardStarCores) rewardParts.push(`+${o.rewardStarCores} ${t("星核", "Core")}`);
-                const periodLbl = o.limitPeriod === "weekly" ? t("本周", "Wk") : t("今日", "Day");
+              <div className="station-foundry-top" style={{ marginTop: 10 }}>
+                <div className="station-foundry-crew">
+                  <span className="floor-code">{t("星港即时订单", "Starport Orders")}</span>
+                  <span className="row-meta">
+                    {availableOrders > 0
+                      ? t(`今日/本周可交付 ${availableOrders} 单`, `${availableOrders} orders available`)
+                      : t("跨基地精炼即时交付", "Instant cross-base refining")}
+                  </span>
+                </div>
+              </div>
 
-                return (
-                  <div
-                    key={o.id}
-                    className={`starship-route-card station-order-card${!o.unlocked ? " is-locked" : ""}`}
-                    data-station-order-card={o.id}
-                  >
-                    <div className="starship-route-top">
-                      <strong>{isEn ? o.nameEn : o.name}</strong>
-                      <span className="floor-code">
-                        {periodLbl} {o.remainingRuns}/{o.maxRuns}
-                      </span>
+              <div className="station-orders-grid" data-station-orders-pane>
+                {st.orders.map((o) => {
+                  const costParts: string[] = [];
+                  if (o.costPoints) costParts.push(`${o.costPoints} ${ptsUnit}`);
+                  if (o.costStarDust) costParts.push(`${o.costStarDust} ${dustUnit}`);
+                  if (o.costOrbitAlloy) costParts.push(`${o.costOrbitAlloy} ${alloyUnit}`);
+                  const rewardParts: string[] = [];
+                  if (o.effectiveRewardOrbitAlloy) rewardParts.push(`+${o.effectiveRewardOrbitAlloy} ${alloyUnit}`);
+                  if (o.rewardTickets) rewardParts.push(`+${o.rewardTickets} ${t("扭蛋币", "Tkt")}`);
+                  if (o.rewardShards) rewardParts.push(`+${o.rewardShards} ${t("碎片", "Shard")}`);
+                  if (o.rewardStarCores) rewardParts.push(`+${o.rewardStarCores} ${t("星核", "Core")}`);
+                  const periodLbl = o.limitPeriod === "weekly" ? t("本周", "Wk") : t("今日", "Day");
+
+                  return (
+                    <div
+                      key={o.id}
+                      className={`starship-route-card station-order-card${!o.unlocked ? " is-locked" : ""}`}
+                      data-station-order-card={o.id}
+                    >
+                      <div className="starship-route-top">
+                        <strong>{isEn ? o.nameEn : o.name}</strong>
+                        <span className="floor-code">
+                          {periodLbl} {o.remainingRuns}/{o.maxRuns}
+                        </span>
+                      </div>
+                      <div className="starship-route-sub">{isEn ? o.subtitleEn : o.subtitle}</div>
+                      <div className="station-order-flow">
+                        <span className="station-order-cost">{costParts.join(" + ")}</span>
+                        <span className="station-order-arrow">→</span>
+                        <span className="station-order-reward">{rewardParts.join(" · ")}</span>
+                      </div>
+                      <div className="starship-route-foot">
+                        {o.lockReason ? (
+                          <span className="starship-route-lock">{o.lockReason}</span>
+                        ) : (
+                          <span className="row-meta">{t("即时精炼交付", "Instant refine")}</span>
+                        )}
+                        <button
+                          type="button"
+                          className={`action-btn is-sm ${o.canRun ? "is-emerald" : "is-ghost"}`}
+                          data-station-order={o.id}
+                          disabled={!o.canRun || busyAction}
+                          onClick={(e: MouseEvent<HTMLButtonElement>) => onRunOrder(o.id, e.currentTarget)}
+                        >
+                          {o.canRun ? t("交付订单", "Execute") : !o.unlocked ? t("待解锁", "Locked") : o.remainingRuns <= 0 ? t("已满", "Maxed") : t("资源不足", "Short")}
+                        </button>
+                      </div>
                     </div>
-                    <div className="starship-route-sub">{isEn ? o.subtitleEn : o.subtitle}</div>
-                    <div className="station-order-flow">
-                      <span className="station-order-cost">{costParts.join(" + ")}</span>
-                      <span className="station-order-arrow">→</span>
-                      <span className="station-order-reward">{rewardParts.join(" · ")}</span>
-                    </div>
-                    <div className="starship-route-foot">
-                      {o.lockReason ? (
-                        <span className="starship-route-lock">{o.lockReason}</span>
-                      ) : (
-                        <span className="row-meta">{t("即时精炼交付", "Instant refine")}</span>
-                      )}
-                      <button
-                        type="button"
-                        className={`action-btn is-sm ${o.canRun ? "is-emerald" : "is-ghost"}`}
-                        data-station-order={o.id}
-                        disabled={!o.canRun || busyAction}
-                        onClick={(e: MouseEvent<HTMLButtonElement>) => onRunOrder(o.id, e.currentTarget)}
-                      >
-                        {o.canRun ? t("交付订单", "Execute") : !o.unlocked ? t("待解锁", "Locked") : o.remainingRuns <= 0 ? t("已满", "Maxed") : t("资源不足", "Short")}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -671,29 +644,7 @@ export function StationOverlay({
                       <div className="starship-route-sub">{isEn ? res.descEn : res.desc}</div>
                       <div className="starship-route-foot">
                         <span className="starship-route-loot is-emerald">{isEn ? res.effectEn : res.effectTag}</span>
-                        {res.activeJob && onSpeedupJob ? (
-                          res.activeJob.freeFinish ? (
-                            <button
-                              type="button"
-                              className="action-btn is-gold is-sm"
-                              data-station-res-free={res.activeJob.id}
-                              disabled={busyAction}
-                              onClick={() => onSpeedupJob(res.activeJob!.id, "free")}
-                            >
-                              {t("免费秒完", "Free")}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
-                              data-station-res-speedup={res.activeJob.id}
-                              disabled={busyAction || speedupSec <= 0}
-                              onClick={() => onSpeedupJob(res.activeJob!.id, "speedup")}
-                            >
-                              {t("加速", "Boost")} · {fmtCompactDuration(res.activeJob.remainingSec, isEn)}
-                            </button>
-                          )
-                        ) : res.nextCost !== null ? (
+                        {res.nextCost !== null ? (
                           <button
                             type="button"
                             className={`action-btn is-sm ${canAfford ? "is-emerald" : "is-ghost"}`}

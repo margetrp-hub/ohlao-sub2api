@@ -13,7 +13,6 @@ import {
   type BuildTab,
   type BunkerRulesResolved,
 } from "../utils";
-import { fmtCompactDuration } from "../v2Helpers";
 import { BunkerIcon, ItemArt } from "./BunkerIcon";
 import { SpringSegmentedControl } from "./KineticWidgets";
 
@@ -38,7 +37,6 @@ export function BuildPanel({
   onUnlockFloor,
   onUpgradeFloor,
   onUpgradeTech,
-  onSpeedupJob,
   onAlchemyParamsChange,
   onBrewAlchemy,
   onUpgradeCoreOverdrive,
@@ -60,7 +58,6 @@ export function BuildPanel({
   onUnlockFloor: (floorId: FloorId, anchor: HTMLElement) => void;
   onUpgradeFloor: (floorId: FloorId, anchor: HTMLElement) => void;
   onUpgradeTech: (techId: string, anchor: HTMLElement) => void;
-  onSpeedupJob?: (jobId: string, mode: "free" | "speedup") => void;
   onAlchemyParamsChange: (next: AlchemyParams) => void;
   onBrewAlchemy: (anchor: HTMLElement) => void;
   onUpgradeCoreOverdrive: (anchor: HTMLElement) => void;
@@ -211,46 +208,14 @@ export function BuildPanel({
                         <span>· Lv.{rank.nextLevel}→{rank.nextTier}</span>
                       )}
                     </div>
-                    {f.activeJob ? (
-                      <div className="row-meta" style={{ color: f.activeJob.freeFinish ? "var(--ui-state-ok)" : "var(--ui-accent-gold-strong)", marginTop: 3 }}>
-                        {isEn
-                          ? `Building Lv.${f.activeJob.targetLevel} · ${fmtCompactDuration(f.activeJob.remainingSec, true)} (${f.activeJob.progressPct}%)`
-                          : `施工中 Lv.${f.activeJob.targetLevel} · 剩余 ${fmtCompactDuration(f.activeJob.remainingSec)} (${f.activeJob.progressPct}%)`}
-                      </div>
-                    ) : f.nextBuildSec && f.nextBuildSec > 0 ? (
-                      <div className="row-meta" style={{ marginTop: 2 }}>
-                        {isEn ? `Build time ${fmtCompactDuration(f.nextBuildSec, true)}` : `施工耗时 ${fmtCompactDuration(f.nextBuildSec)}`}
-                      </div>
-                    ) : null}
                     {f.unlocked && f.id !== "surface" && (
                       <div className="hairline-bar" style={{ marginTop: 6 }}>
-                        <div className="hairline-fill" style={{ width: `${f.activeJob ? f.activeJob.progressPct : rank.pct}%` }} />
+                        <div className="hairline-fill" style={{ width: `${rank.pct}%` }} />
                       </div>
                     )}
                   </div>
                   <div>
-                    {f.activeJob && onSpeedupJob ? (
-                      f.activeJob.freeFinish ? (
-                        <button
-                          type="button"
-                          className="action-btn is-gold is-sm row-cta-uniform"
-                          data-build-free-finish={f.activeJob.id}
-                          onClick={() => onSpeedupJob(f.activeJob!.id, "free")}
-                        >
-                          {t("免费秒完", "Free Finish")}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className={`action-btn is-sm row-cta-uniform ${(data.bunker.engineeringQueue?.speedupSeconds ?? 0) > 0 ? "is-cyan" : "is-ghost"}`}
-                          data-build-speedup={f.activeJob.id}
-                          disabled={(data.bunker.engineeringQueue?.speedupSeconds ?? 0) <= 0}
-                          onClick={() => onSpeedupJob(f.activeJob!.id, "speedup")}
-                        >
-                          {t("算力加速", "Boost")}
-                        </button>
-                      )
-                    ) : !f.unlocked ? (
+                    {!f.unlocked ? (
                       eraLocked ? (
                         <button type="button" className="action-btn is-ghost is-sm" data-m-era-lock={f.id} onClick={() => onTabChange("prestige")}>
                           {isEn ? `Era ${f.minEra}` : `纪元 ${f.minEra}`}
@@ -306,40 +271,13 @@ export function BuildPanel({
                     <span>{tt.name}</span>
                     <span className="floor-code">Lv.{tc.level}/{tc.maxLevel}</span>
                   </div>
-                  <div className="row-meta">
-                    {tc.activeJob
-                      ? isEn
-                        ? `Researching Lv.${tc.activeJob.targetLevel} · ${fmtCompactDuration(tc.activeJob.remainingSec, true)}`
-                        : `研发中 Lv.${tc.activeJob.targetLevel} · 剩余 ${fmtCompactDuration(tc.activeJob.remainingSec)}`
-                      : `${tt.currentEffect}${tc.nextBuildSec ? ` · ${t("耗时", "Time")} ${fmtCompactDuration(tc.nextBuildSec, isEn)}` : ""}`}
-                  </div>
+                  <div className="row-meta">{tt.currentEffect}</div>
                   <div className="hairline-bar" style={{ marginTop: 6 }}>
-                    <div className="hairline-fill" style={{ width: `${tc.activeJob ? tc.activeJob.progressPct : pct}%` }} />
+                    <div className="hairline-fill" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
                 <div>
-                  {tc.activeJob && onSpeedupJob ? (
-                    tc.activeJob.freeFinish ? (
-                      <button
-                        type="button"
-                        className="action-btn is-gold is-sm row-cta-uniform"
-                        data-tech-free-finish={tc.activeJob.id}
-                        onClick={() => onSpeedupJob(tc.activeJob!.id, "free")}
-                      >
-                        {t("免费秒完", "Free Finish")}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className={`action-btn is-sm row-cta-uniform ${(data.bunker.engineeringQueue?.speedupSeconds ?? 0) > 0 ? "is-cyan" : "is-ghost"}`}
-                        data-tech-speedup={tc.activeJob.id}
-                        disabled={(data.bunker.engineeringQueue?.speedupSeconds ?? 0) <= 0}
-                        onClick={() => onSpeedupJob(tc.activeJob!.id, "speedup")}
-                      >
-                        {t("算力加速", "Boost")}
-                      </button>
-                    )
-                  ) : tc.nextCost !== null ? (
+                  {tc.nextCost !== null ? (
                     <button
                       type="button"
                       className="action-btn is-tonal is-sm row-cta-uniform"

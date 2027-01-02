@@ -42,7 +42,7 @@ describe("Independent Orbital Space Station Realm & Cross-Base Multi-Currency Ec
 
   it("supports end-to-end Station launch (Points + StarDust -> OrbitAlloy), modules, orders with daily caps, and cross-base research", async () => {
     const gw = new BunkerGatewayClient();
-    const drydock = gw.seedDemoStation({ launched: false });
+    const drydock = await gw.seedDemoStation({ launched: false });
     expect(drydock.station?.launched).toBe(false);
     expect(drydock.station?.canLaunch).toBe(true);
 
@@ -72,7 +72,7 @@ describe("Independent Orbital Space Station Realm & Cross-Base Multi-Currency Ec
     expect(capped.ok).toBe(false);
 
     // Seed full station & instant Orbital Battery research upgrade (0s wait)
-    const full = gw.seedDemoStation({ launched: true });
+    const full = await gw.seedDemoStation({ launched: true });
     expect(full.station!.bunkerSynergyBonusPct).toBeGreaterThan(0);
     expect(full.station!.starshipSynergyPct).toBeGreaterThan(0);
     expect(full.station!.pendingCollect).toBeGreaterThan(0);

@@ -296,14 +296,16 @@ export class GalaxyMapCanvas {
       }
       ctx.stroke();
 
-      // Animated warp packet along conquered or active lanes
+      // Animated warp packet along conquered or active lanes (zero-blur halo)
       if (conqueredLane || activeLane) {
         const u = (t * 0.28 + (p.mapX % 10) * 0.1) % 1;
         const px = (1 - u) * (1 - u) * from.cx + 2 * (1 - u) * u * mx + u * u * to.cx;
         const py = (1 - u) * (1 - u) * from.cy + 2 * (1 - u) * u * my + u * u * to.cy;
+        ctx.fillStyle = conqueredLane ? "rgba(253, 224, 71, 0.26)" : "rgba(56, 189, 248, 0.28)";
+        ctx.beginPath();
+        ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = conqueredLane ? "#fde047" : "#38bdf8";
-        ctx.shadowColor = ctx.fillStyle;
-        ctx.shadowBlur = 10;
         ctx.beginPath();
         ctx.arc(px, py, 3.2, 0, Math.PI * 2);
         ctx.fill();
@@ -413,11 +415,14 @@ export class GalaxyMapCanvas {
         const totalMs = Math.max(1000, activeConq.totalSec * 1000);
         const prog = remMs === 0 ? 1 : Math.min(1, Math.max(0.03, 1 - remMs / totalMs));
         ctx.save();
+        ctx.lineCap = "round";
+        ctx.strokeStyle = activeConq.ready ? "rgba(52, 211, 153, 0.28)" : "rgba(56, 189, 248, 0.28)";
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rDraw + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.stroke();
         ctx.strokeStyle = activeConq.ready ? "#34d399" : "#38bdf8";
         ctx.lineWidth = 3.5;
-        ctx.lineCap = "round";
-        ctx.shadowColor = ctx.strokeStyle;
-        ctx.shadowBlur = 10;
         ctx.beginPath();
         ctx.arc(cx, cy, rDraw + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
         ctx.stroke();

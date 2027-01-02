@@ -34,6 +34,8 @@ type gameBunker interface {
 	BunkerAssignCrew(context.Context, service.BunkerActor, string, string) (map[string]any, error)
 	BunkerAutoAssignCrew(context.Context, service.BunkerActor) (map[string]any, error)
 	BunkerStarUpCrew(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerTrainCrew(context.Context, service.BunkerActor, string, int) (map[string]any, error)
+	BunkerEmpireCollectAll(context.Context, service.BunkerActor) (map[string]any, error)
 	BunkerEquipChip(context.Context, service.BunkerActor, string, int, string) (map[string]any, error)
 	BunkerAutoEquipChips(context.Context, service.BunkerActor, string) (map[string]any, error)
 	BunkerUpgradeChip(context.Context, service.BunkerActor, string) (map[string]any, error)
@@ -474,6 +476,32 @@ func (h *GameHandler) BunkerCrewStar(c *gin.Context) {
 	}
 	res, err := h.bunker.BunkerStarUpCrew(c.Request.Context(), actor, req.CrewID)
 	writeBunkerResponse(c, res, err, "小马升星失败")
+}
+
+func (h *GameHandler) BunkerCrewTrain(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		CrewID string `json:"crewId"`
+		Steps  int    `json:"steps"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerTrainCrew(c.Request.Context(), actor, req.CrewID, req.Steps)
+	writeBunkerResponse(c, res, err, "小马特训升级失败")
+}
+
+func (h *GameHandler) BunkerEmpireCollectAll(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerEmpireCollectAll(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "四基地一键巡收失败")
 }
 
 func (h *GameHandler) BunkerChipEquip(c *gin.Context) {

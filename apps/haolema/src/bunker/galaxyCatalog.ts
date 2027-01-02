@@ -52,8 +52,8 @@ export const STARSHIP_HULL_CLASS_CATALOG: readonly StarshipHullClassDef[] = [
     tier: 1,
     name: "一阶 · 护卫舰",
     nameEn: "Tier I · Frigate",
-    subtitle: "初始深空勘测舰体，支持轨道航线与 1 条工程臂",
-    subtitleEn: "Starter deep-space hull with 1 build arm",
+    subtitle: "初始深空勘测舰体，支持轨道航线与基础供电",
+    subtitleEn: "Starter deep-space hull for orbital voyages",
     reqTotalDeckLevel: 0,
     costStarDust: 0,
     costHullPlates: 0,
@@ -71,8 +71,8 @@ export const STARSHIP_HULL_CLASS_CATALOG: readonly StarshipHullClassDef[] = [
     tier: 2,
     name: "二阶 · 巡洋舰",
     nameEn: "Tier II · Cruiser",
-    subtitle: "扩编 2 条工程臂 · 解锁 P1/P2 星域策略远征占领",
-    subtitleEn: "2 build arms · Unlocks P1/P2 planetary conquest",
+    subtitle: "电力 +6 · 全舰产速 +15% · 解锁 P1–P3 星域占领",
+    subtitleEn: "Power +6 · Yield +15% · Unlocks P1–P3 conquest",
     reqTotalDeckLevel: 12,
     costStarDust: 1200,
     costHullPlates: 4,
@@ -90,13 +90,13 @@ export const STARSHIP_HULL_CLASS_CATALOG: readonly StarshipHullClassDef[] = [
     tier: 3,
     name: "三阶 · 无畏舰",
     nameEn: "Tier III · Dreadnought",
-    subtitle: "重装跃迁主力舰 · 解锁 P4/P5 高危星域攻占",
-    subtitleEn: "Heavy warp battleship · Unlocks P4/P5 conquest",
+    subtitle: "重装跃迁主力舰 · 电力 +14 · 解锁 P4/P5 高危星域占领",
+    subtitleEn: "Heavy battleship · Power +14 · Unlocks P4/P5 conquest",
     reqTotalDeckLevel: 24,
     costStarDust: 3000,
     costHullPlates: 10,
-    costCryoCrystals: 80,
-    costXenoGenes: 80,
+    costCryoCrystals: 0,
+    costXenoGenes: 160,
     costAntimatterAlloy: 0,
     costNebulaCapacitors: 0,
     costStarCores: 2,
@@ -109,15 +109,15 @@ export const STARSHIP_HULL_CLASS_CATALOG: readonly StarshipHullClassDef[] = [
     tier: 4,
     name: "四阶 · 星际方舟",
     nameEn: "Tier IV · Interstellar Ark",
-    subtitle: "终极文明母舰 · 3 条工程臂 · 解锁 P6 盖亚母星征服",
-    subtitleEn: "Apex arkship · 3 build arms · Unlocks P6 Gaia conquest",
+    subtitle: "终极文明母舰 · 电力 +24 · 产速 +50% · 解锁 P6 盖亚母星征服",
+    subtitleEn: "Apex arkship · Power +24 · +50% Yield · Unlocks P6 Gaia",
     reqTotalDeckLevel: 40,
     costStarDust: 6500,
     costHullPlates: 18,
     costCryoCrystals: 0,
-    costXenoGenes: 0,
-    costAntimatterAlloy: 120,
-    costNebulaCapacitors: 60,
+    costXenoGenes: 180,
+    costAntimatterAlloy: 0,
+    costNebulaCapacitors: 0,
     costStarCores: 4,
     yieldBonusPct: 50,
     fleetPowerBonus: 700,
@@ -353,8 +353,8 @@ export const PLANET_BUILDING_CATALOG: readonly PlanetBuildingDef[] = [
     id: "command_hub",
     name: "先遣指挥舱",
     nameEn: "Command Hub",
-    subtitle: "星球核心：提升建筑上限、Lv.4 扩容第 2 工程队并承载行星总督",
-    subtitleEn: "Planet core: expands building cap, Lv.4 unlocks 2nd queue & Governor",
+    subtitle: "星球核心：提升建筑与电力上限、Lv.4 解锁奇观并承载行星总督",
+    subtitleEn: "Planet core: expands building & power cap, Lv.4 unlocks Wonder & Governor",
     footprintW: 1,
     footprintH: 1,
     maxCount: 1,
@@ -518,8 +518,8 @@ export const PLANET_BUILDING_CATALOG: readonly PlanetBuildingDef[] = [
     id: "xeno_lab",
     name: "外星科研所",
     nameEn: "Xeno Research Lab",
-    subtitle: "缩短本星施工耗时 -4%/级 · 全文明四基地产速 +2%/级",
-    subtitleEn: "Planet build time -4%/lv · All-4-Realm yield +2%/lv",
+    subtitle: "全帝国工坊与远征提速 +4%/级 · 全文明四基地产速 +2%/级",
+    subtitleEn: "Empire foundry & mission speed +4%/lv · All-4-Realm yield +2%/lv",
     footprintW: 1,
     footprintH: 1,
     maxCount: 2,
@@ -848,7 +848,7 @@ export function computeLocalSquadFleetPower(params: {
   vipRank?: Record<string, number>;
   vipCombatXp?: Record<string, number>;
   vipAffinity?: Record<string, number>;
-  crew?: Record<string, { stars: number }>;
+  crew?: Record<string, { stars: number; level?: number }>;
 }): number {
   let power = computeLocalBaseFleetPower(params.ship);
   if (params.leadVipId) {
@@ -865,7 +865,8 @@ export function computeLocalSquadFleetPower(params: {
     const cr = params.crew?.[cid];
     if (cr) {
       const mult = cr.stars >= 4 ? 1.5 : 1.0;
-      power += Math.round(Math.max(1, cr.stars) * 18 * mult);
+      const lv = Math.max(1, Math.min(60, Math.trunc(cr.level ?? 1)));
+      power += Math.round(Math.max(1, cr.stars) * 18 * mult) + lv * 2 + Math.floor(lv / 10) * 6;
       count += 1;
     }
   }
@@ -959,7 +960,7 @@ export function planetCanPlaceFootprint(
     for (let dy = 0; dy < h; dy++) {
       const t = tileMap.get(planetTileKey(x + dx, y + dy));
       if (!t) return "无效地块坐标";
-      if (t.obstacle) return "目标地块存在障碍物，请先派工程队清理";
+      if (t.obstacle) return "目标地块存在障碍物，请先消耗氦-3 一键清理";
       if (t.occupiedBy && t.occupiedBy !== ignoreInstanceId) return "目标地块已被其他建筑占用";
     }
   }
@@ -1339,8 +1340,8 @@ export function computeLocalGalaxyView(params: {
       lockReason = `需太空站殖民测绘 Lv.${pdef.reqStationSurveyLv}（当前 Lv.${surveyLv}）`;
     }
 
-    const canSurvey = !surveyed && !conquered && prevConquered && shipLaunched && params.materials.starCharts >= pdef.surveyChartsCost;
-    const canConquer = surveyed && !conquered && !lockReason && !st.activeConquest && params.materials.colonyPods >= pdef.conquestPodsCost;
+    const canSurvey = !surveyed && !conquered && prevConquered && shipLaunched && params.materials.computeBeacons >= pdef.surveyChartsCost;
+    const canConquer = surveyed && !conquered && !lockReason && !st.activeConquest && params.materials.promoBadges >= pdef.conquestPodsCost;
 
     if (conquered) {
       conqueredCount += 1;
@@ -1348,6 +1349,7 @@ export function computeLocalGalaxyView(params: {
       totalPendingSpec += pendingSpec;
       empireYieldExport += globalYieldExport;
       empireOfflineHours += ecoStage * 0.5;
+      if (planetBuildSpeed > 0) empireBuildSpeedPct += Math.min(20, planetBuildSpeed);
       if (pdef.id === "p5_nebula") empireBuildSpeedPct += 8;
     }
 

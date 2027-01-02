@@ -94,6 +94,32 @@ export interface CrewStarReq {
   starCores: number;
 }
 
+export interface CrewTrainReq {
+  targetLevel: number;
+  points: number;
+  starDust?: number;
+  orbitAlloy?: number;
+  helium3?: number;
+  isMilestone?: boolean;
+  nextGainPct: number;
+}
+
+export interface EmpireCollectAllResult {
+  ok: boolean;
+  sourcesCollected: number;
+  bunkerPoints: number;
+  bunkerCrit?: boolean;
+  starDust: number;
+  orbitAlloy: number;
+  colonyHe3: number;
+  planetHe3: number;
+  planetSpec: number;
+  planetsCollected: number;
+  specBreakdown: Record<string, number>;
+  message: string;
+  data: BunkerAppData;
+}
+
 export interface ChipUpgradeReq {
   dust: number;
   duplicates: number;
@@ -183,11 +209,16 @@ export interface CrewDef {
 export interface CrewMemberState extends CrewDef {
   owned: boolean;
   stars: number;
+  level?: number;
+  levelCap?: number;
   shards: number;
   synthShards?: number;
   canSynthesize?: boolean;
   nextStarShards: number | null;
   nextStarReq?: CrewStarReq | null;
+  nextTrainReq?: CrewTrainReq | null;
+  canTrain?: boolean;
+  levelLockedByStar?: boolean;
   grade?: string;
   effectiveRarity?: string;
   passive2Unlocked?: boolean;
@@ -388,6 +419,8 @@ export interface ActiveExpeditionState {
   startedAt: number;
   endsAt: number;
   remainingSec: number;
+  progressPct?: number;
+  freeFinish?: boolean;
   ready: boolean;
 }
 
@@ -886,6 +919,7 @@ export interface StarshipActiveVoyage {
   endsAt: number;
   remainingSec: number;
   progressPct: number;
+  freeFinish?: boolean;
   ready: boolean;
 }
 
@@ -1036,11 +1070,12 @@ export interface StationResearchState extends StationResearchDef {
 
 export type StationFoundryRecipeId =
   | "craft_promo_badge"
+  | "craft_xeno_serum"
+  | "craft_gaia_singularity"
   | "craft_lattice_core"
   | "craft_hull_plate"
   | "craft_colony_pod"
-  | "craft_cryo_extract"
-  | "craft_xeno_serum";
+  | "craft_cryo_extract";
 
 export interface StationFoundryRecipeDef {
   id: StationFoundryRecipeId;
@@ -1053,7 +1088,8 @@ export interface StationFoundryRecipeDef {
   costStarDust?: number;
   costOrbitAlloy?: number;
   costHelium3?: number;
-  outputMaterial: keyof BunkerMaterialsState;
+  costGaiaCores?: number;
+  outputMaterial: keyof BunkerMaterialsState | "starCores";
   outputQty: number;
   outputLabel: string;
   outputLabelEn: string;

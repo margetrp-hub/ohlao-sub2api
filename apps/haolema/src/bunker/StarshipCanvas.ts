@@ -1,5 +1,5 @@
 import { AI_SQUAD_CATALOG } from "./catalog";
-import { drawConstructionScaffolding, drawEmptyKeelBay } from "./constructionOverlay";
+import { drawEmptyKeelBay } from "./constructionOverlay";
 import { ANIMATED_SQUAD_IDS } from "./bunkerResidents";
 import type { BunkerLocale } from "./i18n";
 import type { StarshipDeckId, StarshipDeckState, StarshipState } from "./types";
@@ -1019,11 +1019,6 @@ export class StarshipCanvas {
         }
       }
 
-      // 5b. Active construction scaffolding & plasma welding overlay
-      if (deck?.activeJob) {
-        drawConstructionScaffolding(ctx, { x: bx, y: by, w: bw, h: bh }, deck.activeJob, Date.now(), this.locale === "en");
-      }
-
       // 6. Compact bay plaque (top-left) & yield pill (top-right)
       if (deck) {
         const title = `${deck.code} ${this.locale === "en" ? deck.nameEn : deck.name}`;
@@ -1064,19 +1059,20 @@ export class StarshipCanvas {
 
       ctx.restore();
 
-      // 7. Crisp metallic bay selection/hover rim
+      // 7. Crisp metallic bay selection/hover rim (zero-blur GPU-friendly double stroke)
       ctx.save();
       roundedRectPath(ctx, bx, by, bw, bh, 5);
+      if (isSelected) {
+        ctx.strokeStyle = "rgba(243, 215, 155, 0.26)";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
       ctx.strokeStyle = isSelected
         ? "#f3d79b"
         : isHovered
           ? "rgba(103, 232, 249, 0.82)"
           : "rgba(218, 178, 108, 0.28)";
       ctx.lineWidth = isSelected ? 2 : isHovered ? 1.5 : 1;
-      if (isSelected) {
-        ctx.shadowColor = "rgba(243, 215, 155, 0.52)";
-        ctx.shadowBlur = 10;
-      }
       ctx.stroke();
       ctx.restore();
     }

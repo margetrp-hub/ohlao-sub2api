@@ -812,16 +812,17 @@ export class ColonyCanvas {
 
       ctx.save();
       roundedRectPath(ctx, bx, by, bw, bh, 4);
+      if (isSelected) {
+        ctx.strokeStyle = "rgba(255, 181, 107, 0.28)";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
       ctx.strokeStyle = isSelected
         ? "#ffb56b"
         : isHovered
           ? "rgba(243, 215, 155, 0.84)"
           : "rgba(218, 178, 108, 0.25)";
       ctx.lineWidth = isSelected ? 2 : isHovered ? 1.5 : 1;
-      if (isSelected) {
-        ctx.shadowColor = "rgba(255, 181, 107, 0.55)";
-        ctx.shadowBlur = 10;
-      }
       ctx.stroke();
       ctx.restore();
     }

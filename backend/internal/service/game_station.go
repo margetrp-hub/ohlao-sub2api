@@ -414,6 +414,7 @@ type stationCrossBonuses struct {
 	StarshipYieldPct  int
 	StarshipVoyagePct int
 	OfflineBonusHours float64
+	OpsSpeedPct       int
 }
 
 func computeStationCrossBonuses(raw *StationCoreState, now time.Time) stationCrossBonuses {
@@ -652,6 +653,7 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, colRa
 		})
 	}
 	o4Red := min(20, foundryLv*2)
+	opsSpeedPct := min(40, buildSpeedPct+colCross.OpsSpeedPct)
 	foundryRecipes := make([]StationFoundryRecipeView, 0, len(StationFoundryCatalog))
 	for _, fdef := range StationFoundryCatalog {
 		reqLv := modLv(fdef.RequiredModuleID)
@@ -673,8 +675,15 @@ func computeStationView(raw *StationCoreState, shipRaw *StarshipCoreState, colRa
 		if o4Red > 0 {
 			effDur = int(math.Round(float64(effDur) * (1.0 - float64(o4Red)/100.0)))
 		}
+		if opsSpeedPct > 0 {
+			effDur = int(math.Round(float64(effDur) * (1.0 - float64(opsSpeedPct)/100.0)))
+		}
 		effDur = max(300, effDur)
-		affordable := gamePoints >= fdef.CostPoints && ship.StarDust >= fdef.CostStarDust && st.OrbitAlloy >= fdef.CostOrbitAlloy && col.Helium3 >= fdef.CostHelium3
+		gaiaAvail := int64(0)
+		if bunkerRaw != nil {
+			gaiaAvail = bunkerRaw.Materials.GaiaCores
+		}
+		affordable := gamePoints >= fdef.CostPoints && ship.StarDust >= fdef.CostStarDust && st.OrbitAlloy >= fdef.CostOrbitAlloy && col.Helium3 >= fdef.CostHelium3 && gaiaAvail >= fdef.CostGaiaCores
 		foundryRecipes = append(foundryRecipes, StationFoundryRecipeView{
 			StationFoundryRecipeDef: fdef,
 			EffectiveDurationSec:    effDur,

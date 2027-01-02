@@ -1230,10 +1230,10 @@ export class BunkerResidentManager {
           : `AI 天团来访  ${v.vip.name}`;
       const line2 = isEn
         ? isFavoriteModel
-          ? `Tap to Greet · +50% Pts & 2x Bond`
+          ? `Tap to Greet · +50% TC & 2x Bond`
           : `Tap to Greet & Claim Gift`
         : isFavoriteModel
-          ? `点击接待 积分 +50% 双倍羁绊`
+          ? `点击接待 词元币 +50% 双倍羁绊`
           : `点击接待领取奖励`;
       ctx.font = "600 12px 'PingFang SC', 'Microsoft YaHei UI', sans-serif";
       const w1 = ctx.measureText(line1).width;

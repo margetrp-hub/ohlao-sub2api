@@ -57,25 +57,25 @@ type StarshipHullClassDef struct {
 var StarshipHullClassCatalog = []StarshipHullClassDef{
 	{
 		Tier: 1, Name: "一阶 · 护卫舰", NameEn: "Tier I · Frigate",
-		Subtitle: "初始深空勘测舰体，支持轨道航线与 1 条工程臂", SubtitleEn: "Starter deep-space hull with 1 build arm",
+		Subtitle: "初始深空勘测舰体，支持轨道航线与基础供电", SubtitleEn: "Starter deep-space hull for orbital voyages",
 		ReqTotalDeckLevel: 0, YieldBonusPct: 0, FleetPowerBonus: 120, QueueSlots: 1, PowerCapBonus: 0,
 	},
 	{
 		Tier: 2, Name: "二阶 · 巡洋舰", NameEn: "Tier II · Cruiser",
-		Subtitle: "扩编 2 条工程臂 · 解锁 P1/P2 星域策略远征占领", SubtitleEn: "2 build arms · Unlocks P1/P2 planetary conquest",
+		Subtitle: "电力 +6 · 全舰产速 +15% · 解锁 P1–P3 星域占领", SubtitleEn: "Power +6 · Yield +15% · Unlocks P1–P3 conquest",
 		ReqTotalDeckLevel: 12, CostStarDust: 1200, CostHullPlates: 4,
 		YieldBonusPct: 15, FleetPowerBonus: 260, QueueSlots: 2, PowerCapBonus: 6,
 	},
 	{
 		Tier: 3, Name: "三阶 · 无畏舰", NameEn: "Tier III · Dreadnought",
-		Subtitle: "重装跃迁主力舰 · 解锁 P4/P5 高危星域攻占", SubtitleEn: "Heavy warp battleship · Unlocks P4/P5 conquest",
-		ReqTotalDeckLevel: 24, CostStarDust: 3000, CostHullPlates: 10, CostCryoCrystals: 80, CostXenoGenes: 80, CostStarCores: 2,
+		Subtitle: "重装跃迁主力舰 · 电力 +14 · 解锁 P4/P5 高危星域占领", SubtitleEn: "Heavy battleship · Power +14 · Unlocks P4/P5 conquest",
+		ReqTotalDeckLevel: 24, CostStarDust: 3000, CostHullPlates: 10, CostXenoGenes: 160, CostStarCores: 2,
 		YieldBonusPct: 30, FleetPowerBonus: 440, QueueSlots: 2, PowerCapBonus: 14,
 	},
 	{
 		Tier: 4, Name: "四阶 · 星际方舟", NameEn: "Tier IV · Interstellar Ark",
-		Subtitle: "终极文明母舰 · 3 条工程臂 · 解锁 P6 盖亚母星征服", SubtitleEn: "Apex arkship · 3 build arms · Unlocks P6 Gaia conquest",
-		ReqTotalDeckLevel: 40, CostStarDust: 6500, CostHullPlates: 18, CostAntimatterAlloy: 120, CostNebulaCapacitors: 60, CostStarCores: 4,
+		Subtitle: "终极文明母舰 · 电力 +24 · 产速 +50% · 解锁 P6 盖亚母星征服", SubtitleEn: "Apex arkship · Power +24 · +50% Yield · Unlocks P6 Gaia",
+		ReqTotalDeckLevel: 40, CostStarDust: 6500, CostHullPlates: 18, CostXenoGenes: 180, CostStarCores: 4,
 		YieldBonusPct: 50, FleetPowerBonus: 700, QueueSlots: 3, PowerCapBonus: 24,
 	},
 }
@@ -272,7 +272,7 @@ type PlanetBuildingDef struct {
 var PlanetBuildingCatalog = []PlanetBuildingDef{
 	{
 		ID: "command_hub", Name: "先遣指挥舱", NameEn: "Command Hub",
-		Subtitle: "星球核心：提升建筑上限、Lv.4 扩容第 2 工程队并承载行星总督", SubtitleEn: "Planet core: expands building cap, Lv.4 unlocks 2nd queue & Governor",
+		Subtitle: "星球核心：提升建筑与电力上限、Lv.4 解锁奇观并承载行星总督", SubtitleEn: "Planet core: expands building & power cap, Lv.4 unlocks Wonder & Governor",
 		FootprintW: 1, FootprintH: 1, MaxCount: 1, MaxLevel: 10, ReqCmdLevel: 1,
 		PowerDelta: 8, PowerPerLevel: 2, BuildCostHe3: 0, BaseUpgradeHe3: 180, BaseBuildSec: 900,
 		He3PerLevel: 8, EcoPerLevel: 2, InteriorArtFile: "colony-base.webp", SpriteFile: "bld-command-hub.webp",
@@ -320,7 +320,7 @@ var PlanetBuildingCatalog = []PlanetBuildingDef{
 	},
 	{
 		ID: "xeno_lab", Name: "外星科研所", NameEn: "Xeno Research Lab",
-		Subtitle: "缩短本星施工耗时 -4%/级 · 全文明四基地产速 +2%/级", SubtitleEn: "Planet build time -4%/lv · All-4-Realm yield +2%/lv",
+		Subtitle: "全帝国工坊与远征提速 +4%/级 · 全文明四基地产速 +2%/级", SubtitleEn: "Empire foundry & mission speed +4%/lv · All-4-Realm yield +2%/lv",
 		FootprintW: 1, FootprintH: 1, MaxCount: 2, MaxLevel: 10, ReqCmdLevel: 2,
 		PowerDelta: -4, BuildCostHe3: 260, BuildCostAlloy: 100, BaseUpgradeHe3: 260, BaseBuildSec: 3000,
 		BuildSpeedPerLv: 4, GlobalYieldLv: 2, InteriorArtFile: "colony-c5.webp", SpriteFile: "bld-xeno-lab.webp",
@@ -777,7 +777,8 @@ func computeSquadFleetPower(blob *BunkerUserBlob, leadVipID string, vanguardCrew
 			if cr.Stars >= 4 {
 				mult = 1.5
 			}
-			power += int(math.Round(float64(max(1, cr.Stars)*18) * mult))
+			lv := max(1, min(BunkerCrewMaxLevel, cr.Level))
+			power += int(math.Round(float64(max(1, cr.Stars)*18)*mult)) + lv*2 + (lv/10)*6
 			count++
 		}
 	}
@@ -1217,15 +1218,18 @@ func computePlanetViewAndExport(
 		lockReason = fmt.Sprintf("需太空站殖民测绘 Lv.%d（当前 Lv.%d）", pdef.ReqStationSurveyLv, surveyLv)
 	}
 
-	canSurvey := !surveyed && !conquered && prevConquered && shipLaunched && mats.StarCharts >= pdef.SurveyChartsCost
-	canConquer := surveyed && !conquered && lockReason == "" && !hasActiveConquest && mats.ColonyPods >= pdef.ConquestPodsCost
+	canSurvey := !surveyed && !conquered && prevConquered && shipLaunched && mats.ComputeBeacons >= pdef.SurveyChartsCost
+	canConquer := surveyed && !conquered && lockReason == "" && !hasActiveConquest && mats.PromoBadges >= pdef.ConquestPodsCost
 
 	export := GalaxyCrossBonuses{}
 	if conquered {
 		export.GlobalYieldPct = globalYieldExport
 		export.OfflineBonusHrs = float64(ecoStage) * 0.5
+		if planetBuildSpeed > 0 {
+			export.BuildSpeedPct += min(20, planetBuildSpeed)
+		}
 		if pdef.ID == "p5_nebula" {
-			export.BuildSpeedPct = 8
+			export.BuildSpeedPct += 8
 		}
 	}
 
@@ -1440,14 +1444,8 @@ func grantPlanetSpecialtyMaterial(blob *BunkerUserBlob, mat string, qty int64) {
 		}
 		blob.Colony.Helium3 += qty
 		blob.Colony.TotalHelium3Earned += qty
-	case "cryoCrystals":
-		mats.CryoCrystals += qty
-	case "xenoGenes":
+	case "cryoCrystals", "xenoGenes", "antimatterAlloy", "nebulaCapacitors":
 		mats.XenoGenes += qty
-	case "antimatterAlloy":
-		mats.AntimatterAlloy += qty
-	case "nebulaCapacitors":
-		mats.NebulaCapacitors += qty
 	case "gaiaCores":
 		mats.GaiaCores += qty
 	}
@@ -1484,34 +1482,23 @@ func (s *UsageService) StarshipAscendHull(ctx context.Context, actor BunkerActor
 			return fmt.Errorf("需星舰舱室总级 ≥ %d（当前 %d）", nextDef.ReqTotalDeckLevel, totalDeckLv)
 		}
 		mats := ensureBunkerMaterials(rec.Blob.Bunker)
+		needXeno := nextDef.CostCryoCrystals + nextDef.CostXenoGenes + nextDef.CostAntimatterAlloy + nextDef.CostNebulaCapacitors
 		if st.StarDust < nextDef.CostStarDust {
 			return fmt.Errorf("曲率星尘不足，需 %d 星尘", nextDef.CostStarDust)
 		}
-		if mats.HullPlates < nextDef.CostHullPlates {
-			return fmt.Errorf("星舰装甲板不足，需 %d 块（太空站工坊锻造）", nextDef.CostHullPlates)
+		if mats.PromoBadges < nextDef.CostHullPlates {
+			return fmt.Errorf("轨道精材不足，需 %d 份（太空站工坊锻造）", nextDef.CostHullPlates)
 		}
-		if mats.CryoCrystals < nextDef.CostCryoCrystals {
-			return fmt.Errorf("超导冰晶不足，需 %d 份（P2 极寒冰卫产出）", nextDef.CostCryoCrystals)
-		}
-		if mats.XenoGenes < nextDef.CostXenoGenes {
-			return fmt.Errorf("星际基因不足，需 %d 份（P3 翠玉孢子星产出）", nextDef.CostXenoGenes)
-		}
-		if mats.AntimatterAlloy < nextDef.CostAntimatterAlloy {
-			return fmt.Errorf("反物质合金不足，需 %d 份（P4 熔岩锻造星产出）", nextDef.CostAntimatterAlloy)
-		}
-		if mats.NebulaCapacitors < nextDef.CostNebulaCapacitors {
-			return fmt.Errorf("星云电容不足，需 %d 份（P5 气态氦海港产出）", nextDef.CostNebulaCapacitors)
+		if mats.XenoGenes < needXeno {
+			return fmt.Errorf("异星源质不足，需 %d 份（P2–P5 星球 / 太空站工坊）", needXeno)
 		}
 		if rec.Blob.Bunker.StarCores < nextDef.CostStarCores {
 			return fmt.Errorf("奇点星核不足，需 %d 枚", nextDef.CostStarCores)
 		}
 
 		st.StarDust -= nextDef.CostStarDust
-		mats.HullPlates -= nextDef.CostHullPlates
-		mats.CryoCrystals -= nextDef.CostCryoCrystals
-		mats.XenoGenes -= nextDef.CostXenoGenes
-		mats.AntimatterAlloy -= nextDef.CostAntimatterAlloy
-		mats.NebulaCapacitors -= nextDef.CostNebulaCapacitors
+		mats.PromoBadges -= nextDef.CostHullPlates
+		mats.XenoGenes -= needXeno
 		rec.Blob.Bunker.StarCores -= nextDef.CostStarCores
 		st.HullTier = nextDef.Tier
 		bunkerAddSeasonXP(rec, 120)
@@ -1558,10 +1545,10 @@ func (s *UsageService) GalaxySurveyPlanet(ctx context.Context, actor BunkerActor
 			return fmt.Errorf("需先占领 %s %s", prevDef.Code, prevDef.Name)
 		}
 		mats := ensureBunkerMaterials(rec.Blob.Bunker)
-		if mats.StarCharts < pdef.SurveyChartsCost {
-			return fmt.Errorf("深空航图不足，勘测需 %d 份（星舰深空航线获取）", pdef.SurveyChartsCost)
+		if mats.ComputeBeacons < pdef.SurveyChartsCost {
+			return fmt.Errorf("深空航标不足，勘测需 %d 份（星舰深空航线获取）", pdef.SurveyChartsCost)
 		}
-		mats.StarCharts -= pdef.SurveyChartsCost
+		mats.ComputeBeacons -= pdef.SurveyChartsCost
 		ps.Surveyed = true
 		bunkerAddSeasonXP(rec, 40)
 
@@ -1650,11 +1637,11 @@ func (s *UsageService) GalaxyStartConquest(ctx context.Context, actor BunkerActo
 			return fmt.Errorf("远征战力不足（当前 %d / 需 %d · %s 级），请升阶星舰、突破天团位阶或选派 4★+ 先锋小马", fleetPower, pdef.ReqFleetPower, pdef.ReqPowerGrade)
 		}
 		mats := ensureBunkerMaterials(rec.Blob.Bunker)
-		if mats.ColonyPods < pdef.ConquestPodsCost {
-			return fmt.Errorf("拓荒登陆舱不足，需 %d 艘（太空站工坊锻造）", pdef.ConquestPodsCost)
+		if mats.PromoBadges < pdef.ConquestPodsCost {
+			return fmt.Errorf("轨道精材不足，需 %d 份（太空站工坊锻造）", pdef.ConquestPodsCost)
 		}
-		mats.ColonyPods -= pdef.ConquestPodsCost
-		dur := applyBuildSpeedDiscount(pdef.ConquestDurationSec, bunkerBuildSpeedBonusPct(rec.Blob.Bunker))
+		mats.PromoBadges -= pdef.ConquestPodsCost
+		dur := applyBuildSpeedDiscount(pdef.ConquestDurationSec, bunkerOpsSpeedBonusPct(rec.Blob, now))
 		nowMs := now.UnixMilli()
 		rec.Blob.Galaxy.ActiveConquest = &GalaxyConquestSave{
 			ID:              fmt.Sprintf("conq_%s_%d", pdef.ID, nowMs),

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BunkerGatewayClient } from "../gatewayClient";
 import { crewRankForStars } from "../utils";
+import { foldLegacyMaterials } from "../v2Helpers";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -9,7 +10,7 @@ afterEach(() => {
 describe("Haolema 2.0 Stage 1 progression, build queue, cultivation & foundry", () => {
   it("enforces TokenCoin naming, instant zero-wait upgrades, legacy queue auto-settlement, and Foundry speedup", async () => {
     const gw = new BunkerGatewayClient();
-    const seeded = gw.seedDemoV2();
+    const seeded = await gw.seedDemoV2();
     expect(seeded.pointsLabel).toBe("词元币");
 
     // Any legacy buildQueue jobs are immediately auto-settled on load (0 stuck build timers!)
@@ -33,7 +34,7 @@ describe("Haolema 2.0 Stage 1 progression, build queue, cultivation & foundry", 
 
   it("enforces Ticket-only Gacha and daily capped 150/300 TokenCoin exchange", async () => {
     const gw = new BunkerGatewayClient();
-    const seeded = gw.seedDemoV2();
+    const seeded = await gw.seedDemoV2();
     const pts0 = seeded.points;
     const tix0 = seeded.bunker.gacha.tickets;
 
@@ -60,7 +61,7 @@ describe("Haolema 2.0 Stage 1 progression, build queue, cultivation & foundry", 
 
   it("supports SR/SSR shard synthesis, 6★ EX crew awakening, Chip Dust/UR ascension, VIP rank breakthrough, and Station Timed Foundry", async () => {
     const gw = new BunkerGatewayClient();
-    const seeded = gw.seedDemoV2();
+    const seeded = await gw.seedDemoV2();
 
     // 1. SSR Crew Shard Synthesis (tensor_sage seeded with 60 shards)
     const synth = await gw.recruitCrew("tensor_sage");
@@ -111,5 +112,102 @@ describe("Haolema 2.0 Stage 1 progression, build queue, cultivation & foundry", 
     const startF = await gw.startStationFoundry("craft_promo_badge");
     expect(startF.ok).toBe(true);
     expect(startF.data.station?.foundryQueue?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("supports Stage A Crew Lv.1..60 currency training, Token speedup on expeditions/voyages, and 4-Realm Empire Collect All", async () => {
+    const gw = new BunkerGatewayClient();
+    const seeded = await gw.seedDemoV2();
+
+    // 1. Crew Lv.1 -> Lv.10 milestone training boosts powerPct and deducts TokenCoins
+    const w0 = seeded.bunker.crew.find((c) => c.id === "wrench_qiang")!;
+    expect(w0.level).toBe(1);
+    const pts0 = seeded.points;
+    const t1 = await gw.trainCrew("wrench_qiang", 5);
+    expect(t1.ok).toBe(true);
+    expect(t1.trainedLevels).toBe(5);
+    expect(t1.newLevel).toBe(6);
+    expect(t1.data.points).toBeLessThan(pts0);
+
+    const t2 = await gw.trainCrew("wrench_qiang", 4);
+    expect(t2.ok).toBe(true);
+    expect(t2.newLevel).toBe(10);
+    expect(t2.crossedMilestone).toBe(true);
+    expect(t2.milestoneLevel).toBe(10);
+    const w10 = t2.data.bunker.crew.find((c) => c.id === "wrench_qiang")!;
+    expect(w10.powerPct).toBeGreaterThan(w0.powerPct);
+
+    // 2. Token speedup pool accelerates active Bunker Expedition
+    const expStart = await gw.startExpedition("exp_2h", "wrench_qiang");
+    expect(expStart.ok).toBe(true);
+    const activeExp = expStart.data.bunker.expeditions.active[0];
+    expect(activeExp).toBeTruthy();
+    const poolBefore = expStart.data.bunker.engineeringQueue!.speedupSeconds;
+    const expBoost = await gw.speedupJob(activeExp.id, "speedup");
+    expect(expBoost.ok).toBe(true);
+    expect(expBoost.data.bunker.engineeringQueue!.speedupSeconds).toBeLessThanOrEqual(poolBefore);
+
+    // 3. 4-Realm + Galaxy Planets atomic Empire Collect All
+    const emp = await gw.empireCollectAll();
+    expect(emp.ok).toBe(true);
+    expect(emp.sourcesCollected).toBeGreaterThanOrEqual(2);
+    expect(emp.bunkerPoints + emp.starDust + emp.orbitAlloy + emp.colonyHe3 + emp.planetHe3).toBeGreaterThan(0);
+  });
+
+  it("folds legacy 12 materials 1:1 into 5 canonical materials and closes GaiaCores endgame loop", async () => {
+    const folded = foldLegacyMaterials({
+      chipDust: 100,
+      promoBadges: 5,
+      latticeCores: 4,
+      hullPlates: 3,
+      colonyPods: 2,
+      computeBeacons: 6,
+      starCharts: 7,
+      cryoCrystals: 20,
+      xenoGenes: 30,
+      antimatterAlloy: 40,
+      nebulaCapacitors: 50,
+      gaiaCores: 65,
+    });
+    expect(folded.chipDust).toBe(100);
+    expect(folded.promoBadges).toBe(14);
+    expect(folded.computeBeacons).toBe(13);
+    expect(folded.xenoGenes).toBe(140);
+    expect(folded.gaiaCores).toBe(65);
+    expect(folded.latticeCores).toBe(0);
+    expect(folded.hullPlates).toBe(0);
+    expect(folded.colonyPods).toBe(0);
+    expect(folded.starCharts).toBe(0);
+    expect(folded.cryoCrystals).toBe(0);
+    expect(folded.antimatterAlloy).toBe(0);
+    expect(folded.nebulaCapacitors).toBe(0);
+
+    // Station Foundry compressed to 3 canonical recipes including endgame craft_gaia_singularity
+    const gw = new BunkerGatewayClient();
+    const seeded = await gw.seedDemoV2();
+    const recipes = seeded.station?.foundryRecipes ?? [];
+    expect(recipes).toHaveLength(3);
+    const gaiaRecipe = recipes.find((r) => r.id === "craft_gaia_singularity");
+    expect(gaiaRecipe).toBeTruthy();
+    expect(gaiaRecipe?.costGaiaCores).toBe(2);
+
+    // Clear 1 slot by claiming the ready job, then start craft_gaia_singularity
+    const cl = await gw.claimStationFoundry("");
+    expect(cl.ok).toBe(true);
+    const coresBefore = cl.data.bunker.prestige.starCores;
+    const tixBefore = cl.data.bunker.gacha.tickets;
+    const startGaia = await gw.startStationFoundry("craft_gaia_singularity");
+    expect(startGaia.ok).toBe(true);
+    expect(startGaia.data.bunker.materials?.gaiaCores).toBe(63);
+    const gaiaJob = startGaia.data.station?.foundryQueue?.find((j) => j.recipeId === "craft_gaia_singularity");
+    expect(gaiaJob).toBeTruthy();
+
+    // Speedup & claim -> yields +1 Star Core & +2 Gacha Tickets (or 2x on 4★ crit!)
+    await gw.speedupJob(gaiaJob!.id, "speedup");
+    const sp2 = await gw.speedupJob(gaiaJob!.id, "free");
+    expect(sp2.ok).toBe(true);
+    const clGaia = await gw.claimStationFoundry(gaiaJob!.id);
+    expect(clGaia.ok).toBe(true);
+    expect(clGaia.data.bunker.prestige.starCores).toBeGreaterThanOrEqual(coresBefore + 1);
+    expect(clGaia.data.bunker.gacha.tickets).toBeGreaterThanOrEqual(tixBefore + 2);
   });
 });

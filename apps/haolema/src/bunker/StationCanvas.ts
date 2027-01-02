@@ -1,5 +1,5 @@
 import type { BunkerLocale } from "./i18n";
-import { drawConstructionScaffolding, drawEmptyKeelBay } from "./constructionOverlay";
+import { drawEmptyKeelBay } from "./constructionOverlay";
 import type { StationModuleId, StationModuleState, StationState } from "./types";
 
 // World coordinate system anchored to verified 3A station-hull.webp (1280x705)
@@ -661,10 +661,6 @@ export class StationCanvas {
         }
       }
 
-      if (mod?.activeJob) {
-        drawConstructionScaffolding(ctx, { x: bx, y: by, w: bw, h: bh }, mod.activeJob, Date.now(), this.locale === "en");
-      }
-
       // Module title plaque (top-left) & OrbitAlloy yield pill (top-right)
       if (mod) {
         const title = `${mod.code} ${this.locale === "en" ? mod.nameEn : mod.name}`;
@@ -705,19 +701,20 @@ export class StationCanvas {
 
       ctx.restore();
 
-      // Crisp metallic bay selection/hover rim
+      // Crisp metallic bay selection/hover rim (zero-blur double stroke)
       ctx.save();
       roundedRectPath(ctx, bx, by, bw, bh, 5);
+      if (isSelected) {
+        ctx.strokeStyle = "rgba(110, 231, 183, 0.26)";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
       ctx.strokeStyle = isSelected
         ? "#6ee7b7"
         : isHovered
           ? "rgba(243, 215, 155, 0.84)"
           : "rgba(218, 178, 108, 0.28)";
       ctx.lineWidth = isSelected ? 2 : isHovered ? 1.5 : 1;
-      if (isSelected) {
-        ctx.shadowColor = "rgba(110, 231, 183, 0.52)";
-        ctx.shadowBlur = 10;
-      }
       ctx.stroke();
       ctx.restore();
     }

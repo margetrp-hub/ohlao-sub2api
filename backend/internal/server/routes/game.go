@@ -58,6 +58,8 @@ func RegisterGameRoutes(
 		opt.POST("/bunker/crew/assign", h.Game.BunkerCrewAssign)
 		opt.POST("/bunker/crew/auto-assign", h.Game.BunkerCrewAutoAssign)
 		opt.POST("/bunker/crew/star", h.Game.BunkerCrewStar)
+		opt.POST("/bunker/crew/train", h.Game.BunkerCrewTrain)
+		opt.POST("/empire/collect-all", h.Game.BunkerEmpireCollectAll)
 		opt.POST("/bunker/chip/equip", h.Game.BunkerChipEquip)
 		opt.POST("/bunker/chip/auto-equip", h.Game.BunkerChipAutoEquip)
 		opt.POST("/bunker/chip/upgrade", h.Game.BunkerChipUpgrade)

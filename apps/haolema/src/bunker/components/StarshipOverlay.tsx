@@ -23,6 +23,7 @@ export function StarshipOverlay({
   selectedDeck,
   busyAction,
   expanded,
+  focusTab,
   onExpandedChange,
   portalTarget,
   resolveAssetUrl,
@@ -43,6 +44,7 @@ export function StarshipOverlay({
   selectedDeck: StarshipDeckId | null;
   busyAction: boolean;
   expanded: boolean;
+  focusTab?: { tab: StarshipTab; seq: number } | null;
   onExpandedChange: (next: boolean) => void;
   portalTarget?: HTMLElement | null;
   resolveAssetUrl: (rel: string) => string;
@@ -61,6 +63,11 @@ export function StarshipOverlay({
 }) {
   const { t, isEn, fmtDur } = useBunkerI18n();
   const [tab, setTab] = useState<StarshipTab>("decks");
+  useEffect(() => {
+    if (!focusTab) return;
+    setTab(focusTab.tab);
+    onExpandedChange(true);
+  }, [focusTab, onExpandedChange]);
   const collapsed = !expanded;
   const setCollapsed = (next: boolean | ((prev: boolean) => boolean)) => {
     const val = typeof next === "function" ? next(collapsed) : next;
@@ -404,35 +411,7 @@ export function StarshipOverlay({
                       </div>
                     </div>
                     <div className="starship-deck-act">
-                      {d.activeJob && onSpeedupJob ? (
-                        d.activeJob.freeFinish ? (
-                          <button
-                            type="button"
-                            className="action-btn is-gold is-sm"
-                            data-deck-free={d.activeJob.id}
-                            disabled={busyAction}
-                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                              e.stopPropagation();
-                              onSpeedupJob(d.activeJob!.id, "free");
-                            }}
-                          >
-                            {t("免费秒完", "Free")} ({fmtCompactDuration(d.activeJob.remainingSec, isEn)})
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
-                            data-deck-speedup={d.activeJob.id}
-                            disabled={busyAction || speedupSec <= 0}
-                            onClick={(e: MouseEvent<HTMLButtonElement>) => {
-                              e.stopPropagation();
-                              onSpeedupJob(d.activeJob!.id, "speedup");
-                            }}
-                          >
-                            {t("加速", "Boost")} · {fmtCompactDuration(d.activeJob.remainingSec, isEn)}
-                          </button>
-                        )
-                      ) : !d.unlocked ? (
+                      {!d.unlocked ? (
                         <button
                           type="button"
                           className="action-btn is-cyan is-sm"
@@ -693,19 +672,13 @@ export function StarshipOverlay({
                     <span className="meta-chip">{t("舱室总级", "Decks")} {st.totalDeckLevel}/{st.nextHullClass.reqTotalDeckLevel}</span>
                     <span className="meta-chip">{t("星尘", "Dust")} {st.starDust.toLocaleString()}/{st.nextHullClass.costStarDust.toLocaleString()}</span>
                     {st.nextHullClass.costHullPlates > 0 && (
-                      <span className="meta-chip">{t("装甲板", "Plates")} {data.bunker.materials?.hullPlates ?? 0}/{st.nextHullClass.costHullPlates}</span>
+                      <span className="meta-chip">{t("轨道精材", "Forgings")} {data.bunker.materials?.promoBadges ?? 0}/{st.nextHullClass.costHullPlates}</span>
                     )}
-                    {st.nextHullClass.costCryoCrystals > 0 && (
-                      <span className="meta-chip">{t("超导冰晶", "Cryo")} {data.bunker.materials?.cryoCrystals ?? 0}/{st.nextHullClass.costCryoCrystals}</span>
-                    )}
-                    {st.nextHullClass.costXenoGenes > 0 && (
-                      <span className="meta-chip">{t("星际基因", "Genes")} {data.bunker.materials?.xenoGenes ?? 0}/{st.nextHullClass.costXenoGenes}</span>
-                    )}
-                    {st.nextHullClass.costAntimatterAlloy > 0 && (
-                      <span className="meta-chip">{t("反物质合金", "Antimatter")} {data.bunker.materials?.antimatterAlloy ?? 0}/{st.nextHullClass.costAntimatterAlloy}</span>
-                    )}
-                    {st.nextHullClass.costNebulaCapacitors > 0 && (
-                      <span className="meta-chip">{t("星云电容", "Nebula")} {data.bunker.materials?.nebulaCapacitors ?? 0}/{st.nextHullClass.costNebulaCapacitors}</span>
+                    {(st.nextHullClass.costCryoCrystals + st.nextHullClass.costXenoGenes + st.nextHullClass.costAntimatterAlloy + st.nextHullClass.costNebulaCapacitors) > 0 && (
+                      <span className="meta-chip">
+                        {t("异星源质", "Essence")} {data.bunker.materials?.xenoGenes ?? 0}/
+                        {st.nextHullClass.costCryoCrystals + st.nextHullClass.costXenoGenes + st.nextHullClass.costAntimatterAlloy + st.nextHullClass.costNebulaCapacitors}
+                      </span>
                     )}
                     {st.nextHullClass.costStarCores > 0 && (
                       <span className="meta-chip">{t("奇点星核", "Cores")} {data.bunker.prestige.starCores}/{st.nextHullClass.costStarCores}</span>
@@ -729,29 +702,7 @@ export function StarshipOverlay({
                     <div className="starship-route-sub">{isEn ? sys.descEn : sys.desc}</div>
                     <div className="starship-route-foot">
                       <span className="starship-route-loot is-cyan">{isEn ? sys.effectEn : sys.effectTag}</span>
-                      {sys.activeJob && onSpeedupJob ? (
-                        sys.activeJob.freeFinish ? (
-                          <button
-                            type="button"
-                            className="action-btn is-gold is-sm"
-                            data-ship-sys-free={sys.activeJob.id}
-                            disabled={busyAction}
-                            onClick={() => onSpeedupJob(sys.activeJob!.id, "free")}
-                          >
-                            {t("免费秒完", "Free")}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`action-btn is-sm ${speedupSec > 0 ? "is-cyan" : "is-ghost"}`}
-                            data-ship-sys-speedup={sys.activeJob.id}
-                            disabled={busyAction || speedupSec <= 0}
-                            onClick={() => onSpeedupJob(sys.activeJob!.id, "speedup")}
-                          >
-                            {t("加速", "Boost")} · {fmtCompactDuration(sys.activeJob.remainingSec, isEn)}
-                          </button>
-                        )
-                      ) : sys.nextCost !== null ? (
+                      {sys.nextCost !== null ? (
                         <button
                           type="button"
                           className={`action-btn is-sm ${canAfford ? "is-cyan" : "is-ghost"}`}
@@ -791,15 +742,40 @@ export function StarshipOverlay({
                       <div className="hairline-fill" style={{ width: `${st.activeVoyage.progressPct}%` }} />
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className={`action-btn is-sm ${st.activeVoyage.ready ? "is-gold" : "is-ghost"}`}
-                    data-starship-claim-voyage
-                    disabled={!st.activeVoyage.ready || busyAction}
-                    onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimVoyage(e.currentTarget)}
-                  >
-                    {st.activeVoyage.ready ? t("返航领奖", "Claim Loot") : t("巡航中…", "In Flight")}
-                  </button>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    {!st.activeVoyage.ready && st.activeVoyage.freeFinish && onSpeedupJob && (
+                      <button
+                        type="button"
+                        className="action-btn is-gold is-sm"
+                        data-starship-voyage-free
+                        disabled={busyAction}
+                        onClick={() => onSpeedupJob(st.activeVoyage!.id, "free")}
+                      >
+                        {t("免费秒完", "Free")}
+                      </button>
+                    )}
+                    {!st.activeVoyage.ready && !st.activeVoyage.freeFinish && onSpeedupJob && speedupSec > 0 && (
+                      <button
+                        type="button"
+                        className="action-btn is-cyan is-sm"
+                        data-starship-voyage-speedup
+                        disabled={busyAction}
+                        onClick={() => onSpeedupJob(st.activeVoyage!.id, "speedup")}
+                      >
+                        <BunkerIcon name="bolt" size={12} />
+                        <span>{t("算力加速", "Boost")}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`action-btn is-sm ${st.activeVoyage.ready ? "is-gold" : "is-ghost"}`}
+                      data-starship-claim-voyage
+                      disabled={!st.activeVoyage.ready || busyAction}
+                      onClick={(e: MouseEvent<HTMLButtonElement>) => onClaimVoyage(e.currentTarget)}
+                    >
+                      {st.activeVoyage.ready ? t("返航领奖", "Claim Loot") : t("巡航中…", "In Flight")}
+                    </button>
+                  </div>
                 </div>
               )}
 

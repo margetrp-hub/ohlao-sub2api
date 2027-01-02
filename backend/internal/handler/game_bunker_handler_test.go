@@ -95,6 +95,12 @@ func (s *gameBunkerStub) BunkerAutoAssignCrew(_ context.Context, actor service.B
 func (s *gameBunkerStub) BunkerStarUpCrew(_ context.Context, actor service.BunkerActor, id string) (map[string]any, error) {
 	return s.record(actor, "crew_star:"+id), nil
 }
+func (s *gameBunkerStub) BunkerTrainCrew(_ context.Context, actor service.BunkerActor, id string, steps int) (map[string]any, error) {
+	return s.record(actor, fmt.Sprintf("crew_train:%s:%d", id, steps)), nil
+}
+func (s *gameBunkerStub) BunkerEmpireCollectAll(_ context.Context, actor service.BunkerActor) (map[string]any, error) {
+	return s.record(actor, "empire_collect_all"), nil
+}
 func (s *gameBunkerStub) BunkerEquipChip(_ context.Context, actor service.BunkerActor, fl string, _ int, cid string) (map[string]any, error) {
 	return s.record(actor, "chip_equip:"+fl+":"+cid), nil
 }
@@ -327,6 +333,8 @@ func bunkerTestRouter(h *GameHandler, authenticated bool) *gin.Engine {
 	r.POST("/bunker/crew/recruit", h.BunkerCrewRecruit)
 	r.POST("/bunker/crew/assign", h.BunkerCrewAssign)
 	r.POST("/bunker/crew/star", h.BunkerCrewStar)
+	r.POST("/bunker/crew/train", h.BunkerCrewTrain)
+	r.POST("/empire/collect-all", h.BunkerEmpireCollectAll)
 	r.POST("/bunker/chip/equip", h.BunkerChipEquip)
 	r.POST("/bunker/chip/upgrade", h.BunkerChipUpgrade)
 	r.POST("/bunker/chip/forge", h.BunkerChipForge)

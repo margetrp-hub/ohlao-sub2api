@@ -672,7 +672,6 @@ func TestHaolema20Stage1CultivationBuildQueueAndFoundry(t *testing.T) {
 	require.True(t, legacy.Blob.Bunker.V2MaterialsSeeded)
 	require.Greater(t, legacy.Blob.Bunker.Materials.ChipDust, int64(0))
 	require.Greater(t, legacy.Blob.Bunker.Materials.PromoBadges, 0)
-	require.Greater(t, legacy.Blob.Bunker.Materials.LatticeCores, 0)
 	require.Greater(t, legacy.Blob.Bunker.Materials.ComputeBeacons, 0)
 	require.GreaterOrEqual(t, legacy.Blob.Bunker.SpeedupSeconds, 1800)
 	// Idempotent second run
@@ -721,7 +720,7 @@ func TestHaolema20Stage1CultivationBuildQueueAndFoundry(t *testing.T) {
 	require.True(t, metrics.Chips[0].SubStat1Unlocked)
 	require.True(t, metrics.Chips[0].SubStat2Unlocked)
 
-	// 4. Server-authoritative build queue settlement across realms
+	// 4. Server-authoritative build queue auto-settlement across realms (0s instant build policy)
 	legacy.Blob.BuildQueue = []BuildJobSave{
 		{
 			ID: "job_done_1", Realm: "bunker", Kind: "upgrade", TargetID: "b1",
@@ -735,12 +734,12 @@ func TestHaolema20Stage1CultivationBuildQueueAndFoundry(t *testing.T) {
 		},
 	}
 	settled := settleCompletedBuildJobsTx(context.Background(), nil, BunkerActor{Key: "u:77"}, legacy, now)
-	require.Equal(t, 1, settled)
+	require.Equal(t, 2, settled)
 	require.Equal(t, 7, legacy.Blob.Bunker.Floors["b1"].Level)
-	require.Len(t, legacy.Blob.BuildQueue, 1)
+	require.True(t, legacy.Blob.Bunker.Floors["b5"].Unlocked)
+	require.Empty(t, legacy.Blob.BuildQueue)
 	qView := computeEngineeringQueueView(legacy.Blob, ensureBunkerDaily(legacy.Blob, bunkerShanghaiDayKey(now)), now)
-	require.Len(t, qView.Jobs, 1)
-	require.True(t, qView.Jobs[0].FreeFinish) // 180s <= 300s free threshold!
+	require.Empty(t, qView.Jobs)
 	require.Equal(t, 3, qView.Caps["bunker"].Max) // Era 2 expands bunker queue to 3!
 
 	// 5. Build duration brisk long-term ceiling (<= 16h)
@@ -759,7 +758,7 @@ func TestHaolema20Stage1CultivationBuildQueueAndFoundry(t *testing.T) {
 	sv := computeStationView(station, legacy.Blob.Starship, legacy.Blob.Colony, legacy.Blob.Bunker, metrics, 1000, now, legacy.Blob.BuildQueue)
 	require.Equal(t, 3, sv.FoundryMaxSlots) // O4 Lv.3 -> 3 manufacturing lines
 	require.Equal(t, "tea_ju", sv.AssignedCrewID)
-	require.Len(t, sv.FoundryRecipes, 6)
+	require.Len(t, sv.FoundryRecipes, 3)
 	require.True(t, sv.FoundryRecipes[0].CanCraft) // craft_promo_badge unlocked & affordable
 	require.Less(t, sv.FoundryRecipes[0].EffectiveDurationSec, sv.FoundryRecipes[0].DurationSec)
 }
@@ -791,8 +790,7 @@ func TestHaolema20Stage2StarshipHullGalaxyConquestAndCityBuilder(t *testing.T) {
 	bunker := defaultBunkerCoreState(nowMs)
 	bunker.StarCores = 4
 	bunker.Materials = BunkerMaterialsSave{
-		HullPlates: 12, StarCharts: 10, ColonyPods: 6,
-		CryoCrystals: 100, XenoGenes: 100, AntimatterAlloy: 150, NebulaCapacitors: 80,
+		PromoBadges: 18, ComputeBeacons: 10, XenoGenes: 200,
 	}
 	bunker.VIPRank = map[string]int{"cmei": 3}
 	bunker.VIPCombatXP = map[string]int{"cmei": 2200}
@@ -909,4 +907,120 @@ func TestHaolema20Stage2StarshipHullGalaxyConquestAndCityBuilder(t *testing.T) {
 	require.Equal(t, 2, settleCompletedBuildJobsTx(context.Background(), nil, BunkerActor{Key: "u:99"}, rec, now))
 	require.Contains(t, rec.Blob.Galaxy.Planets["p1_crimson"].ClearedObstacles, "0,0")
 	require.Equal(t, 4, rec.Blob.Galaxy.Planets["p1_crimson"].Placements[2].Level)
+}
+
+func TestStageACrewTrainingOpsSpeedAndFleetPower(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+
+	// 1. Star-gated Crew Lv.1..60 caps & currency tiers
+	require.Equal(t, 20, bunkerCrewLevelCap(1))
+	require.Equal(t, 30, bunkerCrewLevelCap(2))
+	require.Equal(t, 40, bunkerCrewLevelCap(3))
+	require.Equal(t, 50, bunkerCrewLevelCap(4))
+	require.Equal(t, 55, bunkerCrewLevelCap(5))
+	require.Equal(t, 60, bunkerCrewLevelCap(6))
+
+	req1 := bunkerCrewNextTrainReq(1, 1)
+	require.NotNil(t, req1)
+	require.Equal(t, 2, req1.TargetLevel)
+	require.Equal(t, int64(35), req1.Points)
+	require.Equal(t, int64(0), req1.StarDust)
+	require.False(t, req1.IsMilestone)
+
+	// Lv.9 -> Lv.10 milestone leap
+	req9 := bunkerCrewNextTrainReq(9, 1)
+	require.NotNil(t, req9)
+	require.True(t, req9.IsMilestone)
+	require.Equal(t, 8, req9.NextGainPct)
+
+	// Capped at 1* Lv.20 until promoted to 2*
+	require.Nil(t, bunkerCrewNextTrainReq(20, 1))
+	require.NotNil(t, bunkerCrewNextTrainReq(20, 2))
+
+	// Cross-realm currency tiers at Lv.30, Lv.40, Lv.50
+	req30 := bunkerCrewNextTrainReq(30, 3)
+	require.NotNil(t, req30)
+	require.Greater(t, req30.StarDust, int64(0))
+	require.Equal(t, int64(0), req30.OrbitAlloy)
+
+	req40 := bunkerCrewNextTrainReq(40, 4)
+	require.NotNil(t, req40)
+	require.Greater(t, req40.OrbitAlloy, int64(0))
+	require.Equal(t, int64(0), req40.Helium3)
+
+	req50 := bunkerCrewNextTrainReq(50, 5)
+	require.NotNil(t, req50)
+	require.Greater(t, req50.Helium3, int64(0))
+
+	// 2. Crew level boosts both Bunker PowerPct and Galaxy Squad FleetPower
+	bunker := defaultBunkerCoreState(nowMs)
+	bunker.Floors["b2"].Level = 6
+	bunker.Crew["wrench_qiang"] = &BunkerCrewSave{Stars: 3, Level: 1, AssignedFloor: "b2"}
+	m1, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{GamePoints: 10000})
+	var p1 int
+	for _, c := range m1.Crew {
+		if c.ID == "wrench_qiang" {
+			p1 = c.PowerPct
+			require.Equal(t, 1, c.Level)
+			require.Equal(t, 40, c.LevelCap)
+			require.True(t, c.CanTrain)
+		}
+	}
+	bunker.Crew["wrench_qiang"].Level = 20
+	m20, _ := computeBunkerMetrics(bunker, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{GamePoints: 10000})
+	var p20 int
+	for _, c := range m20.Crew {
+		if c.ID == "wrench_qiang" {
+			p20 = c.PowerPct
+			require.Equal(t, 20, c.Level)
+		}
+	}
+	require.Greater(t, p20, p1)
+	require.Greater(t, m20.HourlyYield, m1.HourlyYield)
+
+	// 3. Repurposed ops speed applies to Station Foundry, Starship Voyages, and Bunker Expeditions
+	bunkerNoOps := defaultBunkerCoreState(nowMs)
+	bunkerWithOps := defaultBunkerCoreState(nowMs)
+	bunkerWithOps.Crew["wrench_qiang"].Stars = 3
+	bunkerWithOps.Crew["drill_zhuang"] = &BunkerCrewSave{Stars: 3, Level: 1}
+	require.Greater(t, bunkerBuildSpeedBonusPct(bunkerWithOps), 0)
+
+	mNoOps, _ := computeBunkerMetrics(bunkerNoOps, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	mWithOps, _ := computeBunkerMetrics(bunkerWithOps, now, bunkerShanghaiWeekKey(now), bunkerExtraCtx{})
+	require.Less(t, mWithOps.Expeditions.Catalog[0].EffectiveDurationSec, mNoOps.Expeditions.Catalog[0].EffectiveDurationSec)
+
+	st := normalizeStationCoreState(&StationCoreState{Launched: true, OrbitAlloy: 999}, now)
+	st.Modules["wafer_foundry"] = &StationModuleSave{Unlocked: true, Level: 1}
+	svNoOps := computeStationView(st, nil, nil, bunkerNoOps, mNoOps, 1000, now, nil)
+	svWithOps := computeStationView(st, nil, nil, bunkerWithOps, mWithOps, 1000, now, nil)
+	require.Less(t, svWithOps.FoundryRecipes[0].EffectiveDurationSec, svNoOps.FoundryRecipes[0].EffectiveDurationSec)
+
+	ship := normalizeStarshipCoreState(&StarshipCoreState{Launched: true}, nowMs)
+	shNoOps := computeStarshipView(ship, bunkerNoOps, mNoOps, 1000, now, nil)
+	shWithOps := computeStarshipView(ship, bunkerWithOps, mWithOps, 1000, now, nil)
+	require.Less(t, shWithOps.Routes[0].EffectiveDurationSec, shNoOps.Routes[0].EffectiveDurationSec)
+
+	// 4. Squad fleet power grows with crew level
+	blobLv1 := &BunkerUserBlob{Bunker: bunkerNoOps, Starship: ship}
+	bunkerLv40 := defaultBunkerCoreState(nowMs)
+	bunkerLv40.Crew["wrench_qiang"].Level = 40
+	blobLv40 := &BunkerUserBlob{Bunker: bunkerLv40, Starship: ship}
+	require.Greater(t, computeSquadFleetPower(blobLv40, "", []string{"wrench_qiang"}), computeSquadFleetPower(blobLv1, "", []string{"wrench_qiang"}))
+
+	// 5. 12 -> 5 material lossless fold migration
+	legacyMats := BunkerMaterialsSave{
+		ChipDust: 50, PromoBadges: 2, LatticeCores: 3, HullPlates: 4, ColonyPods: 5,
+		ComputeBeacons: 6, StarCharts: 7,
+		XenoGenes: 10, CryoCrystals: 20, AntimatterAlloy: 30, NebulaCapacitors: 40,
+		GaiaCores: 3,
+	}
+	foldLegacyMaterials(&legacyMats)
+	require.Equal(t, int64(50), legacyMats.ChipDust)
+	require.Equal(t, 14, legacyMats.PromoBadges)     // 2+3+4+5
+	require.Equal(t, 13, legacyMats.ComputeBeacons)  // 6+7
+	require.Equal(t, int64(100), legacyMats.XenoGenes) // 10+20+30+40
+	require.Equal(t, int64(3), legacyMats.GaiaCores)
+	require.Equal(t, 0, legacyMats.LatticeCores+legacyMats.HullPlates+legacyMats.ColonyPods+legacyMats.StarCharts)
+	require.Equal(t, int64(0), legacyMats.CryoCrystals+legacyMats.AntimatterAlloy+legacyMats.NebulaCapacitors)
 }

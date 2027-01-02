@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
 const feCatalog = readFileSync(path.join(here, "..", "src", "bunker", "catalog.ts"), "utf8");
-const feGateway = readFileSync(path.join(here, "..", "src", "bunker", "gatewayClient.ts"), "utf8");
+const feGateway = readFileSync(path.join(here, "..", "src", "bunker", "localDemoEngine.ts"), "utf8");
 const beCatalog = readFileSync(
   path.join(repoRoot, "backend", "internal", "service", "game_bunker_catalog.go"),
   "utf8",
@@ -578,6 +578,7 @@ formulaCheck(
       ["costStarDust", "CostStarDust"],
       ["costOrbitAlloy", "CostOrbitAlloy"],
       ["costHelium3", "CostHelium3"],
+      ["costGaiaCores", "CostGaiaCores"],
       ["outputQty", "OutputQty"],
       ["requiredModuleLevel", "RequiredModuleLevel"],
     ]) {

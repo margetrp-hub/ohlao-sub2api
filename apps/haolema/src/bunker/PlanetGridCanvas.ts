@@ -1,4 +1,3 @@
-import { drawConstructionScaffolding } from "./constructionOverlay";
 import {
   BIOME_PALETTES,
   PLANET_GRID_COLS,
@@ -417,16 +416,6 @@ export class PlanetGridCanvas {
       ctx.lineTo(cx, cy - 2);
       ctx.stroke();
     }
-
-    if (tile.clearJob) {
-      drawConstructionScaffolding(
-        ctx,
-        { x: cx - tw * 0.34, y: cy - th * 0.72, w: tw * 0.68, h: th * 1.1 },
-        tile.clearJob,
-        nowMs,
-        this.state.isEn,
-      );
-    }
     ctx.restore();
   }
 
@@ -673,22 +662,6 @@ export class PlanetGridCanvas {
         ctx.fillRect(center.sx - spriteSize * 0.28, center.sy - spriteSize * 0.48, spriteSize * 0.56, spriteSize * 0.48);
       }
       ctx.restore();
-
-      // Construction Scaffolding Overlay if actively building/upgrading
-      if (pl.activeJob) {
-        drawConstructionScaffolding(
-          ctx,
-          {
-            x: center.sx - spriteSize * 0.44,
-            y: drawY + spriteSize * 0.14,
-            w: spriteSize * 0.88,
-            h: spriteSize * 0.78,
-          },
-          pl.activeJob,
-          nowMs,
-          this.state.isEn,
-        );
-      }
     }
 
     // 4. Elevated Luminous Adjacency Synergy Conduits (drawn OVER building roofs so all 4 synergy beams shine clearly!)
@@ -716,13 +689,11 @@ export class PlanetGridCanvas {
       ctx.quadraticCurveTo(mx, my, bx, by);
       ctx.stroke();
 
-      // Crisp animated inner conduit beam
+      // Crisp animated inner conduit beam (zero-blur GPU-friendly)
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.2;
       ctx.setLineDash([6, 4]);
       ctx.lineDashOffset = -t * 22;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.quadraticCurveTo(mx, my, bx, by);
